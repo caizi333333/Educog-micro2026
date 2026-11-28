@@ -107,7 +107,15 @@ import {
 } from '@/lib/lesson-tasks';
 import { coreMindmapStats } from '@/lib/core-mindmap';
 import { CoreCourseMindmapView } from '@/components/knowledge-graph/CoreCourseMindmapView';
-type GraphView = 'mindmap' | 'knowledge' | 'problem' | 'ideological';
+import {
+  capabilityGraphStats,
+  capabilityNodeById,
+  capabilityNodes,
+  capabilityTierMeta,
+  type CapabilityNode,
+  type CapabilityTier,
+} from '@/lib/capability-graph';
+type GraphView = 'mindmap' | 'knowledge' | 'capability' | 'problem' | 'ideological';
 
 type GraphWorkspaceMode = 'wide' | 'split' | 'single';
 type GraphPanelKind = 'directory' | 'inspector';
@@ -573,10 +581,11 @@ const activityResponseSchema = z.object({
 });
 
 const graphViews: Array<{ id: GraphView; label: string; count: number; summary: string; icon: LucideIcon }> = [
-  { id: 'mindmap', label: '核心导图', count: coreMindmapStats.nodeCount, summary: '贯穿主线·四维聚焦', icon: ListTree },
-  { id: 'knowledge', label: '专业知识', count: staticKnowledgePoints.length, summary: '概念、先修与实验', icon: Network },
-  { id: 'problem', label: '问题诊断', count: problemGraph.length, summary: '错误、症状与排查', icon: AlertTriangle },
-  { id: 'ideological', label: '育人主题', count: ideologicalNodes.length, summary: '周次、案例与价值', icon: Flag },
+  { id: 'mindmap', label: '核心导图', count: coreMindmapStats.nodeCount, summary: '贯穿主线·四维脑图', icon: ListTree },
+  { id: 'knowledge', label: '知识图谱', count: staticKnowledgePoints.length, summary: '概念·先修·实验', icon: Network },
+  { id: 'capability', label: '能力图谱', count: capabilityGraphStats.total, summary: 'OBE目标·指标点·证据', icon: ShieldCheck },
+  { id: 'problem', label: '问题图谱', count: problemGraph.length, summary: '错误·症状·排查闭环', icon: AlertTriangle },
+  { id: 'ideological', label: '思政图谱', count: ideologicalNodes.length, summary: '航天品质·案例·17周', icon: Flag },
 ];
 
 export const graphPresentationSteps = [
@@ -589,32 +598,43 @@ export const graphPresentationSteps = [
   { title: '返回知识点', detail: '恢复来源节点与视角' },
 ] as const;
 
-const graphViewTone: Record<GraphView, { active: string; icon: string; index: string }> = {
+const graphViewTone: Record<GraphView, { active: string; icon: string; index: string; dot: string }> = {
   mindmap: {
-    active: 'border-cyan-300/35 bg-cyan-300/[0.10] text-cyan-50 shadow-[inset_0_-2px_0_rgba(103,232,249,.68)]',
-    icon: 'text-cyan-200',
+    active: 'border-cyan-400/45 bg-gradient-to-b from-cyan-400/20 to-cyan-500/[0.06] text-cyan-50 shadow-[0_0_22px_rgba(34,211,238,0.16),inset_0_-2px_0_#22d3ee]',
+    icon: 'text-cyan-300',
     index: '00',
+    dot: 'bg-cyan-400',
   },
   knowledge: {
-    active: 'border-cyan-300/35 bg-cyan-300/[0.10] text-cyan-50 shadow-[inset_0_-2px_0_rgba(103,232,249,.68)]',
-    icon: 'text-cyan-200',
+    active: 'border-sky-400/45 bg-gradient-to-b from-sky-400/20 to-sky-500/[0.06] text-sky-50 shadow-[0_0_22px_rgba(56,189,248,0.16),inset_0_-2px_0_#38bdf8]',
+    icon: 'text-sky-300',
     index: '01',
+    dot: 'bg-sky-400',
+  },
+  capability: {
+    active: 'border-emerald-400/45 bg-gradient-to-b from-emerald-400/20 to-emerald-500/[0.06] text-emerald-50 shadow-[0_0_22px_rgba(52,211,153,0.16),inset_0_-2px_0_#34d399]',
+    icon: 'text-emerald-300',
+    index: '02',
+    dot: 'bg-emerald-400',
   },
   problem: {
-    active: 'border-cyan-300/35 bg-cyan-300/[0.10] text-cyan-50 shadow-[inset_0_-2px_0_rgba(103,232,249,.68)]',
-    icon: 'text-cyan-200',
-    index: '02',
+    active: 'border-amber-400/45 bg-gradient-to-b from-amber-400/20 to-amber-500/[0.06] text-amber-50 shadow-[0_0_22px_rgba(251,191,36,0.16),inset_0_-2px_0_#fbbf24]',
+    icon: 'text-amber-300',
+    index: '03',
+    dot: 'bg-amber-400',
   },
   ideological: {
-    active: 'border-cyan-300/35 bg-cyan-300/[0.10] text-cyan-50 shadow-[inset_0_-2px_0_rgba(103,232,249,.68)]',
-    icon: 'text-cyan-200',
-    index: '03',
+    active: 'border-rose-400/45 bg-gradient-to-b from-rose-500/20 to-amber-500/[0.07] text-rose-50 shadow-[0_0_22px_rgba(251,113,133,0.18),inset_0_-2px_0_#fb7185]',
+    icon: 'text-rose-300',
+    index: '04',
+    dot: 'bg-rose-400',
   },
 };
 
 const problemCategories: ProblemNode['category'][] = ['concept', 'coding', 'experiment', 'project'];
 const problemDifficulties: ProblemNode['difficulty'][] = ['easy', 'medium', 'hard'];
 const ideologicalCategories: IdeologicalCategory[] = ['patriotism', 'craftsmanship', 'ethics', 'innovation', 'teamwork', 'aerospace'];
+const capabilityTiers: CapabilityTier[] = ['foundation', 'application', 'integration', 'engineering'];
 
 function parseChapterParam(value: string | null): number | 'all' | null {
   if (!value || value === 'all') return value === 'all' ? 'all' : null;
@@ -625,7 +645,7 @@ function parseChapterParam(value: string | null): number | 'all' | null {
 }
 
 function isGraphView(value: string | null): value is GraphView {
-  return value === 'mindmap' || value === 'knowledge' || value === 'problem' || value === 'ideological';
+  return value === 'mindmap' || value === 'knowledge' || value === 'capability' || value === 'problem' || value === 'ideological';
 }
 
 export function buildGraphNodeSelectionUrl({
@@ -1485,48 +1505,48 @@ type GraphTone =
   | 'sky' | 'teal' | 'lime' | 'orange' | 'fuchsia' | 'rose';
 type GraphNodeSize = 'core' | 'root' | 'branch' | 'leaf' | 'diagnosticUnit' | 'compactDiagnosticUnit' | 'thematicUnit' | 'compactThematicUnit' | 'learningUnit' | 'compactLearningUnit' | 'chapter' | 'hub' | 'net' | 'chapterCard' | 'compactChapterCard' | 'topicCard' | 'compactTopicCard';
 
-// 画布只用三色语义：青=结构，琥珀=先修/预警，青绿=掌握/达成。
-// 其余色相保留键名以免旧调用报错，但全部折回青色，避免章节彩虹。
-const graphTone: Record<GraphTone, { color: string; bg: string; border: string; text: string; minimap: string }> = {
-  cyan: { color: '#5AA6DE', bg: 'rgba(43, 87, 151, 0.16)', border: 'rgba(91, 143, 199, 0.42)', text: '#E6EEF6', minimap: '#2B5797' },
-  emerald: { color: '#3A9E88', bg: 'rgba(29, 128, 118, 0.14)', border: 'rgba(29, 128, 118, 0.40)', text: '#D8EFEA', minimap: '#1D8076' },
-  amber: { color: '#C4A15F', bg: 'rgba(168, 117, 19, 0.12)', border: 'rgba(168, 117, 19, 0.38)', text: '#F3E6C8', minimap: '#A87513' },
-  red: { color: '#C7736D', bg: 'rgba(167, 58, 52, 0.14)', border: 'rgba(167, 58, 52, 0.40)', text: '#F4D9D7', minimap: '#A33B35' },
-  violet: { color: '#7BA3C9', bg: 'rgba(43, 87, 151, 0.16)', border: 'rgba(91, 143, 199, 0.42)', text: '#E6EEF6', minimap: '#2B5797' },
-  slate: { color: '#8A97A8', bg: 'rgba(148, 163, 184, 0.08)', border: 'rgba(148, 163, 184, 0.22)', text: '#D5DCE4', minimap: '#64748b' },
-  sky: { color: '#A8CFF0', bg: 'rgba(56, 118, 186, 0.16)', border: 'rgba(91, 160, 214, 0.42)', text: '#E6EEF6', minimap: '#6AA4D4' },
-  teal: { color: '#3DBFC4', bg: 'rgba(40, 140, 160, 0.16)', border: 'rgba(70, 160, 176, 0.42)', text: '#D8F0F4', minimap: '#2AA8B0' },
-  lime: { color: '#7BA3C9', bg: 'rgba(43, 87, 151, 0.16)', border: 'rgba(91, 143, 199, 0.42)', text: '#E6EEF6', minimap: '#2B5797' },
-  orange: { color: '#C4A15F', bg: 'rgba(168, 117, 19, 0.12)', border: 'rgba(168, 117, 19, 0.38)', text: '#F3E6C8', minimap: '#A87513' },
-  fuchsia: { color: '#7BA3C9', bg: 'rgba(43, 87, 151, 0.16)', border: 'rgba(91, 143, 199, 0.42)', text: '#E6EEF6', minimap: '#2B5797' },
-  rose: { color: '#7BA3C9', bg: 'rgba(43, 87, 151, 0.16)', border: 'rgba(91, 143, 199, 0.42)', text: '#E6EEF6', minimap: '#2B5797' },
+// 精密星图高对比语义色板（暗夜黑曜石基底 + 宝石色发光描边，确保知识/能力/问题/思政四图各具辨识度）
+const graphTone: Record<GraphTone, { color: string; bg: string; border: string; text: string; minimap: string; glow: string }> = {
+  cyan: { color: '#22d3ee', bg: 'rgba(34, 211, 238, 0.14)', border: 'rgba(34, 211, 238, 0.44)', text: '#ecfeff', minimap: '#06b6d4', glow: 'rgba(34, 211, 238, 0.28)' },
+  sky: { color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(56, 189, 248, 0.44)', text: '#f0f9ff', minimap: '#0284c7', glow: 'rgba(56, 189, 248, 0.28)' },
+  teal: { color: '#2dd4bf', bg: 'rgba(45, 212, 191, 0.14)', border: 'rgba(45, 212, 191, 0.44)', text: '#f0fdfa', minimap: '#0d9488', glow: 'rgba(45, 212, 191, 0.28)' },
+  emerald: { color: '#34d399', bg: 'rgba(52, 211, 153, 0.14)', border: 'rgba(52, 211, 153, 0.46)', text: '#ecfdf5', minimap: '#059669', glow: 'rgba(52, 211, 153, 0.30)' },
+  amber: { color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.14)', border: 'rgba(251, 191, 36, 0.46)', text: '#fffbeb', minimap: '#d97706', glow: 'rgba(251, 191, 36, 0.28)' },
+  orange: { color: '#fb923c', bg: 'rgba(251, 146, 60, 0.14)', border: 'rgba(251, 146, 60, 0.44)', text: '#fff7ed', minimap: '#ea580c', glow: 'rgba(251, 146, 60, 0.28)' },
+  red: { color: '#f87171', bg: 'rgba(248, 113, 113, 0.15)', border: 'rgba(248, 113, 113, 0.48)', text: '#fef2f2', minimap: '#dc2626', glow: 'rgba(248, 113, 113, 0.30)' },
+  rose: { color: '#fb7185', bg: 'rgba(251, 113, 133, 0.15)', border: 'rgba(251, 113, 133, 0.48)', text: '#fff1f2', minimap: '#e11d48', glow: 'rgba(251, 113, 133, 0.30)' },
+  violet: { color: '#a78bfa', bg: 'rgba(167, 139, 250, 0.14)', border: 'rgba(167, 139, 250, 0.46)', text: '#f5f3ff', minimap: '#7c3aed', glow: 'rgba(167, 139, 250, 0.28)' },
+  fuchsia: { color: '#e879f9', bg: 'rgba(232, 121, 249, 0.14)', border: 'rgba(232, 121, 249, 0.44)', text: '#fdf4ff', minimap: '#c026d3', glow: 'rgba(232, 121, 249, 0.26)' },
+  lime: { color: '#a3e635', bg: 'rgba(163, 230, 53, 0.13)', border: 'rgba(163, 230, 53, 0.44)', text: '#f7fee7', minimap: '#65a30d', glow: 'rgba(163, 230, 53, 0.26)' },
+  slate: { color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.10)', border: 'rgba(148, 163, 184, 0.28)', text: '#e2e8f0', minimap: '#64748b', glow: 'rgba(148, 163, 184, 0.16)' },
 };
 
-// Dark analytical canvas: edges remain muted until selected, but must stay
-// visible enough to read direction and grouping without decorative glow.
 const graphEdgeTone: Record<GraphTone, string> = {
-  cyan: '#4A93C8', emerald: '#2E8A78', amber: '#A87513', red: '#A33B35',
-  violet: '#4A93C8', slate: '#75869a', sky: '#6AA4D4', teal: '#2AA8B0',
-  lime: '#5B8FC7', orange: '#A87513', fuchsia: '#5B8FC7', rose: '#5B8FC7',
+  cyan: '#22d3ee', emerald: '#34d399', amber: '#f59e0b', red: '#f87171',
+  violet: '#a78bfa', slate: '#64748b', sky: '#38bdf8', teal: '#2dd4bf',
+  lime: '#84cc16', orange: '#fb923c', fuchsia: '#e879f9', rose: '#fb7185',
 };
 
-// Cards reserve room for full labels at a readable, zoom-bounded size.
+// Cards reserve generous room for eyebrow badges, 2-line Chinese titles, and telemetry footer with zero clipping.
 const graphNodeSize: Record<GraphNodeSize, { width: number; height: number }> = {
-  core: { width: 200, height: 84 }, root: { width: 200, height: 84 },
-  branch: { width: 200, height: 84 }, leaf: { width: 200, height: 72 },
-  diagnosticUnit: { width: 220, height: 84 }, compactDiagnosticUnit: { width: 220, height: 84 },
-  thematicUnit: { width: 220, height: 84 }, compactThematicUnit: { width: 220, height: 84 },
-  learningUnit: { width: 200, height: 72 }, compactLearningUnit: { width: 200, height: 72 },
-  chapter: { width: 200, height: 84 }, hub: { width: 200, height: 84 },
-  net: { width: 180, height: 72 }, chapterCard: { width: 220, height: 72 },
-  compactChapterCard: { width: 220, height: 72 }, topicCard: { width: 200, height: 72 },
-  compactTopicCard: { width: 200, height: 72 },
+  core: { width: 244, height: 104 }, root: { width: 236, height: 98 },
+  branch: { width: 224, height: 90 }, leaf: { width: 220, height: 86 },
+  diagnosticUnit: { width: 236, height: 96 }, compactDiagnosticUnit: { width: 230, height: 92 },
+  thematicUnit: { width: 236, height: 96 }, compactThematicUnit: { width: 230, height: 92 },
+  learningUnit: { width: 222, height: 86 }, compactLearningUnit: { width: 216, height: 84 },
+  chapter: { width: 228, height: 92 }, hub: { width: 232, height: 98 },
+  net: { width: 204, height: 82 }, chapterCard: { width: 234, height: 92 },
+  compactChapterCard: { width: 228, height: 88 }, topicCard: { width: 224, height: 88 },
+  compactTopicCard: { width: 218, height: 86 },
 };
 
-const CLUSTER_TONES: GraphTone[] = ['cyan', 'teal', 'emerald', 'sky'];
+const CLUSTER_TONES: GraphTone[] = ['cyan', 'sky', 'teal', 'emerald', 'violet', 'amber', 'rose'];
 
 type MapNodeData = {
   label: string;
+  code?: string;
+  badge?: string;
+  badgeTone?: GraphTone;
   subtitle?: string;
   levelLabel?: string;
   tone: GraphTone;
@@ -1541,7 +1561,7 @@ type MapNodeData = {
   dimmed?: boolean;
   // 实验关联角标：有 appliedIn 的节点显示烧瓶角标，悬停列出实验名
   experiments?: string[];
-  // 全景网络视图里 L2 节点下辖的 L3 数（角标提示"可展开"）
+  // 下辖子节点数（角标提示"可展开"）
   childCount?: number;
   /**
    * A node gets one primary label, never the same label both inside and below
@@ -1662,8 +1682,8 @@ export function layoutOrganicCloud(
 
 export function getCourseOverviewCenters(_compactViewport: boolean): Array<{ x: number; y: number }> {
   return Array.from({ length: 10 }, (_, index) => ({
-    x: index < 5 ? 130 : 730,
-    y: 64 + (index % 5) * 88,
+    x: index < 5 ? 115 : 825,
+    y: 56 + (index % 5) * 108,
   }));
 }
 
@@ -1884,15 +1904,22 @@ function createMapNode(
 }
 
 function MapNode({ data }: NodeProps<RFNode<MapNodeData>>) {
-  const tone = graphTone[data.tone];
+  const tone = graphTone[data.tone] ?? graphTone.cyan;
+  const badgeTone = data.badgeTone ? (graphTone[data.badgeTone] ?? tone) : tone;
   const size = getGraphNodeSize(data.size);
   const mastery = typeof data.mastery === 'number' ? Math.max(0, Math.min(100, data.mastery)) : null;
   const masteryBand = data.masteryBand;
-  const masteryStripe = masteryBand ? `inset 3px 0 0 ${tone.color}` : '';
-  const handleCls = '!h-1 !w-1 !border-0 !bg-transparent';
+  const isHero = data.size === 'core' || data.size === 'root' || data.size === 'hub';
+  const expCount = data.experiments?.length ?? 0;
+  const handleCls = '!h-1.5 !w-1.5 !border-0 !bg-transparent';
   const centerStyle: CSSProperties = { left: '50%', top: '50%', opacity: 0, pointerEvents: 'none' };
-  const canvasBase = data.selected ? '#163242' : '#101821';
-  const masteryMix = masteryBand ? (data.selected ? 36 : 24) : 12;
+  const eyebrowCode = data.code || data.levelLabel;
+  const surfaceBg = data.selected
+    ? `linear-gradient(155deg, color-mix(in srgb, ${tone.color} 26%, #132133) 0%, color-mix(in srgb, ${tone.color} 10%, #0a1320) 100%)`
+    : isHero
+      ? `linear-gradient(145deg, color-mix(in srgb, ${tone.color} 22%, #111c2c) 0%, #09101a 100%)`
+      : `linear-gradient(160deg, color-mix(in srgb, ${tone.color} ${masteryBand ? 18 : 11}%, #101926) 0%, #0a1019 100%)`;
+
   return (
     <>
       <Handle id="tt" type="target" position={Position.Top} className={handleCls} />
@@ -1902,28 +1929,129 @@ function MapNode({ data }: NodeProps<RFNode<MapNodeData>>) {
       <Handle id="ct" type="target" position={Position.Top} className={handleCls} style={centerStyle} />
       <div
         data-mastery-band={masteryBand}
-        className={cn('flex flex-col justify-center gap-1 rounded-lg border px-3 transition-[border-color,background-color,opacity] duration-200', data.clickable === false ? 'cursor-default' : 'cursor-pointer')}
+        className={cn(
+          'kg-node-card group relative flex flex-col justify-between overflow-hidden rounded-xl border transition-all duration-200',
+          isHero ? 'px-3.5 py-2.5' : 'py-2 pl-3.5 pr-3',
+          data.clickable === false ? 'cursor-default' : 'cursor-pointer hover:-translate-y-0.5',
+        )}
         style={{
-          width: size.width, height: size.height,
-          background: data.selected && !masteryBand
-            ? '#163242'
-            : `color-mix(in srgb, ${tone.color} ${masteryMix}%, ${canvasBase})`,
-          borderColor: data.selected ? '#67e8f9' : tone.border,
+          width: size.width,
+          height: size.height,
+          background: surfaceBg,
+          borderColor: data.selected ? tone.color : isHero ? `${tone.color}88` : tone.border,
           boxShadow: data.selected
-            ? `0 0 0 1px #67e8f9${masteryStripe ? `, ${masteryStripe}` : ''}`
-            : masteryStripe || '0 3px 9px rgba(0,0,0,.15)',
-          opacity: !data.visible && !data.selected ? 0.3 : data.dimmed && !data.selected ? 0.68 : 1,
+            ? `0 0 0 1.5px ${tone.color}, 0 0 26px ${tone.glow}, 0 12px 28px rgba(0,0,0,0.48)`
+            : isHero
+              ? `0 0 22px ${tone.glow}, inset 0 1px 0 rgba(255,255,255,0.14), 0 12px 26px rgba(0,0,0,0.42)`
+              : 'inset 0 1px 0 rgba(255,255,255,0.06), 0 6px 18px rgba(0,0,0,0.34)',
+          opacity: !data.visible && !data.selected ? 0.28 : data.dimmed && !data.selected ? 0.56 : 1,
         }}
       >
-        <div className="break-words text-[16px] font-semibold leading-[1.35] text-slate-100">{data.label}</div>
+        {/* Top luminous hairline (Hero) or Left vertical telemetry accent rail (Cards) */}
+        {isHero ? (
+          <>
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+              style={{ background: `linear-gradient(90deg, transparent, ${tone.color}, transparent)` }}
+            />
+            <span aria-hidden className="pointer-events-none absolute left-1.5 top-1.5 h-2 w-2 border-l border-t opacity-55" style={{ borderColor: tone.color }} />
+            <span aria-hidden className="pointer-events-none absolute right-1.5 top-1.5 h-2 w-2 border-r border-t opacity-55" style={{ borderColor: tone.color }} />
+          </>
+        ) : (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute bottom-2 left-1.5 top-2 w-[3px] rounded-full transition-opacity duration-200"
+            style={{
+              backgroundColor: tone.color,
+              opacity: data.selected ? 1 : 0.78,
+              boxShadow: data.selected ? `0 0 10px ${tone.color}` : 'none',
+            }}
+          />
+        )}
+
+        {/* Top Eyebrow: Mono Code Badge + Semantic Micro-Badges */}
+        <div className="flex min-w-0 items-center justify-between gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
+            {eyebrowCode && (
+              <span
+                className="inline-flex shrink-0 items-center rounded px-1.5 py-[1px] font-mono text-[10px] font-semibold leading-4 tracking-wide"
+                style={{
+                  backgroundColor: `${tone.color}22`,
+                  color: tone.text,
+                  border: `1px solid ${tone.color}44`,
+                }}
+              >
+                {eyebrowCode}
+              </span>
+            )}
+            {data.badge && (
+              <span
+                className="truncate rounded px-1.5 py-[1px] font-mono text-[10px] font-medium leading-4"
+                style={{
+                  backgroundColor: `${badgeTone.color}1c`,
+                  color: badgeTone.text,
+                  border: `1px solid ${badgeTone.color}40`,
+                }}
+              >
+                {data.badge}
+              </span>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {expCount > 0 && (
+              <span
+                title={`关联 ${expCount} 项实验实操`}
+                className="inline-flex items-center gap-0.5 rounded border border-emerald-400/35 bg-emerald-400/15 px-1 py-[1px] font-mono text-[9.5px] text-emerald-200"
+              >
+                <FlaskConical className="h-2.5 w-2.5" />
+                {expCount}
+              </span>
+            )}
+            {typeof data.childCount === 'number' && data.childCount > 0 && (
+              <span className="inline-flex items-center rounded bg-white/[0.06] px-1 py-[1px] font-mono text-[9.5px] text-slate-300">
+                +{data.childCount}
+              </span>
+            )}
+            {data.selected && (
+              <span
+                aria-hidden
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: tone.color, boxShadow: `0 0 8px ${tone.color}` }}
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Center Title */}
+        <div
+          className={cn(
+            'line-clamp-2 break-words tracking-[-0.01em] text-slate-50',
+            isHero ? 'text-[15px] font-bold leading-[1.25]' : 'text-[13.5px] font-semibold leading-[1.28]',
+          )}
+        >
+          {data.label}
+        </div>
+
+        {/* Bottom Telemetry / Subtitle Row */}
         {(data.subtitle || mastery !== null || masteryBand) && (
-          <div className="flex flex-wrap items-center gap-x-2 text-[12px] leading-4 text-slate-400">
-            {data.subtitle && <span>{data.subtitle}</span>}
+          <div className="flex min-w-0 items-center justify-between gap-2 text-[11px] leading-3.5 text-slate-300/80">
+            {data.subtitle && <span className="truncate">{data.subtitle}</span>}
             {masteryBand && (
-              <span className={masteryTextClass(masteryBand)}>
+              <span className={cn('shrink-0 font-mono text-[10px] font-semibold', masteryTextClass(masteryBand))}>
                 {graphMasteryLabel({ score: mastery, band: masteryBand })}
               </span>
             )}
+          </div>
+        )}
+
+        {/* Micro Mastery Bar */}
+        {mastery !== null && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-white/[0.06]">
+            <div
+              className="h-full transition-all duration-300"
+              style={{ width: `${mastery}%`, backgroundColor: tone.color }}
+            />
           </div>
         )}
       </div>
@@ -2281,7 +2409,10 @@ const GraphMapStage = forwardRef<GraphMapStageHandle, {
           三个图谱视图共享同一观感 */}
       <style>{`
         .kg-map-stage {
-          background: #070b11;
+          background-color: #060a10;
+          background-image:
+            radial-gradient(circle, rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+          background-size: 24px 24px;
         }
         .kg-map-stage::before {
           content: '';
@@ -2290,9 +2421,9 @@ const GraphMapStage = forwardRef<GraphMapStageHandle, {
           z-index: 0;
           pointer-events: none;
           background:
-            radial-gradient(ellipse 50% 42% at 16% 12%, rgba(90, 166, 222, 0.025), transparent 72%),
-            radial-gradient(ellipse 44% 36% at 82% 18%, rgba(61, 191, 196, 0.02), transparent 70%),
-            radial-gradient(ellipse 52% 44% at 60% 88%, rgba(58, 158, 136, 0.015), transparent 74%);
+            radial-gradient(ellipse 52% 44% at 18% 14%, rgb(var(--kg-accent) / 0.10), transparent 70%),
+            radial-gradient(ellipse 46% 38% at 84% 20%, rgb(var(--kg-accent-soft) / 0.08), transparent 68%),
+            radial-gradient(ellipse 56% 42% at 50% 92%, rgb(var(--kg-accent) / 0.06), transparent 72%);
         }
         .kg-map-stage::after {
           content: '';
@@ -2300,13 +2431,14 @@ const GraphMapStage = forwardRef<GraphMapStageHandle, {
           inset: 0;
           z-index: 1;
           pointer-events: none;
-          background: radial-gradient(ellipse 80% 70% at 50% 48%, transparent 42%, rgba(4, 7, 12, 0.38) 100%);
+          background: radial-gradient(ellipse 84% 76% at 50% 48%, transparent 45%, rgba(3, 6, 11, 0.52) 100%);
         }
         .kg-map-stage .react-flow__node.kg-map-node-round {
           overflow: visible !important;
         }
         .kg-map-stage .react-flow__edge-path {
           stroke-linejoin: round;
+          transition: stroke-width 180ms ease, opacity 180ms ease;
         }
         .kg-map-stage .react-flow { z-index: 2; }
         .kg-map-stage .react-flow__controls-button {
@@ -2330,7 +2462,7 @@ const GraphMapStage = forwardRef<GraphMapStageHandle, {
           border-radius: 999px;
         }
         .kg-map-stage .react-flow__node.kg-map-node-card:focus-visible {
-          border-radius: 8px;
+          border-radius: 12px;
         }
         .kg-map-stage .react-flow__edge.kg-dependency-edge:focus-visible {
           outline: none;
@@ -2368,21 +2500,25 @@ const GraphMapStage = forwardRef<GraphMapStageHandle, {
         }
       `}</style>
       <div className="kg-stage-watermark" aria-hidden />
-      {/* 先修依赖边：单色琥珀，与结构青、掌握青绿分开，避免青→琥珀渐变造成彩虹感 */}
+      {/* 先修依赖边渐变 */}
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden>
         <defs>
           <linearGradient id="kg-dep-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1500" y2="900">
-            <stop offset="0%" stopColor="#A87513" />
-            <stop offset="100%" stopColor="#A87513" />
+            <stop offset="0%" stopColor="#f59e0b" />
+            <stop offset="100%" stopColor="#fbbf24" />
           </linearGradient>
         </defs>
       </svg>
-      <div className="relative z-10 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] px-2">
-        <span className="text-xs text-slate-500">拖动画布查看完整导图</span>
-        <div role="group" aria-label="图谱缩放与视图控制" className="flex shrink-0 items-center gap-1">
-          <button type="button" aria-label="缩小图谱" onClick={() => void instanceRef.current?.zoomOut({ duration: currentGraphMotionDuration(200) })} className="h-10 w-10 rounded border border-white/10 text-xl text-slate-300 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200">−</button>
-          <button type="button" aria-label="放大图谱" onClick={() => void instanceRef.current?.zoomIn({ duration: currentGraphMotionDuration(200) })} className="h-10 w-10 rounded border border-white/10 text-xl text-slate-300 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200">+</button>
-          <button type="button" aria-label="重置为适合画布的视图" onClick={() => fitAllMapNodes(200)} className="inline-flex h-10 items-center gap-1.5 rounded border border-white/10 px-2 text-xs text-slate-300 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"><Maximize2 className="h-3.5 w-3.5" />适合画布</button>
+      <div className="relative z-10 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#080d14]/82 px-3 backdrop-blur-md">
+        <span className="inline-flex items-center gap-2 text-xs text-slate-400">
+          <span className="h-2 w-2 rounded-full bg-[rgb(var(--kg-accent))] shadow-[0_0_8px_rgb(var(--kg-accent))]" />
+          点击节点逐层展开 · 拖拽平移画布 · 滚轮缩放
+        </span>
+        <div role="group" aria-label="图谱缩放与视图控制" className="flex shrink-0 items-center gap-1 rounded-lg border border-white/[0.09] bg-[#0b121c]/90 p-0.5 shadow-inner">
+          <button type="button" aria-label="缩小图谱" onClick={() => void instanceRef.current?.zoomOut({ duration: currentGraphMotionDuration(200) })} className="grid h-8 w-8 place-items-center rounded-md text-lg text-slate-300 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200">−</button>
+          <button type="button" aria-label="放大图谱" onClick={() => void instanceRef.current?.zoomIn({ duration: currentGraphMotionDuration(200) })} className="grid h-8 w-8 place-items-center rounded-md text-lg text-slate-300 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200">+</button>
+          <span className="h-4 w-px bg-white/10" aria-hidden />
+          <button type="button" aria-label="重置为适合画布的视图" onClick={() => fitAllMapNodes(200)} className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-slate-200 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"><Maximize2 className="h-3.5 w-3.5 text-[rgb(var(--kg-accent))]" />适合画布</button>
         </div>
       </div>
       <div ref={stageRef} className="relative min-h-0 flex-1">
@@ -2526,11 +2662,37 @@ const GraphMapStage = forwardRef<GraphMapStageHandle, {
 
 function NodeHoverCard({ hover }: { hover: HoverPayload }) {
   const { data } = hover;
-  const position = getGraphHoverCardPosition({ ...hover, cardHeight: 132 });
+  const tone = graphTone[data.tone] ?? graphTone.cyan;
+  const position = getGraphHoverCardPosition({ ...hover, cardHeight: 156 });
   return (
-    <div className="pointer-events-none absolute z-50 overflow-hidden rounded-lg border bg-[#0b1117] p-3 shadow-lg" style={{ ...position, maxHeight: Math.max(0, Math.min(132, hover.stageHeight - 16)), borderColor: graphTone[data.tone].border }}>
-      <div className="text-sm font-semibold leading-snug text-slate-100">{data.label}</div>
-      <div className="mt-1 text-xs leading-5 text-slate-400 line-clamp-3">{data.description || data.subtitle || '选择节点，按“查看详情”阅读内容。'}</div>
+    <div
+      className="pointer-events-none absolute z-50 overflow-hidden rounded-xl border bg-[#09101a]/95 p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.58)] backdrop-blur-md"
+      style={{
+        ...position,
+        maxHeight: Math.max(0, Math.min(156, hover.stageHeight - 16)),
+        borderColor: tone.border,
+      }}
+    >
+      <div className="absolute inset-x-0 top-0 h-[2px]" style={{ background: `linear-gradient(90deg, ${tone.color}, transparent)` }} />
+      <div className="flex items-center gap-1.5">
+        {(data.code || data.levelLabel) && (
+          <span
+            className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold"
+            style={{ backgroundColor: `${tone.color}22`, color: tone.text }}
+          >
+            {data.code || data.levelLabel}
+          </span>
+        )}
+        {data.badge && (
+          <span className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+            {data.badge}
+          </span>
+        )}
+      </div>
+      <div className="mt-1.5 text-sm font-semibold leading-snug text-slate-50">{data.label}</div>
+      <div className="mt-1 line-clamp-3 text-xs leading-5 text-slate-300/85">
+        {data.description || data.subtitle || '点击节点展开或打开右侧详情面板阅读。'}
+      </div>
     </div>
   );
 }
@@ -2553,11 +2715,11 @@ function graphAssociationEdge(
   to: string,
   tone: GraphTone,
   active = true,
-  width = 1.2,
+  width = 1.6,
   dashed = false,
   handles?: { sourceHandle?: string; targetHandle?: string },
 ): RFEdge {
-  const color = graphEdgeTone[tone];
+  const color = graphEdgeTone[tone] ?? graphEdgeTone.cyan;
   return {
     id: `${from}-${to}`,
     source: from,
@@ -2568,30 +2730,46 @@ function graphAssociationEdge(
     animated: false,
     style: {
       stroke: color,
-      strokeWidth: active ? width + 0.25 : 1.05,
-      opacity: active ? (dashed ? 0.72 : 0.5) : 0.28,
-      strokeDasharray: dashed ? '5 7' : undefined,
+      strokeWidth: active ? width + 0.35 : 1.25,
+      opacity: active ? (dashed ? 0.82 : 0.68) : 0.32,
+      strokeDasharray: dashed ? '5 6' : undefined,
       strokeLinecap: 'round',
     },
     data: { kind: dashed ? 'mapping' : 'hier' },
   };
 }
 
+// 按「芯→语→时→通→控」五阶段赋予清晰且和谐的宝石色语义
 function knowledgeTone(chapter: number): GraphTone {
-  return CLUSTER_TONES[(Math.max(1, chapter) - 1) % CLUSTER_TONES.length];
+  if (chapter <= 2) return 'cyan';     // 识芯筑基
+  if (chapter <= 4) return 'sky';      // 汇编达意
+  if (chapter <= 6) return 'teal';     // 实时脉搏
+  if (chapter === 7) return 'violet';  // 串行互联
+  if (chapter <= 9) return 'amber';    // 模拟通道与系统闭环
+  return 'emerald';                    // 前沿拓展
 }
 
 function problemTone(category: ProblemNode['category']): GraphTone {
-  if (category === 'coding') return 'teal';
-  if (category === 'experiment') return 'emerald';
-  if (category === 'project') return 'sky';
-  return 'cyan';
+  if (category === 'coding') return 'emerald';
+  if (category === 'experiment') return 'amber';
+  if (category === 'project') return 'violet';
+  return 'sky';
 }
 
 function ideologicalTone(category?: IdeologicalCategory): GraphTone {
-  if (category === 'craftsmanship' || category === 'aerospace') return 'teal';
+  if (category === 'patriotism') return 'rose';
+  if (category === 'craftsmanship') return 'amber';
   if (category === 'ethics') return 'emerald';
   if (category === 'innovation') return 'sky';
+  if (category === 'teamwork') return 'violet';
+  if (category === 'aerospace') return 'teal';
+  return 'rose';
+}
+
+function capabilityTone(tier?: CapabilityTier): GraphTone {
+  if (tier === 'application') return 'teal';
+  if (tier === 'integration') return 'emerald';
+  if (tier === 'engineering') return 'violet';
   return 'cyan';
 }
 
@@ -2659,17 +2837,34 @@ export function FullKnowledgeMap({
   const layout = useMemo(() => {
     const nodes: RFNode[] = [];
     const edges: RFEdge[] = [];
+    const stageBadgeForChapter = (ch: number): string => {
+      if (ch <= 2) return '芯·筑基';
+      if (ch <= 4) return '语·达意';
+      if (ch <= 6) return '时·脉搏';
+      if (ch === 7) return '通·互联';
+      if (ch <= 9) return '控·闭环';
+      return '前沿拓展';
+    };
     const addPoint = (point: KnowledgePoint, x: number, y: number, subtitle: string, size: GraphNodeSize = 'topicCard'): void => {
       const mastery = masteryByKa?.[point.id];
+      const directChildCount = points.filter((child) => child.parentId === point.id).length;
       nodes.push(createMapNode(point.id, x, y, {
-        label: point.name, subtitle, levelLabel: point.level === 1 ? '单元' : point.level === 2 ? '主题' : '知识点',
-        tone: mastery ? masteryTone(mastery.band) : knowledgeTone(point.chapter), size, selected: point.id === selectedId,
+        label: point.name,
+        code: point.level === 1 ? `CH ${String(point.chapter).padStart(2, '0')}` : point.id,
+        badge: point.level === 1 ? stageBadgeForChapter(point.chapter) : undefined,
+        subtitle,
+        levelLabel: point.level === 1 ? '单元' : point.level === 2 ? '主题' : '知识点',
+        tone: mastery ? masteryTone(mastery.band) : knowledgeTone(point.chapter),
+        size,
+        selected: point.id === selectedId,
         visible: visibleIds.has(point.id) || points.some((child) => child.parentId === point.id && visibleIds.has(child.id)),
         chapter: point.chapter,
+        childCount: directChildCount > 0 ? directChildCount : undefined,
         ...(mastery?.score !== null && mastery?.score !== undefined ? { mastery: mastery.score } : {}),
         ...(mastery ? { masteryBand: mastery.band } : {}),
         description: point.description,
-        experiments: (point.appliedIn || []).map((id) => experimentTitleByRefId[id] || id), labelPlacement: 'inside',
+        experiments: (point.appliedIn || []).map((id) => experimentTitleByRefId[id] || id),
+        labelPlacement: 'inside',
       }));
     };
     const addHierarchy = (parentId: string, childId: string): void => {
@@ -2677,36 +2872,45 @@ export function FullKnowledgeMap({
       const child = nodes.find((node) => node.id === childId);
       if (!parent || !child) return;
       const childPoint = pointById[childId];
-      edges.push(graphAssociationEdge(parentId, childId, knowledgeTone(childPoint?.chapter || 1), true, 1.35, false, chapterFilter === 'all' && child.position.x < parent.position.x
+      edges.push(graphAssociationEdge(parentId, childId, knowledgeTone(childPoint?.chapter || 1), true, 1.55, false, chapterFilter === 'all' && child.position.x < parent.position.x
         ? { sourceHandle: 'ls', targetHandle: 'rt' }
         : { sourceHandle: 'rs', targetHandle: 'lt' }));
     };
     if (chapterFilter === 'all') {
       const roots = points.filter((point) => point.level === 1).sort((a, b) => a.chapter - b.chapter);
-      nodes.push(createMapNode('knowledge-course', 430, 240, {
-        label: '单片机原理与应用', subtitle: `${roots.length} 个单元`, tone: 'cyan', size: 'core',
-        selected: false, visible: true, clickable: false, labelPlacement: 'inside',
+      nodes.push(createMapNode('knowledge-course', 470, 272, {
+        label: '80C51 单片机原理与应用',
+        code: 'CORE · 80C51',
+        badge: `${roots.length} 单元`,
+        subtitle: `芯 → 语 → 时 → 通 → 控`,
+        tone: 'cyan',
+        size: 'core',
+        selected: false,
+        visible: true,
+        clickable: false,
+        labelPlacement: 'inside',
       }));
       const centers = getCourseOverviewCenters(false);
       roots.forEach((point, index) => {
-        const center = centers[index] || { x: 730, y: 64 + (index - 5) * 88 };
-        addPoint(point, center.x, center.y, `单元 ${point.chapter} · ${points.filter((child) => child.parentId === point.id).length} 个主题`, 'chapterCard');
+        const center = centers[index] || { x: 825, y: 56 + (index - 5) * 108 };
+        const topicCount = points.filter((child) => child.parentId === point.id).length;
+        addPoint(point, center.x, center.y, `${topicCount} 个核心主题 · 点击钻取`, 'chapterCard');
         addHierarchy('knowledge-course', point.id);
       });
     } else if (root) {
       const topics = points.filter((point) => point.parentId === root.id);
       const leaves = activeTopic ? points.filter((point) => point.parentId === activeTopic.id) : [];
       const maxLeafCount = Math.max(0, ...topics.map((topic) => points.filter((point) => point.parentId === topic.id).length));
-      const height = Math.max(topics.length * 88, maxLeafCount * 80, 220);
-      const middleY = height / 2 + 44;
-      addPoint(root, 120, middleY, `单元 ${root.chapter} · ${topics.length} 个主题`, 'hub');
+      const height = Math.max(topics.length * 106, maxLeafCount * 100, 280);
+      const middleY = height / 2 + 52;
+      addPoint(root, 130, middleY, `单元 ${root.chapter} · ${topics.length} 个主题`, 'hub');
       topics.forEach((topic, index) => {
         const children = points.filter((point) => point.parentId === topic.id);
-        addPoint(topic, 410, middleY + (index - (topics.length - 1) / 2) * 88, `${children.length} 个知识点`);
+        addPoint(topic, 465, middleY + (index - (topics.length - 1) / 2) * 106, `${children.length} 个知识点`);
         addHierarchy(root.id, topic.id);
       });
       leaves.forEach((point, index) => {
-        addPoint(point, 700, middleY + (index - (leaves.length - 1) / 2) * 80, '', 'learningUnit');
+        addPoint(point, 795, middleY + (index - (leaves.length - 1) / 2) * 100, point.appliedIn?.length ? '含实操实验' : '点击读详情', 'learningUnit');
         addHierarchy(activeTopic!.id, point.id);
       });
       if (showPrerequisites && selectedPoint) {
@@ -3050,8 +3254,8 @@ export function getProblemOverviewCenters(
   _teachingFocus: boolean,
 ): Array<{ x: number; y: number }> {
   return Array.from({ length: 4 }, (_, index) => ({
-    x: 140 + (index % 2) * 300,
-    y: 120 + Math.floor(index / 2) * 150,
+    x: 160 + (index % 2) * 320,
+    y: 120 + Math.floor(index / 2) * 164,
   }));
 }
 
@@ -3078,28 +3282,45 @@ function ProblemGraphCanvas({
     const nodes: RFNode[] = [];
     const edges: RFEdge[] = [];
     const matchesFilter = (point: ProblemNode): boolean => !disableRootFocus || visibleIds.has(point.id);
+    const diffBadgeTone = (difficulty: ProblemNode['difficulty']): GraphTone => (
+      difficulty === 'hard' ? 'red' : difficulty === 'medium' ? 'amber' : 'emerald'
+    );
     const add = (point: ProblemNode, x: number, y: number, subtitle: string): void => {
       if (!matchesFilter(point)) return;
+      const directChildren = problemGraph.filter((node) => node.parentId === point.id && matchesFilter(node)).length;
       nodes.push(createMapNode(point.id, x, y, {
-        label: point.name, subtitle, tone: problemTone(point.category), size: point.level === 1 ? 'diagnosticUnit' : point.level === 3 ? 'learningUnit' : 'topicCard',
-        selected: point.id === selectedId, visible: true, labelPlacement: 'inside',
+        label: point.name,
+        code: point.id,
+        badge: difficultyLabel[point.difficulty],
+        badgeTone: diffBadgeTone(point.difficulty),
+        subtitle,
+        description: point.description,
+        childCount: directChildren > 0 ? directChildren : undefined,
+        tone: problemTone(point.category),
+        size: point.level === 1 ? 'diagnosticUnit' : point.level === 3 ? 'learningUnit' : 'topicCard',
+        selected: point.id === selectedId,
+        visible: true,
+        labelPlacement: 'inside',
       }));
       if (point.parentId && nodes.some((node) => node.id === point.parentId)) {
-        edges.push(graphAssociationEdge(point.parentId, point.id, problemTone(point.category), true, 1.35, false, { sourceHandle: 'rs', targetHandle: 'lt' }));
+        edges.push(graphAssociationEdge(point.parentId, point.id, problemTone(point.category), true, 1.55, false, { sourceHandle: 'rs', targetHandle: 'lt' }));
       }
     };
     if (!root) {
+      const centers = getProblemOverviewCenters(false, false);
       problemGraph.filter((node) => node.level === 1 && visibleIds.has(node.id)).forEach((point, index) => {
-        add(point, getProblemOverviewCenters(false, false)[index]!.x, getProblemOverviewCenters(false, false)[index]!.y, `${problemGraph.filter((node) => node.parentId === point.id).length} 类问题`);
+        const l2Count = problemGraph.filter((node) => node.parentId === point.id).length;
+        const l3Count = problemGraph.filter((node) => node.category === point.category && node.level === 3).length;
+        add(point, centers[index]!.x, centers[index]!.y, `${l2Count} 类问题 · ${l3Count} 个高频症状`);
       });
     } else {
       const topics = problemGraph.filter((node) => node.parentId === root.id && matchesFilter(node));
       const leaves = topic ? problemGraph.filter((node) => node.parentId === topic.id && matchesFilter(node)) : [];
-      const maxLeafCount = Math.max(0, ...topics.map((topic) => problemGraph.filter((point) => point.parentId === topic.id && matchesFilter(point)).length));
-      const middle = Math.max(topics.length * 88, maxLeafCount * 80, 220) / 2 + 44;
-      add(root, 120, middle, `${topics.length} 类问题`);
-      topics.forEach((point, index) => add(point, 410, middle + (index - (topics.length - 1) / 2) * 88, `${problemGraph.filter((node) => node.parentId === point.id && matchesFilter(node)).length} 个典型问题`));
-      leaves.forEach((point, index) => add(point, 700, middle + (index - (leaves.length - 1) / 2) * 80, ''));
+      const maxLeafCount = Math.max(0, ...topics.map((item) => problemGraph.filter((point) => point.parentId === item.id && matchesFilter(point)).length));
+      const middle = Math.max(topics.length * 106, maxLeafCount * 100, 260) / 2 + 52;
+      add(root, 130, middle, `${topics.length} 类问题域`);
+      topics.forEach((point, index) => add(point, 465, middle + (index - (topics.length - 1) / 2) * 106, `${problemGraph.filter((node) => node.parentId === point.id && matchesFilter(node)).length} 个典型症状`));
+      leaves.forEach((point, index) => add(point, 795, middle + (index - (leaves.length - 1) / 2) * 100, point.relatedKnowledgePoints.length ? `关联 KP ${point.relatedKnowledgePoints.slice(0, 2).join('/')}` : '点击看排查闭环'));
     }
     return { nodes, edges };
   }, [selectedId, visibleIds, root, topic, disableRootFocus]);
@@ -3372,27 +3593,27 @@ export function ProblemGraphView({
 
       <section hidden={workspace.mode === 'single' && (isMobileFilterOpen || isInspectorOpen)} className="kg-canvas-column min-w-0 space-y-3">
         <div className="glass-hover overflow-hidden rounded-md border border-border bg-background shadow-[0_18px_54px_rgba(0,0,0,0.30)] transition-all">
-          <div className="flex min-h-[68px] flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-5 py-3">
+          <div className="flex min-h-[68px] flex-wrap items-center justify-between gap-3 border-b border-amber-400/15 bg-gradient-to-r from-amber-500/[0.08] via-[#0c1118] to-[#0c1118] px-5 py-3">
             <div className="flex min-w-0 items-start gap-2.5">
-              <div className="chip-mark mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-md">
-                <AlertTriangle className="h-4 w-4 text-cyan-100" />
+              <div className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-amber-400/35 bg-amber-400/15 shadow-[0_0_16px_rgba(251,191,36,0.2)]">
+                <AlertTriangle className="h-4 w-4 text-amber-200" />
               </div>
               <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-cyan-200/75">
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-amber-200/85">
                 <span>
                   诊断结构 · {usesConcreteProblemFilter
                     ? `${filteredProblems.length} 条匹配`
                     : `${canvasProblemNodeCount} 个节点`}
                 </span>
-                {isSearchPending && <span role="status" className="text-cyan-200/80">搜索中…</span>}
+                {isSearchPending && <span role="status" className="text-amber-200/80">搜索中…</span>}
                 {selected && (
-                  <span className="max-w-[260px] truncate rounded-md border border-cyan-200/20 bg-cyan-200/[0.06] px-2 py-0.5 text-cyan-100/85" aria-live="polite">
+                  <span className="max-w-[260px] truncate rounded-md border border-amber-300/25 bg-amber-300/[0.08] px-2 py-0.5 text-amber-100" aria-live="polite">
                     当前 · {selected.name}
                   </span>
                 )}
               </div>
               <h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-50">问题诊断图谱</h2>
-              <p className="mt-1 text-xs text-slate-400">先定位问题域与问题类型，再展开具体症状；连线仅表示分类归属，不表示因果关系。</p>
+              <p className="mt-1 text-xs text-slate-400">按概念（蓝）、编程（绿）、实验（琥珀）、项目（紫）四域定位典型错误，逐层展开症状与补弱闭环。</p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -3689,21 +3910,73 @@ function IdeologicalGraphCanvas({
     const matchesFilter = (point: IdeologicalNode): boolean => !disableRootFocus || visibleIds.has(point.id);
     const add = (point: IdeologicalNode, x: number, y: number, subtitle: string): void => {
       if (!matchesFilter(point)) return;
+      const directChildren = ideologicalNodes.filter((node) => node.parentId === point.id && matchesFilter(node)).length;
+      const chapterBadge = point.relatedChapters.length > 0
+        ? `U${point.relatedChapters.slice(0, 2).join('/')}`
+        : undefined;
       nodes.push(createMapNode(point.id, x, y, {
-        label: point.name, subtitle, tone: ideologicalTone(point.category), size: point.level === 1 ? 'thematicUnit' : 'topicCard',
-        selected: point.id === selectedId, visible: true, labelPlacement: 'inside',
+        label: point.name,
+        code: point.id,
+        badge: chapterBadge,
+        subtitle,
+        description: point.description,
+        childCount: directChildren > 0 ? directChildren : undefined,
+        tone: ideologicalTone(point.category),
+        size: point.level === 1 ? 'thematicUnit' : 'topicCard',
+        selected: point.id === selectedId,
+        visible: true,
+        labelPlacement: 'inside',
       }));
-      if (point.parentId && nodes.some((node) => node.id === point.parentId)) edges.push(graphAssociationEdge(point.parentId, point.id, ideologicalTone(point.category), true, 1.35, false, { sourceHandle: 'rs', targetHandle: 'lt' }));
+      if (point.parentId && nodes.some((node) => node.id === point.parentId)) {
+        edges.push(graphAssociationEdge(point.parentId, point.id, ideologicalTone(point.category), true, 1.65, false, { sourceHandle: 'rs', targetHandle: 'lt' }));
+      }
     };
     if (!root) {
-      ideologicalNodes.filter((node) => node.level === 1 && visibleIds.has(node.id)).forEach((point, index) => {
-        add(point, 140 + (index % 2) * 300, 100 + Math.floor(index / 2) * 120, `${ideologicalNodes.filter((node) => node.parentId === point.id).length} 个育人元素`);
+      const visibleThemes = ideologicalNodes.filter((node) => node.level === 1 && visibleIds.has(node.id));
+      nodes.push(createMapNode('sip-course-root', 475, 238, {
+        label: '立德树人 · 桂航航天品质',
+        code: 'SIP · 课程思政',
+        badge: `${visibleThemes.length} 大主题`,
+        subtitle: `${ideologicalGraphStats.totalElements} 育人元素 · ${ideologicalGraphStats.totalWeeklyMappings} 周融入`,
+        tone: 'rose',
+        size: 'core',
+        selected: false,
+        visible: true,
+        clickable: false,
+        labelPlacement: 'inside',
+      }));
+      const leftCount = Math.ceil(visibleThemes.length / 2);
+      const rightCount = Math.max(1, visibleThemes.length - leftCount);
+      visibleThemes.forEach((point, index) => {
+        const isLeft = index < leftCount;
+        const sideIndex = isLeft ? index : index - leftCount;
+        const sideTotal = isLeft ? leftCount : rightCount;
+        const x = isLeft ? 125 : 825;
+        const y = 238 + (sideIndex - (sideTotal - 1) / 2) * 142;
+        const childCount = ideologicalNodes.filter((node) => node.parentId === point.id).length;
+        add(point, x, y, `${childCount} 个育人元素 · 点击展开`);
+        edges.push(graphAssociationEdge(
+          'sip-course-root',
+          point.id,
+          ideologicalTone(point.category),
+          true,
+          1.65,
+          false,
+          isLeft ? { sourceHandle: 'ls', targetHandle: 'rt' } : { sourceHandle: 'rs', targetHandle: 'lt' },
+        ));
       });
     } else {
       const children = ideologicalNodes.filter((node) => node.parentId === root.id && matchesFilter(node));
-      const middle = Math.max(children.length * 104, 220) / 2 + 44;
-      add(root, 140, middle, `${children.length} 个育人元素`);
-      children.forEach((point, index) => add(point, 440, middle + (index - (children.length - 1) / 2) * 104, ''));
+      const middle = Math.max(children.length * 116, 260) / 2 + 52;
+      add(root, 145, middle, `${children.length} 个二级育人元素`);
+      children.forEach((point, index) => {
+        add(
+          point,
+          505,
+          middle + (index - (children.length - 1) / 2) * 116,
+          point.caseStudy ? `案例：${point.caseStudy.slice(0, 14)}…` : point.teachingMethod.slice(0, 16),
+        );
+      });
     }
     return { nodes, edges };
   }, [selectedId, visibleIds, root, chapterFilter, disableRootFocus]);
@@ -4002,29 +4275,28 @@ function IdeologicalGraphView({
 
       <section hidden={workspace.mode === 'single' && (isMobileFilterOpen || isInspectorOpen)} className="kg-canvas-column min-w-0 space-y-3">
         <div className="glass-hover overflow-hidden rounded-md border border-border bg-background shadow-[0_18px_54px_rgba(0,0,0,0.30)] transition-all">
-          <div className="flex min-h-[68px] flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-5 py-3">
+          <div className="flex min-h-[68px] flex-wrap items-center justify-between gap-3 border-b border-rose-400/15 bg-gradient-to-r from-rose-500/[0.09] via-amber-500/[0.04] to-[#0c1118] px-5 py-3">
             <div className="flex min-w-0 items-start gap-2.5">
-              <div className="chip-mark mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-md">
-                <Flag className="h-4 w-4 text-cyan-100" />
+              <div className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-rose-400/35 bg-gradient-to-br from-rose-500/25 to-amber-500/15 shadow-[0_0_16px_rgba(251,113,133,0.22)]">
+                <Flag className="h-4 w-4 text-rose-200" />
               </div>
               <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-cyan-200/75">
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-rose-200/85">
                 <span>
                   育人映射 · {usesCrossThemeFilter
                     ? `${filteredNodes.length} 条匹配`
                     : `${canvasIdeologicalNodeCount} 个节点`} · {filteredMappings.length} 条周次
                 </span>
-                {isSearchPending && <span role="status" className="text-cyan-200/80">搜索中…</span>}
+                {isSearchPending && <span role="status" className="text-rose-200/80">搜索中…</span>}
                 {selected && (
-                  <span className="max-w-[260px] truncate rounded-md border border-cyan-200/20 bg-cyan-200/[0.06] px-2 py-0.5 text-cyan-100/85" aria-live="polite">
+                  <span className="max-w-[260px] truncate rounded-md border border-rose-300/25 bg-rose-400/[0.08] px-2 py-0.5 text-rose-100" aria-live="polite">
                     当前 · {selected.name}
                   </span>
                 )}
               </div>
-              <h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-50">育人主题图谱</h2>
+              <h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-50">课程思政育人图谱</h2>
               <p className="mt-1 text-xs text-slate-400">
-                {ideologicalGraphStats.totalCategories}个一级主题、{ideologicalGraphStats.totalElements}个二级元素；
-                {ideologicalGraphStats.totalWeeklyMappings}条周次安排在下方逐项核验，内容关联不自动视为已实施。
+                围绕桂航「航天品质」与科技报国主线，汇聚 {ideologicalGraphStats.totalCategories} 大主题、{ideologicalGraphStats.totalElements} 个育人元素与 {ideologicalGraphStats.totalWeeklyMappings} 周课堂融入轨迹。
               </p>
               </div>
             </div>
@@ -4089,37 +4361,56 @@ function IdeologicalGraphView({
           />
         </div>
 
-        <div className="glass-hover rounded-md border border-white/[0.08] bg-[#0b1118]/94 p-4 transition-all">
+        <div className="glass-hover rounded-xl border border-rose-400/15 bg-[#0b1017]/95 p-4 transition-all">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-              <BookOpen className="h-4 w-4 text-cyan-200" />
-              周次映射轨迹
+              <BookOpen className="h-4 w-4 text-rose-300" />
+              17 周课程思政融入时间轴
             </div>
-            <span className="font-mono text-xs text-slate-500">{filteredMappings.length}/{sipMappings.length}</span>
+            <span className="rounded-full border border-rose-400/25 bg-rose-500/10 px-2.5 py-0.5 font-mono text-[11px] text-rose-200">
+              {filteredMappings.length} / {sipMappings.length} 周次
+            </span>
           </div>
-          <p className="mb-3 text-xs leading-5 text-slate-400">点击周次可查看本周知识点、课堂判断、教学动作与完成证据。</p>
-          <div className="flex max-h-36 flex-wrap gap-2 overflow-y-auto">
-            {filteredMappings.map((mapping) => (
-              <button
-                key={`${mapping.weekRange}-${mapping.knowledgePointName}`}
-                type="button"
-                aria-pressed={activeMappingWeek === mapping.weekRange}
-                aria-controls="ideological-week-detail"
-                onClick={() => selectMappingNode(mapping)}
-                className={cn(
-                  'min-h-11 rounded-md border px-3 py-2 text-left text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200',
-                  activeMappingWeek === mapping.weekRange
-                    ? 'border-cyan-300/30 bg-cyan-300/[0.08] text-slate-100'
-                    : 'border-white/[0.08] bg-black/20 text-slate-400 hover:border-cyan-300/30 hover:bg-cyan-300/[0.05] hover:text-slate-100',
-                )}
-              >
-                <span className="font-mono text-cyan-200">{mapping.weekRange}</span>
-                <span className="mx-2 text-slate-600">·</span>
-                <span className="text-slate-200">KP {mapping.knowledgePointId} {mapping.knowledgePointName}</span>
-                <ArrowRight className="mx-1.5 inline h-3 w-3 text-slate-600" />
-                <span>{mapping.ideologicalTheme}</span>
-              </button>
-            ))}
+          <p className="mb-3 text-xs leading-5 text-slate-400">点击任意周次卡片，右侧即刻呈现本周知识点、课堂价值判断、教学动作与完成证据。</p>
+          <div className="grid max-h-48 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredMappings.map((mapping) => {
+              const primaryNode = ideologicalNodes.find((item) => item.id === mapping.ideologicalNodeIds[0]);
+              const catMeta = primaryNode ? categoryMeta[primaryNode.category] : undefined;
+              const isSelectedWeek = activeMappingWeek === mapping.weekRange;
+              return (
+                <button
+                  key={`${mapping.weekRange}-${mapping.knowledgePointName}`}
+                  type="button"
+                  aria-pressed={isSelectedWeek}
+                  aria-controls="ideological-week-detail"
+                  onClick={() => selectMappingNode(mapping)}
+                  className={cn(
+                    'flex min-h-12 flex-col justify-between gap-1 rounded-lg border px-3 py-2 text-left text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300',
+                    isSelectedWeek
+                      ? 'border-rose-400/50 bg-rose-500/[0.12] text-slate-50 shadow-[0_0_16px_rgba(251,113,133,0.16)]'
+                      : 'border-white/[0.08] bg-black/25 text-slate-300 hover:border-rose-400/30 hover:bg-white/[0.04] hover:text-slate-100',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-amber-200">
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: catMeta?.color || '#fb7185' }}
+                      />
+                      {mapping.weekRange}
+                    </span>
+                    <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                      KP {mapping.knowledgePointId}
+                    </span>
+                  </div>
+                  <div className="truncate font-medium text-slate-100">
+                    {mapping.knowledgePointName}
+                    <span className="mx-1.5 text-slate-600">→</span>
+                    <span className="text-rose-200/90">{mapping.ideologicalTheme}</span>
+                  </div>
+                </button>
+              );
+            })}
             {filteredMappings.length === 0 && (
               <div className="w-full rounded-md border border-dashed border-white/[0.1] px-3 py-5 text-center text-xs text-slate-500">
                 <p>未找到匹配主题。请尝试周次、案例或价值主题关键词。</p>
@@ -4320,6 +4611,616 @@ function IdeologicalGraphView({
   );
 }
 
+function CapabilityGraphCanvas({
+  selectedId,
+  visibleIds,
+  onSelect,
+  disableRootFocus = false,
+  heightClassName = 'h-[clamp(420px,calc(100vh-292px),720px)]',
+  emptyState,
+}: {
+  selectedId: string;
+  visibleIds: Set<string>;
+  onSelect: (id: string) => void;
+  disableRootFocus?: boolean;
+  heightClassName?: string;
+  emptyState?: GraphCanvasEmptyState;
+}) {
+  const selected = capabilityNodeById[selectedId];
+  const indicator = selected?.level === 2
+    ? selected
+    : selected?.level === 3
+      ? capabilityNodeById[selected.parentId || '']
+      : undefined;
+  const root = selected?.level === 1
+    ? selected
+    : indicator
+      ? capabilityNodeById[indicator.parentId || '']
+      : undefined;
+
+  const layout = useMemo(() => {
+    const nodes: RFNode[] = [];
+    const edges: RFEdge[] = [];
+    const matchesFilter = (point: CapabilityNode): boolean => !disableRootFocus || visibleIds.has(point.id);
+    const add = (point: CapabilityNode, x: number, y: number, subtitle: string): void => {
+      if (!matchesFilter(point)) return;
+      const childCount = capabilityNodes.filter((n) => n.parentId === point.id && matchesFilter(n)).length;
+      const badge = point.level === 1
+        ? `${point.graduationReqCode} · 权重${Math.round((point.supportWeight ?? 0.4) * 100)}%`
+        : point.level === 2
+          ? `达标 ≥${Math.round((point.threshold ?? 0.65) * 100)}%`
+          : point.supportWeight
+            ? `权重 ${Math.round(point.supportWeight * 100)}%`
+            : point.graduationReqCode;
+      nodes.push(createMapNode(point.id, x, y, {
+        label: point.name,
+        code: point.code,
+        badge,
+        badgeTone: point.level === 2 ? 'emerald' : capabilityTone(point.tier),
+        subtitle,
+        description: point.description,
+        childCount: childCount > 0 ? childCount : undefined,
+        tone: capabilityTone(point.tier),
+        size: point.level === 1 ? 'hub' : point.level === 2 ? 'topicCard' : 'learningUnit',
+        selected: point.id === selectedId,
+        visible: true,
+        labelPlacement: 'inside',
+      }));
+      if (point.parentId && nodes.some((node) => node.id === point.parentId)) {
+        edges.push(graphAssociationEdge(
+          point.parentId,
+          point.id,
+          capabilityTone(point.tier),
+          true,
+          1.65,
+          false,
+          { sourceHandle: 'rs', targetHandle: 'lt' },
+        ));
+      }
+    };
+
+    if (!root) {
+      const visibleCOs = capabilityNodes.filter((n) => n.level === 1 && visibleIds.has(n.id));
+      nodes.push(createMapNode('cap-obe-root', 475, 240, {
+        label: '微控制器工程能力体系',
+        code: 'OBE · 2024 认证',
+        badge: `${visibleCOs.length} 课程目标`,
+        subtitle: `支撑 ${capabilityGraphStats.graduationReqsCovered} 项毕业要求 · 达标线 65%`,
+        tone: 'emerald',
+        size: 'core',
+        selected: false,
+        visible: true,
+        clickable: false,
+        labelPlacement: 'inside',
+      }));
+      const leftCos = visibleCOs.slice(0, 2);
+      const rightCos = visibleCOs.slice(2);
+      leftCos.forEach((point, idx) => {
+        const y = leftCos.length === 1 ? 240 : 156 + idx * 168;
+        const indCount = capabilityNodes.filter((n) => n.parentId === point.id).length;
+        add(point, 125, y, `${point.graduationReqName} · ${indCount} 项指标点`);
+        edges.push(graphAssociationEdge('cap-obe-root', point.id, capabilityTone(point.tier), true, 1.7, false, { sourceHandle: 'ls', targetHandle: 'rt' }));
+      });
+      rightCos.forEach((point, idx) => {
+        const y = rightCos.length === 1 ? 240 : rightCos.length === 2 ? 156 + idx * 168 : 96 + idx * 144;
+        const indCount = capabilityNodes.filter((n) => n.parentId === point.id).length;
+        add(point, 825, y, `${point.graduationReqName} · ${indCount} 项指标点`);
+        edges.push(graphAssociationEdge('cap-obe-root', point.id, capabilityTone(point.tier), true, 1.7, false, { sourceHandle: 'rs', targetHandle: 'lt' }));
+      });
+    } else {
+      const indicators = capabilityNodes.filter((n) => n.parentId === root.id && matchesFilter(n));
+      const evidences = indicator ? capabilityNodes.filter((n) => n.parentId === indicator.id && matchesFilter(n)) : [];
+      const maxEvCount = Math.max(0, ...indicators.map((ind) => capabilityNodes.filter((n) => n.parentId === ind.id && matchesFilter(n)).length));
+      const middle = Math.max(indicators.length * 116, maxEvCount * 102, 260) / 2 + 52;
+      add(root, 130, middle, `${root.graduationReqCode} ${root.graduationReqName}`);
+      indicators.forEach((point, idx) => {
+        const evCount = capabilityNodes.filter((n) => n.parentId === point.id && matchesFilter(n)).length;
+        add(point, 465, middle + (idx - (indicators.length - 1) / 2) * 116, `${evCount} 项实训/测评证据`);
+      });
+      evidences.forEach((point, idx) => {
+        add(point, 795, middle + (idx - (evidences.length - 1) / 2) * 102, `关联 KP ${point.relatedKnowledgePoints.slice(0, 2).join('/')}`);
+      });
+    }
+    return { nodes, edges };
+  }, [selectedId, visibleIds, root, indicator, disableRootFocus]);
+
+  const breadcrumb: Array<{ id: string; label: string; onSelect?: () => void }> = [
+    { id: 'cap-all', label: 'OBE 工程能力总览', onSelect: () => onSelect('') },
+  ];
+  if (root) breadcrumb.push({ id: root.id, label: `${root.code} ${root.name}`, onSelect: () => onSelect(root.id) });
+  if (indicator) breadcrumb.push({ id: indicator.id, label: indicator.name, onSelect: () => onSelect(indicator.id) });
+  if (selected?.level === 3) breadcrumb.push({ id: selected.id, label: selected.name });
+
+  return (
+    <div className={cn('flex min-h-0 flex-col gap-1', heightClassName)}>
+      <GraphBreadcrumb items={breadcrumb} />
+      <div className="min-h-0 flex-1">
+        <GraphMapStage
+          nodes={layout.nodes}
+          edges={layout.edges}
+          onSelect={onSelect}
+          selectedId={selectedId}
+          viewportKey={`capability:${root?.id || 'all'}:${indicator?.id || 'root'}`}
+          heightClassName="h-full"
+          fitPadding={0.1}
+          fitMaxZoom={1.1}
+          emptyState={emptyState}
+        />
+      </div>
+    </div>
+  );
+}
+
+function CapabilityGraphView({
+  workspace,
+  query,
+  onQueryChange,
+  selectedId,
+  onSelect,
+  tierFilter,
+  onTierFilterChange,
+  showLegend,
+  isCanvasFocus,
+  isInspectorOpen,
+  onToggleLegend,
+  onToggleInspector,
+  onOpenKnowledgePoint,
+}: {
+  workspace: GraphWorkspaceState;
+  query: string;
+  onQueryChange: (value: string) => void;
+  selectedId: string;
+  onSelect: (id: string) => void;
+  tierFilter: 'all' | CapabilityTier;
+  onTierFilterChange: (value: 'all' | CapabilityTier) => void;
+  showLegend: boolean;
+  isCanvasFocus: boolean;
+  isInspectorOpen: boolean;
+  onToggleLegend: () => void;
+  onToggleInspector: () => void;
+  onOpenKnowledgePoint: (id: string) => void;
+}) {
+  const isFilterOpen = workspace.directoryOpen;
+  const setIsFilterOpen = workspace.setDirectory;
+  const filterTriggerRef = useRef<HTMLButtonElement>(null);
+  const filterPanelRef = useRef<HTMLElement>(null);
+  const inspectorTriggerRef = useRef<HTMLButtonElement>(null);
+  const inspectorPanelRef = useRef<HTMLElement>(null);
+  const closeFilter = useCallback(() => setIsFilterOpen(false), [setIsFilterOpen]);
+
+  const deferredQuery = useDeferredValue(query);
+  const isSearchPending = query !== deferredQuery;
+  const q = deferredQuery.trim().toLowerCase();
+  const roots = useMemo(() => capabilityNodes.filter((n) => n.level === 1), []);
+  const selected = capabilityNodeById[selectedId] || null;
+  const selectedChildren = selected ? capabilityNodes.filter((n) => n.parentId === selected.id) : [];
+
+  const filteredNodes = useMemo(() => capabilityNodes.filter((node) => {
+    const tierMatch = tierFilter === 'all' || node.tier === tierFilter;
+    const queryMatch = !q || `${node.code} ${node.name} ${node.graduationReqCode} ${node.graduationReqName} ${node.description} ${node.observableOutcome}`.toLowerCase().includes(q);
+    return tierMatch && queryMatch;
+  }), [q, tierFilter]);
+
+  const hasFilter = Boolean(q) || tierFilter !== 'all';
+  const visibleIds = useMemo(() => {
+    if (!hasFilter) {
+      return new Set(capabilityNodes.map((n) => n.id));
+    }
+    const ids = new Set<string>();
+    filteredNodes.forEach((node) => {
+      ids.add(node.id);
+      let pid = node.parentId;
+      while (pid) {
+        ids.add(pid);
+        pid = capabilityNodeById[pid]?.parentId;
+      }
+    });
+    return ids;
+  }, [filteredNodes, hasFilter]);
+
+  const resetFilters = () => {
+    onQueryChange('');
+    onTierFilterChange('all');
+    onSelect('');
+  };
+
+  return (
+    <section
+      id="graph-panel-capability"
+      role="tabpanel"
+      aria-labelledby="graph-tab-capability"
+      data-graph-workspace="capability"
+      data-canvas-focus={isCanvasFocus ? 'true' : 'false'}
+      className={getGraphWorkspaceClassName(workspace.mode, isFilterOpen, isInspectorOpen)}
+    >
+      <GraphReadingPanel
+        compact={workspace.mode === 'single'}
+        open={workspace.directoryOpen}
+        onClose={closeFilter}
+        triggerRef={filterTriggerRef}
+        panelRef={filterPanelRef}
+        id="capability-graph-filter"
+        label="能力层级与课程目标筛选"
+        labelId="capability-graph-filter-title"
+        backdropLabel="关闭能力筛选遮罩"
+        className="kg-scrollbar"
+      >
+        <div className="mb-3 flex items-center justify-between border-b border-white/[0.07] pb-3">
+          <div>
+            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-emerald-300/80">OBE 能力筛选</div>
+            <div id="capability-graph-filter-title" className="mt-0.5 text-xs font-semibold text-slate-100">能力进阶与课程目标</div>
+          </div>
+          <button
+            type="button"
+            aria-label="收起能力筛选"
+            data-drawer-initial-focus="true"
+            onClick={closeFilter}
+            className="grid min-h-11 min-w-11 place-items-center rounded-md border border-white/[0.08] bg-black/30 text-slate-300 hover:bg-white/[0.06]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mb-2 flex items-center justify-between px-1 font-mono text-xs uppercase tracking-[0.1em] text-slate-500">
+          <span>能力进阶 · 4 层级</span>
+          {hasFilter && (
+            <button type="button" onClick={resetFilters} className="text-emerald-300 hover:text-emerald-200">
+              清除
+            </button>
+          )}
+        </div>
+        <div className="space-y-2">
+          {capabilityTiers.map((tier) => {
+            const meta = capabilityTierMeta[tier];
+            const count = capabilityNodes.filter((n) => n.tier === tier).length;
+            const active = tierFilter === tier;
+            return (
+              <button
+                key={tier}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  onTierFilterChange(active ? 'all' : tier);
+                  setIsFilterOpen(false);
+                }}
+                className={cn(
+                  'min-h-11 w-full rounded-lg border p-3 text-left transition',
+                  active ? 'text-slate-50' : 'border-white/[0.08] bg-black/25 text-slate-300 hover:bg-white/[0.05]',
+                )}
+                style={active ? { borderColor: `${meta.color}70`, backgroundColor: `${meta.color}18` } : undefined}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 text-sm font-semibold">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: meta.color }} />
+                    {meta.shortLabel}
+                  </span>
+                  <span className="font-mono text-xs opacity-70">{count}</span>
+                </div>
+                <p className="mt-1.5 line-clamp-2 text-xs leading-5 text-slate-400">{meta.description}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 px-1 font-mono text-xs uppercase tracking-[0.1em] text-slate-500">5 大课程目标直达</div>
+        <div className="mt-2 space-y-1.5">
+          {roots.map((co) => (
+            <button
+              key={co.id}
+              type="button"
+              onClick={() => {
+                onSelect(co.id);
+                setIsFilterOpen(false);
+              }}
+              className={cn(
+                'flex min-h-11 w-full items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-left text-xs transition',
+                selected?.id === co.id
+                  ? 'border-emerald-400/45 bg-emerald-400/15 text-emerald-50'
+                  : 'border-white/[0.07] bg-black/20 text-slate-300 hover:bg-white/[0.05]',
+              )}
+            >
+              <span className="min-w-0 truncate">
+                <b className="mr-1.5 font-mono text-emerald-300">{co.code}</b>
+                {co.name}
+              </span>
+              <span className="shrink-0 font-mono text-[10px] text-slate-400">{co.graduationReqCode}</span>
+            </button>
+          ))}
+        </div>
+      </GraphReadingPanel>
+
+      <section hidden={workspace.mode === 'single' && (isFilterOpen || isInspectorOpen)} className="kg-canvas-column min-w-0 space-y-3">
+        <div className="glass-hover overflow-hidden rounded-xl border border-emerald-400/20 bg-background shadow-[0_18px_54px_rgba(0,0,0,0.34)] transition-all">
+          <div className="flex min-h-[68px] flex-wrap items-center justify-between gap-3 border-b border-emerald-400/15 bg-gradient-to-r from-emerald-500/[0.09] via-[#0c1219] to-[#0c1219] px-5 py-3">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <div className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-emerald-400/35 bg-emerald-400/15 shadow-[0_0_16px_rgba(52,211,153,0.2)]">
+                <ShieldCheck className="h-4 w-4 text-emerald-200" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-emerald-200/85">
+                  <span>OBE 2024 认证体系 · {capabilityGraphStats.courseObjectives} 目标 · {capabilityGraphStats.graduationReqsCovered} 毕业要求</span>
+                  {isSearchPending && <span role="status" className="text-emerald-200">搜索中…</span>}
+                  {selected && (
+                    <span className="max-w-[260px] truncate rounded-md border border-emerald-300/25 bg-emerald-400/[0.08] px-2 py-0.5 text-emerald-100">
+                      当前 · {selected.code} {selected.name}
+                    </span>
+                  )}
+                </div>
+                <h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-50">工程能力达成图谱</h2>
+                <p className="mt-1 text-xs text-slate-400">沿「课程目标 CO → 毕业要求指标点 → 测评与实验证据」逐层钻取，把抽象能力拆解为可量化、可验证的工程实践闭环。</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                ref={filterTriggerRef}
+                type="button"
+                aria-expanded={isFilterOpen}
+                aria-controls="capability-graph-filter"
+                onClick={() => setIsFilterOpen(true)}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-white/[0.08] bg-black/25 px-2.5 text-[11px] font-medium text-slate-300 transition hover:border-emerald-300/30 hover:bg-emerald-400/10 hover:text-emerald-100"
+              >
+                <Menu className="h-3.5 w-3.5" />筛选
+              </button>
+              <button
+                type="button"
+                aria-expanded={showLegend}
+                aria-controls="capability-graph-legend"
+                onClick={onToggleLegend}
+                className={cn(
+                  'inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-medium transition',
+                  showLegend ? 'border-emerald-300/35 bg-emerald-400/15 text-emerald-50' : 'border-white/[0.08] bg-black/25 text-slate-400 hover:text-slate-100',
+                )}
+              >
+                <ListTree className="h-3.5 w-3.5" />图例与操作
+              </button>
+              <button
+                ref={inspectorTriggerRef}
+                type="button"
+                aria-expanded={isInspectorOpen}
+                aria-controls="capability-graph-inspector"
+                onClick={onToggleInspector}
+                className={cn(
+                  'inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-medium transition',
+                  isInspectorOpen ? 'border-emerald-300/35 bg-emerald-400/15 text-emerald-50' : 'border-white/[0.08] bg-black/25 text-slate-400 hover:text-slate-100',
+                )}
+              >
+                {isInspectorOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
+                能力详情
+              </button>
+            </div>
+          </div>
+
+          {showLegend && (
+            <div id="capability-graph-legend" className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] bg-black/20 px-4 py-2 font-mono text-[11px] text-slate-300" role="note">
+              <span className="rounded border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-emerald-200">L1 课程目标 CO1–CO5</span>
+              <ChevronRight className="h-3 w-3" />
+              <span className="rounded border border-teal-400/30 bg-teal-400/10 px-2 py-0.5 text-teal-200">L2 毕业要求指标点</span>
+              <ChevronRight className="h-3 w-3" />
+              <span className="rounded border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 text-sky-200">L3 测评与实训证据</span>
+              <GraphOperationHints />
+            </div>
+          )}
+
+          <CapabilityGraphCanvas
+            key={`capability-canvas-${isCanvasFocus ? 'focus' : 'standard'}`}
+            selectedId={selected?.id || ''}
+            visibleIds={visibleIds}
+            disableRootFocus={hasFilter}
+            onSelect={(id) => {
+              if (!id) { resetFilters(); return; }
+              onSelect(id);
+            }}
+            heightClassName={isCanvasFocus
+              ? 'h-[max(520px,calc(100dvh-180px))]'
+              : 'h-[520px] sm:h-[max(520px,calc(100dvh-270px))]'}
+            emptyState={filteredNodes.length === 0 ? {
+              title: '没有匹配的能力节点',
+              description: '请调整关键词或能力层级筛选条件。',
+              actionLabel: '清除筛选',
+              onAction: resetFilters,
+            } : undefined}
+          />
+        </div>
+
+        {/* Bottom OBE Support Matrix Strip */}
+        <div className="glass-hover rounded-xl border border-emerald-400/15 bg-[#0b1118]/95 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+              <Target className="h-4 w-4 text-emerald-300" />
+              OBE 课程目标 × 毕业要求支撑矩阵（0872 / 3084 共用基线）
+            </div>
+            <Link
+              href="/obe"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-400/15 px-3 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-400/25"
+            >
+              查看个人达成雷达图
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            {roots.map((co) => {
+              const tierColor = capabilityTierMeta[co.tier].color;
+              const active = selected?.id === co.id || selected?.parentId === co.id;
+              return (
+                <button
+                  key={co.id}
+                  type="button"
+                  onClick={() => {
+                    onSelect(co.id);
+                    if (!isInspectorOpen) onToggleInspector();
+                  }}
+                  className={cn(
+                    'flex flex-col justify-between gap-2 rounded-lg border p-3 text-left transition',
+                    active
+                      ? 'border-emerald-400/55 bg-emerald-400/[0.12] text-slate-50'
+                      : 'border-white/[0.08] bg-black/25 text-slate-300 hover:border-emerald-400/30 hover:bg-white/[0.04]',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span
+                      className="rounded px-1.5 py-0.5 font-mono text-[11px] font-bold"
+                      style={{ backgroundColor: `${tierColor}24`, color: tierColor }}
+                    >
+                      {co.code}
+                    </span>
+                    <span className="font-mono text-[10px] text-slate-400">{co.graduationReqCode}</span>
+                  </div>
+                  <div className="line-clamp-2 text-xs font-semibold leading-5 text-slate-100">{co.name}</div>
+                  <div className="flex items-center justify-between text-[10px] text-slate-400">
+                    <span>{co.graduationReqName}</span>
+                    <span className="font-mono text-emerald-300">权重 {Math.round((co.supportWeight ?? 0.4) * 100)}%</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {isInspectorOpen && (
+        <GraphReadingPanel
+          compact={workspace.mode === 'single'}
+          open={isInspectorOpen}
+          onClose={onToggleInspector}
+          triggerRef={inspectorTriggerRef}
+          panelRef={inspectorPanelRef}
+          id="capability-graph-inspector"
+          label="能力节点详情"
+          labelId="capability-graph-inspector-title"
+          backdropLabel="关闭能力详情遮罩"
+          closeOnDesktop={false}
+          className="kg-inspector space-y-3"
+        >
+          <div className="sticky top-0 z-10 flex items-center justify-between rounded-md border border-border bg-card/95 px-3 py-2 backdrop-blur">
+            <span id="capability-graph-inspector-title" className="text-xs font-semibold text-slate-100">工程能力详情</span>
+            <button
+              type="button"
+              data-drawer-initial-focus="true"
+              onClick={onToggleInspector}
+              aria-label="关闭能力详情"
+              className="grid min-h-11 min-w-11 place-items-center rounded-md text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="glass-hover rounded-xl border border-emerald-400/20 bg-[#0b1118]/95">
+            <div className="border-b border-white/[0.08] p-5">
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-emerald-300">
+                <span>OBE · {selected?.code || '总览'}</span>
+                {selected && (
+                  <span className="rounded border border-emerald-400/30 bg-emerald-400/10 px-1.5 py-0.5 text-[10px] text-emerald-100">
+                    {selected.graduationReqCode} {selected.graduationReqName}
+                  </span>
+                )}
+              </div>
+              <h2 className="mt-2 text-xl font-semibold text-slate-50">{selected?.name || '请选择一个能力节点'}</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-300">
+                {selected?.description || '点击左侧画布中的 CO1–CO5 课程目标、毕业要求指标点或实训证据节点，查看完整能力标准与直达入口。'}
+              </p>
+            </div>
+            {selected && (
+              <div className="space-y-4 p-5">
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="rounded-lg border border-white/[0.08] bg-black/25 p-3">
+                    <div className="font-mono text-lg font-semibold text-emerald-300">
+                      {Math.round((selected.supportWeight ?? 0.4) * 100)}%
+                    </div>
+                    <div className="text-xs text-slate-400">支撑权重</div>
+                  </div>
+                  <div className="rounded-lg border border-white/[0.08] bg-black/25 p-3">
+                    <div className="font-mono text-lg font-semibold text-cyan-200">
+                      ≥ {Math.round((selected.threshold ?? 0.65) * 100)}%
+                    </div>
+                    <div className="text-xs text-slate-400">工程认证达标线</div>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-emerald-400/20 bg-emerald-400/[0.06] p-4">
+                  <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-200">可观测达成标准</div>
+                  <p className="text-sm leading-6 text-slate-200">{selected.observableOutcome}</p>
+                </div>
+
+                {selected.evidenceLinks && selected.evidenceLinks.length > 0 && (
+                  <div>
+                    <div className="mb-2 text-sm font-semibold text-slate-100">考核与实训证据权重</div>
+                    <div className="space-y-2">
+                      {selected.evidenceLinks.map((ev) => (
+                        <Link
+                          key={ev.id}
+                          href={ev.href}
+                          className="block rounded-lg border border-white/[0.08] bg-black/25 p-3 transition hover:border-emerald-400/40 hover:bg-emerald-400/[0.07]"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-medium text-slate-100">{ev.title}</span>
+                            <span className="font-mono font-semibold text-emerald-300">{Math.round(ev.weight * 100)}%</span>
+                          </div>
+                          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
+                            <div className="h-full rounded-full bg-emerald-400" style={{ width: `${Math.round(ev.weight * 100)}%` }} />
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {selected.actionHref && (
+                  <Link
+                    href={selected.actionHref}
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-[#031812] transition hover:bg-emerald-300"
+                  >
+                    进入对应实践/测评环节
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                )}
+
+                {selected.relatedKnowledgePoints.length > 0 && (
+                  <div>
+                    <div className="mb-2 flex items-center justify-between gap-2 text-sm font-semibold text-slate-100">
+                      <span>关联知识点</span>
+                      <span className="text-xs font-normal text-slate-500">点击直达知识图谱</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {selected.relatedKnowledgePoints.map((kpId) => (
+                        <button
+                          key={kpId}
+                          type="button"
+                          onClick={() => onOpenKnowledgePoint(kpId)}
+                          className="min-h-10 rounded-md border border-white/[0.09] bg-black/25 px-2.5 py-1 font-mono text-[11px] text-slate-200 transition hover:border-cyan-300/40 hover:bg-cyan-400/10 hover:text-cyan-100"
+                        >
+                          KP {kpId} <ArrowRight className="ml-1 inline h-3 w-3" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {selectedChildren.length > 0 && (
+                  <div>
+                    <div className="mb-2 text-sm font-semibold text-slate-100">下级指标与证据</div>
+                    <div className="space-y-1">
+                      {selectedChildren.map((child) => (
+                        <button
+                          key={child.id}
+                          type="button"
+                          onClick={() => onSelect(child.id)}
+                          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-transparent px-3 py-2 text-left text-xs text-slate-300 hover:border-white/10 hover:bg-white/[0.05] hover:text-slate-100"
+                        >
+                          <span className="min-w-0 flex-1 truncate">{child.name}</span>
+                          <span className="font-mono text-[11px] text-emerald-300">{child.code}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </GraphReadingPanel>
+      )}
+    </section>
+  );
+}
+
 export function HyperKnowledgeGraphPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -4355,6 +5256,7 @@ export function HyperKnowledgeGraphPage() {
   } : null);
   const [selectedProblemId, setSelectedProblemId] = useState('');
   const [selectedIdeologicalId, setSelectedIdeologicalId] = useState('');
+  const [selectedCapabilityId, setSelectedCapabilityId] = useState('');
   const [query, setQuery] = useState('');
   const [urlQuery, setUrlQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
@@ -4364,6 +5266,7 @@ export function HyperKnowledgeGraphPage() {
   const [problemDifficultyFilter, setProblemDifficultyFilter] = useState<'all' | ProblemNode['difficulty']>('all');
   const [ideologicalCategoryFilter, setIdeologicalCategoryFilter] = useState<'all' | IdeologicalCategory>('all');
   const [ideologicalChapterFilter, setIdeologicalChapterFilter] = useState<number | 'all'>('all');
+  const [capabilityTierFilter, setCapabilityTierFilter] = useState<'all' | CapabilityTier>('all');
   const [progress, setProgress] = useState<HyperLearningProgressRecord[]>([]);
   const [masteryById, setMasteryById] = useState<Record<string, GraphNodeMastery>>({});
   const [diagnosticNote, setDiagnosticNote] = useState<string | null>(null);
@@ -4591,12 +5494,13 @@ export function HyperKnowledgeGraphPage() {
     : [];
 
   const captureGraphContext = () => ({
-    view, selectedId, selectedProblemId, selectedIdeologicalId, chapter, query,
+    view, selectedId, selectedProblemId, selectedIdeologicalId, selectedCapabilityId, chapter, query,
     problemCategoryFilter, problemDifficultyFilter, ideologicalCategoryFilter,
-    ideologicalChapterFilter, directoryOpen: isMobileSidebarOpen, inspectorOpen: isInspectorOpen,
+    ideologicalChapterFilter, capabilityTierFilter, directoryOpen: isMobileSidebarOpen, inspectorOpen: isInspectorOpen,
     label: view === 'knowledge' ? selected?.name || '课程总览'
-      : view === 'problem' ? problemGraph.find((item) => item.id === selectedProblemId)?.name || '问题总览'
-        : ideologicalNodes.find((item) => item.id === selectedIdeologicalId)?.name || '育人总览',
+      : view === 'capability' ? capabilityNodeById[selectedCapabilityId]?.name || '工程能力总览'
+        : view === 'problem' ? problemGraph.find((item) => item.id === selectedProblemId)?.name || '问题总览'
+          : ideologicalNodes.find((item) => item.id === selectedIdeologicalId)?.name || '育人总览',
   });
   const [returnContexts, setReturnContexts] = useState<Array<ReturnType<typeof captureGraphContext>>>([]);
   const rememberSource = () => setReturnContexts((items) => [...items, captureGraphContext()]);
@@ -4606,8 +5510,10 @@ export function HyperKnowledgeGraphPage() {
     setReturnContexts((items) => items.slice(0, -1));
     setView(previous.view); setChapter(previous.chapter); setQuery(previous.query); setUrlQuery(previous.query);
     setSelectedId(previous.selectedId); setSelectedProblemId(previous.selectedProblemId); setSelectedIdeologicalId(previous.selectedIdeologicalId);
+    setSelectedCapabilityId(previous.selectedCapabilityId);
     setProblemCategoryFilter(previous.problemCategoryFilter); setProblemDifficultyFilter(previous.problemDifficultyFilter);
     setIdeologicalCategoryFilter(previous.ideologicalCategoryFilter); setIdeologicalChapterFilter(previous.ideologicalChapterFilter);
+    setCapabilityTierFilter(previous.capabilityTierFilter);
     setDependencyDetail(null);
     workspace.setDirectory(previous.directoryOpen); workspace.setInspector(previous.inspectorOpen);
   };
@@ -4662,6 +5568,13 @@ export function HyperKnowledgeGraphPage() {
     if (!ideologicalNodes.some((node) => node.id === id)) return;
     setSelectedIdeologicalId(id);
     replaceSelectedNodeInUrl('ideological', id);
+  };
+
+  const selectCapabilityNode = (id: string): void => {
+    if (!id) { setSelectedCapabilityId(''); setIsInspectorOpen(false); return; }
+    if (!capabilityNodeById[id]) return;
+    setSelectedCapabilityId(id);
+    replaceSelectedNodeInUrl('capability', id);
   };
 
   const revealInspector = useCallback(() => {
@@ -4818,9 +5731,11 @@ export function HyperKnowledgeGraphPage() {
     const problemDifficultyParam = searchParams.get('difficulty');
     const ideologicalCategoryParam = searchParams.get('sipCategory');
     const ideologicalChapterParam = parseChapterParam(searchParams.get('sipChapter'));
+    const capTierParam = searchParams.get('capTier');
     const taskStepParam = searchParams.get('taskStepId');
     const problemTarget = nodeParam ? problemGraph.find((node) => node.id === nodeParam) : undefined;
     const ideologicalTarget = nodeParam ? ideologicalNodes.find((node) => node.id === nodeParam) : undefined;
+    const capabilityTarget = nodeParam ? capabilityNodeById[nodeParam] : undefined;
     taskContextRef.current = {
       pathId: searchParams.get('taskPathId'),
       stepId: taskStepParam,
@@ -4830,7 +5745,8 @@ export function HyperKnowledgeGraphPage() {
     // 否则会把该 query 误记为“已处理”，最终停在默认的第一个节点。
     if (nodeParam && knowledgePoints.length === 0
       && !problemGraph.some((node) => node.id === nodeParam)
-      && !ideologicalNodes.some((node) => node.id === nodeParam)) {
+      && !ideologicalNodes.some((node) => node.id === nodeParam)
+      && !capabilityTarget) {
       return;
     }
 
@@ -4852,6 +5768,9 @@ export function HyperKnowledgeGraphPage() {
       ? ideologicalCategoryParam as IdeologicalCategory
       : 'all';
     const requestedIdeologicalChapter = typeof ideologicalChapterParam === 'number' ? ideologicalChapterParam : 'all';
+    const requestedCapabilityTier = capabilityTiers.includes(capTierParam as CapabilityTier)
+      ? capTierParam as CapabilityTier
+      : 'all';
 
     // A concrete deep link is authoritative. Conflicting URL filters must not
     // produce the misleading state “results exist, canvas empty”. Preserve a
@@ -4866,6 +5785,7 @@ export function HyperKnowledgeGraphPage() {
       && !ideologicalTarget.relatedChapters.includes(requestedIdeologicalChapter)
       ? 'all'
       : requestedIdeologicalChapter);
+    setCapabilityTierFilter(capabilityTarget?.tier ?? requestedCapabilityTier);
 
     if (chapterParam !== null) {
       setChapter(chapterParam);
@@ -4904,6 +5824,9 @@ export function HyperKnowledgeGraphPage() {
       } else if (ideologicalTarget && !taskLockedToKnowledge) {
         setView('ideological');
         setSelectedIdeologicalId(nodeParam);
+      } else if (capabilityTarget && !taskLockedToKnowledge) {
+        setView('capability');
+        setSelectedCapabilityId(nodeParam);
       } else {
         setView('knowledge');
         if (taskLockedToKnowledge) {
@@ -4948,10 +5871,12 @@ export function HyperKnowledgeGraphPage() {
     if (view === 'problem' && problemDifficultyFilter !== 'all') next.set('difficulty', problemDifficultyFilter);
     if (view === 'ideological' && ideologicalCategoryFilter !== 'all') next.set('sipCategory', ideologicalCategoryFilter);
     if (view === 'ideological' && ideologicalChapterFilter !== 'all') next.set('sipChapter', String(ideologicalChapterFilter));
+    if (view === 'capability' && capabilityTierFilter !== 'all') next.set('capTier', capabilityTierFilter);
     const trimmedQ = urlQuery.trim();
     if (trimmedQ) next.set('q', trimmedQ);
     let nodeForUrl = '';
     if (view === 'knowledge') nodeForUrl = selectedId;
+    else if (view === 'capability') nodeForUrl = selectedCapabilityId;
     else if (view === 'problem') nodeForUrl = selectedProblemId;
     else if (view === 'ideological') nodeForUrl = selectedIdeologicalId;
     if (nodeForUrl) next.set('node', nodeForUrl);
@@ -4971,12 +5896,14 @@ export function HyperKnowledgeGraphPage() {
     chapter,
     urlQuery,
     selectedId,
+    selectedCapabilityId,
     selectedProblemId,
     selectedIdeologicalId,
     problemCategoryFilter,
     problemDifficultyFilter,
     ideologicalCategoryFilter,
     ideologicalChapterFilter,
+    capabilityTierFilter,
     appliedUrlVersion,
     pathname,
     router,
@@ -5130,23 +6057,31 @@ export function HyperKnowledgeGraphPage() {
         { value: coreMindmapStats.chainCount, label: '贯通主线' },
         { value: coreMindmapStats.stageCount, label: '工程阶段' },
       ]
-    : view === 'problem'
+    : view === 'capability'
       ? [
-          { value: problemGraphStats.total, label: '问题节点' },
-          { value: problemGraphStats.level3, label: '具体问题' },
-          { value: problemGraphStats.level1, label: '问题域' },
+          { value: capabilityGraphStats.courseObjectives, label: '课程目标' },
+          { value: capabilityGraphStats.graduationReqsCovered, label: '毕业要求' },
+          { value: `${capabilityGraphStats.defaultThresholdPct}%`, label: '达标阈值' },
         ]
-      : view === 'ideological'
+      : view === 'problem'
         ? [
-            { value: ideologicalNodes.length, label: '育人节点' },
-            { value: ideologicalGraphStats.totalWeeklyMappings, label: '周次安排' },
-            { value: ideologicalGraphStats.chaptersWithSip.length, label: '覆盖平台单元' },
+            { value: problemGraphStats.total, label: '问题节点' },
+            { value: problemGraphStats.level3, label: '具体问题' },
+            { value: problemGraphStats.level1, label: '问题域' },
           ]
-        : [
-            { value: knowledgePoints.length, label: '知识节点' },
-            { value: relationCounts.deps, label: '先修依赖' },
-            { value: relationCounts.expLinks, label: '实践关联' },
-          ];
+        : view === 'ideological'
+          ? [
+              { value: ideologicalNodes.length, label: '育人节点' },
+              { value: ideologicalGraphStats.totalWeeklyMappings, label: '周次安排' },
+              { value: ideologicalGraphStats.chaptersWithSip.length, label: '覆盖平台单元' },
+            ]
+          : [
+              { value: knowledgePoints.length, label: '知识节点' },
+              { value: relationCounts.deps, label: '先修依赖' },
+              { value: relationCounts.expLinks, label: '实践关联' },
+            ];
+  const ActiveGraphIcon = activeGraphMeta.icon;
+  const activeGraphTitle = activeGraphMeta.label;
 
   if (kgLoading) {
     return (
@@ -5191,10 +6126,30 @@ export function HyperKnowledgeGraphPage() {
         .kg-reading-panel summary { cursor: pointer; min-height: 44px; padding-block: 10px; }
         .kg-workbench[data-layout="single"] .kg-reading-panel { min-height: 420px; max-height: calc(100dvh - 150px); }
         .kg-workbench {
-          --kg-accent: 103 232 249;
-          --kg-accent-soft: 34 211 238;
+          --kg-accent: 56 189 248;
+          --kg-accent-soft: 14 165 233;
           --kg-muted: #94a3b8;
           --kg-muted-subtle: #8796aa;
+        }
+        .kg-workbench[data-view="mindmap"] {
+          --kg-accent: 34 211 238;
+          --kg-accent-soft: 6 182 212;
+        }
+        .kg-workbench[data-view="knowledge"] {
+          --kg-accent: 56 189 248;
+          --kg-accent-soft: 14 165 233;
+        }
+        .kg-workbench[data-view="capability"] {
+          --kg-accent: 52 211 153;
+          --kg-accent-soft: 16 185 129;
+        }
+        .kg-workbench[data-view="problem"] {
+          --kg-accent: 251 191 36;
+          --kg-accent-soft: 245 158 11;
+        }
+        .kg-workbench[data-view="ideological"] {
+          --kg-accent: 251 113 133;
+          --kg-accent-soft: 244 63 94;
         }
         .kg-workbench .text-slate-500 { color: var(--kg-muted); }
         .kg-workbench .text-slate-600 { color: var(--kg-muted-subtle); }
@@ -5234,32 +6189,35 @@ export function HyperKnowledgeGraphPage() {
         .kg-inspector { scrollbar-width: thin; scrollbar-color: rgba(103,232,249,.25) transparent; }
         .kg-header { container-type: inline-size; container-name: kg-header; }
         @container kg-header (min-width: 760px) {
-          .kg-header-grid { grid-template-columns: minmax(180px, .7fr) minmax(400px, 1.3fr); align-items: center; }
+          .kg-header-grid { grid-template-columns: minmax(190px, .58fr) minmax(480px, 1.42fr); align-items: center; }
           .kg-header-actions { grid-column: 1 / -1; justify-content: flex-end; }
         }
-        @container kg-header (min-width: 1200px) {
-          .kg-header-grid { grid-template-columns: minmax(180px, .7fr) minmax(430px, 1.15fr) auto; }
+        @container kg-header (min-width: 1320px) {
+          .kg-header-grid { grid-template-columns: minmax(190px, .52fr) minmax(520px, 1.25fr) auto; }
           .kg-header-actions { grid-column: auto; }
         }
         @media (prefers-reduced-motion: reduce) { .kg-workbench *, .kg-workbench *::before, .kg-workbench *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
       `}</style>
       <div className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[linear-gradient(180deg,rgb(var(--kg-accent-soft)/0.045),transparent)]" aria-hidden />
 
-      <header className={cn('kg-header relative z-10 border-b border-border bg-background/95 px-3 backdrop-blur-xl sm:px-4', isCanvasFocus ? 'py-2' : 'py-2.5')}>
-        <div className="kg-header-grid grid min-w-0 gap-2.5">
+      <header className={cn('kg-header relative z-10 border-b border-white/[0.08] bg-[#070b12]/95 px-3 backdrop-blur-xl sm:px-4', isCanvasFocus ? 'py-2' : 'py-3')}>
+        <div className="kg-header-grid grid min-w-0 gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
-              <div className="chip-mark flex h-9 w-9 shrink-0 items-center justify-center rounded-md">
-                <Network className="h-4 w-4 text-cyan-100" />
+              <div
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-[#0c1420] shadow-[0_0_20px_rgb(var(--kg-accent)/0.22)]"
+                style={{ borderColor: 'rgb(var(--kg-accent) / 0.42)' }}
+              >
+                <ActiveGraphIcon className={cn('h-4.5 w-4.5', graphViewTone[view].icon)} />
               </div>
               <div className="min-w-0">
-                <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium tracking-[0.06em] text-cyan-200/80">
-                  <span>教学分析图谱</span>
+                <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium tracking-[0.06em] text-slate-300">
+                  <span>芯智四维图谱工作台</span>
                   <span
                     role="status"
                     title={kgDataNote}
                     className={cn(
-                      'truncate rounded border px-1.5 py-0.5 text-xs tracking-normal',
+                      'truncate rounded border px-1.5 py-0.5 text-[10px] tracking-normal',
                       kgDataSource === 'client-fallback'
                         ? 'border-amber-300/25 bg-amber-300/[0.07] text-amber-100'
                         : 'border-emerald-300/20 bg-emerald-300/[0.06] text-emerald-100',
@@ -5268,36 +6226,37 @@ export function HyperKnowledgeGraphPage() {
                     {kgDataSource === 'db' ? '服务端数据' : kgDataSource === 'server-static' ? '内置基线' : '内置回退'}
                   </span>
                 </div>
-                <h1 className="heading-gradient mt-0.5 truncate text-lg font-semibold leading-tight">{activeGraphMeta.label}图谱</h1>
+                <h1 className="heading-gradient mt-0.5 truncate text-lg font-bold leading-tight">{activeGraphTitle}</h1>
               </div>
             </div>
-            <div className="mt-1.5 hidden flex-wrap items-center gap-1 font-mono text-xs text-slate-400 sm:flex">
+            <div className="mt-1.5 hidden flex-wrap items-center gap-1.5 font-mono text-xs text-slate-400 sm:flex">
               {activeHeaderStats.map((stat) => (
-                <span key={stat.label} className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5">
+                <span key={stat.label} className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-0.5">
                   <b className="text-[11px] font-semibold text-slate-50">{stat.value}</b> {stat.label}
                 </span>
               ))}
             </div>
           </div>
 
-          <nav className="grid grid-cols-2 gap-1 rounded-md border border-border bg-black/30 p-1 sm:grid-cols-4 sm:gap-1" aria-label="图谱类型" role="tablist">
+          <nav className="grid grid-cols-2 gap-1 rounded-xl border border-white/[0.09] bg-[#050910]/90 p-1 shadow-inner sm:grid-cols-3 lg:grid-cols-5" aria-label="图谱类型" role="tablist">
             {graphViewItems.map((item, itemIndex) => {
               const Icon = item.icon;
               const tone = graphViewTone[item.id];
               const isTaskLockedTab = isAddressingTaskContext && item.id !== 'knowledge';
+              const isActive = view === item.id;
               return (
                 <button
                   key={item.id}
                   id={`graph-tab-${item.id}`}
                   type="button"
                   role="tab"
-                  aria-selected={view === item.id}
-                  aria-label={`${item.label}图谱，${item.summary}，${item.count}个节点`}
+                  aria-selected={isActive}
+                  aria-label={`${item.label}，${item.summary}，${item.count}个节点`}
                   aria-controls={`graph-panel-${item.id}`}
                   aria-disabled={isTaskLockedTab || undefined}
                   disabled={isTaskLockedTab}
-                  tabIndex={view === item.id ? 0 : -1}
-                  title={isTaskLockedTab ? '请先完成当前寻址方式学习步骤' : undefined}
+                  tabIndex={isActive ? 0 : -1}
+                  title={isTaskLockedTab ? '请先完成当前寻址方式学习步骤' : item.summary}
                   data-graph-tab={item.id}
                   onClick={() => activateGraphView(item.id)}
                   onKeyDown={(event) => {
@@ -5320,18 +6279,18 @@ export function HyperKnowledgeGraphPage() {
                     });
                   }}
                   className={cn(
-                    'group flex min-h-11 items-center justify-center gap-1.5 rounded-md border px-2 text-left transition duration-200 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 sm:justify-start sm:gap-2 sm:px-3',
-                    view === item.id
+                    'group flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-2 text-left transition-all duration-200 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 sm:justify-start sm:gap-2 sm:px-2.5',
+                    isActive
                       ? tone.active
                       : isTaskLockedTab
                         ? 'cursor-not-allowed border-transparent text-slate-600 opacity-55'
-                        : 'border-transparent text-slate-400 hover:border-white/[0.09] hover:bg-white/[0.06] hover:text-slate-100',
+                        : 'border-transparent text-slate-400 hover:border-white/[0.09] hover:bg-white/[0.05] hover:text-slate-100',
                   )}
                 >
-                  <span className={cn('hidden font-mono text-[11px] tracking-[0.12em] sm:inline', view === item.id ? tone.icon : 'text-slate-600')}>{tone.index}</span>
-                  <Icon className={cn('h-[17px] w-[17px] shrink-0', view === item.id ? tone.icon : 'text-slate-500 group-hover:text-slate-300')} />
+                  <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full transition-opacity', tone.dot, isActive ? 'opacity-100' : 'opacity-45 group-hover:opacity-80')} aria-hidden />
+                  <Icon className={cn('h-4 w-4 shrink-0', isActive ? tone.icon : 'text-slate-500 group-hover:text-slate-300')} />
                   <span className="min-w-0">
-                    <span className="block whitespace-nowrap text-xs font-semibold sm:text-sm">{item.label} <span className="ml-1 hidden font-mono text-[11px] opacity-60 md:inline">{item.count}</span></span>
+                    <span className="block whitespace-nowrap text-xs font-semibold sm:text-[13px]">{item.label}</span>
                   </span>
                 </button>
               );
@@ -5339,16 +6298,16 @@ export function HyperKnowledgeGraphPage() {
           </nav>
 
           <div className="kg-header-actions flex min-w-0 shrink-0 flex-wrap items-center gap-2 [&>button]:shrink-0 [&>button]:whitespace-nowrap [&>a]:shrink-0 [&>a]:whitespace-nowrap">
-            <div className="relative w-full min-w-0 sm:w-48">
+            <div className="relative w-full min-w-0 sm:w-44">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
               <Input
                 ref={headerSearchInputRef}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                aria-label={`搜索${activeGraphMeta.label}图谱`}
+                aria-label={`搜索${activeGraphTitle}`}
                 disabled={isAddressingTaskContext}
-                placeholder={isAddressingTaskContext ? '当前任务固定在 3.1' : `搜索${activeGraphMeta.label}`}
-                className="h-11 rounded-md border-border bg-card pl-9 pr-12 text-xs text-slate-100 placeholder:text-slate-500 focus-visible:ring-cyan-300/70"
+                placeholder={isAddressingTaskContext ? '当前任务固定在 3.1' : `搜索${activeGraphTitle}`}
+                className="h-11 rounded-lg border-white/10 bg-[#0b121c] pl-9 pr-11 text-xs text-slate-100 placeholder:text-slate-500 focus-visible:ring-cyan-300/70"
               />
               {query ? (
                 <button
@@ -5370,10 +6329,12 @@ export function HyperKnowledgeGraphPage() {
               type="button"
               onClick={() => {
                 setSelectedId(isAddressingTaskContext ? '3.1' : '');
+                setSelectedCapabilityId('');
                 setSelectedProblemId('');
                 setSelectedIdeologicalId('');
                 setQuery('');
                 setChapter(isAddressingTaskContext ? 3 : 'all');
+                setCapabilityTierFilter('all');
                 setProblemCategoryFilter('all');
                 setProblemDifficultyFilter('all');
                 setIdeologicalCategoryFilter('all');
@@ -5383,7 +6344,7 @@ export function HyperKnowledgeGraphPage() {
                 setDependencyDetail(null);
                 setIsInspectorOpen(isAddressingTaskContext);
               }}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-white/[0.1] bg-white/[0.04] px-3 text-xs font-medium text-slate-200 transition hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 text-xs font-medium text-slate-200 transition hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
             >
               <RotateCcw className="h-4 w-4" />
               {isAddressingTaskContext ? '返回 3.1' : '重置'}
@@ -5498,6 +6459,25 @@ export function HyperKnowledgeGraphPage() {
             onOpenFullGraphNode={(nodeId) => openKnowledgePoint(nodeId)}
           />
         </section>
+      ) : view === 'capability' ? (
+        <CapabilityGraphView
+          workspace={workspace}
+          query={query}
+          onQueryChange={setQuery}
+          selectedId={selectedCapabilityId}
+          onSelect={selectCapabilityNode}
+          tierFilter={capabilityTierFilter}
+          onTierFilterChange={setCapabilityTierFilter}
+          showLegend={showLegend}
+          isCanvasFocus={isCanvasFocus}
+          isInspectorOpen={isInspectorOpen}
+          onToggleLegend={() => setShowLegend((value) => !value)}
+          onToggleInspector={() => {
+            if (isInspectorOpen) setIsInspectorOpen(false);
+            else setIsInspectorOpen(true);
+          }}
+          onOpenKnowledgePoint={openKnowledgePoint}
+        />
       ) : view === 'problem' ? (
         <ProblemGraphView
           workspace={workspace}
@@ -5672,9 +6652,9 @@ export function HyperKnowledgeGraphPage() {
           </div>
         </GraphReadingPanel>
 
-        <section hidden={workspace.mode === 'single' && (isMobileSidebarOpen || isInspectorOpen)} className="kg-canvas-column kg-panel min-w-0 overflow-hidden rounded-md border border-border bg-background shadow-[0_18px_54px_rgba(0,0,0,0.30)]">
-          <div className="flex min-h-[66px] flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-2.5 lg:px-5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+        <section hidden={workspace.mode === 'single' && (isMobileSidebarOpen || isInspectorOpen)} className="kg-canvas-column kg-panel min-w-0 overflow-hidden rounded-xl border border-sky-400/20 bg-background shadow-[0_18px_54px_rgba(0,0,0,0.34)]">
+          <div className="flex min-h-[68px] flex-wrap items-center justify-between gap-3 border-b border-sky-400/15 bg-gradient-to-r from-sky-500/[0.08] via-[#0c1118] to-[#0c1118] px-4 py-2.5 lg:px-5">
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-100">
               <button
                 ref={mobileSidebarTriggerRef}
                 type="button"
@@ -5683,13 +6663,13 @@ export function HyperKnowledgeGraphPage() {
                 aria-controls="knowledge-graph-directory"
                 aria-haspopup={undefined}
                 onClick={() => setIsMobileSidebarOpen(true)}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-white/[0.12] bg-white/[0.055] px-2.5 text-xs text-slate-200 transition hover:border-cyan-200/30 hover:bg-cyan-200/[0.10] hover:text-cyan-100"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.055] px-2.5 text-xs text-slate-200 transition hover:border-sky-300/35 hover:bg-sky-400/[0.10] hover:text-sky-100"
               >
                 <Menu className="h-4 w-4" />
                 <span className="lg:hidden">层级</span>
               </button>
-              <div className="chip-mark grid h-9 w-9 place-items-center rounded-md">
-                <Network className="h-4 w-4 text-cyan-100" />
+              <div className="grid h-9 w-9 place-items-center rounded-lg border border-sky-400/35 bg-sky-400/15 shadow-[0_0_16px_rgba(56,189,248,0.2)]">
+                <Network className="h-4 w-4 text-sky-200" />
               </div>
               <div className="min-w-0" aria-live="polite">
                 <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-slate-500">

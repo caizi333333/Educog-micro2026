@@ -34,6 +34,7 @@ import {
   type CoreMindmapNode,
   type CourseTrackTag,
 } from '@/lib/core-mindmap';
+import { CoreMindmapCanvas } from '@/components/knowledge-graph/CoreMindmapCanvas';
 import { cn } from '@/lib/utils';
 
 type TrackFilter = 'all' | '0872' | '3084';
@@ -122,6 +123,7 @@ export function CoreCourseMindmapView({
   const [activeChainId, setActiveChainId] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string>('8.4');
   const [collapsedModules, setCollapsedModules] = useState<Record<string, boolean>>({});
+  const [displayMode, setDisplayMode] = useState<'canvas' | 'cards'>('canvas');
 
   const query = controlledQuery !== undefined ? controlledQuery : internalQuery;
   const setQuery = onQueryChange ?? setInternalQuery;
@@ -333,27 +335,57 @@ export function CoreCourseMindmapView({
       </div>
 
       {/* Filter & Cross-Chapter Chain Control Bar */}
-      <div className="space-y-3 rounded-lg border border-border bg-card/80 p-3">
+      <div className="space-y-3 rounded-xl border border-white/10 bg-[#0a1019]/90 p-3 shadow-lg backdrop-blur-md">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Dual Track Switcher */}
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="课程轨道筛选">
-            {TRACK_OPTIONS.map((opt) => (
+          {/* Display Mode + Dual Track Switcher */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-cyan-400/25 bg-[#060b12] p-0.5" role="group" aria-label="核心导图展示方式">
               <button
-                key={opt.id}
                 type="button"
-                onClick={() => setTrack(opt.id)}
+                onClick={() => setDisplayMode('canvas')}
                 className={cn(
-                  'inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition',
-                  track === opt.id
-                    ? 'border-cyan-300/50 bg-cyan-400/15 text-cyan-100'
-                    : 'border-white/10 bg-slate-950/50 text-slate-300 hover:bg-white/10',
+                  'inline-flex min-h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition',
+                  displayMode === 'canvas'
+                    ? 'bg-cyan-400/20 text-cyan-100 shadow-[inset_0_0_0_1px_rgba(34,211,238,0.45)]'
+                    : 'text-slate-400 hover:text-slate-100',
                 )}
               >
-                <span>{opt.label}</span>
-                <span className="hidden text-[11px] text-slate-400 sm:inline">({opt.sub})</span>
-                <span className="rounded bg-white/10 px-1 font-mono text-[10px]">{opt.count}</span>
+                <Network className="h-3.5 w-3.5" />
+                思维导图画布
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setDisplayMode('cards')}
+                className={cn(
+                  'inline-flex min-h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition',
+                  displayMode === 'cards'
+                    ? 'bg-cyan-400/20 text-cyan-100 shadow-[inset_0_0_0_1px_rgba(34,211,238,0.45)]'
+                    : 'text-slate-400 hover:text-slate-100',
+                )}
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                阶段巡讲卡片
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="课程轨道筛选">
+              {TRACK_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setTrack(opt.id)}
+                  className={cn(
+                    'inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition',
+                    track === opt.id
+                      ? 'border-cyan-300/50 bg-cyan-400/15 text-cyan-100'
+                      : 'border-white/10 bg-slate-950/50 text-slate-300 hover:bg-white/10',
+                  )}
+                >
+                  <span>{opt.label}</span>
+                  <span className="hidden text-[11px] text-slate-400 sm:inline">({opt.sub})</span>
+                  <span className="rounded bg-white/10 px-1 font-mono text-[10px]">{opt.count}</span>
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* 4-Dimension Focus Toggle */}
@@ -514,11 +546,23 @@ export function CoreCourseMindmapView({
         )}
       </div>
 
-      {/* Main Split Workspace: Left Mindmap Tree + Right Four-Dimension Inspector */}
+      {/* Main Split Workspace: Left Interactive SVG Mindmap / Stage Cards + Right Four-Dimension Inspector */}
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
-        {/* Left: Structured Mindmap Canvas */}
-        <div className="space-y-4">
-          {stageGroups.length === 0 ? (
+        {/* Left: Visual SVG Mindmap Canvas OR Structured Stage Cards */}
+        <div className="min-w-0 space-y-4">
+          {displayMode === 'canvas' ? (
+            <CoreMindmapCanvas
+              nodes={filteredNodes}
+              selectedNodeId={selectedNode.id}
+              prereqIds={prereqIds}
+              downstreamIds={downstreamIds}
+              activeChain={activeChain}
+              activeStageId={activeStageId}
+              collapsedModules={collapsedModules}
+              onSelectNode={selectNodeAndReveal}
+              onToggleModule={toggleModuleCollapse}
+            />
+          ) : stageGroups.length === 0 ? (
             <div className="rounded-lg border border-dashed border-white/15 bg-slate-950/40 p-10 text-center text-sm text-slate-400">
               当前筛选条件下暂无匹配的核心节点，请清空搜索或点击“重置视图”。
             </div>
