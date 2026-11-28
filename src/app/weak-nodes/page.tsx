@@ -528,7 +528,7 @@ export default function WeakNodesPage(): React.JSX.Element {
 
   // 大题特训"还不熟"计数：弱项页给一条回到主观题待巩固队列的帮扶入口。
   useEffect(() => {
-    if (!user || typeof window === 'undefined') return;
+    if (authLoading || !user || user.role !== 'STUDENT' || typeof window === 'undefined') return;
     const token = getStoredAccessToken();
     if (!token) return;
     let cancelled = false;
@@ -548,7 +548,7 @@ export default function WeakNodesPage(): React.JSX.Element {
       }
     })();
     return () => { cancelled = true; };
-  }, [user]);
+  }, [authLoading, user]);
 
   const toggleReviewedWeakArea = (weakArea: string): void => {
     setReviewedWeakAreas((previous) => {
