@@ -56,7 +56,7 @@ import { U2_LESSONS, u2LessonForFile } from '@/lib/u2-lessons';
 import { useLearningPresence } from '@/hooks/useLearningPresence';
 import { cn } from '@/lib/utils';
 import { DragMatchPractice } from '@/components/practice/DragMatchPractice';
-import { ADDRESSING_MODE_BOARD, CPU_STRUCTURE_BOARD, EXTERNAL_BUS_BOARD, INSTRUCTION_TEAMS_BOARD, INTERRUPT_IE_ENABLE_BOARD, INTERRUPT_PRIORITY_BOARD, INTERRUPT_SOURCE_FLAG_BOARD, INTERRUPT_VECTOR_BOARD, MEMORY_REGION_BOARD, TCON_CONTROL_BITS_BOARD, TIMER_TMOD_BOARD, type MatchBoard } from '@/lib/practice-match';
+import { ADDRESSING_MODE_BOARD, CPU_STRUCTURE_BOARD, EXTERNAL_BUS_BOARD, INSTRUCTION_TEAMS_BOARD, INTERRUPT_IE_ENABLE_BOARD, INTERRUPT_PRIORITY_BOARD, INTERRUPT_SOURCE_FLAG_BOARD, INTERRUPT_VECTOR_BOARD, MEMORY_REGION_BOARD, SERIAL_BAUD_TH1_BOARD, SERIAL_SCON_BITS_BOARD, TCON_CONTROL_BITS_BOARD, TIMER_TMOD_BOARD, type MatchBoard } from '@/lib/practice-match';
 
 type LessonNote = {
   /** 静态文件名（不含扩展名），同时用作 tab key */
@@ -107,6 +107,23 @@ const U5_NOTES: readonly LessonNote[] = [
   { file: 'u5-overview', title: '第 5 章交互总览', sub: '先选中断或定时，再进第 1–3 次课；⑭装值见课堂页 #hex-split', pointId: '5', pointName: '中断系统' },
   { file: 'u5-knowledge', title: '知识导览', sub: '三次课入口与媒资；#int-2 等深链仍回总览', pointId: '5', pointName: '中断系统' },
   { file: 'u5-lesson-3', title: '第 3 次课 · 定时与收口', sub: '⑭装值起；÷256 拆字节在 #hex-split', pointId: '6.3', pointName: '定时器应用' },
+] as const;
+
+const U6_NOTES: readonly LessonNote[] = [
+  { file: 'u6-cheatsheet', title: '核心考点一页通（静态打印）', sub: '零动态依赖！旧浏览器/手机/考前冲刺一键看全公式、模板、多机4拍与避坑', pointId: '7', pointName: '串行通信' },
+  { file: 'u6-overview', title: '第 6 章串口交互台', sub: '帧动画（低位在前）· SCON/PCON(87H) · 波特率精算 · 多机点名 · B机找茬', pointId: '7', pointName: '串行通信' },
+  { file: 'u6-quiz', title: '随堂 15 题自诊', sub: '10 单选 + 5 填空实时判分与薄弱点诊断（与纸质综合卷同源）', pointId: '7.2', pointName: '89C51串口' },
+] as const;
+
+const U8_NOTES: readonly LessonNote[] = [
+  { file: 'da-ad-programs-stepper', title: '5 段程序单步演示台', sub: 'DAC单/双缓冲 · 例8-1三角↔锯齿波 · ADC 8路查询 · 例8-2中断（含原课件Bug对比）', pointId: '8.3', pointName: 'D/A与A/D程序' },
+  { file: 'u8-3d-workbench', title: '3D 交互演示与试教台', sub: 'CD4051 64路扩展 · LF198 定格 · DAC双曲线实时拖 · ADC 8步天平 · 图8-17联动', pointId: '8', pointName: 'A/D与D/A转换' },
+  { file: 'u8-quiz-part1', title: '上节随堂测 10 题（多路开关）', sub: 'A1 互动判分：CD4051双向/INH、64路扩展、IN27拆解、MT8816与LF198（附纸质卷）', pointId: '8', pointName: '多路开关与S/H' },
+  { file: 'u8-quiz-part2', title: '下节随堂测 10 题（D/A 与 A/D）', sub: 'A2 互动判分：DAC单双极性、双缓冲同步、5.12V量化与74LS04反相器（附纸质卷）', pointId: '8.3', pointName: 'DAC0832与ADC0809' },
+  { file: 'u8-exam-pack', title: '压轴大题与速查资料包', sub: '精选2道期末大题、5段程序一页速查卡、A3全课导图与实验一二上机单 PDF 一站下载', pointId: '8', pointName: '期末压轴资料' },
+  { file: 'u8-cheatsheet', title: '核心考点一页通（静态打印）', sub: '10秒口地址破译 · CD4051 32路直连INH · DAC公式与INC DPH · ADC双模板', pointId: '8', pointName: 'A/D与D/A转换' },
+  { file: 'u8-overview', title: '三芯真DIP引脚交互台', sub: '三芯真DIP引脚透视 · 口地址拼图 · R-2R与双道船闸 · 图8-17慢动作与计算器', pointId: '8', pointName: 'A/D与D/A转换' },
+  { file: 'u8-quiz', title: '综合 10 题小测（3084）', sub: '覆盖口地址反推、32路扩展、DAC单双极性、INC DPH与ADC查询闭环判分', pointId: '8', pointName: 'A/D与D/A转换' },
 ] as const;
 
 const LESSON_UNITS: readonly LessonUnit[] = [
@@ -161,6 +178,32 @@ const LESSON_UNITS: readonly LessonUnit[] = [
     ),
     intro: '第 5 章先选门：中断或定时。中断按三次课打开——第 1 次课入门（①–⑧）、第 2 次课案例（⑨–⑬）、第 3 次课装值与收口（⑭起）。课堂互动台再分成三页，每页小节不超过八个。旧链接 #int-2 仍打开总览里的那一节；?unit=5#hex-split 打开第 3 次课里的 ÷256 拆字节，#p2 仍打开查询与中断。第 1 次课②上方可以练一练：把 5 个中断源对上入口地址。第 1 次课③上方可以练一练：把 5 个中断源对上请求标志。第 1 次课⑤上方可以练一练：把 IE 的 5 个分开关对上中断源。定时器动手练③也可以练一练：把 TMOD 的方式和 GATE、C/T 对上。',
     figures: '课件第5章例5-1~5-9（无5-7）；向量 0003H/000BH/0013H/001BH/0023H',
+  },
+  {
+    id: 6,
+    name: '串行通信技术',
+    base: '/resources/course/courseware/u6',
+    notes: U6_NOTES,
+    bannerMid: (
+      <>
+        五大互动模块同步升级：<b className="font-semibold text-amber-100">异步帧 · SCON/PCON(87H) · 波特率误差 · 多机点名 · B机排错</b>
+      </>
+    ),
+    intro: '第 6 章（0872 大纲对应第 7 章 / 平台知识树单元 7）聚焦 80C51 串行通信：先在交互台逐位看清“低位 D0 在前”的 10/11 位异步帧，再动手拼 SCON（98H）并牢记 PCON=87H 不可位寻址，接着用波特率精算器对比 11.0592MHz（0% 误差）与 12MHz（+8.51% 乱码），最后演练多机 SM2×RB8 四步点名与 B 机接收程序 3 处勘误。上方还可展开练一练，完成「SCON/PCON 核心位」与「11.0592MHz 波特率初值」两套连连看！',
+    figures: 'SCON(98H) / SBUF(99H) / PCON(87H)；FDH(9600)·FAH(4800)·F4H(2400)·E8H(1200)',
+  },
+  {
+    id: 8,
+    name: '模拟量接口（0872/3084）',
+    base: '/resources/course/courseware/u8',
+    notes: U8_NOTES,
+    bannerMid: (
+      <>
+        零模电恐惧直通期末：<b className="font-semibold text-amber-100">5 段程序单步台 · 3D 交互台 · 上/下节各 10 题测 · 2 道压轴大题包</b>
+      </>
+    ),
+    intro: '第 8 章（0872 智工与 3084 机电共用重讲升级版）以“黑盒化 + 单步演示”彻底打通多路开关（CD4051 64路/MT8816）、采样保持（LF198）、D/A（DAC0832 单/双缓冲与三角/锯齿波）及 A/D（ADC0809 8路查询与例 8-2 中断接力）。内含 5 段例题程序单步可视化演示台、3D 交互台、A1/A2 分节 20 题在线随堂测及可打印压轴大题速查包。',
+    figures: '图 8-1 / 8-4 / 8-7 / 8-10~8-13 / 8-16 / 8-17；7FFFH · 0DFFFH · 0BFFFH · 7FF8H~7FFFH',
   },
 ] as const;
 
@@ -346,6 +389,10 @@ const ANCHOR_MAX_WAIT_MS = 10_000;
  * swaps in the TMOD board, including 动手练③ (`#tmr-hand`).
  */
 function practiceBoardForNote(file: string, sectionId: string): MatchBoard | null {
+  if (file === 'u6-overview') {
+    if (sectionId === 'uart-baud') return SERIAL_BAUD_TH1_BOARD;
+    return SERIAL_SCON_BITS_BOARD;
+  }
   if (file === 'u5-overview') {
     if (sectionId.startsWith('tmr-')) return TIMER_TMOD_BOARD;
     if (sectionId === INTERRUPT_VECTOR_BOARD.sectionId) return INTERRUPT_VECTOR_BOARD;

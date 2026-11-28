@@ -1130,12 +1130,35 @@ function WeakNodeCard({
           <span className="rounded-sm bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-slate-300">L{node.level}</span>
           <span className="text-slate-600">·</span>
           <span className="text-slate-500">#{node.id}</span>
-          <Link
-            href={`/knowledge-graph?node=${encodeURIComponent(node.id)}`}
-            className="ml-auto inline-flex min-h-11 items-center rounded-md px-2 text-[11px] text-cyan-300 hover:bg-cyan-300/[0.08] hover:text-cyan-100"
-          >
-            在知识图谱查看 →
-          </Link>
+          <div className="ml-auto flex items-center gap-1.5">
+            {(() => {
+              const lessonHref = node.chapter === 7
+                ? (node.id.startsWith('7.1') ? '/lesson-notes?unit=6#uart-frame'
+                  : node.id === '7.2.3' ? '/lesson-notes?unit=6#uart-baud'
+                    : node.id.startsWith('7.2') ? '/lesson-notes?unit=6#uart-scon'
+                      : node.id.startsWith('7.4') ? '/lesson-notes?unit=6#uart-multi'
+                        : '/lesson-notes?unit=6#uart-debug')
+                : node.chapter === 5 || node.chapter === 6
+                  ? '/lesson-notes?unit=5'
+                  : node.chapter === 2 || node.chapter === 3 || node.chapter === 4
+                    ? `/lesson-notes?unit=${node.chapter}`
+                    : null;
+              return lessonHref ? (
+                <Link
+                  href={lessonHref}
+                  className="inline-flex min-h-11 items-center rounded-md border border-amber-300/25 bg-amber-300/[0.08] px-2.5 text-[11px] font-medium text-amber-100 hover:border-amber-300/45 hover:bg-amber-300/[0.15]"
+                >
+                  去交互讲义补学 →
+                </Link>
+              ) : null;
+            })()}
+            <Link
+              href={`/knowledge-graph?node=${encodeURIComponent(node.id)}`}
+              className="inline-flex min-h-11 items-center rounded-md px-2 text-[11px] text-cyan-300 hover:bg-cyan-300/[0.08] hover:text-cyan-100"
+            >
+              在知识图谱查看 →
+            </Link>
+          </div>
         </div>
         <h3 className="mt-2 text-lg font-semibold text-slate-50">{node.name}</h3>
         {node.description && (

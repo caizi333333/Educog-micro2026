@@ -8630,6 +8630,111 @@ RET`,
     "chapter": 8,
     "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-ca3-step]\nC 在 P0.3 为 08H，D 在 P0.4 为 10H。CD 拍是 08H 与 10H 按位或，得到 18H。0CH 是 B 与 C，06H 是 A 与 B。"
   },
+  {
+    "id": 627,
+    "type": "multiple-choice",
+    "questionText": "80C51 串口方式 1（10 位异步帧）发送字符 'A'（ASCII = 41H = 0100 0001B）时，紧跟起始位 0 之后在 TXD 线上首先发送的是哪一位？",
+    "options": ["最低位 D0 = 1", "最高位 D7 = 0", "奇偶校验位 P = 0", "停止位 1"],
+    "correctAnswer": "最低位 D0 = 1",
+    "ka": "7.1.2",
+    "chapter": 7,
+    "explanation": "异步串行通信严格遵循“低位在前（LSB-First）”规则：起始位 0 之后先发 D0（41H 最低位为 1），最后发 D7=0，再发停止位 1。"
+  },
+  {
+    "id": 628,
+    "type": "multiple-choice",
+    "questionText": "要将 80C51 电源控制寄存器 PCON 中的波特率倍增位 SMOD 置 1，下列哪条汇编指令合法且正确？",
+    "options": ["MOV PCON, #80H", "SETB SMOD", "SETB PCON.7", "MOV 97H, #80H"],
+    "correctAnswer": "MOV PCON, #80H",
+    "ka": "7.2.1",
+    "chapter": 7,
+    "explanation": "PCON 的 SFR 字节地址是 87H（不是 97H），末尾不是 0 或 8，因此不可位寻址！不能写 SETB SMOD 或 SETB PCON.7，必须整字节写 MOV PCON, #80H 或 ORL PCON, #80H。"
+  },
+  {
+    "id": 629,
+    "type": "multiple-choice",
+    "questionText": "设 f_osc = 11.0592 MHz，串口方式 1，定时器 T1 工作在方式 2（8 位自动重装），SMOD = 0，目标波特率为 2400 bps，则 TH1 和 TL1 应装入的初值是？",
+    "options": ["F4H", "FAH", "FDH", "E8H"],
+    "correctAnswer": "F4H",
+    "ka": "7.2.3",
+    "chapter": 7,
+    "explanation": "[source: 作业6 数值切片 · 2026-11-20 第6章优化]\n11,059,200 ÷ 384 = 28,800；2400 bps 对应步长 N = 28,800 ÷ 2400 = 12，故 TH1 = 256 − 12 = 244 = F4H。注意 FAH 对应 4800 bps，FDH 对应 9600 bps，E8H 对应 1200 bps。"
+  },
+  {
+    "id": 630,
+    "type": "multiple-choice",
+    "questionText": "在 f_osc = 11.0592 MHz、方式 1、T1 方式 2 下要实现 19200 bps 零误差通信，正确的寄存器组合是？",
+    "options": ["TH1 = FDH，SMOD = 1", "TH1 = FDH，SMOD = 0", "TH1 = FAH，SMOD = 1", "TH1 = FEH，SMOD = 0"],
+    "correctAnswer": "TH1 = FDH，SMOD = 1",
+    "ka": "7.2.3",
+    "chapter": 7,
+    "explanation": "SMOD=0 且 TH1=FDH（N=3）时波特率为 9600 bps；将 PCON.7（SMOD）置 1（MOV PCON, #80H）后波特率翻倍，恰好得到 0% 误差的 19200 bps。"
+  },
+  {
+    "id": 631,
+    "type": "multiple-choice",
+    "questionText": "定时器 T1 工作在方式 2 用作 80C51 串行口波特率发生器时，关于 T1 中断允许位 ET1 的正确设置是？",
+    "options": ["必须清零 ET1（CLR ET1），禁止 T1 溢出触发中断", "必须置位 ET1（SETB ET1），否则无波特率脉冲输出", "必须将 T1 设为高优先级 PT1 = 1", "查询方式须清零，中断方式须置位"],
+    "correctAnswer": "必须清零 ET1（CLR ET1），禁止 T1 溢出触发中断",
+    "ka": "7.3.1",
+    "chapter": 7,
+    "explanation": "T1 作波特率发生器时每秒溢出数万次，只需利用其硬件溢出脉冲即可；若误开 ET1=1，CPU 会疯狂陷入 001BH 中断服务导致程序卡死。"
+  },
+  {
+    "id": 632,
+    "type": "multiple-choice",
+    "questionText": "方式 3 多机通信中，当从机处于初始待命状态（SCON = F0H，即 SM2 = 1）时，收到主机发给另一台从机的数据帧（RB8 = 0），硬件将如何处理？",
+    "options": ["丢弃该帧且保持 RI = 0，不触发中断", "装入 SBUF 并置 RI = 1 进入中断", "硬件自动清零 SM2", "触发发送中断 TI = 1"],
+    "correctAnswer": "丢弃该帧且保持 RI = 0，不触发中断",
+    "ka": "7.4.2",
+    "chapter": 7,
+    "explanation": "多机通信核心门卫规则：当 SM2=1 且收到的第 9 位 RB8=0 时，表示发给其它从机的数据帧，硬件直接丢弃且不置 RI，零 CPU 打扰；仅当 RB8=1（地址帧）才置 RI=1。"
+  },
+  {
+    "id": 633,
+    "type": "code-completion",
+    "questionText": "补全 80C51 串口初始化片段：设为方式 1、允许接收（REN=1）、不启用多机筛选（SM2=0）。",
+    "code": "MOV TMOD, #20H\nMOV TH1, #0FDH\nMOV TL1, #0FDH\nMOV SCON, ___ ; 方式1且允许接收\nCLR ET1\nSETB TR1",
+    "correctAnswer": "#50H",
+    "ka": "7.2.1",
+    "chapter": 7,
+    "explanation": "SCON 高 4 位 SM0 SM1 SM2 REN = 0101B = 5H，低 4 位全 0，因此立即数应填 #50H。"
+  },
+  {
+    "id": 634,
+    "type": "code-completion",
+    "questionText": "补全双机通信中 B 机数据块接收程序的重传修复代码：校验失败发送 0FFH 后，必须跳回重置 R0/R7/R6 的入口，并确保数据发送完毕再返回。",
+    "code": "BLOOP_RST:\n    MOV R0, #40H\n    MOV R7, #10H\n    MOV R6, #00H\nBLOOP2:\n    ...\n    MOV SBUF, #0FFH\n    JNB TI, $\n    CLR TI\n    SJMP ___ ; 跳回重置指针和长度",
+    "correctAnswer": "BLOOP_RST",
+    "ka": "7.3.3",
+    "chapter": 7,
+    "explanation": "若直接 SJMP BLOOP2，此时 R7 已减为 00H 且 R0 已指向 50H，DJNZ 会错误执行 256 次写飞 RAM！必须跳回 BLOOP_RST 重新装入 R0=#40H、R7=#10H、R6=#00H。"
+  },
+  {
+    "id": 635,
+    "type": "multiple-choice",
+    "questionText": "工业现场多台 80C51 外接 MAX485 芯片组建 1000 m RS-485 总线网络时，关于硬件连接与收发控制的说法正确的是？",
+    "options": [
+      "采用一对双绞线半双工差分传输，常用一根 I/O 脚（如 P1.0）并接 /RE 与 DE 控制收发方向，并在总线首末两端各并接 120 Ω 终端电阻",
+      "80C51 的 RXD/TXD 引脚可直接连入 RS-485 的 A/B 差分总线，无需收发器芯片",
+      "MAX485 采用单端对地负逻辑电压（−15V～−3V 为 1），最多连接 2 个节点",
+      "发送数据时必须先保持 P1.0 = 0 使 /RE 有效，发送完再置 P1.0 = 1"
+    ],
+    "correctAnswer": "采用一对双绞线半双工差分传输，常用一根 I/O 脚（如 P1.0）并接 /RE 与 DE 控制收发方向，并在总线首末两端各并接 120 Ω 终端电阻",
+    "ka": "7.4.2",
+    "chapter": 7,
+    "explanation": "MAX485 为半双工差分收发器：RXD 接 RO、TXD 接 DI，常用 P1.0 并接 /RE（低有效接收）与 DE（高有效发送），平时 P1.0=0 监听总线，发送前先置 P1.0=1，等 TI=1 发完立即回置 P1.0=0；长距离双绞线首尾并接 120 Ω 电阻消除信号反射。"
+  },
+  {
+    "id": 636,
+    "type": "code-completion",
+    "questionText": "补全教材例 6-4 方式 2/3 发送满 8 位二进制数据并附加偶校验位的程序片段：必须在写 SBUF 启动发送之前先把累加器奇偶标志 P 装入第 9 位。",
+    "code": "MOV A, @R0      ; 取 8 位待发数据（PSW.0 的 P 自动反映 1 的奇偶性）\nMOV C, P        ; 取偶校验位送进位 Cy\nMOV ___, C      ; 先装入发送第 9 位！\nMOV SBUF, A     ; 写 SBUF 立即锁存并启动 11 位帧发送",
+    "correctAnswer": "TB8",
+    "ka": "7.3.2",
+    "chapter": 7,
+    "explanation": "传满 8 位二进制数时不能占用最高位 ACC.7（例 6-3 仅适用于 7 位 ASCII），必须用方式 2/3 的第 9 位 TB8；且执行 MOV SBUF,A 瞬间硬件即刻锁存 TB8 启动发送，故必须先写 MOV TB8,C 再写 MOV SBUF,A。"
+  },
 ];
 
 export {

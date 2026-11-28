@@ -99,6 +99,14 @@ const U4_PANE_POINTS: Readonly<Record<string, string>> = {
   'ex-4-16': '3.5',
 };
 
+const U6_SECTION_POINTS: Readonly<Record<string, string>> = {
+  'uart-frame': '7.1.2',
+  'uart-scon': '7.2.1',
+  'uart-baud': '7.2.3',
+  'uart-multi': '7.4.2',
+  'uart-debug': '7.3.1',
+};
+
 const U2_NOTE_SECTIONS: Readonly<Record<string, string>> = {
   cpu: 'u2-cpu-structure',
   memory: 'u2-memory',
@@ -182,6 +190,11 @@ const SECTION_LABELS: Readonly<Record<string, string>> = {
   'u2-lesson-a': '第 1 次课 · 片子里面',
   'u2-lesson-b': '第 2 次课 · 口和总线',
   'u2-lesson-c': '第 3 次课 · 节拍和开机',
+  'uart-frame': '异步帧动画',
+  'uart-scon': 'SCON / PCON 拼字节',
+  'uart-baud': '波特率与 TH1 精算',
+  'uart-multi': '多机 SM2×RB8 点名',
+  'uart-debug': '双机找茬与六避坑',
 };
 
 export type LessonVisit = {
@@ -195,9 +208,11 @@ export type LessonVisit = {
 function pointForSection(unitId: number, noteFile: string, sectionId: string, fallbackPointId: string): string {
   if (noteFile === 'u3-overview' && U3_SECTION_POINTS[sectionId]) return U3_SECTION_POINTS[sectionId];
   if (noteFile === 'u5-overview' && U5_SECTION_POINTS[sectionId]) return U5_SECTION_POINTS[sectionId];
+  if (noteFile === 'u6-overview' && U6_SECTION_POINTS[sectionId]) return U6_SECTION_POINTS[sectionId];
   if (noteFile === 'u4-classroom' && U4_PANE_POINTS[sectionId]) return U4_PANE_POINTS[sectionId];
   if (unitId === 3 && U3_SECTION_POINTS[sectionId]) return U3_SECTION_POINTS[sectionId];
   if (unitId === 5 && U5_SECTION_POINTS[sectionId]) return U5_SECTION_POINTS[sectionId];
+  if (unitId === 6 && U6_SECTION_POINTS[sectionId]) return U6_SECTION_POINTS[sectionId];
   return fallbackPointId;
 }
 
@@ -259,6 +274,7 @@ export function lessonFileForSection(sectionId: string): string | null {
   if (Object.prototype.hasOwnProperty.call(U2_NOTE_SECTIONS, id)) return U2_NOTE_SECTIONS[id] ?? null;
   if (Object.prototype.hasOwnProperty.call(U5_LESSON_FILES, id)) return U5_LESSON_FILES[id] ?? null;
   if (Object.prototype.hasOwnProperty.call(U5_SECTION_POINTS, id)) return 'u5-overview';
+  if (Object.prototype.hasOwnProperty.call(U6_SECTION_POINTS, id)) return 'u6-overview';
   if (Object.prototype.hasOwnProperty.call(U3_SECTION_POINTS, id)) return 'u3-overview';
   if (Object.prototype.hasOwnProperty.call(U4_PANE_POINTS, id)) return 'u4-classroom';
   return u2FileForLesson(id);

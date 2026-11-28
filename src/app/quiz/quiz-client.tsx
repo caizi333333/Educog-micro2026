@@ -1758,12 +1758,32 @@ export function QuizClient(): React.JSX.Element {
               </Link>
             )}
             {!chapterFilter && !topicFilter && (
-              <Link
-                href={`/quiz?topic=${FINAL_OBJECTIVE_TOPIC_ID}`}
-                className="mt-3 inline-flex min-h-11 items-center rounded-md border border-cyan-300/30 bg-cyan-300/[0.08] px-3 py-2 text-xs font-medium text-cyan-100 hover:bg-cyan-300/[0.14]"
-              >
-                期末客观模拟 · {FINAL_OBJECTIVE_CHOICE_COUNT + FINAL_OBJECTIVE_JUDGMENT_COUNT} 题
-              </Link>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Link
+                  href={`/quiz?topic=${FINAL_OBJECTIVE_TOPIC_ID}`}
+                  className="inline-flex min-h-11 items-center rounded-md border border-cyan-300/30 bg-cyan-300/[0.08] px-3 py-2 text-xs font-medium text-cyan-100 hover:bg-cyan-300/[0.14]"
+                >
+                  期末客观模拟 · {FINAL_OBJECTIVE_CHOICE_COUNT + FINAL_OBJECTIVE_JUDGMENT_COUNT} 题
+                </Link>
+                <Link
+                  href="/lesson-notes?note=u8-quiz-part1"
+                  className="inline-flex min-h-11 items-center rounded-md border border-violet-300/30 bg-violet-300/[0.08] px-3 py-2 text-xs font-medium text-violet-100 hover:bg-violet-300/[0.16]"
+                >
+                  第8章上节测 · 多路开关10题
+                </Link>
+                <Link
+                  href="/lesson-notes?note=u8-quiz-part2"
+                  className="inline-flex min-h-11 items-center rounded-md border border-amber-300/30 bg-amber-300/[0.08] px-3 py-2 text-xs font-medium text-amber-100 hover:bg-amber-300/[0.16]"
+                >
+                  第8章下节测 · D/A与A/D 10题
+                </Link>
+                <Link
+                  href="/lesson-notes?note=u8-exam-pack"
+                  className="inline-flex min-h-11 items-center rounded-md border border-emerald-300/30 bg-emerald-300/[0.08] px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-300/[0.16]"
+                >
+                  第8章压轴大题与演示包
+                </Link>
+              </div>
             )}
             {!chapterFilter && !topicFilter && (
               <details className="group mt-3">

@@ -105,7 +105,9 @@ import {
   ADDRESSING_TASK_PRESET,
   buildTaskResourceEvidence,
 } from '@/lib/lesson-tasks';
-type GraphView = 'knowledge' | 'problem' | 'ideological';
+import { coreMindmapStats } from '@/lib/core-mindmap';
+import { CoreCourseMindmapView } from '@/components/knowledge-graph/CoreCourseMindmapView';
+type GraphView = 'mindmap' | 'knowledge' | 'problem' | 'ideological';
 
 type GraphWorkspaceMode = 'wide' | 'split' | 'single';
 type GraphPanelKind = 'directory' | 'inspector';
@@ -571,6 +573,7 @@ const activityResponseSchema = z.object({
 });
 
 const graphViews: Array<{ id: GraphView; label: string; count: number; summary: string; icon: LucideIcon }> = [
+  { id: 'mindmap', label: '核心导图', count: coreMindmapStats.nodeCount, summary: '贯穿主线·四维聚焦', icon: ListTree },
   { id: 'knowledge', label: '专业知识', count: staticKnowledgePoints.length, summary: '概念、先修与实验', icon: Network },
   { id: 'problem', label: '问题诊断', count: problemGraph.length, summary: '错误、症状与排查', icon: AlertTriangle },
   { id: 'ideological', label: '育人主题', count: ideologicalNodes.length, summary: '周次、案例与价值', icon: Flag },
@@ -587,6 +590,11 @@ export const graphPresentationSteps = [
 ] as const;
 
 const graphViewTone: Record<GraphView, { active: string; icon: string; index: string }> = {
+  mindmap: {
+    active: 'border-cyan-300/35 bg-cyan-300/[0.10] text-cyan-50 shadow-[inset_0_-2px_0_rgba(103,232,249,.68)]',
+    icon: 'text-cyan-200',
+    index: '00',
+  },
   knowledge: {
     active: 'border-cyan-300/35 bg-cyan-300/[0.10] text-cyan-50 shadow-[inset_0_-2px_0_rgba(103,232,249,.68)]',
     icon: 'text-cyan-200',
@@ -617,7 +625,7 @@ function parseChapterParam(value: string | null): number | 'all' | null {
 }
 
 function isGraphView(value: string | null): value is GraphView {
-  return value === 'knowledge' || value === 'problem' || value === 'ideological';
+  return value === 'mindmap' || value === 'knowledge' || value === 'problem' || value === 'ideological';
 }
 
 export function buildGraphNodeSelectionUrl({
@@ -5116,23 +5124,29 @@ export function HyperKnowledgeGraphPage() {
     setShowLegend(false);
     setIsInspectorOpen(false);
   };
-  const activeHeaderStats = view === 'problem'
+  const activeHeaderStats = view === 'mindmap'
     ? [
-        { value: problemGraphStats.total, label: '问题节点' },
-        { value: problemGraphStats.level3, label: '具体问题' },
-        { value: problemGraphStats.level1, label: '问题域' },
+        { value: coreMindmapStats.nodeCount, label: '核心节点' },
+        { value: coreMindmapStats.chainCount, label: '贯通主线' },
+        { value: coreMindmapStats.stageCount, label: '工程阶段' },
       ]
-    : view === 'ideological'
+    : view === 'problem'
       ? [
-          { value: ideologicalNodes.length, label: '育人节点' },
-          { value: ideologicalGraphStats.totalWeeklyMappings, label: '周次安排' },
-          { value: ideologicalGraphStats.chaptersWithSip.length, label: '覆盖平台单元' },
+          { value: problemGraphStats.total, label: '问题节点' },
+          { value: problemGraphStats.level3, label: '具体问题' },
+          { value: problemGraphStats.level1, label: '问题域' },
         ]
-      : [
-          { value: knowledgePoints.length, label: '知识节点' },
-          { value: relationCounts.deps, label: '先修依赖' },
-          { value: relationCounts.expLinks, label: '实践关联' },
-        ];
+      : view === 'ideological'
+        ? [
+            { value: ideologicalNodes.length, label: '育人节点' },
+            { value: ideologicalGraphStats.totalWeeklyMappings, label: '周次安排' },
+            { value: ideologicalGraphStats.chaptersWithSip.length, label: '覆盖平台单元' },
+          ]
+        : [
+            { value: knowledgePoints.length, label: '知识节点' },
+            { value: relationCounts.deps, label: '先修依赖' },
+            { value: relationCounts.expLinks, label: '实践关联' },
+          ];
 
   if (kgLoading) {
     return (
@@ -5266,7 +5280,7 @@ export function HyperKnowledgeGraphPage() {
             </div>
           </div>
 
-          <nav className="grid grid-cols-3 gap-1 rounded-md border border-border bg-black/30 p-1 sm:gap-1" aria-label="图谱类型" role="tablist">
+          <nav className="grid grid-cols-2 gap-1 rounded-md border border-border bg-black/30 p-1 sm:grid-cols-4 sm:gap-1" aria-label="图谱类型" role="tablist">
             {graphViewItems.map((item, itemIndex) => {
               const Icon = item.icon;
               const tone = graphViewTone[item.id];
@@ -5469,7 +5483,22 @@ export function HyperKnowledgeGraphPage() {
         </div>
       )}
 
-      {view === 'problem' ? (
+      {view === 'mindmap' ? (
+        <section
+          id="graph-panel-mindmap"
+          role="tabpanel"
+          aria-labelledby="graph-tab-mindmap"
+          data-graph-workspace="mindmap"
+          className="relative z-10 p-3 sm:p-4"
+        >
+          <CoreCourseMindmapView
+            query={query}
+            onQueryChange={setQuery}
+            embedded
+            onOpenFullGraphNode={(nodeId) => openKnowledgePoint(nodeId)}
+          />
+        </section>
+      ) : view === 'problem' ? (
         <ProblemGraphView
           workspace={workspace}
           query={query}

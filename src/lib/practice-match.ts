@@ -523,6 +523,69 @@ export const INSTRUCTION_TEAMS_BOARD: MatchBoard = {
   ],
 };
 
+export const SERIAL_SCON_BITS_BOARD: MatchBoard = {
+  id: 'u6-serial-scon-bits',
+  title: 'SCON / PCON 核心位 ↔ 功能',
+  prompt: '把 80C51 串口核心控制位（SCON 与 PCON.7）对上各自的真实作用。',
+  hint: 'PCON 字节地址是 87H（不可位寻址）；TI/RI 必须软件清零；SM2 控制多机地址筛选。',
+  chapterId: '7',
+  knowledgePointId: '7.2.1',
+  sectionId: 'uart-scon',
+  moduleId: 'u6-overview',
+  medalId: 'serial_scon_bits',
+  firstClearPoints: POINTS_CONFIG.PRACTICE_MATCH_CLEAR,
+  cooldownMs: 10 * 60 * 1000,
+  shell: {
+    ariaLabel: '练一练：串口核心控制位对作用',
+    sectionLink: '对照互动台 ② SCON/PCON',
+    expandClosed: '展开练一练：SCON / PCON 核心位对作用',
+    promptSide: '控制位',
+    targetSide: '核心作用',
+    actionHint: '先点控制位，再点对应的功能槽位；鼠标也可直接拖拽。',
+    emptyTray: '6 个串口关键控制位都对上了。',
+    slotName: '核心作用',
+  },
+  pairs: [
+    { id: 'sm01', prompt: 'SM0 / SM1', promptHint: 'SCON.7–6', target: '工作方式选择', targetDetail: '00方式0 · 01方式1 · 10方式2 · 11方式3' },
+    { id: 'sm2', prompt: 'SM2', promptHint: 'SCON.5', target: '多机通信筛选', targetDetail: '置 1 时丢弃 RB8=0 数据帧，只听地址帧' },
+    { id: 'ren', prompt: 'REN', promptHint: 'SCON.4', target: '允许串行接收', targetDetail: '软件置 1 启动接收（如 50H / F0H）' },
+    { id: 'tb8rb8', prompt: 'TB8 / RB8', promptHint: 'SCON.3–2', target: '方式 2/3 第 9 位', targetDetail: '地址/数据帧标志或奇偶校验位' },
+    { id: 'tiri', prompt: 'TI / RI', promptHint: 'SCON.1–0', target: '收发中断标志', targetDetail: '硬件置 1，必须软件 CLR 清零' },
+    { id: 'smod', prompt: 'SMOD', promptHint: 'PCON.7 · 87H', target: '波特率倍增位', targetDetail: '不可位寻址，须 MOV PCON,#80H 置 1' },
+  ],
+};
+
+export const SERIAL_BAUD_TH1_BOARD: MatchBoard = {
+  id: 'u6-serial-baud-th1',
+  title: '11.0592MHz 波特率 ↔ TH1 初值',
+  prompt: '在 f_osc = 11.0592MHz、方式 1、T1 方式 2 下，把 5 个标准波特率对上各自的 TH1 初值与 SMOD。',
+  hint: '记住 28800 ÷ 波特率 的步长规律：9600→3(FDH)、4800→6(FAH)、2400→12(F4H)、1200→24(E8H)；19200 在 9600 基础上 SMOD=1。',
+  chapterId: '7',
+  knowledgePointId: '7.2.3',
+  sectionId: 'uart-baud',
+  moduleId: 'u6-overview',
+  medalId: 'serial_baud_th1',
+  firstClearPoints: POINTS_CONFIG.PRACTICE_MATCH_CLEAR,
+  cooldownMs: 10 * 60 * 1000,
+  shell: {
+    ariaLabel: '练一练：11.0592MHz 波特率对 TH1 初值',
+    sectionLink: '对照互动台 ③ 波特率精算器',
+    expandClosed: '展开练一练：11.0592MHz 波特率对 TH1 初值',
+    promptSide: '目标波特率',
+    targetSide: 'TH1 初值与 SMOD',
+    actionHint: '先点波特率，再点对应的初值槽位；别把 2400(F4H) 和 4800(FAH) 搞混！',
+    emptyTray: '5 档标准波特率全部配对完成。',
+    slotName: '初值配置',
+  },
+  pairs: [
+    { id: 'b19200', prompt: '19200 bps', promptHint: '9600 翻倍档', target: 'TH1 = FDH · SMOD = 1', targetDetail: 'N=3 且 PCON=#80H 倍增' },
+    { id: 'b9600', prompt: '9600 bps', promptHint: '最常用默认档', target: 'TH1 = FDH · SMOD = 0', targetDetail: '256 − 3 = 253 = FDH' },
+    { id: 'b4800', prompt: '4800 bps', promptHint: '步长 N = 6', target: 'TH1 = FAH · SMOD = 0', targetDetail: '256 − 6 = 250 = FAH' },
+    { id: 'b2400', prompt: '2400 bps', promptHint: '双机教材例题档', target: 'TH1 = F4H · SMOD = 0', targetDetail: '256 − 12 = 244 = F4H' },
+    { id: 'b1200', prompt: '1200 bps', promptHint: 'PC 联络例题档', target: 'TH1 = E8H · SMOD = 0', targetDetail: '256 − 24 = 232 = E8H' },
+  ],
+};
+
 const MATCH_BOARDS: readonly MatchBoard[] = [
   MEMORY_REGION_BOARD,
   CPU_STRUCTURE_BOARD,
@@ -535,6 +598,8 @@ const MATCH_BOARDS: readonly MatchBoard[] = [
   TIMER_TMOD_BOARD,
   ADDRESSING_MODE_BOARD,
   INSTRUCTION_TEAMS_BOARD,
+  SERIAL_SCON_BITS_BOARD,
+  SERIAL_BAUD_TH1_BOARD,
 ];
 
 export function findMatchBoard(boardId: string): MatchBoard | null {

@@ -41,6 +41,7 @@ describe('lesson shell entry', () => {
     expect(lessonEntryTarget(5, 'u5-lesson-3')).toEqual({ file: 'u5-overview', hash: '' });
     expect(lessonEntryTarget(5, 'u5-overview')).toEqual({ file: 'u5-overview', hash: '' });
     expect(lessonEntryTarget(5, 'u5-knowledge')).toEqual({ file: 'u5-overview', hash: '' });
+    expect(lessonEntryTarget(6, 'u6-quiz')).toEqual({ file: 'u6-overview', hash: '' });
     expect(lessonEntryTarget(4, 'u4-video')).toEqual({ file: 'u4-classroom', hash: '' });
     expect(lessonEntryTarget(3, 'u3-video')).toEqual({ file: 'u3-overview', hash: '' });
     expect(lessonEntryTarget(2, 'u2-bus')).toEqual({ file: 'u2-io-port', hash: '#u2-lesson-b' });
@@ -176,6 +177,7 @@ describe('lesson place trail', () => {
   it('builds a reloadable shell URL and drops a hash that is not an anchor', () => {
     expect(lessonPlaceHref(5, 'u5-overview', '')).toBe('/lesson-notes?unit=5');
     expect(lessonPlaceHref(5, 'u5-overview', '#int-1')).toBe('/lesson-notes?unit=5#int-1');
+    expect(lessonPlaceHref(6, 'u6-overview', '#uart-baud')).toBe('/lesson-notes?unit=6#uart-baud');
     expect(lessonPlaceHref(5, 'u5-lesson-3', '')).toBe('/lesson-notes?note=u5-lesson-3');
     expect(lessonPlaceHref(5, 'u5-lesson-3', '#hex-split')).toBe('/lesson-notes?unit=5#hex-split');
     expect(lessonPlaceHref(4, 'u4-classroom', '#s-map')).toBe('/lesson-notes?unit=4#s-map');

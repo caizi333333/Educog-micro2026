@@ -1,0 +1,2279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3084 第8章 模拟量输入/输出通道的接口技术｜交互学习全览</title>
+<script>(function(){try{var t=localStorage.getItem("mcu-ui-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<style>
+/* ============================================================
+   kp-theme.css · 知识点交互学习全览 · 与第5章 u5 系列同源主题
+   支持深色/浅色切换、三档字号缩放、键盘 ←/→ 切页签与 Space 单步
+   ============================================================ */
+:root{
+  --bg:hsl(220 18% 7%);
+  --bg-deep:#070a0d;
+  --fg:hsl(190 32% 94%);
+  --card:rgba(255,255,255,.028);
+  --card-solid:#111722;
+  --border:rgba(255,255,255,.10);
+  --muted-fg:hsl(195 13% 62%);
+  --c1:hsl(184 82% 48%);
+  --c2:hsl(154 62% 48%);
+  --c3:hsl(42 92% 58%);
+  --c5:hsl(348 72% 62%);
+  --slate100:#f1f5f9; --slate300:#cbd5e1; --slate400:#94a3b8;
+  --cyan100:#cffafe; --cyan300:#67e8f9;
+  --emerald200:#a7f3d0; --emerald300:#6ee7b7;
+  --amber200:#fde68a; --amber300:#fcd34d;
+  --rose300:#fda4af;
+  --svg-bg:#0b1118; --svg-fg:#f1f5f9; --svg-mut:#cbd5e1; --svg-wire:#64748b;
+  --svg-cy:#38bdf8; --svg-em:#10b981; --svg-am:#fbbf24; --svg-ro:#fb7185;
+  --v-cybg:hsl(184 82% 48% / .12); --v-cybd:hsl(184 82% 48% / .40);
+  --v-robg:rgba(190,18,60,.26); --v-robd:rgba(253,164,175,.5); --v-rofg:#ffe4e6;
+  --fs:Inter,"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Source Han Sans SC",sans-serif;
+  --fm:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;
+}
+html[data-theme="light"]{
+  --bg:#f4f7fb;
+  --bg-deep:#eef2f8;
+  --fg:#0f172a;
+  --card:#ffffff;
+  --card-solid:#ffffff;
+  --border:#d5dfec;
+  --muted-fg:#475569;
+  --slate100:#0f172a; --slate300:#334155; --slate400:#64748b;
+  --cyan100:#0f52ba; --cyan300:#0284c7;
+  --emerald200:#065f46; --emerald300:#059669;
+  --amber200:#92400e; --amber300:#b45309;
+  --rose300:#be123c;
+  --svg-bg:#fbfdff; --svg-fg:#0f172a; --svg-mut:#475569; --svg-wire:#64748b;
+  --svg-cy:#0369a1; --svg-em:#047857; --svg-am:#b45309; --svg-ro:#be123c;
+  --v-cybg:#ecfeff; --v-cybd:#67e8f9;
+  --v-robg:#fff1f2; --v-robd:#fda4af; --v-rofg:#9f1239;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  background:var(--bg-deep);
+  background-image:
+    radial-gradient(circle at 14% 10%,rgba(22,209,223,.10),transparent 28rem),
+    radial-gradient(circle at 88% 18%,rgba(246,187,49,.08),transparent 26rem);
+  background-attachment:fixed;
+  color:var(--slate100);font-family:var(--fs);font-size:clamp(17.5px,1.08vw,20px);line-height:1.58;
+  -webkit-font-smoothing:antialiased;
+}
+html[data-theme="light"] body{
+  background-image:
+    radial-gradient(circle at 14% 10%,rgba(2,132,199,.07),transparent 28rem),
+    radial-gradient(circle at 88% 18%,rgba(217,119,6,.06),transparent 26rem);
+}
+body.z1{zoom:1.14} body.z2{zoom:1.28}
+.kp-wrap{max-width:min(1440px,95vw);margin:0 auto;padding:18px 18px 54px}
+body.kp-embed .top,body.kp-embed .foot{display:none!important}
+body.kp-embed .kp-wrap{padding-top:10px;padding-bottom:20px}
+@keyframes kpFade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+/* Header */
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.top .grow{flex:1 1 520px}
+.kp-eyebrow{font-family:var(--fm);font-size:13px;letter-spacing:.12em;color:var(--muted-fg);margin-bottom:6px}
+.kp-eyebrow b{color:var(--cyan300);font-weight:600}
+h1.kp-h1{font-size:27px;font-weight:700;letter-spacing:-.4px;line-height:1.25;
+  background-image:linear-gradient(135deg,#4fe3ee,#51d69d 48%,#f8c859);
+  background-clip:text;-webkit-background-clip:text;color:transparent}
+html[data-theme="light"] h1.kp-h1{
+  background-image:linear-gradient(135deg,#0369a1,#047857 50%,#b45309);
+}
+.kp-lead{margin-top:6px;color:var(--slate300);font-size:14.5px;line-height:1.65}
+.kp-lead b{color:var(--cyan100)}
+.zoom{display:flex;gap:6px;align-items:center;font-size:13.5px;color:var(--muted-fg);flex-wrap:wrap}
+
+/* Buttons */
+.btn{cursor:pointer;min-height:42px;padding:6px 14px;border-radius:8px;border:1px solid var(--border);
+  background:rgba(255,255,255,.04);color:var(--slate100);font:600 15.5px var(--fs);transition:transform .1s,border-color .12s;white-space:nowrap;user-select:none;text-decoration:none;display:inline-flex;align-items:center;gap:5px}
+html[data-theme="light"] .btn{background:#f8fafc;border-color:#cbd5e1;color:#0f172a}
+.btn:hover{background:rgba(255,255,255,.1)}
+html[data-theme="light"] .btn:hover{background:#e2e8f0}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.pri,.btn.pri:hover{background:hsl(184 82% 48% / .16);border-color:hsl(184 82% 48% / .5);color:var(--cyan100)}
+html[data-theme="light"] .btn.pri,html[data-theme="light"] .btn.pri:hover{background:#e0f2fe;border-color:#0284c7;color:#0369a1}
+.btn.amb,.btn.amb:hover{background:hsl(42 92% 58% / .16);border-color:hsl(42 92% 58% / .55);color:var(--amber200)}
+html[data-theme="light"] .btn.amb,html[data-theme="light"] .btn.amb:hover{background:#fef3c7;border-color:#d97706;color:#92400e}
+.btn.on,.btn.on:hover,.btn[aria-pressed="true"]{background:hsl(42 92% 58% / .92);color:#141006;border-color:transparent}
+html[data-theme="light"] .btn.on,html[data-theme="light"] .btn.on:hover,html[data-theme="light"] .btn[aria-pressed="true"]{background:#0284c7;color:#fff;border-color:#0284c7}
+.btn.sm{min-height:34px;padding:4px 10px;font-size:14px}
+.btn.mono{font-family:var(--fm)}
+
+/* Tabs */
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:16px 0 14px;border:1px solid var(--border);border-radius:10px;padding:5px;position:sticky;top:0;z-index:20;backdrop-filter:blur(10px);background-color:rgba(7,10,13,.88)}
+html[data-theme="light"] .tabs{background-color:rgba(241,245,249,.94)}
+@media(max-width:960px){.tabs{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:560px){.tabs{grid-template-columns:repeat(2,1fr)}}
+.tab{min-height:52px;border-radius:7px;cursor:pointer;border:1px solid transparent;background:rgba(255,255,255,.03);
+  color:var(--slate300);font:600 15px var(--fs);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25;padding:4px 6px;text-align:center}
+html[data-theme="light"] .tab{background:#fff;border-color:#e2e8f0}
+.tab small{font-weight:400;font-size:12px;opacity:.78;margin-top:2px}
+.tab:hover{background:rgba(255,255,255,.07)}
+.tab[aria-selected="true"]{background:hsl(184 82% 48% / .16);border-color:hsl(184 82% 48% / .5);color:var(--cyan100)}
+html[data-theme="light"] .tab[aria-selected="true"]{background:#e0f2fe;border-color:#0284c7;color:#0369a1}
+.pane{display:none}.pane.on{display:block;animation:kpFade .25s ease-out both}
+
+/* Cards & Grids */
+.card{border:1px solid var(--border);border-radius:10px;background:var(--card);padding:14px 16px;margin-bottom:12px}
+.h2{font-size:19.5px;font-weight:700;margin:0 0 6px;color:var(--slate100)}
+.key{font-size:18px;color:var(--amber200);font-weight:600;margin-bottom:8px}
+.sub{font-size:14px;color:var(--muted-fg);margin-bottom:8px}
+.mono{font-family:var(--fm)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;align-items:start}
+.g3{display:grid;grid-template-columns:1.1fr .95fr .95fr;gap:12px;align-items:start}
+@media(max-width:960px){.g2,.g3{grid-template-columns:1fr}}
+.note{font-size:14px;color:var(--slate300);line-height:1.68;margin-top:6px}
+.note b{color:var(--cyan100)}
+.ok{color:var(--emerald300);font-weight:700}.bad{color:var(--rose300);font-weight:700}.gold{color:var(--amber300);font-weight:700}
+.say{margin-top:8px;padding:9px 12px;border-radius:7px;background:rgba(246,187,49,.08);border-left:3px solid var(--c3);color:var(--amber200);font-size:15px;line-height:1.6}
+html[data-theme="light"] .say{background:#fffbeb;color:#92400e}
+
+/* Design Dilemma (Tab 1) */
+.lv{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.bigq{font-size:22px;font-weight:800;color:var(--slate100);margin:4px 0 10px;line-height:1.4}.bigq em{font-style:normal;color:var(--amber300)}
+.opt{display:grid;gap:8px}
+.ob{text-align:left;font:600 15.5px var(--fs);color:var(--slate100);background:rgba(255,255,255,.035);border:1px solid var(--border);border-radius:9px;padding:10px 12px;cursor:pointer;line-height:1.45}
+html[data-theme="light"] .ob{background:#f8fafc}
+.ob b{display:inline-block;width:24px;color:var(--cyan300)}.ob:hover{background:rgba(255,255,255,.08)}
+.ob.pick{border-color:#f4b740;background:hsl(42 92% 58% / .13)}
+.res{margin-top:10px;font-size:15.5px;line-height:1.6;color:var(--slate100);min-height:28px}.res b{color:var(--amber200)}
+.ans{margin-top:8px;font-size:15.5px;line-height:1.65;color:var(--cyan100);border-radius:9px;padding:10px 12px;background:hsl(184 82% 48% / .09);border:1px solid hsl(184 82% 48% / .32)}
+html[data-theme="light"] .ans{background:#e0f2fe;color:#0c4a6e;border-color:#7dd3fc}
+.stage{min-height:195px;border-radius:10px;background:rgba(0,0,0,.22);border:1px solid var(--border);padding:12px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+html[data-theme="light"] .stage{background:#f1f5f9}
+.cap{font-size:14.5px;color:var(--amber300);font-weight:600;min-height:22px;text-align:center}
+.bx{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center}
+.cell{min-width:86px;border-radius:8px;padding:6px 10px;background:rgba(255,255,255,.05);border:1px solid var(--border);text-align:center}
+html[data-theme="light"] .cell{background:#fff}
+.cell small{display:block;font-size:12px;color:var(--slate400)}
+.cell b{display:block;font:700 18px var(--fm);color:var(--slate100)}
+.cell.hit{background:hsl(42 92% 58% / .25);border-color:#f4b740}
+.cell.bad{background:hsl(350 70% 50% / .28);border-color:#f43f5e}
+.cell.ok{background:hsl(150 60% 40% / .28);border-color:#10b981}
+.arw{font:700 20px var(--fm);color:var(--amber300)}
+table.mt{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+table.mt td,table.mt th{border:1px solid var(--border);padding:6px 8px;text-align:center}
+table.mt tr.on td{background:hsl(42 92% 58% / .14)}
+table.mt th{color:var(--slate300);font-weight:600;background:rgba(255,255,255,.03)}
+.why{margin-top:10px;border-radius:9px;border:1px solid var(--border);padding:8px 12px;background:rgba(255,255,255,.02)}
+.why summary{cursor:pointer;color:var(--cyan300);font-weight:700;font-size:15px}
+.why div{font-size:14.5px;line-height:1.7;color:var(--slate300);margin-top:6px}
+
+/* Bit cells (Tab 2 & Tab 3) */
+.bitgrid16{display:grid;grid-template-columns:repeat(16,1fr);gap:4px;margin:8px 0}
+@media(max-width:860px){.bitgrid16{grid-template-columns:repeat(8,1fr)}}
+.bcell{border:1px solid var(--border);border-radius:7px;background:rgba(255,255,255,.04);padding:5px 2px;text-align:center;cursor:pointer;font-family:var(--fm);user-select:none}
+html[data-theme="light"] .bcell{background:#f8fafc}
+.bcell small{display:block;font-size:10.5px;color:var(--slate400)}
+.bcell b{display:block;font-size:12px;color:var(--cyan300);margin:1px 0}
+.bcell i{display:block;font-style:normal;font-size:20px;font-weight:800;color:var(--slate300)}
+.bcell.one{background:hsl(184 82% 48% / .22);border-color:hsl(184 82% 48% / .65)}
+.bcell.one i{color:var(--slate100)}
+.bcell.cs{border-color:#f43f5e;background:rgba(244,63,94,.14)}
+.bcell.cba{border-color:#10b981;background:rgba(16,185,129,.14)}
+.big{font:800 26px var(--fm);color:var(--amber300)}
+
+/* Single-step Debugger (Tab 4) */
+.code{font:14.5px/1.55 var(--fm);background:rgba(0,0,0,.36);border:1px solid var(--border);border-radius:8px;padding:8px 0;overflow:auto}
+html[data-theme="light"] .code{background:#0f172a;color:#e2e8f0}
+.code div{padding:1px 12px;white-space:pre}
+.code .hl{background:hsl(42 92% 58% / .92);color:#141006;font-weight:700}
+.code .badl{background:rgba(244,63,94,.85);color:#fff;font-weight:700}
+.code .ln{display:inline-block;width:2.2em;color:#64748b;user-select:none}
+.code .hl .ln{color:#141006}
+.regs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:6px 0}
+.regbox{border-radius:7px;padding:6px 10px;background:rgba(255,255,255,.04);border:1px solid var(--border);font:600 14px var(--fm)}
+html[data-theme="light"] .regbox{background:#f8fafc}
+.regbox b{color:var(--amber300);font-size:17px;margin-left:4px}
+.regbox.chg{outline:2px solid #f4b740;background:hsl(42 92% 58% / .12)}
+.lamps{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.lamp{display:inline-flex;align-items:center;gap:6px;font:600 13px var(--fm);padding:4px 9px;border-radius:6px;border:1px solid var(--border);background:rgba(255,255,255,.03)}
+.lamp i{width:12px;height:12px;border-radius:50%;background:#334155;display:inline-block}
+.lamp.on i{background:#10b981;box-shadow:0 0 10px #10b981}
+.lamp.busy i{background:#f59e0b;box-shadow:0 0 10px #f59e0b}
+.lamp.err i{background:#f43f5e;box-shadow:0 0 12px #f43f5e}
+.sw{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:14px;padding:5px 10px;border-radius:7px;border:1px solid rgba(244,63,94,.4);background:rgba(244,63,94,.08);color:var(--rose300);margin:3px 4px 3px 0}
+.sw input{width:16px;height:16px}
+
+/* Step-by-Step Calculator (Tab 5) */
+.micro{display:grid;gap:6px;margin-top:8px}
+.micro div{border-radius:7px;padding:8px 11px;background:rgba(255,255,255,.04);border:1px solid var(--border);font-size:14.5px;line-height:1.6}
+html[data-theme="light"] .micro div{background:#f8fafc}
+.micro .n{display:inline-block;width:22px;height:22px;border-radius:50%;background:var(--amber300);color:#141006;text-align:center;font:800 12.5px/22px var(--fm);margin-right:8px}
+input.hx,select.hx{font:700 16px var(--fm);background:rgba(0,0,0,.3);color:var(--slate100);border:1px solid var(--border);border-radius:6px;padding:5px 9px}
+html[data-theme="light"] input.hx,html[data-theme="light"] select.hx{background:#fff;color:#0f172a;border-color:#94a3b8}
+
+/* Glossary & Pitfalls & Quiz (Tab 6) */
+.gloss-wrap{overflow:auto;border-radius:9px;border:1px solid var(--border);max-height:430px}
+.gloss{width:100%;border-collapse:collapse;font-size:15.5px}
+.gloss th{text-align:left;padding:10px 12px;background:rgba(255,255,255,.06);color:var(--amber200);border-bottom:1px solid var(--border);position:sticky;top:0;backdrop-filter:blur(6px)}
+html[data-theme="light"] .gloss th{background:#e2e8f0;color:#1e293b}
+.gloss td{padding:9px 12px;border-bottom:1px solid var(--border);color:var(--slate300);vertical-align:top}
+html[data-theme="light"] .gloss td{color:#334155}
+.gloss td.abbr{font-family:var(--fm);color:var(--amber300);font-weight:700;white-space:nowrap}
+.gloss td.en{font-family:var(--fm);color:var(--cyan300);font-size:14px}
+.gloss td.cn{color:var(--slate100);font-weight:600;white-space:nowrap}
+.kp-pit{background:rgba(255,255,255,.025);border:1px solid var(--border);border-left:4px solid var(--c5);border-radius:0 8px 8px 0;padding:12px 14px;margin-bottom:10px}
+html[data-theme="light"] .kp-pit{background:#fff8f8}
+.kp-pit .q{font-size:16px;font-weight:700;color:var(--slate100);margin-bottom:4px}
+.kp-pit p{font-size:15px;color:var(--slate300);line-height:1.65}
+.qz{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.qq{border:1px solid var(--border);border-radius:9px;padding:12px 14px;background:rgba(255,255,255,.02)}
+html[data-theme="light"] .qq{background:#ffffff}
+.qq .t{font-size:16px;font-weight:700;margin-bottom:6px;line-height:1.5}
+.qq .o{display:block;width:100%;text-align:left;margin:4px 0;font:500 15px var(--fs);padding:8px 11px;border-radius:6px;border:1px solid var(--border);background:rgba(255,255,255,.03);color:var(--slate100);cursor:pointer}
+html[data-theme="light"] .qq .o{background:#f8fafc}
+.qq .o.ok{background:rgba(16,185,129,.22);border-color:#10b981;font-weight:700}
+.qq .o.no{background:rgba(244,63,94,.20);border-color:#f43f5e}
+.qq .e{font-size:14.5px;line-height:1.6;color:var(--cyan300);margin-top:6px;padding-top:6px;border-top:1px dashed var(--border)}
+html[data-theme="light"] .qq .e{color:#0369a1}
+.hide{display:none!important}
+svg{width:100%;height:auto;display:block;background:var(--svg-bg);color:var(--svg-fg);border:1px solid var(--border);border-radius:9px}
+.g2eq{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:860px){.g2eq{grid-template-columns:1fr}}
+.askq{color:var(--cyan300);font-size:18px;font-weight:700;margin:2px 0 8px;line-height:1.5}
+.pgtag{display:inline-block;font:700 12.5px var(--fm);padding:2px 9px;border-radius:999px;background:var(--v-cybg);border:1px solid var(--v-cybd);color:var(--cyan300);margin-right:8px;vertical-align:middle}
+.miss{border:1px dashed var(--v-robd);background:var(--v-robg);border-radius:9px;padding:10px 14px;margin:10px 0;color:var(--v-rofg);font-size:15px;line-height:1.65}
+.miss b{color:var(--v-rofg)}
+/* DIP Physical Pinout Viewer (align 3084 Ch6 #chips .dip) */
+.dipwrap{display:grid;grid-template-columns:minmax(290px,430px) 1fr;gap:16px;align-items:start;margin-top:10px}
+@media(max-width:900px){.dipwrap{grid-template-columns:1fr}}
+.dip{display:flex;align-items:stretch;gap:0;border:1px solid var(--border);border-radius:10px;background:var(--svg-bg);padding:12px 10px}
+.dip .pl,.dip .pr{flex:1;display:flex;flex-direction:column;gap:4px}
+.dip .body{width:84px;flex:0 0 84px;display:flex;flex-direction:column;justify-content:center;align-items:center;border:1.5px solid var(--border);border-radius:7px;margin:0 8px;padding:18px 4px;position:relative;font:800 14px var(--fm);color:var(--svg-fg);text-align:center}
+.dip .body:before{content:"";position:absolute;top:4px;left:50%;width:16px;height:8px;margin-left:-8px;border:1.5px solid var(--border);border-top:none;border-radius:0 0 8px 8px}
+.pinbtn{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:3px 7px;border-radius:6px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--svg-mut);font:600 12.5px var(--fm);cursor:pointer;text-align:left;transition:border-color .12s}
+html[data-theme="light"] .pinbtn{background:#f1f5f9}
+.pinbtn:hover,.pinbtn.sel{border-color:var(--cyan300);background:var(--v-cybg);color:var(--cyan300)}
+.pinbtn.keypin{border-color:rgba(251,191,36,.5);color:var(--amber300)}
+.pinbtn .pi{font-size:11.5px;opacity:.78;min-width:18px}
+.pr .pinbtn{flex-direction:row-reverse;text-align:right}
+/* Podium Ask Mode (M key hide verdicts) */
+body.ask-mode .ask-hide{position:relative;color:transparent!important;user-select:none}
+body.ask-mode .ask-hide *{visibility:hidden!important}
+body.ask-mode .ask-hide::after{content:"🙈 课堂提问隐藏中 — 点击上方「🙈 藏答案」或按 M 键揭晓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:6px 12px;border-radius:7px;background:var(--v-cybg);border:1px dashed var(--v-cybd);color:var(--cyan300);font:700 14.5px var(--fs);visibility:visible!important}
+kbd{font:700 13px var(--fm);border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;padding:1px 6px;background:var(--card-solid);color:var(--slate300)}
+.foot{margin-top:22px;padding-top:14px;border-top:1px solid var(--border);font-size:14px;line-height:1.75;color:var(--muted-fg);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.foot b{color:var(--slate100)}
+.foot a{color:var(--cyan300);text-decoration:none;border-bottom:1px dashed var(--cyan300)}
+@media print{.tabs,.zoom,.foot{display:none!important}}
+.chain{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap;margin:10px 0}
+.cnode{flex:1 1 135px;cursor:pointer;text-align:left;border:1px solid var(--border);border-radius:9px;padding:8px 10px;background:rgba(255,255,255,.035);color:var(--slate100);transition:transform .1s,border-color .12s}
+html[data-theme="light"] .cnode{background:#f8fafc;color:#0f172a}
+.cnode:hover{border-color:var(--cyan300);transform:translateY(-1px)}
+.cnode.on{background:hsl(184 82% 48% / .16);border-color:var(--cyan300)}
+html[data-theme="light"] .cnode.on{background:#e0f2fe;border-color:#0284c7}
+.cnode small{display:block;font:600 11.5px var(--fm);color:var(--muted-fg);margin-bottom:2px}
+.cnode b{display:block;font-size:14.5px;color:var(--cyan100)}
+html[data-theme="light"] .cnode b{color:#0369a1}
+.cnode span{display:block;font-size:12px;color:var(--slate300);margin-top:2px}
+html[data-theme="light"] .cnode span{color:#475569}
+.tag3,.tag2,.tag1{display:inline-block;padding:2px 7px;border-radius:5px;font:700 12px var(--fm);white-space:nowrap}
+.tag3{background:rgba(244,63,94,.18);color:#fb7185;border:1px solid rgba(244,63,94,.45)}
+html[data-theme="light"] .tag3{background:#ffe4e6;color:#be123c;border-color:#fda4af}
+.tag2{background:rgba(56,189,248,.16);color:#38bdf8;border:1px solid rgba(56,189,248,.45)}
+html[data-theme="light"] .tag2{background:#e0f2fe;color:#0369a1;border-color:#7dd3fc}
+.tag1{background:rgba(148,163,184,.16);color:#cbd5e1;border:1px solid rgba(148,163,184,.38)}
+html[data-theme="light"] .tag1{background:#f1f5f9;color:#475569;border-color:#cbd5e1}
+.rulebar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 10px}
+@media(max-width:860px){.rulebar{grid-template-columns:1fr}}
+.rulepill{border-radius:8px;padding:8px 11px;border:1px solid var(--border);background:rgba(255,255,255,.03);font-size:13.5px;line-height:1.5}
+html[data-theme="light"] .rulepill{background:#f8fafc}
+</style>
+</head>
+<body>
+<div class="kp-wrap">
+  <div class="top">
+    <div class="grow">
+      <div class="kp-eyebrow">3084《微控制器原理及应用技术》 · <b>第 8 章 模拟量输入/输出通道的接口技术</b> · 课堂与自学同源</div>
+      <h1 class="kp-h1">连续物理世界 ⇄ 80C51 数字内核：两个翻译官的硬件与时序</h1>
+      <p class="kp-lead">先当设计者想办法、比代价 → 再看 <b>CD4051 / DAC0832 / ADC0809</b> 怎么连、为什么 → 最后<b>单步调程序、分步练计算</b>（支持键盘 <b>← / →</b> 切页签、<b>空格</b> 下一步）。</p>
+    </div>
+    <div class="zoom">
+      <span>字号</span>
+      <button class="btn sm on" data-z="0">标准</button>
+      <button class="btn sm" data-z="1">大</button>
+      <button class="btn sm" data-z="2">特大</button>
+      <button class="btn sm pri" id="maskAllBtn" type="button" title="按 M 键隐藏/恢复结论用于课堂现场提问">🙈 藏答案 (M)</button>
+      <button class="btn sm amb" id="themeBtn" type="button" aria-pressed="false">深色</button>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="第8章交互学习全览模块">
+    <button class="tab" role="tab" id="tab-dz" data-p="dz" aria-controls="p-dz" aria-selected="true">① 全局地图与难题<small>先减负 · 比代价 · 揭晓</small></button>
+    <button class="tab" role="tab" id="tab-addr" data-p="addr" aria-controls="p-addr" aria-selected="false">② 拼地址与选通道<small>7FF8H 译码 · 32路 CD4051</small></button>
+    <button class="tab" role="tab" id="tab-chip" data-p="chip" aria-controls="p-chip" aria-selected="false">③ 芯内拆解：DAC/ADC<small>R-2R · 锁存总线 · SAR</small></button>
+    <button class="tab" role="tab" id="tab-dbg" data-p="dbg" aria-controls="p-dbg" aria-selected="false">④ 程序单步调试台<small>4大程序 + 图8-17显微镜</small></button>
+    <button class="tab" role="tab" id="tab-calc" data-p="calc" aria-controls="p-calc" aria-selected="false">⑤ 万能分步计算器<small>正反算 · 量化区间 · 12位</small></button>
+    <button class="tab" role="tab" id="tab-gloss" data-p="gloss" aria-controls="p-gloss" aria-selected="false">⑥ 型号 · DIP引脚 · 自测<small>14型号 · 三芯真脚位 · 词根</small></button>
+  </div>
+
+  <!-- ==================== TAB 1: 全局降维地图 + 难题对比 ==================== -->
+  <section class="pane on" id="p-dz" role="tabpanel" aria-labelledby="tab-dz">
+    <div class="card" id="mapCard"></div>
+    <div class="card" id="dzBox"></div>
+    <div class="card hide" id="rvBox" style="margin-top:12px"></div>
+  </section>
+
+  <!-- ==================== TAB 2: 拼地址与选通道 ==================== -->
+  <section class="pane" id="p-addr" role="tabpanel" aria-labelledby="tab-addr">
+    <div class="card">
+      <div class="h2"><span class="pgtag">课件 P06 / P37 · 图 8-17</span>动手练 1：片外总线 16 位地址拼装器（为什么 ADC0809 是 7FF8H～7FFFH？）</div>
+      <div class="askq">这一块回答：跳过第 7 章，怎样在 10 秒内算出任何外挂芯片的 DPTR 口地址？</div>
+      <div class="sub">规则：80C51 用 <b class="mono">MOVX @DPTR,A</b> 访问片外芯片时，高 8 位地址走 <b>P2（DPH）</b>、低 8 位走 <b>P0（经 74LS373 锁存，DPL）</b>。点击下方任一位翻转 0/1，完成上方 6 个闯关任务！</div>
+      <div class="row" id="addrTasks"></div>
+      <div class="bitgrid16" id="addrGrid"></div>
+      <div class="g2" style="margin-top:10px">
+        <div>
+          <div class="big ask-hide" id="addrHex">DPTR = 7FF8H</div>
+          <div class="res" id="addrExplain"></div>
+          <div class="say ask-hide" id="addrTaskMsg"></div>
+        </div>
+        <div class="code" id="addrAsm"></div>
+      </div>
+      <details class="why">
+        <summary>为什么没跳过第 7 章也能 10 秒算出口地址？</summary>
+        <div>只需看两头：<b>① 谁管芯片死活（片选 /CS）</b>：图 8-17 把 <b class="mono">P2.7（A15）</b> 接到 ADC0809 的片选门，低电平有效 → <b>A15 必须为 0</b>；<b>② 谁管片内选哪路（C B A）</b>：<b class="mono">P0.2～P0.0（A2 A1 A0）</b> 接通道地址 <b class="mono">C B A</b>（000B～111B 对应 IN0～IN7）；<b>③ 中间没接线的无关位（A14～A3）</b>：习惯全填 <b>1</b> → 拼起来就是 <b class="mono">0111 1111 1111 1xxxB = 7FF8H～7FFFH</b>！</div>
+      </details>
+    </div>
+
+    <div class="card">
+      <div class="h2"><span class="pgtag">课件 P13–P15 · 图 8-4</span>动手练 2：32 路模拟开关（74LS139 + 4×CD4051）选通译算与「反相器短路」实验</div>
+      <div class="askq">这一块回答：4 片 OUT 焊在一起为什么不打架？误加反相器为什么 3 片短路？</div>
+      <div class="sub">点选 5 位通道地址 <b class="mono">A4 A3 A2 A1 A0</b> 或真题预设，观察哪片 CD4051 被唤醒；勾选红色故障开关体验「画蛇添足加非门」的后果。</div>
+      <div class="row">
+        <div class="row" id="muxBits"></div>
+        <button class="btn sm mono" data-mux="22">真题1：10110B (IN22)</button>
+        <button class="btn sm mono" data-mux="13">小测Q02：01101B (IN13)</button>
+        <button class="btn sm mono" data-mux="5">1#片：00101B (IN5)</button>
+        <button class="btn sm mono" data-mux="31">满通道：11111B (IN31)</button>
+        <label class="sw"><input type="checkbox" id="muxInvBug"> ❌ 故障实验：在 /Y0~/Y3 与 /INH 间误加反相器</label>
+      </div>
+      <div id="muxSvgWrap" style="margin-top:8px"></div>
+      <div class="say ask-hide" id="muxSummary"></div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: 芯内拆解 DAC & ADC ==================== -->
+  <section class="pane" id="p-chip" role="tabpanel" aria-labelledby="tab-chip">
+    <div class="card">
+      <div class="h2"><span class="pgtag">课件 P19–P23 · 图 8-9～8-11</span>8.2 DAC0832：R-2R 权电流网络 + 单极性/双极性运放实时推演</div>
+      <div class="askq">这一块回答：为什么只用 R 与 2R 就能分流？单极性为什么有负号？分母为什么是 256？</div>
+      <div class="sub">点击 D7～D0 翻转各位或点预设数字码，切换参考电压 <b class="mono">VREF</b> 与单/双极性电路，看每一位的权电流如何汇入虚地变成输出电压。</div>
+      <div class="row">
+        <span>模式：</span>
+        <button class="btn sm on" id="dacModeUni">单极性（1级反相运放）</button>
+        <button class="btn sm" id="dacModeBip">双极性（2级运放偏移零点）</button>
+        <span style="margin-left:8px">V<sub>REF</sub>：</span>
+        <button class="btn sm on" data-vref="5">+5.0V</button>
+        <button class="btn sm" data-vref="-5">−5.0V（负参考）</button>
+        <button class="btn sm" data-vref="-8">−8.0V（小测Q04）</button>
+        <button class="btn sm" data-vref="10">+10.0V（小测Q05）</button>
+      </div>
+      <div class="row">
+        <span>快捷赋码 D：</span>
+        <button class="btn sm mono" data-dacd="0">00H (0)</button>
+        <button class="btn sm mono" data-dacd="64">40H (64)</button>
+        <button class="btn sm mono" data-dacd="96">60H (96)</button>
+        <button class="btn sm mono on" data-dacd="128">80H (128·中点)</button>
+        <button class="btn sm mono" data-dacd="192">C0H (192)</button>
+        <button class="btn sm mono" data-dacd="200">C8H (200)</button>
+        <button class="btn sm mono" data-dacd="255">FFH (255·满码)</button>
+      </div>
+      <div class="row" id="dacBitRow"></div>
+      <div class="g2" style="margin-top:8px">
+        <div id="dacSvgBox"></div>
+        <div>
+          <div class="big ask-hide" id="dacBigOut"></div>
+          <div class="micro" id="dacSteps"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="h2"><span class="pgtag">课件 P19 / P25 · 图 8-7</span>8.2.2 为什么必须两级锁存？三种工作方式 P0 总线与 XY 轨迹实时对比</div>
+      <div class="askq">这一块回答：1 级锁存哪里不够？直通挂 P0、单缓冲走折线、双缓冲发令枪差在哪？</div>
+      <div class="sub">切换以下三种硬件接法，直接看清「<b>P0 分时总线冲突出毛刺</b>」「<b>单缓冲画斜线变折线</b>」「<b>双缓冲 0FDFFH/0FEFFH→0FBFFH 零时差齐跳</b>」的物理原因！</div>
+      <div class="row" id="dacBusBar">
+        <button class="btn sm on" data-bus="pass">① 直通方式（五脚常开＋误挂 P0 总线）</button>
+        <button class="btn sm" data-bus="single">② 单缓冲双路（先写 X 后写 Y → 折线）</button>
+        <button class="btn sm" data-bus="dual">③ 双缓冲同步（INC DPH 装信箱 + 0FBFFH 发令）</button>
+      </div>
+      <div id="dacBusSvgBox" style="margin-top:8px"></div>
+      <div class="say ask-hide" id="dacBusSummary"></div>
+    </div>
+
+    <div class="card">
+      <div class="h2"><span class="pgtag">课件 P16 / P33 · 图 8-5 / 8-16前</span>8.3 ADC0809：逐次逼近（SAR）8 拍天平称重单步模拟</div>
+      <div class="askq">这一块回答：ADC 内部 8 拍是怎么逼近电压的？为什么这 100μs 期间电压一晃就测错？</div>
+      <div class="sub">原理：从最高位 <b>D7（权重 80H = 1/2 满量程）</b> 开始依次试置 1，若内部 D/A 产生的试探电压 <b>V<sub>DAC</sub> ≤ V<sub>IN</sub></b> 则保留 1，否则清 0，共 8 拍定出 8 位结果码。</div>
+      <div class="row">
+        <label>输入电压 V<sub>IN</sub> (V)：<input class="hx" type="number" id="sarVin" value="3.00" min="0" max="5.11" step="0.02" style="width:96px"></label>
+        <span>基准 V<sub>REF(+)</sub>：</span>
+        <button class="btn sm on" data-sarv="5.12">5.12V (1LSB=20mV)</button>
+        <button class="btn sm" data-sarv="2.56">2.56V (1LSB=10mV)</button>
+        <button class="btn sm mono" data-sarp="3.00,5.12">课件例：3.00V / 5.12V (→96H)</button>
+        <button class="btn sm mono" data-sarp="2.00,5.12">考卷14：2.00V / 5.12V (→64H)</button>
+        <button class="btn sm mono" data-sarp="1.20,2.56">小测Q08：1.20V / 2.56V (→78H)</button>
+      </div>
+      <div class="row">
+        <button class="btn pri" id="sarNext">下一拍 ▶（或按空格）</button>
+        <button class="btn" id="sarAll">⏩ 一次演完 8 拍</button>
+        <button class="btn" id="sarReset">↺ 重新从 D7 开始</button>
+        <span class="sub" id="sarStatus" style="margin:0 0 0 8px"></span>
+      </div>
+      <div class="g2" style="margin-top:8px">
+        <div id="sarSvgBox"></div>
+        <div class="micro" id="sarLog"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 4: 程序单步调试台 ==================== -->
+  <section class="pane" id="p-dbg" role="tabpanel" aria-labelledby="tab-dbg">
+    <div class="card">
+      <div class="h2"><span class="pgtag">课件 P27 / P39–P43 / P50–P51</span>第 8 章四大典型汇编程序 · 单步寄存器/总线调试台（带「故意踩坑」对比）</div>
+      <div class="askq">这一块回答：写错 INC DPTR、JNZ UP、JNB P3.3、跳过 MOV DPTR，芯片究竟会在哪一微秒出事？</div>
+      <div class="sub">先选一个典型程序，点 <b>「下一步 ▶」</b>（或按键盘<b>空格键</b>）逐条观察指令如何改变 <b>DPTR、A、CY、RAM</b> 与外部芯片信号；勾选红框<b>「故意踩坑」</b>立即重现考卷最爱考的 Bug！</div>
+      <div class="row" id="dbgProgBar">
+        <button class="btn sm on" data-prog="0">程序① DAC双缓冲同步 (INC DPH)</button>
+        <button class="btn sm" data-prog="1">程序② DAC三角波发生器 (JNZ UP1)</button>
+        <button class="btn sm" data-prog="2">程序③ 图8-17 ADC查询采集 (JB P3.3)</button>
+        <button class="btn sm" data-prog="3">程序④ 恒温闭环与INT1纠错 (CJNE+JNC)</button>
+      </div>
+      <div class="row" id="dbgBugBar"></div>
+      <div class="row">
+        <button class="btn pri" id="dbgStep">下一步 ▶（空格）</button>
+        <button class="btn" id="dbgPrev">◀ 上一步</button>
+        <button class="btn amb" id="dbgAuto">▶ 自动连续</button>
+        <button class="btn" id="dbgReset">↺ 复位到第 1 条</button>
+        <span class="sub" id="dbgStepPos" style="margin:0 0 0 8px"></span>
+      </div>
+      <div class="g3" style="margin-top:10px">
+        <div>
+          <div class="sub" style="margin-bottom:4px">① 汇编程序源码（高亮为当前执行行）</div>
+          <div class="code" id="dbgCode"></div>
+        </div>
+        <div>
+          <div class="sub" style="margin-bottom:4px">② 80C51 寄存器与片外接口信号灯</div>
+          <div class="regs" id="dbgRegs"></div>
+          <div class="lamps" id="dbgLamps"></div>
+          <div class="say" id="dbgExplain"></div>
+        </div>
+        <div>
+          <div class="sub" style="margin-bottom:4px">③ 模拟通道/输出动态轨迹</div>
+          <div id="dbgScope"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="h2"><span class="pgtag">课件 P38 · 图 8-17拓</span>图 8-17 三大硬件为什么 · 纳秒级时序逻辑显微镜</div>
+      <div class="askq">这一块回答：为什么加或非门？写指令 A 为何随便填？省掉 EOC 反相器与直连 P1.7 险窗会出什么事故？</div>
+      <div class="sub">点选不同接法对照实验，用示波器级波形看清：① 或非门怎样把负脉冲 <b class="mono">/WR</b> 翻成正脉冲、写时 <b class="mono">A</b> 为何无所谓；② <b>省掉 EOC 反相器在 t=0 立刻假触发</b>；③ <b>直连 P1.7 漏写 JB 的 0～2μs 险窗</b>。</div>
+      <div class="row" id="adcMicroBar">
+        <button class="btn sm on" data-am="std">① 标准图 8-17（或非正脉冲 + EOC 反相接 /INT1）</button>
+        <button class="btn sm" data-am="noinv">② 故意省掉 EOC 反相器（t=0 立刻假中断！）</button>
+        <button class="btn sm" data-am="p17">③ EOC 直连 P1.7 显微镜（0～2μs 为什么必须先 JB 后 JNB）</button>
+      </div>
+      <div id="adcMicroSvgBox" style="margin-top:8px"></div>
+      <div class="say ask-hide" id="adcMicroSummary"></div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 5: 万能分步计算器 ==================== -->
+  <section class="pane" id="p-calc" role="tabpanel" aria-labelledby="tab-calc">
+    <div class="card">
+      <div class="h2"><span class="pgtag">课件 P24 / P36 / P45 / P49</span>第 8 章计算题 · 万能分步推导与代码生成器（手算步骤模板）</div>
+      <div class="askq">这一块回答：试卷计算大题按哪 4 步写过程才能拿满分，怎样避开 255 vs 256 与 0.5 LSB 丢分？</div>
+      <div class="sub">考试计算题最怕“只写得数不写过程扣一半分”。选择计算类型或点下方真题预设，系统严格按<b>阅卷采分点</b>生成 ①→②→③→④ 标准解题步骤。</div>
+      <div class="row" id="calcTypeBar">
+        <button class="btn sm on" data-ct="uni">① DAC0832 单极性（正算/反算）</button>
+        <button class="btn sm" data-ct="bip">② DAC0832 双极性（两级运放）</button>
+        <button class="btn sm" data-ct="adc">③ ADC0809 量化阶距与电压区间</button>
+        <button class="btn sm" data-ct="res">④ 8位 / 10位 / 12位 分辨率对比</button>
+      </div>
+      <div class="row" id="calcPresetBar"></div>
+      <div class="row" id="calcInputs" style="margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid var(--border)"></div>
+      <div class="g2" style="margin-top:12px">
+        <div>
+          <div class="sub" style="margin-bottom:4px">标准卷面手算步骤（可直接对照书写）</div>
+          <div class="micro" id="calcSteps"></div>
+        </div>
+        <div>
+          <div class="sub" style="margin-bottom:4px">最终结论与配套汇编指令</div>
+          <div class="big ask-hide" id="calcFinal"></div>
+          <div class="code" id="calcAsm" style="margin-top:8px"></div>
+          <div class="note" id="calcTip"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 6: 型号降维 · 三芯 DIP 引脚 · 词根 · 自测 ==================== -->
+  <section class="pane" id="p-gloss" role="tabpanel" aria-labelledby="tab-gloss">
+    <div class="card">
+      <div class="h2"><span class="pgtag">课件 P09–P10 / P45–P47</span>一、全章 14 个奇怪型号「红绿灯分诊台」（先搞清考什么、不考什么！）</div>
+      <div class="askq">这一块回答：整章十几个芯片型号怎么归类，哪些必考手画写码、哪些只记 1 句话区别？</div>
+      <div class="sub">整章看似十几个芯片乱飞，其实<b>期末 85% 分数只考「3 强主角」</b>！把其它 11 个芯片按“它和主角差了啥”装进抽屉，立刻减负 70%。</div>
+      <div class="row" id="chipMapBar">
+        <span>按考试权重筛选：</span>
+        <button class="btn sm on" data-cm="all">全部型号 (14)</button>
+        <button class="btn sm" data-cm="3">★★★ 必考主角·画图写代码 (3)</button>
+        <button class="btn sm" data-cm="2">★★☆ 胶水与机制配角 (4)</button>
+        <button class="btn sm" data-cm="1">★☆☆ 只需混脸熟·1句话秒杀 (7)</button>
+      </div>
+      <div class="gloss-wrap" style="margin-top:8px">
+        <table class="gloss">
+          <thead><tr><th>芯片型号</th><th>信号链环节</th><th>考试等级</th><th>人话绰号与核心定位</th><th>和主力差在哪 &amp; 考场一句话秒杀</th></tr></thead>
+          <tbody id="chipMapBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" id="dipCard">
+      <div class="h2"><span class="pgtag">课件 P11 / P19 / P34 · 图 8-1 / 8-7 / 8-16</span>二、三强核心芯片真实 DIP 封装引脚透视图（点亮物理脚号）</div>
+      <div class="askq">这一块回答：图里画的引脚在实物芯片上究竟是第几脚、怎么接到 80C51 或运放？</div>
+      <div class="sub">对照教材图 8-1 / 8-7 / 8-16，点击封装左右任意引脚号，右侧立即显示该脚位极性与标准连线（琥珀框＝编程/画图必背关键脚）。</div>
+      <div class="row" id="dipBar">
+        <button class="btn sm on" data-dip="cd4051">① CD4051（16脚 · 8选1开关）</button>
+        <button class="btn sm" data-dip="dac0832">② DAC0832（20脚 · 8位D/A）</button>
+        <button class="btn sm" data-dip="adc0809">③ ADC0809（28脚 · 8位A/D）</button>
+      </div>
+      <div class="dipwrap">
+        <div id="dipBox"></div>
+        <div class="say" id="dipInfo" style="margin-top:0"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="h2"><span class="pgtag">课件 P35 / P47</span>三、奇奇怪怪引脚英文拆词密码 + 电平极性统一口诀</div>
+      <div class="rulebar">
+        <div class="rulepill"><b class="ok">① 正/高脉冲有效（全拼允许类）</b><br><b class="mono">ILE / ALE / START / OE</b> 只要字面有“允许/开始”，全都 <b>高电平 1 或正脉冲</b> 才干活！</div>
+        <div class="rulepill"><b style="color:var(--cyan300)">② 低电平有效（带斜杠 / 家族）</b><br><b class="mono">/CS /WR1 /WR2 /XFER /RD /Y0~/Y3</b> 头顶带 <b class="mono">/</b>（或画小圆圈），一律 <b>低电平 0</b> 才干活！</div>
+        <div class="rulepill"><b class="bad">③ 唯一“反骨仔”：<span class="mono">INH</span>（Inhibit）</b><br>英语直译就是<b>“禁止”</b>！所以记住字面意思：<b>1 = 禁止封锁（全断高阻），0 = 不禁止（开门干活）</b>！</div>
+      </div>
+      <div class="row">
+        <span>按芯片筛选：</span>
+        <button class="btn sm on" data-gf="all">全部 (18)</button>
+        <button class="btn sm" data-gf="CD4051">CD4051 与 S/H (4)</button>
+        <button class="btn sm" data-gf="DAC0832">DAC0832 (7)</button>
+        <button class="btn sm" data-gf="ADC0809">ADC0809 (7)</button>
+        <button class="btn sm amb" id="glossMaskBtn">🙈 遮住中文与记法自测（支持单行点击翻牌）</button>
+      </div>
+      <div class="gloss-wrap" style="margin-top:8px">
+        <table class="gloss">
+          <thead><tr><th>所属芯片</th><th>引脚/缩写</th><th>英文全称</th><th>英文拆词记忆 &amp; 中文名</th><th>有效电平与一句话接线铁律</th></tr></thead>
+          <tbody id="glossBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="h2"><span class="pgtag">课件 P48–P51</span>四、六大高频失分疑点卡（考前必过一遍）</div>
+      <div class="g2eq" id="pitBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="h2"><span class="pgtag">第8章随页检验</span>五、随页即时自测（6 题 · 选完即判）</div>
+      <div class="qz" id="qzBox"></div>
+      <div class="say" id="qzS" style="margin-top:10px">点击选项即可核对答案并查看原因。</div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div>
+      <b>离线单文件 · 80C51 教学口径</b> ｜ 依据教材《微控制器原理及应用技术》与《3084 第8章两堂课精讲》（52 页；图 8-0 ～ 图 8-20；页码均与主讲 PPT 对应）。<br>
+      零网络请求 · 不写入任何后台数据 · 快捷键：<kbd>←</kbd> <kbd>→</kbd> 切换页签 · <kbd>空格</kbd> 单步推进 · <kbd>M</kbd> 课堂藏/显答案（提问防剧透）。
+    </div>
+    <div>
+      配套开放页面：<a href="./3084_第8章_模拟量接口_虚拟仿真实验台_单文件.html">第8章虚拟仿真实验台（7模块示波）→</a>　｜　<a href="../03_考题包_学生用/3084_第1~11章_备考大题库_交互刷题与抽卷版.html">全课程第1～11章 700题交互刷题库 →</a>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  function $(s, r){ return (r || document).querySelector(s); }
+  function $$(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function H2(n){ var s = (n & 0xFF).toString(16).toUpperCase(); return (s.length < 2 ? "0" : "") + s + "H"; }
+  function H4(n){ var s = (n & 0xFFFF).toString(16).toUpperCase(); while(s.length < 4) s = "0" + s; return s + "H"; }
+  function HA2(n){ var s = H2(n); return (/^[A-F]/.test(s) ? "0" : "") + s; }
+  function HA4(n){ var s = H4(n); return (/^[A-F]/.test(s) ? "0" : "") + s; }
+
+  // Embed mode detection (iframe inside hub)
+  var IS_EMBED = false;
+  try{
+    IS_EMBED = (window.self !== window.top) || /[?&]embed=1/.test(location.search);
+  }catch(e){ IS_EMBED = true; }
+  if(IS_EMBED) document.body.classList.add("kp-embed");
+
+  // Zoom & Theme (MCUTheme standard + storage sync)
+  $$(".zoom [data-z]").forEach(function(b){
+    b.onclick = function(){
+      document.body.classList.remove("z1", "z2");
+      if(b.dataset.z !== "0") document.body.classList.add("z" + b.dataset.z);
+      $$(".zoom [data-z]").forEach(function(x){ x.classList.toggle("on", x === b); });
+    };
+  });
+  function syncThemeUI(t){
+    var isLight = (t === "light");
+    document.documentElement.setAttribute("data-theme", isLight ? "light" : "dark");
+    var tb = $("#themeBtn");
+    if(tb){
+      tb.textContent = isLight ? "浅色" : "深色";
+      tb.setAttribute("aria-pressed", isLight ? "true" : "false");
+    }
+  }
+  window.MCUTheme = {
+    get: function(){ return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark"; },
+    set: function(t){
+      var val = (t === "light") ? "light" : "dark";
+      syncThemeUI(val);
+      try{ localStorage.setItem("mcu-ui-theme", val); }catch(e){}
+      return val;
+    },
+    toggle: function(){ return this.set(this.get() === "light" ? "dark" : "light"); }
+  };
+  syncThemeUI(window.MCUTheme.get());
+  $("#themeBtn").onclick = function(){ window.MCUTheme.toggle(); };
+  window.addEventListener("storage", function(e){
+    if(e.key === "mcu-ui-theme" && (e.newValue === "light" || e.newValue === "dark")) syncThemeUI(e.newValue);
+  });
+
+  // Podium Ask-Mode (M key hide verdicts)
+  function toggleAskMode(force){
+    var on = (typeof force === "boolean") ? force : !document.body.classList.contains("ask-mode");
+    document.body.classList.toggle("ask-mode", on);
+    var mb = $("#maskAllBtn");
+    if(mb){
+      mb.setAttribute("aria-pressed", on ? "true" : "false");
+      mb.textContent = on ? "👀 恢复结论 (M)" : "🙈 藏答案 (M)";
+    }
+  }
+  $("#maskAllBtn").onclick = function(){ toggleAskMode(); };
+
+  // Tabs & Keyboard & Hash Routing & PostMessage Embed Hub
+  var PANES = $$(".tab").map(function(t){ return t.dataset.p; }), curPane = PANES[0], steppers = {};
+  var dipSelectorHook = null;
+  function showPane(k, opts){
+    if(PANES.indexOf(k) < 0) return;
+    curPane = k;
+    $$(".tab").forEach(function(t){ t.setAttribute("aria-selected", t.dataset.p === k); });
+    $$(".pane").forEach(function(p){ p.classList.toggle("on", p.id === "p-" + k); });
+    if(!(opts && opts.noHash) && location.hash !== "#" + k){
+      try{ history.replaceState(null, "", "#" + k); }catch(e){}
+    }
+  }
+  $$(".tab").forEach(function(t){ t.onclick = function(){ showPane(t.dataset.p); }; });
+  function syncHash(){
+    var h = (location.hash || "").replace(/^#/, "");
+    if(PANES.indexOf(h) >= 0){ showPane(h, { noHash: true }); return; }
+    var chipMap = { chip4051: "cd4051", chip0832: "dac0832", chip0809: "adc0809" };
+    if(h === "glossary" || chipMap[h]){
+      showPane("gloss", { noHash: true });
+      if(chipMap[h] && dipSelectorHook) dipSelectorHook(chipMap[h]);
+      var targetEl = chipMap[h] ? $("#dipCard") : $("#glossBody");
+      if(targetEl) setTimeout(function(){ targetEl.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+    }
+  }
+  window.addEventListener("hashchange", syncHash);
+  window.addEventListener("message", function(e){
+    var d = e.data;
+    if(!d || typeof d !== "object") return;
+    if(d.type === "hub:tab" && PANES.indexOf(d.p) >= 0) showPane(d.p);
+    else if(d.type === "hub:theme" && (d.theme === "light" || d.theme === "dark")) window.MCUTheme.set(d.theme);
+    else if(d.type === "hub:key"){
+      var i = PANES.indexOf(curPane);
+      if(d.key === "ArrowRight") showPane(PANES[Math.min(PANES.length - 1, i + 1)]);
+      else if(d.key === "ArrowLeft") showPane(PANES[Math.max(0, i - 1)]);
+      else if(d.key === " " && steppers[curPane]) steppers[curPane]();
+      else if(d.key === "m" || d.key === "M") toggleAskMode();
+    }
+  });
+  syncHash();
+  document.addEventListener("keydown", function(e){
+    if(/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || "")) return;
+    var i = PANES.indexOf(curPane);
+    if(e.key === "ArrowRight"){ e.preventDefault(); showPane(PANES[Math.min(PANES.length - 1, i + 1)]); }
+    else if(e.key === "ArrowLeft"){ e.preventDefault(); showPane(PANES[Math.max(0, i - 1)]); }
+    else if(e.key === " " || e.code === "Space"){
+      if(steppers[curPane]){ e.preventDefault(); steppers[curPane](); }
+    } else if(e.key === "m" || e.key === "M"){
+      e.preventDefault(); toggleAskMode();
+    }
+  });
+
+  function cell(lab, val, cls){ return '<div class="cell ' + (cls || "") + '"><small>' + lab + "</small><b>" + val + "</b></div>"; }
+  function play(stage, frames, ms){
+    if(stage._t) stage._t.forEach(clearTimeout);
+    stage._t = [];
+    frames.forEach(function(f, i){
+      stage._t.push(setTimeout(function(){
+        stage.innerHTML = '<div class="cap">' + f[0] + "</div>" + f[1];
+      }, i * (ms || 900)));
+    });
+  }
+
+  /* =========================================================================
+     TAB 1 顶部：全章闭环信号链 & 14 型号大减负地图
+     ========================================================================= */
+  (function initChainMap(){
+    var NODES = [
+      { step: "① 前端选路", title: "多路模拟开关", main: "CD4051 (★★★主角)", alts: "CD4067B(16路)·CD4052(差动)·AD7501(单向)",
+        why: "多路温度/压力变化慢，省去多片 A/D。核心靠 INH=1 呈 >10⁹Ω 高阻墙让多片 OUT 安全并接；配 74LS139 扩 32 路严禁加非门！",
+        jump: "addr", jumpLbl: "去②玩 32 路译码模拟 ▶" },
+      { step: "② 瞬间定格", title: "采样-保持器 S/H", main: "LF198 / LF398 (★★☆)", alts: "内部用聚苯乙烯低漏电电容 CH 冻结 ~100μs",
+        why: "ADC0809 天平称重需 100μs：只要输入斜率使电压漂过 0.5 LSB (10mV，对应正弦 >12.4Hz) 就会高位旧、低位新。慢温控可省、交变信号必加！",
+        jump: "dz", jumpLbl: "看下方设计难题 2 ▶" },
+      { step: "③ 上桥(模→数)", title: "8位 A/D 转换器", main: "ADC0809 (★★★主角)", alts: "AD574A(12位分两次读)·TLC0831(3线串行)·ICL7135(双积分表)",
+        why: "肚子自带 8 选 1 + SAR 天平 + 三态门！只需记住「写 MOVX 启动 → 等 EOC → 读 MOVX 取数」；注意 EOC 直连 P1.7 要先 JB 后 JNB，反相接 P3.3 只写 JB！",
+        jump: "dbg", jumpLbl: "去④看图8-17显微镜 ▶" },
+      { step: "④ 数字中枢", title: "80C51 + 地址锁存", main: "74LS373 + 或非门 (★★☆)", alts: "用 MOVX @DPTR 读写片外统一编址（7FF8H～7FFFH）",
+        why: "跳过第 7 章也能一眼算口地址：P2 管片选(谁选谁写 0，无关位填 1)，P0 经 373 锁存低 3 位管通道；或非门把负脉冲 /WR、/RD 翻成正脉冲去驱动 0809！",
+        jump: "addr", jumpLbl: "去②拼 16 位地址 ▶" },
+      { step: "⑤ 下桥(数→模)", title: "8位 D/A 转换器", main: "DAC0832 (★★★主角)", alts: "AD667(12位D/A，分高4低8写入)",
+        why: "内部两级锁存器把「输入信箱」与「发令枪」解耦，解决 P0 分时写入导致 XY 走折线；R-2R 梯形网向右看等效恒为 2R，借末尾 2R 造就 256 分母！",
+        jump: "chip", jumpLbl: "去③看双极性/总线实验 ▶" },
+      { step: "⑥ 末级成型", title: "外接运放 I→V", main: "单/双极性运放 (★★☆)", alts: "1 级反相单极性 / 2 级 2R-R-2R 双极性",
+        why: "R-2R 只出电流且要求出口同为 0V 电位：第 1 级虚短 V−=0V 得 VOUT1 = −VREF·D/256；第 2 级反相求和翻 2 倍下移 VREF，让 80H 严丝合缝卡在 0V！",
+        jump: "calc", jumpLbl: "去⑤套卷面计算模板 ▶" }
+    ];
+    var curN = 0;
+    function renderChain(){
+      var n = NODES[curN];
+      $("#mapCard").innerHTML =
+        '<div class="h2">🎯 第 8 章极简全景路线图（点击下方任意环，看清「3 强主角」与其余型号怎么归类减负）</div>' +
+        '<div class="sub">整章看似十几种芯片和英文缩写，其实<b>顺着图 8-0 这根信号链只做三件事</b>：前端挑 1 路冻住 → 模数翻译成 8 位给 CPU → CPU 算完数模再送回现场。</div>' +
+        '<div class="chain">' +
+        NODES.map(function(x, i){
+          return '<button class="cnode' + (i === curN ? " on" : "") + '" data-cn="' + i + '">' +
+            "<small>" + x.step + "</small><b>" + x.title + "</b><span>" + x.main + "</span></button>";
+        }).join("") +
+        "</div>" +
+        '<div class="ans" style="margin-top:8px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap">' +
+          '<div style="flex:1 1 520px">' +
+            "<div><b>" + n.step + " · " + n.main + "</b> <span class='sub' style='margin-left:6px'>（拓展/配角：" + n.alts + "）</span></div>" +
+            "<div style='margin-top:4px'>" + n.why + "</div>" +
+          "</div>" +
+          '<div><button class="btn sm pri" id="chainJumpBtn">' + n.jumpLbl + "</button></div>" +
+        "</div>";
+      $$("#mapCard .cnode").forEach(function(b){
+        b.onclick = function(){ curN = +b.dataset.cn; renderChain(); };
+      });
+      $("#chainJumpBtn").onclick = function(){
+        if(n.jump === "dz"){
+          $("#dzBox").scrollIntoView({ behavior: "smooth", block: "start" });
+          var btn1 = $('#dzBox .lv button[data-i="1"]');
+          if(btn1) btn1.click();
+        } else {
+          showPane(n.jump);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      };
+    }
+    renderChain();
+  })();
+
+  /* =========================================================================
+     TAB 1: 难题与对比（4 道工程设计困境）
+     ========================================================================= */
+  var DILEMMAS = [
+    {
+      q: "车间有 <em>32 个温度传感器</em>都要送进单片机，但 A/D 转换芯片又贵又占 I/O 引脚。<em>怎么接最划算、还不撞车</em>？",
+      hd: ["A/D 芯片数", "会出什么问题 / 代价"],
+      idle: '<div class="bx">' + cell("32 路温度", "V0～V31") + '<span class="arw">→ ? →</span>' + cell("80C51", "数据总线") + "</div>",
+      opts: [
+        {
+          t: "每路传感器各配一片 ADC0809，32 片并挂在总线上",
+          c: ["32 片", "成本极高、电路板根本摆不下"],
+          side: "温度变化很慢，每片 A/D 99% 的时间在闲置浪费",
+          r: "硬件成本翻了 32 倍！而温度每秒才变一点点，纯属杀鸡用牛刀。",
+          anim: function(s){ play(s, [["32 片 A/D 并排焊满电路板", '<div class="bx">' + cell("ADC #1", "闲", "bad") + cell("ADC #2", "闲", "bad") + cell("…×32片", "昂贵臃肿", "bad") + "</div>"]]); }
+        },
+        {
+          t: "用 4 片 8选1 开关 CD4051 把输出端并起来，74LS139 译码后经反相器接各片 /INH",
+          c: ["1 片", "加了反相器导致 3 片同时导通，信号互相短路！"],
+          side: "74LS139 输出 /Y 本来就是低有效，/INH 也是低有效，加非门反而极性全反",
+          r: "灾难！74LS139 选中的那片收到高电平（/INH=1）被关断，没选中的 3 片反而收到 /INH=0 同时导通撞车！",
+          anim: function(s){ play(s, [["74LS139 /Y2=0 经非门变 1", '<div class="bx">' + cell("3# /INH=1", "反而断开", "bad") + cell("1# 2# 4#", "同时导通短路!", "bad") + "</div>"]]); }
+        },
+        {
+          t: "4 片 CD4051 分时复用 1 片 A/D：低位 A2A1A0 并联接 CBA，高位 A4A3 经 74LS139 直连各片 /INH",
+          ok: 1,
+          c: ["1 片", "仅被选中的 1 片 /INH=0 导通，其余 3 片高阻隔离"],
+          side: "软件按地址轮流切换通道（分时巡检）",
+          r: "完美！/Y0~/Y3（低有效）与 /INH（低有效）天生匹配直连，任一时刻只有 1 路温度连到 A/D 输入端。",
+          anim: function(s){ play(s, [["例：地址 10110B → A4A3=10B, CBA=110B", '<div class="bx">' + cell("74LS139 /Y2=0", "选 3# 片", "ok") + '<span class="arw">→</span>' + cell("3# IN6", "总通道 IN22", "ok") + cell("其余3片", "高阻断开") + "</div>"]]); }
+        }
+      ],
+      ans: "用多路模拟开关 <b>CD4051</b> 分时复用 1 颗 A/D：<b>/INH=1 时八路全断呈高阻</b>，<b>/INH=0 时按 C、B、A 选通 1 路</b>。74LS139 输出 <b class='mono'>/Y0~/Y3</b> 低有效，必须<b>直接连 /INH（严禁加反相器）</b>。",
+      why: "<b>物理因果推导：</b>① CD4051 导通内阻仅 ~100Ω，而 /INH=1 时内部全部 MOSFET 关断呈现 <b>&gt;10⁹ Ω 高阻隔离墙</b>（相当于拔掉插头），因此 4 片 OUT 焊在一起绝不会短路打架；② 74LS139 真值表任意时刻严格输出<b>「1 个 0 + 3 个 1」</b>（独热低有效），恰好匹配 /INH=0 导通极性；一旦误加反相器就反转成<b>「1 个 1 + 3 个 0」</b>，3 路电压立刻硬短路抢线！"
+    },
+    {
+      q: "ADC0809 用逐次逼近法（天平称重）转完 8 位要 <em>100 µs</em>。如果这 100 µs 内被测电压还在快速波动，<em>怎么防止称歪</em>？",
+      hd: ["转换期间输入", "量化结果是否可信"],
+      idle: '<div class="bx">' + cell("快变信号 V(t)", "上下波动") + '<span class="arw">→</span>' + cell("SAR 天平", "8 拍需 100µs") + "</div>",
+      opts: [
+        {
+          t: "不用管它，直接把波动的信号送进 ADC0809 引脚硬转",
+          c: ["边称边动", "高位试探时是旧电压、低位试探时变新电压，结果码错乱"],
+          side: "在 100µs 转换窗内只要输入漂移超过 0.5 LSB 就会产生孔径误差",
+          r: "就像人站在体重秤上不停蹦跳——第 1 拍试 D7 时还是 3.00V，第 4 拍试 D4 时掉到 2.60V，天平彻底乱套！",
+          anim: function(s){ play(s, [["第1拍 3.00V → 第5拍漂到 2.72V", '<div class="bx">' + cell("D7 试探时", "3.00V", "hit") + '<span class="arw">≠</span>' + cell("D3 试探时", "2.72V", "bad") + '<span class="arw">→</span>' + cell("输出码", "失真错码", "bad") + "</div>"]]); }
+        },
+        {
+          t: "在 A/D 输出端再加一片 8 位数字锁存器 74LS373",
+          c: ["仍在波动", "锁住的是已经算错的数字码，治标不治本"],
+          side: "ADC0809 内部本来就有三态输出锁存器",
+          r: "位置放错了！数字锁存器在 A/D 后面，没法阻止转换期间模拟输入端的电压漂移。",
+          anim: function(s){ play(s, [["后端锁存器救不了前端模拟漂移", '<div class="bx">' + cell("模拟输入", "还在晃", "bad") + '<span class="arw">→</span>' + cell("74LS373", "锁住错码", "bad") + "</div>"]]); }
+        },
+        {
+          t: "在 A/D 模拟输入端前加采样/保持器（S/H，如 LF398）：启动前断开开关，靠电容 CH 把电压冻住",
+          ok: 1,
+          c: ["恒定平线", "100µs 内电压纹丝不动，SAR 从容完成 8 拍称重"],
+          side: "慢变信号（如室温）可省去 S/H；快变信号必加",
+          r: "正解！采样态开关闭合电容跟随输入；保持态开关断开，保持电容 CH 像拍照定格一样把这一瞬间的电压锁死 100µs。",
+          anim: function(s){ play(s, [["开关断开 → 电容 CH 冻结瞬时电压", '<div class="bx">' + cell("S/H 开关", "断开(保持)", "ok") + '<span class="arw">→</span>' + cell("电容 CH", "冻结 3.00V", "ok") + '<span class="arw">→</span>' + cell("SAR 8拍", "精准 96H", "ok") + "</div>"]]); }
+        }
+      ],
+      ans: "前端加装<b>采样/保持器（S/H）</b>：由模拟开关、保持电容 <b class='mono'>C<sub>H</sub></b> 和缓冲运放组成。A/D 转换期间切换到<b>保持（Hold）态</b>，冻结模拟输入电平。",
+      why: "<b>定量物理推导：</b>ADC0809 转换 1 次需 <b>T<sub>conv</sub> ≈ 100µs</b>（从 D7 到 D0 依次逼近）。以 5.12V 为例 <b>0.5 LSB = 10 mV</b>：若这 100µs 内信号变化超过 10 mV，高 4 位按旧电压定死而低 4 位按新电压判决，直接拼出错码！由正弦最大斜率推得允许最高频率 <b class='mono'>f<sub>max</sub> ≈ 1/(π·2⁸·T<sub>conv</sub>) ≈ 12.4 Hz</b>——缓慢温度可省 S/H，交流/音频必须前端加电容 C<sub>H</sub> 冻结。"
+    },
+    {
+      q: "DAC0832 的 R-2R 网络只能流出单向电流，而且 X、Y 两轴绘图仪要求两路电压<em>同一瞬间跳变</em>，<em>硬件怎么配</em>？",
+      hd: ["输出电压范围", "两路能否同步更新"],
+      idle: '<div class="bx">' + cell("DAC0832", "电流型 IOUT1/2") + '<span class="arw">→ ? →</span>' + cell("伺服执行器", "要 ±5V 且同步") + "</div>",
+      opts: [
+        {
+          t: "外接 1 级反相运放，两片 DAC0832 都接成单缓冲（WR2、XFER 接地）",
+          c: ["单极性 (0～−VREF)", "不能同步：CPU 先写 X 后写 Y，电机走出台阶折线"],
+          side: "8 位 CPU 一次只能执行一条 MOVX，两片写入必有时间差",
+          r: "只有 1 级运放只能出单极性电压；而且单缓冲下写 X 轴时 X 先动、Y 还没动，斜线会走出锯齿拐角。",
+          anim: function(s){ play(s, [["单缓冲：X 先动、Y 后动", '<div class="bx">' + cell("第1步写X", "X先跳变", "bad") + '<span class="arw">→</span>' + cell("第2步写Y", "走出折线", "bad") + "</div>"]]); }
+        },
+        {
+          t: "外接 2 级运放变双极性；双缓冲下用 INC DPTR 从 0FDFFH 切到 0FEFFH",
+          c: ["双极性 (−VREF～+VREF)", "指令踩坑：0FDFFH 执行 INC DPTR 进位变成 0FE00H，片选丢了！"],
+          side: "INC DPTR 是 16 位整体加 1，DPL=FFH 加 1 会变 00H 并向 DPH 进位",
+          r: "两级运放对了，但切通道指令写错了！0FDFFH + 1 = 0FE00H，低字节不再是 FFH，第 2 片根本没被选中。",
+          anim: function(s){ play(s, [["0FDFFH 执行 INC DPTR → 0FE00H!", '<div class="bx">' + cell("原地址", "0FDFFH") + '<span class="arw">INC DPTR</span>' + cell("错变", "0FE00H", "bad") + "</div>"]]); }
+        },
+        {
+          t: "外接 2 级运放实现双极性（80H→0V）；双缓冲先用 INC DPH 预装两路输入锁存器，再统一下发 /WR2",
+          ok: 1,
+          c: ["双极性 (−VREF～+VREF)", "两路 DAC 寄存器同一瞬间更新，完美同步"],
+          side: "利用芯片内部两级锁存器（输入寄存器 + DAC 寄存器）",
+          r: "完美！先分别写 0FDFFH 和 0FEFFH（只用 INC DPH 改高字节）把数存进第 1 级锁存器，最后写公共地址 0FBFFH 同时打开两片第 2 级锁存器！",
+          anim: function(s){ play(s, [["第1步预装 0FDFFH/0FEFFH → 第2步 0FBFFH 同步输出", '<div class="bx">' + cell("INC DPH", "0FEFFH", "ok") + '<span class="arw">→</span>' + cell("写 0FBFFH", "X/Y 同时跳变!", "ok") + "</div>"]]); }
+        }
+      ],
+      ans: "① 电压转换：1 级运放得<b>单极性 <span class='mono'>V<sub>OUT1</sub> = −V<sub>REF</sub>·D/256</span></b>；加第 2 级运放得<b>双极性 <span class='mono'>V<sub>OUT2</sub> = V<sub>REF</sub>·(D−128)/128</span></b>（<b class='mono'>00H→−V<sub>REF</sub>, 80H→0V, FFH→+127/128·V<sub>REF</sub></b>）。<br>② 多路同步：用<b>双缓冲方式</b>，跨页切地址 <b class='mono'>0FDFFH→0FEFFH</b> 必须用 <b><span class='mono'>INC DPH</span></b>。",
+      why: "<b>两级硬件 + KCL 因果：</b>① 51 仅有 1 组 8 位 P0 总线，X、Y 必须分时写入；两级锁存器把<b>「输入信箱（先收数）」</b>与<b>「DAC 发令枪（/WR2 同响齐跳）」</b>彻底解耦。② 第二级反相求和 <b class='mono'>R₁=2R, R₂=R, R₃=2R</b> 由 KCL 得 <b class='mono'>V<sub>OUT2</sub> = −(V<sub>REF</sub>/2R + V<sub>OUT1</sub>/R)·2R = −V<sub>REF</sub> − 2·V<sub>OUT1</sub> = V<sub>REF</sub>·(D−128)/128</b>，把单极性乘 2 并上抬 −V<sub>REF</sub>，使 80H 精确落于 0V。"
+    },
+    {
+      q: "CPU 执行 <span class='mono'>MOVX @DPTR,A</span> 启动 ADC0809 后，<em>怎么握住 EOC 信号</em>才不会读到上一次的旧数据？",
+      hd: ["EOC 接法", "软件等待写法与风险"],
+      idle: '<div class="bx">' + cell("MOVX @DPTR,A", "ALE+START") + '<span class="arw">→</span>' + cell("EOC 忙=0 完=1", "怎么等？") + "</div>",
+      opts: [
+        {
+          t: "EOC 直连 P1.7（未加反相器），发完启动指令立刻只写一句 JNB P1.7,$",
+          c: ["直连 P1.7", "危险！START 后 EOC 需几十纳秒才由 1 变 0，JNB 可能直接穿透读旧值"],
+          side: "EOC 空闲为高电平 1，刚启动瞬间还没来得及拉低",
+          r: "踩中启动险窗！CPU 刚执行完 MOVX，EOC 还维持着上一次转换结束的高电平 1，JNB P1.7,$ 见 1 不跳直接往下走，把旧数据读回来了！",
+          anim: function(s){ play(s, [["START 刚发，EOC 还没来得及变 0", '<div class="bx">' + cell("EOC 仍为 1", "下降延迟窗", "bad") + '<span class="arw">JNB 穿透!</span>' + cell("MOVX 读数", "读回旧垃圾值", "bad") + "</div>"]]); }
+        },
+        {
+          t: "图 8-17 接法（EOC 经反相器接 P3.3），软件却按原信号写 JNB P3.3,WAIT",
+          c: ["经反相器接 P3.3", "极性写反！转换期间 EOC=0，反相后 P3.3=1，写 JNB 会立刻穿透"],
+          side: "没看清电路图上 EOC 与 P3.3 之间那颗反相器（非门）",
+          r: "期末最高频失分点！加了反相器后“忙=1、完=0”，写 JNB P3.3,WAIT 会在忙状态（1）直接穿透！",
+          anim: function(s){ play(s, [["转换忙 EOC=0 → 反相器输出 P3.3=1", '<div class="bx">' + cell("P3.3 = 1", "正在忙", "hit") + '<span class="arw">误写 JNB</span>' + cell("立刻穿透!", "转换未完就读", "bad") + "</div>"]]); }
+        },
+        {
+          t: "看清电路极性：直连 P1.7 用「先 JB P1.7,$ 再 JNB P1.7,$」；经反相器接 P3.3 用「JB P3.3,WAIT」或 INT1 中断",
+          ok: 1,
+          c: ["两种接法均严密", "彻底避开启动延迟险窗与反相极性陷阱"],
+          side: "图 8-17 加反相器是为了适配 INT1 下降沿触发（EOC 0→1 反相为 1→0）",
+          r: "滴水不漏！直连时先用 JB 等它真正落 0、再用 JNB 等它回 1；接反相器时忙状态 P3.3=1，一句 JB P3.3,WAIT 稳稳等到变 0！",
+          anim: function(s){ play(s, [["反相后：忙 P3.3=1 (JB等待) → 完 P3.3=0 (读数)", '<div class="bx">' + cell("JB P3.3,WAIT", "忙=1 原地等", "ok") + '<span class="arw">→</span>' + cell("完 P3.3=0", "MOVX A,@DPTR", "ok") + "</div>"]]); }
+        }
+      ],
+      ans: "记住两条铁律：<br>① <b>EOC 直连 P1.7（无反相器）</b>：先 <b class='mono'>JB P1.7,$</b>（等变 0 确认启动），再 <b class='mono'>JNB P1.7,$</b>（等回 1 确认结束）；<br>② <b>图 8-17（EOC 经反相器接 P3.3）</b>：忙时 P3.3=1，查询只写一句 <b><span class='mono'>JB P3.3,WAIT</span></b>；若用 INT1 中断，服务程序末尾必须用 <b><span class='mono'>RETI</span></b>。",
+      why: "<b>三大硬件因果真相：</b>① <b>或非门 Y=/(P2.7+/WR)</b> 把负脉冲 /WR 翻成正脉冲送 ALE+START，且写期间 OE=0 高阻，故 <b>MOVX @DPTR,A 中的 A 值完全任意</b>；② /INT1 低/下降沿触发，而 <b>EOC 启动瞬间恰从 1→0 跌落</b>：若省反相器则在 <b>t=0 立刻假中断</b> 读回垃圾，加反相器后忙时 P3.3=1、完时 1→0 下降沿精准报信；③ 直连 P1.7 时启动到 EOC 跌 0 有几十 ns 延迟险窗，故必先 <b>JB P1.7,$</b> 确认进忙态，再 <b>JNB P1.7,$</b> 等回 1。"
+    }
+  ];
+
+  (function initDilemmas(){
+    var root = $("#dzBox"), rv = $("#rvBox"), st = { lv: 0, pick: null, revealed: false };
+    root.innerHTML = '<div class="lv"></div><div class="bigq"></div><div class="g2"><div><div class="opt"></div><div class="res"></div>' +
+      '<div class="row" style="margin-top:10px"><button class="btn pri" data-k="show">揭晓 80C51 标准方案 ▶</button></div></div><div><div class="stage"></div><div class="cmpw"></div></div></div>';
+    rv.innerHTML = '<div class="h2"><span class="pgtag">80C51 标准揭晓</span>硬件、寻址与时序设计依据</div><div class="ans"></div><details class="why" open><summary>为什么这样设计？（底层物理逻辑）</summary><div></div></details>' +
+      '<div class="row" style="margin-top:10px"><button class="btn sm" data-k="hide">▲ 收起揭晓</button><button class="btn pri" data-k="next">下一道设计难题 ▶</button></div>';
+
+    function cmpTable(D, mark, hideOk){
+      return '<table class="mt"><tr><th>方案</th><th>' + D.hd[0] + "</th><th>" + D.hd[1] + "</th></tr>" +
+        D.opts.map(function(o, j){
+          return '<tr' + (mark === j ? ' class="on"' : "") + '><td style="text-align:left"><b>' + "ABC"[j] + "</b>" +
+            (o.ok && !hideOk ? ' <span class="ok">✓ 标准方案</span>' : "") + "</td><td>" + o.c[0] + '</td><td style="text-align:left">' + o.c[1] + "</td></tr>";
+        }).join("") + "</table>";
+    }
+    function render(){
+      var D = DILEMMAS[st.lv];
+      $(".lv", root).innerHTML = DILEMMAS.map(function(_, i){
+        return '<button class="btn sm' + (i === st.lv ? " on" : "") + '" data-i="' + i + '">设计难题 ' + (i + 1) + "</button>";
+      }).join("");
+      $$(".lv button", root).forEach(function(b){ b.onclick = function(){ st = { lv: +b.dataset.i, pick: null, revealed: false }; render(); }; });
+      $(".bigq", root).innerHTML = D.q;
+      $(".opt", root).innerHTML = D.opts.map(function(o, j){
+        return '<button class="ob' + (st.pick === j ? " pick" : "") + '" data-j="' + j + '"><b>' + "ABC"[j] + "</b>" + o.t + "</button>";
+      }).join("");
+      $$(".ob", root).forEach(function(b){
+        b.onclick = function(){
+          st.pick = +b.dataset.j;
+          render();
+          D.opts[st.pick].anim($(".stage", root));
+        };
+      });
+      var o = st.pick == null ? null : D.opts[st.pick];
+      $(".res", root).innerHTML = o ? "<b>运行后果：</b>" + o.r : "👆 先在上方选一个设计方案，右侧舞台立即推演后果；点击左下角「揭晓」展开标准解答。";
+      $(".cmpw", root).innerHTML = cmpTable(D, st.pick, !st.revealed);
+      if(st.pick == null) $(".stage", root).innerHTML = '<div class="cap">等待选择方案…</div>' + D.idle;
+      $(".ans", rv).innerHTML = D.ans;
+      $(".why div", rv).innerHTML = D.why;
+      rv.classList.toggle("hide", !st.revealed);
+      var showBtn = $('[data-k="show"]', root);
+      if(showBtn) showBtn.textContent = st.revealed ? "已揭晓 80C51 标准方案 ✓" : "揭晓 80C51 标准方案 ▶";
+    }
+    $('[data-k="show"]', root).onclick = function(){
+      var D = DILEMMAS[st.lv];
+      D.opts.forEach(function(o, j){ if(o.ok) st.pick = j; });
+      st.revealed = true;
+      render();
+      D.opts[st.pick].anim($(".stage", root));
+      rv.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+    $('[data-k="hide"]', rv).onclick = function(){
+      st.revealed = false;
+      render();
+    };
+    $('[data-k="next"]', rv).onclick = function(){
+      st = { lv: (st.lv + 1) % DILEMMAS.length, pick: null, revealed: false };
+      render();
+    };
+    render();
+    steppers.dz = function(){
+      var D = DILEMMAS[st.lv];
+      if(!st.revealed){
+        D.opts.forEach(function(o, j){ if(o.ok) st.pick = j; });
+        st.revealed = true;
+        render();
+        D.opts[st.pick].anim($(".stage", root));
+      } else {
+        st = { lv: (st.lv + 1) % DILEMMAS.length, pick: null, revealed: false };
+        render();
+      }
+    };
+  })();
+
+  /* =========================================================================
+     TAB 2: 拼地址与选通道
+     ========================================================================= */
+  (function initAddrTab(){
+    var addrVal = 0x7FF8;
+    var TASKS = [
+      { name: "任务1：图8-17 选通 IN0 (7FF8H)", target: 0x7FF8, hint: "P2.7=0 片选有效，其余高位全 1，A2A1A0=000B (IN0)" },
+      { name: "任务2：小测Q01 选通 IN4 (7FFCH)", target: 0x7FFC, hint: "P2.7=0，A2A1A0=100B (IN4) → 低字节 FCH" },
+      { name: "任务3：小测Q09 选通 IN5 (7FFDH)", target: 0x7FFD, hint: "P2.7=0，A2A1A0=101B (IN5) → 低字节 FDH" },
+      { name: "任务4：考卷16 选通 IN7 (7FFFH)", target: 0x7FFF, hint: "P2.7=0，A2A1A0=111B (IN7) → 低字节 FFH" },
+      { name: "任务5：双缓冲 1# DAC (0FDFFH)", target: 0xFDFF, hint: "P2.1(A9)=0 选第 1 路输入锁存器，其余位全 1 → 0FDFFH" },
+      { name: "任务6：INC DPH 切 2# DAC (0FEFFH)", target: 0xFEFF, hint: "P2.0(A8)=0 选第 2 路输入锁存器，其余位全 1 → 0FEFFH" }
+    ];
+    var curTask = 0;
+    $("#addrTasks").innerHTML = TASKS.map(function(t, i){
+      return '<button class="btn sm' + (i === 0 ? " on" : "") + '" data-ti="' + i + '">' + t.name + "</button>";
+    }).join("");
+    $$("#addrTasks button").forEach(function(b){
+      b.onclick = function(){
+        curTask = +b.dataset.ti;
+        addrVal = TASKS[curTask].target;
+        $$("#addrTasks button").forEach(function(x){ x.classList.toggle("on", x === b); });
+        renderAddr();
+      };
+    });
+
+    function renderAddr(){
+      var html = "";
+      for(var bit = 15; bit >= 0; bit--){
+        var v = (addrVal >> bit) & 1;
+        var pName = bit >= 8 ? "P2." + (bit - 8) : "P0." + bit;
+        var role = bit === 15 ? "/CS" : (bit <= 2 ? ["A(D0)","B(D1)","C(D2)"][bit] : "未译码");
+        var cls = "bcell" + (v ? " one" : "") + (bit === 15 ? " cs" : (bit <= 2 ? " cba" : ""));
+        html += '<div class="' + cls + '" data-bit="' + bit + '"><small>A' + bit + "·" + pName + "</small><b>" + role + "</b><i>" + v + "</i></div>";
+      }
+      $("#addrGrid").innerHTML = html;
+      $$("#addrGrid .bcell").forEach(function(c){
+        c.onclick = function(){
+          addrVal ^= (1 << (+c.dataset.bit));
+          renderAddr();
+        };
+      });
+      var dph = (addrVal >> 8) & 0xFF, dpl = addrVal & 0xFF;
+      var csOk = ((addrVal >> 15) & 1) === 0;
+      var ch = addrVal & 7;
+      $("#addrHex").textContent = "DPTR = " + H4(addrVal) + "  （DPH=" + H2(dph) + "，DPL=" + H2(dpl) + "）";
+      $("#addrExplain").innerHTML =
+        "图 8-17 解读：<b>P2.7(A15) = " + ((addrVal >> 15) & 1) + "</b> → " +
+        (csOk ? '<span class="ok">✓ ADC0809 片选有效</span>' : '<span class="bad">✗ P2.7=1 芯片未选中（高阻罢工）</span>') +
+        "；低 3 位 <b>CBA = " + ((ch >> 2) & 1) + ((ch >> 1) & 1) + (ch & 1) + "B</b> → 指向通道 <b>IN" + ch + "</b>。";
+      var t = TASKS[curTask];
+      $("#addrTaskMsg").innerHTML = (addrVal === t.target)
+        ? '<span class="ok">✓ 闯关成功！</span>当前地址正好是 <b>' + H4(t.target) + "</b>（" + t.hint + "）。试着点一位看看地址怎么变！"
+        : "🎯 当前目标：<b>" + t.name + "</b>（提示：" + t.hint + "）。你现在拼出的是 <b>" + H4(addrVal) + "</b>，点击上方对应位格修正！";
+      $("#addrAsm").innerHTML =
+        '<div><span class="ln">1</span>; 访问当前所拼口地址的标准指令序列</div>' +
+        '<div class="hl"><span class="ln">2</span>MOV  DPTR, #' + HA4(addrVal) + "   ; DPH=" + H2(dph) + ", DPL=" + H2(dpl) + "</div>" +
+        '<div><span class="ln">3</span>MOVX @DPTR, A        ; 写启动 ADC 或写 DAC 锁存器</div>';
+    }
+    renderAddr();
+
+    // 32-ch CD4051 Mux
+    var muxAddr = 22; // 10110B -> IN22
+    function renderMux(){
+      var inv = $("#muxInvBug").checked;
+      var btns = "";
+      for(var b = 4; b >= 0; b--){
+        var v = (muxAddr >> b) & 1;
+        var lbl = b >= 3 ? "A" + b + "(片选)" : "A" + b + "(" + ["A","B","C"][b] + ")";
+        btns += '<button class="btn sm mono' + (v ? " on" : "") + '" data-mb="' + b + '">' + lbl + "=" + v + "</button>";
+      }
+      $("#muxBits").innerHTML = btns;
+      $$("#muxBits button").forEach(function(btn){
+        btn.onclick = function(){
+          muxAddr ^= (1 << (+btn.dataset.mb));
+          renderMux();
+        };
+      });
+
+      var hi = (muxAddr >> 3) & 3;
+      var lo = muxAddr & 7;
+      var totalCh = hi * 8 + lo;
+      var chipsSvg = "";
+      for(var c = 0; c < 4; c++){
+        var yTop = 20 + c * 46;
+        var yOut = (c === hi) ? 0 : 1; // 74LS139 active-low output
+        var inh = inv ? (1 - yOut) : yOut; // if inverter bug added, flips!
+        var active = (inh === 0);
+        var boxFill = active ? (inv ? "rgba(244,63,94,.20)" : "rgba(16,185,129,.18)") : "rgba(148,163,184,.10)";
+        var boxStroke = active ? (inv ? "var(--svg-ro)" : "var(--svg-em)") : "var(--svg-wire)";
+        var wireColor = active ? (inv ? "var(--svg-ro)" : "var(--svg-em)") : "var(--svg-wire)";
+        chipsSvg +=
+          '<line x1="210" y1="' + (44 + c * 46) + '" x2="344" y2="' + (yTop + 19) + '" stroke="' + wireColor + '" stroke-width="' + (active ? 2.5 : 1.3) + '"/>' +
+          '<text x="218" y="' + (40 + c * 46) + '" font-family="Consolas,monospace" font-size="11" fill="' + wireColor + '">/Y' + c + "=" + yOut + "</text>" +
+          (inv ? '<rect x="276" y="' + (32 + c * 46) + '" width="42" height="18" rx="3" fill="#be123c"/><text x="297" y="' + (45 + c * 46) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">非门!</text>' : '') +
+          '<rect x="344" y="' + yTop + '" width="172" height="38" rx="5" fill="' + boxFill + '" stroke="' + boxStroke + '" stroke-width="1.8"/>' +
+          '<text x="430" y="' + (yTop + 16) + '" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-fg)">' + (c + 1) + '# CD4051 (IN' + (c * 8) + '~IN' + (c * 8 + 7) + ')</text>' +
+          '<text x="430" y="' + (yTop + 31) + '" text-anchor="middle" font-family="Consolas,monospace" font-size="11" fill="' + wireColor + '">/INH=' + inh + (active ? " → 导通 IN" + (c * 8 + lo) : " → 高阻全断") + "</text>" +
+          '<line x1="516" y1="' + (yTop + 19) + '" x2="578" y2="112" stroke="' + wireColor + '" stroke-width="' + (active ? 2.4 : 1.1) + '"/>';
+      }
+      $("#muxSvgWrap").innerHTML =
+        '<svg viewBox="0 0 680 212" style="border:1px solid var(--border);border-radius:8px">' +
+        '<rect x="24" y="34" width="186" height="150" rx="6" fill="rgba(56,189,248,.12)" stroke="var(--svg-cy)" stroke-width="1.8"/>' +
+        '<text x="117" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="var(--svg-fg)">74LS139 (2-4译码器)</text>' +
+        '<text x="117" y="84" text-anchor="middle" font-family="Consolas,monospace" font-size="12" fill="var(--svg-cy)">高位 A4A3 = ' + ((hi >> 1) & 1) + (hi & 1) + "B (" + hi + ")</text>" +
+        '<text x="117" y="108" text-anchor="middle" font-family="Consolas,monospace" font-size="12" fill="var(--svg-am)">低位 CBA = ' + ((lo >> 2) & 1) + ((lo >> 1) & 1) + (lo & 1) + "B (" + lo + ")</text>" +
+        '<text x="117" y="134" text-anchor="middle" font-size="11" fill="var(--svg-mut)">使能 /G = 0 (接地)</text>' +
+        '<text x="117" y="160" text-anchor="middle" font-size="11" fill="var(--svg-em)">仅 /Y' + hi + " = 0，其余 /Y = 1</text>" +
+        chipsSvg +
+        '<rect x="575" y="88" width="90" height="48" rx="6" fill="rgba(251,191,36,.14)" stroke="var(--svg-am)" stroke-width="1.8"/>' +
+        '<text x="620" y="110" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-fg)">A/D 输入端</text>' +
+        '<text x="620" y="126" text-anchor="middle" font-family="Consolas,monospace" font-size="11" fill="var(--svg-am)">' + (inv ? "3片短路!" : "IN" + totalCh) + "</text>" +
+        "</svg>";
+
+      var binStr = ((muxAddr >> 4) & 1) + "" + ((muxAddr >> 3) & 1) + " " + ((muxAddr >> 2) & 1) + ((muxAddr >> 1) & 1) + (muxAddr & 1) + "B";
+      if(inv){
+        $("#muxSummary").innerHTML =
+          '<span class="bad">⚠️ 反相器短路警报！</span>74LS139 的 <b class="mono">/Y' + hi + '=0</b> 经非门变成 <b class="mono">1</b>，使本该工作的 <b>' + (hi + 1) + '# CD4051</b> 被禁止（/INH=1）；而其余 3 片未选中的输出 <b class="mono">1</b> 经非门全部变成 <b class="mono">/INH=0</b>，<b>3 路传感器电压在 OUT 总线上直接短路相撞</b>！所以卷面画图题<b>绝对不准加非门</b>！';
+      } else {
+        $("#muxSummary").innerHTML =
+          "当前地址 <b class='mono'>A4～A0 = " + binStr + "</b>：① 高位 <b class='mono'>A4A3 = " + ((hi >> 1) & 1) + (hi & 1) + "B = " + hi + "</b> → 74LS139 的 <b class='mono'>/Y" + hi + " = 0</b> 直通选中 <b>" + (hi + 1) + "# CD4051</b>（管 IN" + (hi * 8) + "～IN" + (hi * 8 + 7) + "）；② 低位 <b class='mono'>CBA = " + ((lo >> 2) & 1) + ((lo >> 1) & 1) + (lo & 1) + "B = " + lo + "</b> → 选片内第 <b>" + lo + "</b> 路；③ 总通道号 = <b class='mono'>" + hi + "×8 + " + lo + " = IN" + totalCh + "</b>。";
+      }
+    }
+    $$("[data-mux]").forEach(function(b){
+      b.onclick = function(){ muxAddr = +b.dataset.mux; renderMux(); };
+    });
+    $("#muxInvBug").onchange = renderMux;
+    renderMux();
+  })();
+
+  /* =========================================================================
+     TAB 3: 芯内拆解 DAC0832 & ADC0809 SAR
+     ========================================================================= */
+  (function initChipTab(){
+    var dacSt = { mode: "uni", vref: 5, d: 128 };
+    function fmtV(v){ return (v >= 0 ? "+" : "") + v.toFixed(3) + " V"; }
+    function fmtV4(v){ return (v >= 0 ? "+" : "") + v.toFixed(4) + " V"; }
+
+    function renderDac(){
+      var bitsHtml = "";
+      for(var b = 7; b >= 0; b--){
+        var on = (dacSt.d >> b) & 1;
+        bitsHtml += '<button class="btn sm mono' + (on ? " on" : "") + '" data-db="' + b + '">D' + b + "=" + on + " (1/" + (1 << (8 - b)) + ")</button>";
+      }
+      $("#dacBitRow").innerHTML = bitsHtml;
+      $$("#dacBitRow button").forEach(function(btn){
+        btn.onclick = function(){ dacSt.d ^= (1 << (+btn.dataset.db)); renderDac(); };
+      });
+      var d = dacSt.d, vref = dacSt.vref;
+      var vout1 = -vref * (d / 256);
+      var vout2 = vref * ((d - 128) / 128);
+      var lsbUni = Math.abs(vref) / 256;
+      var lsbBip = Math.abs(vref) / 128;
+      // 设片内 R = Rfb = 10 kΩ 便于具象展示真实电流(mA)
+      var rK = 10.0;
+      var iTotMa = vref / rK; // 正数表示流入 DAC 开关方向
+      var iOut1Ma = iTotMa * (d / 256);
+      var i1Ma = vref / (2 * rK);
+      var i2Ma = vout1 / rK;
+
+      if(dacSt.mode === "uni"){
+        $("#dacBigOut").textContent = "单极性 VOUT1 = " + (vout1 >= 0 ? "+" : "") + vout1.toFixed(4) + " V";
+        $("#dacSteps").innerHTML =
+          '<div><span class="n">1</span><b>R-2R 恒阻分流（为什么只用 R 与 2R？）</b>：从每个节点向右看等效电阻永远等于 <b>2R</b>，主干电流 <b class="mono">VREF/R</b> 逐级准确减半，分给 I<sub>OUT1</sub> 的比例为 <b class="mono">D/256 = ' + d + "/256</b>（末端那根独立 2R 吸走最后 1/256，所以分母恒为 <b>256</b> 而非 255）。</div>" +
+          '<div><span class="n">2</span><b>虚短 + 虚断推出“反相负号”</b>：运放同相端接地 → 虚短 <b class="mono">V− = V+ = 0V</b>（充当 T 网虚地，维持开关两侧等电位）；虚断 <b class="mono">I− = 0</b> → 电流 <b class="mono">IOUT1 = ' + iOut1Ma.toFixed(3) + ' mA</b> 全部流经 <b class="mono">Rfb≡R</b>。</div>' +
+          '<div><span class="n">3</span><b>代入求值（看准电流流向）</b>：<b class="mono">VOUT1 = 0 − IOUT1×Rfb = −VREF × (D/256) = −(' + vref + ") × " + d + "/256 = " + fmtV4(vout1) + "</b>（1 LSB = <b>" + (lsbUni * 1000).toFixed(2) + " mV</b>）。</div>" +
+          '<div><span class="n">4</span><b>极性与满码边界</b>：' + (vref < 0 ? '<span class="ok">VREF=' + vref + 'V 为负，Rfb 电流从左向右流出，负负得正输出正电压！</span>' : "VREF=" + vref + "V 为正，电流被拉往芯片内（从右向左穿过 Rfb），故输出负压。") + " 满码 <b class='mono'>FFH(255)</b> 仅输出 <b class='mono'>255/256 VREF</b>（差 1 LSB）。</div>";
+      } else {
+        $("#dacBigOut").textContent = "双极性 VOUT2 = " + (vout2 >= 0 ? "+" : "") + vout2.toFixed(4) + " V";
+        $("#dacSteps").innerHTML =
+          '<div><span class="n">1</span><b>第 1 级运放（单极性起点）</b>：与左图完全相同，<b class="mono">VOUT1 = −VREF × D/256 = ' + fmtV4(vout1) + "</b>（范围仅偏于 0 ～ −VREF 单侧）。</div>" +
+          '<div><span class="n">2</span><b>第 2 级 KCL 反相求和（看图 8-11 电阻 2R / R / 2R）</b>：输入偏置流 <b class="mono">I₁ = VREF/2R = ' + i1Ma.toFixed(3) + ' mA</b>，反馈级流 <b class="mono">I₂ = VOUT1/R = ' + i2Ma.toFixed(3) + ' mA</b>，共经反馈 <b class="mono">R₃ = 2R</b>。</div>' +
+          '<div><span class="n">3</span><b>两行推出对称公式</b>：<b class="mono">VOUT2 = −(I₁+I₂)×2R = −VREF − 2·VOUT1 = VREF × (D−128)/128 = ' + fmtV4(vout2) + "</b>（相当于把单极性区间放大 −2 倍再下移 VREF！）。</div>" +
+          '<div><span class="n">4</span><b>三大锚点自检（1 LSB = ' + (lsbBip * 1000).toFixed(2) + ' mV）</b>：<b class="mono">00H → ' + (-vref).toFixed(2) + "V</b>，<b class='mono'>80H(128) → 0.00V</b>（两电流恰好抵消！），<b class='mono'>FFH → " + (vref * 127 / 128).toFixed(3) + "V</b>。</div>";
+      }
+
+      // 渲染高信息密度物理原理 SVG (R-2R + 开关 + 运放 KCL)
+      var W = 620, ladderNodes = "", swSvg = "";
+      var xStart = 92, dx = 48;
+      var vCol = vref >= 0 ? "var(--svg-cy)" : "var(--svg-em)";
+      for(var k = 0; k < 8; k++){
+        var bIdx = 7 - k;
+        var nx = xStart + k * dx;
+        var bitOn = (d >> bIdx) & 1;
+        // 水平串 R 接到下一级
+        if(k < 7){
+          ladderNodes += '<line x1="' + nx + '" y1="48" x2="' + (nx + 13) + '" y2="48" stroke="var(--svg-wire)" stroke-width="1.6"/>' +
+            '<rect x="' + (nx + 13) + '" y="43" width="22" height="10" rx="2" fill="rgba(56,189,248,.16)" stroke="var(--svg-cy)" stroke-width="1.2"/>' +
+            '<text x="' + (nx + 24) + '" y="39" text-anchor="middle" font-family="Consolas,monospace" font-size="9" fill="var(--svg-mut)">R</text>' +
+            '<line x1="' + (nx + 35) + '" y1="48" x2="' + (nx + dx) + '" y2="48" stroke="var(--svg-wire)" stroke-width="1.6"/>';
+        }
+        // 节点小圆 + 下拉 2R
+        ladderNodes += '<circle cx="' + nx + '" cy="48" r="2.6" fill="var(--svg-cy)"/>' +
+          '<line x1="' + nx + '" y1="48" x2="' + nx + '" y2="60" stroke="var(--svg-wire)" stroke-width="1.4"/>' +
+          '<rect x="' + (nx - 5) + '" y="60" width="10" height="22" rx="2" fill="rgba(245,158,11,.15)" stroke="var(--svg-am)" stroke-width="1.2"/>' +
+          '<text x="' + (nx - 8) + '" y="74" text-anchor="end" font-family="Consolas,monospace" font-size="8.5" fill="var(--svg-mut)">2R</text>' +
+          '<line x1="' + nx + '" y1="82" x2="' + nx + '" y2="94" stroke="var(--svg-wire)" stroke-width="1.4"/>';
+        // 模拟开关：1 拨向 IOUT1(y=112)，0 拨向 IOUT2(y=128)
+        var swCol = bitOn ? "var(--svg-em)" : "var(--svg-wire)";
+        var targetX = bitOn ? nx : (nx + 13);
+        var targetY = bitOn ? 112 : 128;
+        swSvg += '<circle cx="' + nx + '" cy="94" r="2.3" fill="' + swCol + '"/>' +
+          '<line x1="' + nx + '" y1="94" x2="' + targetX + '" y2="' + targetY + '" stroke="' + swCol + '" stroke-width="' + (bitOn ? 2.4 : 1.3) + '"/>' +
+          '<circle cx="' + targetX + '" cy="' + targetY + '" r="2.2" fill="' + swCol + '"/>' +
+          '<text x="' + nx + '" y="144" text-anchor="middle" font-family="Consolas,monospace" font-size="10" font-weight="' + (bitOn ? 700 : 500) + '" fill="' + (bitOn ? "var(--svg-em)" : "var(--svg-mut)") + '">D' + bIdx + "=" + bitOn + "</text>";
+      }
+      // 最末节点 (nx = 428) 向右接终端 2R 到地
+      var lastX = xStart + 7 * dx;
+      var termX = lastX + 46;
+      ladderNodes +=
+        '<line x1="' + lastX + '" y1="48" x2="' + termX + '" y2="48" stroke="var(--svg-wire)" stroke-width="1.5"/>' +
+        '<rect x="' + (termX - 5) + '" y="58" width="10" height="22" rx="2" fill="rgba(244,63,94,.16)" stroke="var(--svg-ro)" stroke-width="1.2"/>' +
+        '<text x="' + (termX + 10) + '" y="68" font-family="Consolas,monospace" font-size="9.5" font-weight="700" fill="var(--svg-ro)">末梢2R→GND</text>' +
+        '<text x="' + (termX + 10) + '" y="80" font-size="9" fill="var(--svg-mut)">(吸走1/256)</text>' +
+        '<line x1="' + termX + '" y1="48" x2="' + termX + '" y2="58" stroke="var(--svg-wire)" stroke-width="1.5"/>' +
+        '<line x1="' + termX + '" y1="80" x2="' + termX + '" y2="90" stroke="var(--svg-wire)" stroke-width="1.5"/>' +
+        '<line x1="' + (termX - 7) + '" y1="90" x2="' + (termX + 7) + '" y2="90" stroke="var(--svg-wire)" stroke-width="1.8"/>';
+
+      // IOUT1 (y=112) & IOUT2 (y=128) 母线
+      var busLines =
+        '<line x1="' + xStart + '" y1="112" x2="492" y2="112" stroke="var(--svg-em)" stroke-width="2"/>' +
+        '<line x1="' + (xStart + 13) + '" y1="128" x2="492" y2="128" stroke="var(--svg-wire)" stroke-width="1.5" stroke-dasharray="4,2"/>' +
+        '<text x="498" y="116" font-family="Consolas,monospace" font-size="10.5" font-weight="700" fill="var(--svg-em)">IOUT1 → 0V虚地</text>' +
+        '<text x="498" y="132" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-mut)">IOUT2 → 0V真实地</text>';
+
+      // 左侧 VREF 输入框
+      var vrefBox =
+        '<rect x="12" y="34" width="66" height="30" rx="5" fill="rgba(2,132,199,.14)" stroke="' + vCol + '" stroke-width="1.6"/>' +
+        '<text x="45" y="47" text-anchor="middle" font-family="Consolas,monospace" font-size="9.5" fill="' + vCol + '">VREF</text>' +
+        '<text x="45" y="59" text-anchor="middle" font-family="Consolas,monospace" font-size="10.5" font-weight="700" fill="' + vCol + '">' + (vref > 0 ? "+" : "") + vref.toFixed(1) + 'V</text>' +
+        '<line x1="78" y1="48" x2="' + xStart + '" y2="48" stroke="' + vCol + '" stroke-width="2"/>';
+
+      // 下半部分：运放电路与 KCL 电流流向图 (y=152..314)
+      var flowTxt = d === 0 ? "I_fb = 0 mA (VOUT1 = 0V)" : (vref > 0 ? "← 电流流入IOUT1，VOUT1变负" : "电流自芯片流出 →，负负得正!");
+      var flowCol = d === 0 ? "var(--svg-mut)" : (vref > 0 ? "var(--svg-ro)" : "var(--svg-em)");
+      var opStage1 =
+        '<line x1="12" y1="152" x2="608" y2="152" stroke="var(--border)" stroke-width="1"/>' +
+        '<text x="16" y="167" font-size="11" font-weight="700" fill="var(--svg-fg)">级1：I→V 反相运放（Rfb≡R=10kΩ）</text>' +
+        '<rect x="16" y="182" width="110" height="34" rx="5" fill="rgba(16,185,129,.12)" stroke="var(--svg-em)" stroke-width="1.2"/>' +
+        '<text x="71" y="196" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--svg-em)">虚短 V− = V+ = 0V</text>' +
+        '<text x="71" y="209" text-anchor="middle" font-size="9.5" fill="var(--svg-fg)">虚断 I− = 0 (全走Rfb)</text>' +
+        '<text x="192" y="184" text-anchor="middle" font-size="9.5" font-weight="700" fill="' + flowCol + '">' + flowTxt + "</text>" +
+        // 运放 A1
+        '<line x1="126" y1="232" x2="158" y2="232" stroke="var(--svg-em)" stroke-width="2"/>' +
+        '<line x1="142" y1="232" x2="142" y2="198" stroke="var(--svg-am)" stroke-width="1.5"/>' +
+        '<line x1="142" y1="198" x2="164" y2="198" stroke="var(--svg-am)" stroke-width="1.5"/>' +
+        '<rect x="164" y="191" width="40" height="14" rx="3" fill="rgba(245,158,11,.18)" stroke="var(--svg-am)" stroke-width="1.3"/>' +
+        '<text x="184" y="201" text-anchor="middle" font-family="Consolas,monospace" font-size="9.5" font-weight="700" fill="var(--svg-am)">Rfb≡R</text>' +
+        '<line x1="204" y1="198" x2="226" y2="198" stroke="var(--svg-am)" stroke-width="1.5"/>' +
+        '<line x1="226" y1="198" x2="226" y2="242" stroke="var(--svg-am)" stroke-width="1.5"/>' +
+        '<line x1="138" y1="252" x2="158" y2="252" stroke="var(--svg-wire)" stroke-width="1.6"/>' +
+        '<line x1="138" y1="252" x2="138" y2="266" stroke="var(--svg-wire)" stroke-width="1.6"/>' +
+        '<line x1="131" y1="266" x2="145" y2="266" stroke="var(--svg-wire)" stroke-width="1.8"/>' +
+        '<polygon points="158,218 158,266 214,242" fill="rgba(56,189,248,.12)" stroke="var(--svg-cy)" stroke-width="1.8"/>' +
+        '<text x="165" y="236" font-family="Consolas,monospace" font-size="11" font-weight="700" fill="var(--svg-em)">−</text>' +
+        '<text x="165" y="256" font-family="Consolas,monospace" font-size="11" fill="var(--svg-wire)">+</text>' +
+        '<text x="182" y="246" text-anchor="middle" font-family="Consolas,monospace" font-size="10.5" font-weight="700" fill="var(--svg-fg)">A1</text>' +
+        '<line x1="214" y1="242" x2="254" y2="242" stroke="var(--svg-cy)" stroke-width="2"/>' +
+        '<text x="234" y="259" text-anchor="middle" font-family="Consolas,monospace" font-size="10" font-weight="700" fill="var(--svg-cy)">' + vout1.toFixed(2) + "V</text>" +
+        '<text x="86" y="286" text-anchor="middle" font-family="Consolas,monospace" font-size="10" fill="var(--svg-em)">IOUT1=' + iOut1Ma.toFixed(3) + " mA</text>";
+
+      var rightStage = "";
+      if(dacSt.mode === "uni"){
+        var barW = (d / 256) * 300;
+        rightStage =
+          '<rect x="276" y="168" width="328" height="128" rx="8" fill="rgba(148,163,184,.08)" stroke="var(--border)"/>' +
+          '<text x="292" y="190" font-size="11.5" font-weight="700" fill="var(--svg-fg)">单极性电压标尺（仅 1 级运放）：</text>' +
+          '<text x="292" y="212" font-family="Consolas,monospace" font-size="11.5" font-weight="700" fill="var(--svg-cy)">VOUT1 = −VREF × (D / 256) = ' + fmtV(vout1) + "</text>" +
+          '<rect x="292" y="230" width="300" height="12" rx="4" fill="rgba(148,163,184,.25)"/>' +
+          '<rect x="292" y="230" width="' + barW.toFixed(1) + '" height="12" rx="4" fill="var(--svg-cy)"/>' +
+          '<text x="292" y="258" font-family="Consolas,monospace" font-size="10" fill="var(--svg-mut)">00H (0V)</text>' +
+          '<text x="442" y="258" text-anchor="middle" font-family="Consolas,monospace" font-size="10" fill="var(--svg-am)">80H (' + (-0.5 * vref).toFixed(2) + 'V)</text>' +
+          '<text x="592" y="258" text-anchor="end" font-family="Consolas,monospace" font-size="10" fill="var(--svg-ro)">FFH (差1 LSB!)</text>' +
+          '<text x="442" y="280" text-anchor="middle" font-size="10.5" fill="var(--svg-fg)">输出恒与 VREF 反号：想得正压则接负 VREF！</text>';
+      } else {
+        var px = 310 + (d / 256) * 260;
+        rightStage =
+          '<text x="278" y="167" font-size="11" font-weight="700" fill="var(--svg-fg)">级2：KCL 偏移乘 2 倍运放（图 8-11：2R / R / 2R）</text>' +
+          // I1 = VREF/2R 从上方连到 A2 反相端
+          '<text x="282" y="196" font-family="Consolas,monospace" font-size="9.5" fill="' + vCol + '">VREF</text>' +
+          '<line x1="312" y1="193" x2="328" y2="193" stroke="' + vCol + '" stroke-width="1.5"/>' +
+          '<rect x="328" y="187" width="34" height="12" rx="2" fill="rgba(2,132,199,.15)" stroke="var(--svg-cy)" stroke-width="1.2"/>' +
+          '<text x="345" y="196" text-anchor="middle" font-family="Consolas,monospace" font-size="8.5" fill="var(--svg-fg)">R1=2R</text>' +
+          '<line x1="362" y1="193" x2="386" y2="193" stroke="var(--svg-wire)" stroke-width="1.5"/>' +
+          '<line x1="386" y1="193" x2="386" y2="236" stroke="var(--svg-wire)" stroke-width="1.5"/>' +
+          '<text x="345" y="182" text-anchor="middle" font-family="Consolas,monospace" font-size="8.5" fill="var(--svg-mut)">I1=' + i1Ma.toFixed(2) + 'mA</text>' +
+          // I2 = VOUT1/R
+          '<line x1="254" y1="242" x2="328" y2="242" stroke="var(--svg-cy)" stroke-width="1.8"/>' +
+          '<rect x="328" y="236" width="34" height="12" rx="2" fill="rgba(16,185,129,.15)" stroke="var(--svg-em)" stroke-width="1.2"/>' +
+          '<text x="345" y="245" text-anchor="middle" font-family="Consolas,monospace" font-size="8.5" fill="var(--svg-fg)">R2=R</text>' +
+          '<line x1="362" y1="242" x2="404" y2="242" stroke="var(--svg-wire)" stroke-width="1.8"/>' +
+          '<text x="345" y="230" text-anchor="middle" font-family="Consolas,monospace" font-size="8.5" fill="var(--svg-mut)">I2=' + i2Ma.toFixed(2) + 'mA</text>' +
+          // 反馈 R3=2R + 运放 A2
+          '<line x1="396" y1="242" x2="396" y2="193" stroke="var(--svg-am)" stroke-width="1.5"/>' +
+          '<line x1="396" y1="193" x2="424" y2="193" stroke="var(--svg-am)" stroke-width="1.5"/>' +
+          '<rect x="424" y="187" width="36" height="12" rx="2" fill="rgba(245,158,11,.18)" stroke="var(--svg-am)" stroke-width="1.2"/>' +
+          '<text x="442" y="196" text-anchor="middle" font-family="Consolas,monospace" font-size="8.5" font-weight="700" fill="var(--svg-am)">R3=2R</text>' +
+          '<line x1="460" y1="193" x2="480" y2="193" stroke="var(--svg-am)" stroke-width="1.5"/>' +
+          '<line x1="480" y1="193" x2="480" y2="242" stroke="var(--svg-am)" stroke-width="1.5"/>' +
+          '<polygon points="404,222 404,266 460,244" fill="rgba(16,185,129,.12)" stroke="var(--svg-em)" stroke-width="1.8"/>' +
+          '<text x="411" y="238" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-em)">−</text>' +
+          '<text x="411" y="257" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-wire)">+</text>' +
+          '<line x1="392" y1="256" x2="404" y2="256" stroke="var(--svg-wire)" stroke-width="1.5"/>' +
+          '<line x1="392" y1="256" x2="392" y2="266" stroke="var(--svg-wire)" stroke-width="1.5"/>' +
+          '<line x1="386" y1="266" x2="398" y2="266" stroke="var(--svg-wire)" stroke-width="1.6"/>' +
+          '<text x="426" y="248" text-anchor="middle" font-family="Consolas,monospace" font-size="10.5" font-weight="700" fill="var(--svg-fg)">A2</text>' +
+          '<line x1="460" y1="244" x2="496" y2="244" stroke="var(--svg-em)" stroke-width="2"/>' +
+          '<text x="502" y="248" font-family="Consolas,monospace" font-size="12" font-weight="800" fill="var(--svg-em)">VOUT2=' + (vout2 >= 0 ? "+" : "") + vout2.toFixed(2) + "V</text>" +
+          // 底部对称标尺与 KCL 总结
+          '<line x1="310" y1="284" x2="570" y2="284" stroke="var(--svg-wire)" stroke-width="1.8"/>' +
+          '<line x1="440" y1="277" x2="440" y2="291" stroke="var(--svg-am)" stroke-width="2"/>' +
+          '<circle cx="' + px.toFixed(1) + '" cy="284" r="5" fill="var(--svg-em)"/>' +
+          '<text x="310" y="302" font-family="Consolas,monospace" font-size="9.5" fill="var(--svg-mut)">00H(' + (-vref).toFixed(1) + 'V)</text>' +
+          '<text x="440" y="302" text-anchor="middle" font-family="Consolas,monospace" font-size="9.5" fill="var(--svg-am)">80H=0V</text>' +
+          '<text x="570" y="302" text-anchor="end" font-family="Consolas,monospace" font-size="9.5" fill="var(--svg-mut)">FFH(+' + (vref * 127 / 128).toFixed(2) + 'V)</text>';
+      }
+
+      $("#dacSvgBox").innerHTML =
+        '<svg viewBox="0 0 620 314" style="border:1px solid var(--border);border-radius:8px">' +
+        '<text x="14" y="20" font-size="11.5" font-weight="700" fill="var(--svg-fg)">R-2R 权电流网（从任意节点向右看等效≡2R）→ D7..D0 虚地切换</text>' +
+        '<rect x="466" y="7" width="142" height="19" rx="4" fill="rgba(244,63,94,.12)" stroke="var(--svg-ro)"/>' +
+        '<text x="537" y="20" text-anchor="middle" font-family="Consolas,monospace" font-size="9.5" font-weight="700" fill="var(--svg-ro)">当前 D/256 = ' + d + '/256</text>' +
+        vrefBox + ladderNodes + swSvg + busLines + opStage1 + rightStage + "</svg>";
+    }
+    $("#dacModeUni").onclick = function(){ dacSt.mode = "uni"; this.classList.add("on"); $("#dacModeBip").classList.remove("on"); renderDac(); };
+    $("#dacModeBip").onclick = function(){ dacSt.mode = "bip"; this.classList.add("on"); $("#dacModeUni").classList.remove("on"); renderDac(); };
+    $$("[data-vref]").forEach(function(b){
+      b.onclick = function(){
+        dacSt.vref = parseFloat(b.dataset.vref);
+        $$("[data-vref]").forEach(function(x){ x.classList.toggle("on", x === b); });
+        renderDac();
+      };
+    });
+    $$("[data-dacd]").forEach(function(b){
+      b.onclick = function(){
+        dacSt.d = +b.dataset.dacd;
+        $$("[data-dacd]").forEach(function(x){ x.classList.toggle("on", x === b); });
+        renderDac();
+      };
+    });
+    renderDac();
+
+    // DAC0832 三种锁存方式对比实验室
+    var busMode = "pass";
+    function renderDacBus(){
+      var svgBody = "", sumHtml = "";
+      if(busMode === "pass"){
+        // 直通挂 P0 总线：P0 不断取指送数 -> DAC 电压直接变成垃圾毛刺
+        svgBody =
+          '<text x="16" y="22" font-size="12" font-weight="700" fill="var(--svg-ro)">直通方式（ILE=1, /CS=/WR1=/WR2=/XFER=0 → 两门永久透明）＋ 误挂 51 P0 总线</text>' +
+          '<text x="16" y="54" font-family="Consolas,monospace" font-size="11" fill="var(--svg-fg)">80C51 P0 总线</text>' +
+          '<rect x="118" y="38" width="76" height="24" rx="4" fill="rgba(2,132,199,.18)" stroke="var(--svg-cy)"/><text x="156" y="54" text-anchor="middle" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-fg)">指令74H</text>' +
+          '<rect x="198" y="38" width="76" height="24" rx="4" fill="rgba(16,185,129,.18)" stroke="var(--svg-em)"/><text x="236" y="54" text-anchor="middle" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-fg)">数据80H</text>' +
+          '<rect x="278" y="38" width="76" height="24" rx="4" fill="rgba(244,63,94,.18)" stroke="var(--svg-ro)"/><text x="316" y="54" text-anchor="middle" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-fg)">取指02H</text>' +
+          '<rect x="358" y="38" width="76" height="24" rx="4" fill="rgba(245,158,11,.18)" stroke="var(--svg-am)"/><text x="396" y="54" text-anchor="middle" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-fg)">地址FFH</text>' +
+          '<text x="16" y="100" font-family="Consolas,monospace" font-size="11" fill="var(--svg-em)">LE1=1 &amp; LE2=1</text>' +
+          '<line x1="118" y1="95" x2="434" y2="95" stroke="var(--svg-ro)" stroke-width="2.2"/><text x="276" y="88" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--svg-ro)">双门全撑开（直通无锁存，来什么跟什么）</text>' +
+          '<text x="16" y="152" font-family="Consolas,monospace" font-size="11" fill="var(--svg-ro)">模拟输出 VOUT</text>' +
+          '<polyline points="118,162 118,136 196,136 196,148 276,148 276,182 356,182 356,116 434,116" fill="none" stroke="var(--svg-ro)" stroke-width="2.6"/>' +
+          '<text x="276" y="198" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-ro)">✗ 把取指令码、地址低位全部变成高频乱跳毛刺！</text>' +
+          '<rect x="454" y="42" width="192" height="148" rx="8" fill="rgba(244,63,94,.08)" stroke="var(--svg-ro)"/>' +
+          '<text x="550" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-ro)">物理禁止令</text>' +
+          '<text x="550" y="102" text-anchor="middle" font-size="11" fill="var(--svg-fg)">P0 分时跑地址+指令+数据</text>' +
+          '<text x="550" y="124" text-anchor="middle" font-size="11" fill="var(--svg-fg)">直通式只配接独享 P1 口</text>' +
+          '<text x="550" y="146" text-anchor="middle" font-size="11" fill="var(--svg-fg)">或前端自备 74LS373</text>';
+        sumHtml = "<b>① 直通方式为什么不能挂 P0 总线？</b> 51 的 <b class='mono'>P0</b> 口每执行一条指令都要经历取指、译码、发地址、读写，引脚电平每秒翻转数百万次！两级锁存器都常开等于毫无门禁，P0 上的任何指令代码都会直冲进 R-2R 网络变成剧烈毛刺。";
+      } else if(busMode === "single"){
+        // 单缓冲分时写 X, Y -> 折线错位
+        svgBody =
+          '<text x="16" y="22" font-size="12" font-weight="700" fill="var(--svg-am)">单缓冲两路（/WR2=/XFER=0）：CPU 分时执行两条 MOVX → X 先动、2μs 后 Y 才动</text>' +
+          '<text x="16" y="64" font-family="Consolas,monospace" font-size="11" fill="var(--svg-cy)">1# X轴 VOUTx</text>' +
+          '<polyline points="118,74 178,74 178,44 432,44" fill="none" stroke="var(--svg-cy)" stroke-width="2.6"/>' +
+          '<text x="184" y="39" font-family="Consolas,monospace" font-size="10" font-weight="700" fill="var(--svg-cy)">t=1μs MOVX X→立刻跳!</text>' +
+          '<text x="16" y="120" font-family="Consolas,monospace" font-size="11" fill="var(--svg-am)">2# Y轴 VOUTy</text>' +
+          '<polyline points="118,132 302,132 302,100 432,100" fill="none" stroke="var(--svg-am)" stroke-width="2.6"/>' +
+          '<text x="308" y="95" font-family="Consolas,monospace" font-size="10" font-weight="700" fill="var(--svg-am)">t=3μs MOVX Y→晚2μs才跳!</text>' +
+          '<line x1="178" y1="32" x2="178" y2="152" stroke="var(--svg-wire)" stroke-dasharray="3,3"/>' +
+          '<line x1="302" y1="32" x2="302" y2="152" stroke="var(--svg-wire)" stroke-dasharray="3,3"/>' +
+          '<text x="240" y="168" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-ro)">← 存在 2μs 滞后窗口（X 独跑，Y 没跟上）→</text>' +
+          '<text x="240" y="190" text-anchor="middle" font-size="10.5" fill="var(--svg-fg)">单路应用（如三角波）最省事；多路联动必走出折线！</text>' +
+          // 右侧 XY 2D 图：L 型折线
+          '<rect x="454" y="34" width="192" height="164" rx="8" fill="rgba(245,158,11,.08)" stroke="var(--svg-am)"/>' +
+          '<text x="550" y="54" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--svg-am)">XY 绘图仪实际轨迹</text>' +
+          '<line x1="484" y1="162" x2="620" y2="162" stroke="var(--svg-wire)" stroke-width="1.4"/><line x1="484" y1="162" x2="484" y2="70" stroke="var(--svg-wire)" stroke-width="1.4"/>' +
+          '<line x1="484" y1="162" x2="604" y2="78" stroke="var(--svg-wire)" stroke-dasharray="4,3" stroke-width="1.3"/>' +
+          '<polyline points="484,162 604,162 604,78" fill="none" stroke="var(--svg-ro)" stroke-width="3"/>' +
+          '<circle cx="604" cy="162" r="4" fill="var(--svg-ro)"/><text x="550" y="182" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--svg-ro)">✗ 想画斜线却走成直角!</text>';
+        sumHtml = "<b>② 单缓冲好在哪里、短板又在哪？</b> 因为第二级门永远敞开，1 路模拟输出只需 1 条 <b class='mono'>MOVX @DPTR,A</b> 就直接生效，极其省软件开销和片选线（如程序②三角波用 <b class='mono'>7FFFH</b>）。但画 XY 斜线时，8 位单片机先写 X 导致 X 先起跑、2μs 后 Y 才动，走出“直角折线”！";
+      } else {
+        // 双缓冲：0FDFFH 装信箱 + INC DPH 0FEFFH 装信箱 + 0FBFFH 统一鸣枪 -> 笔直斜线
+        svgBody =
+          '<text x="16" y="22" font-size="12" font-weight="700" fill="var(--svg-em)">双缓冲同步（信箱+发令枪）：X/Y 分时进第一级信箱（输出纹丝不动），写 0FBFFH 同瞬齐跳！</text>' +
+          '<text x="16" y="54" font-family="Consolas,monospace" font-size="11" fill="var(--svg-cy)">1# X轴 VOUTx</text>' +
+          '<polyline points="118,64 342,64 342,36 432,36" fill="none" stroke="var(--svg-cy)" stroke-width="2.6"/>' +
+          '<text x="160" y="50" font-family="Consolas,monospace" font-size="9.5" fill="var(--svg-mut)">t=1μs 0FDFFH→存1#信箱(不动)</text>' +
+          '<text x="16" y="106" font-family="Consolas,monospace" font-size="11" fill="var(--svg-em)">2# Y轴 VOUTy</text>' +
+          '<polyline points="118,118 342,118 342,88 432,88" fill="none" stroke="var(--svg-em)" stroke-width="2.6"/>' +
+          '<text x="160" y="104" font-family="Consolas,monospace" font-size="9.5" fill="var(--svg-mut)">t=3μs INC DPH(0FEFFH)→存2#信箱</text>' +
+          '<text x="16" y="158" font-family="Consolas,monospace" font-size="11" fill="var(--svg-am)">公共 /WR2</text>' +
+          '<polyline points="118,150 326,150 326,168 358,168 358,150 432,150" fill="none" stroke="var(--svg-am)" stroke-width="2.4"/>' +
+          '<text x="342" y="186" text-anchor="middle" font-family="Consolas,monospace" font-size="10.5" font-weight="700" fill="var(--svg-em)">t=5μs 写0FBFFH → X/Y 同一微秒齐跳!</text>' +
+          '<line x1="342" y1="30" x2="342" y2="170" stroke="var(--svg-em)" stroke-dasharray="4,2" stroke-width="1.6"/>' +
+          // 右侧 XY 2D 图：笔直斜线
+          '<rect x="454" y="34" width="192" height="164" rx="8" fill="rgba(16,185,129,.08)" stroke="var(--svg-em)"/>' +
+          '<text x="550" y="54" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--svg-em)">XY 绘图仪实际轨迹</text>' +
+          '<line x1="484" y1="162" x2="620" y2="162" stroke="var(--svg-wire)" stroke-width="1.4"/><line x1="484" y1="162" x2="484" y2="70" stroke="var(--svg-wire)" stroke-width="1.4"/>' +
+          '<line x1="484" y1="162" x2="604" y2="78" stroke="var(--svg-em)" stroke-width="3.2"/>' +
+          '<circle cx="604" cy="78" r="4.5" fill="var(--svg-em)"/><text x="550" y="182" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--svg-em)">✓ 零时差精准斜线!</text>';
+        sumHtml = "<b>③ 双缓冲怎么解耦？</b> 第一级「输入锁存器」充当信箱，用 <b class='mono'>0FDFFH</b> 与 <b class='mono'>INC DPH→0FEFFH</b> 先后把 X、Y 送入各自门口排队；最后用 <b class='mono'>0FBFFH</b> 对公共 <b class='mono'>/WR2</b> 统一发令鸣枪，两片 DAC 寄存器在同一拍下降沿齐步更新！";
+      }
+      $("#dacBusSvgBox").innerHTML = '<svg viewBox="0 0 660 212" style="border:1px solid var(--border);border-radius:8px">' + svgBody + "</svg>";
+      $("#dacBusSummary").innerHTML = sumHtml;
+    }
+    $$("#dacBusBar button").forEach(function(b){
+      b.onclick = function(){
+        busMode = b.dataset.bus;
+        $$("#dacBusBar button").forEach(function(x){ x.classList.toggle("on", x === b); });
+        renderDacBus();
+      };
+    });
+    renderDacBus();
+
+    // ADC0809 SAR 8-step
+    var sarSt = { vin: 3.00, vref: 5.12, step: 0, code: 0, logs: [] };
+    function resetSar(){
+      sarSt.vin = Math.max(0, parseFloat($("#sarVin").value) || 0);
+      sarSt.step = 0;
+      sarSt.code = 0;
+      sarSt.logs = [];
+      renderSar();
+    }
+    function stepSar(){
+      if(sarSt.step >= 8) return;
+      var bit = 7 - sarSt.step;
+      var trialCode = sarSt.code | (1 << bit);
+      var vTrial = sarSt.vref * (trialCode / 256);
+      var keep = (vTrial <= sarSt.vin + 1e-9);
+      if(keep) sarSt.code = trialCode;
+      sarSt.step++;
+      sarSt.logs.push({
+        p: sarSt.step,
+        bit: bit,
+        trial: trialCode,
+        vTrial: vTrial,
+        keep: keep,
+        after: sarSt.code
+      });
+      renderSar();
+    }
+    function renderSar(){
+      var lsb = sarSt.vref / 256;
+      $("#sarStatus").textContent = "1 LSB = " + (lsb * 1000).toFixed(2) + " mV · 已进行 " + sarSt.step + " / 8 拍 · 当前 SAR 寄存器 = " + H2(sarSt.code) + " (" + sarSt.code + ")";
+      var pts = "", polyPts = [];
+      for(var i = 0; i < sarSt.logs.length; i++){
+        var lg = sarSt.logs[i];
+        var x = 45 + i * 56;
+        var y = 144 - Math.min(1, lg.vTrial / sarSt.vref) * 102;
+        polyPts.push(x + "," + y.toFixed(1));
+        var lblY = lg.keep ? Math.min(158, y + 14) : Math.max(32, y - 9);
+        pts += '<circle cx="' + x + '" cy="' + y.toFixed(1) + '" r="4.5" fill="' + (lg.keep ? "var(--svg-em)" : "var(--svg-ro)") + '"/>' +
+          '<text x="' + x + '" y="' + lblY.toFixed(1) + '" text-anchor="middle" font-family="Consolas,monospace" font-size="10" fill="var(--svg-fg)">' + H2(lg.trial) + "</text>";
+      }
+      var polyLine = polyPts.length > 1 ? '<polyline points="' + polyPts.join(" ") + '" fill="none" stroke="var(--svg-cy)" stroke-width="1.4" opacity="0.65"/>' : "";
+      var yVin = 144 - Math.min(1, sarSt.vin / sarSt.vref) * 102;
+      $("#sarSvgBox").innerHTML =
+        '<svg viewBox="0 0 500 184" style="border:1px solid var(--border);border-radius:8px">' +
+        '<text x="20" y="17" font-family="Consolas,monospace" font-size="11" font-weight="700" fill="var(--svg-am)">虚线：被测输入 VIN = ' + sarSt.vin.toFixed(3) + "V（保持电容冻结）</text>" +
+        '<line x1="24" y1="' + yVin.toFixed(1) + '" x2="482" y2="' + yVin.toFixed(1) + '" stroke="var(--svg-am)" stroke-width="1.8" stroke-dasharray="5,4"/>' +
+        polyLine + pts +
+        '<text x="250" y="174" text-anchor="middle" font-size="11" fill="var(--svg-mut)">绿点＝试探 ≤ VIN（留 1）　红点＝试探 &gt; VIN（太重清 0）</text>' +
+        "</svg>";
+
+      if(!sarSt.logs.length){
+        $("#sarLog").innerHTML = '<div>点击 <b>「下一拍 ▶」</b> 或 <b>「一次演完 8 拍」</b>，观察天平从 D7(80H) 到 D0(01H) 的逐位试探过程。</div>';
+      } else {
+        var html = sarSt.logs.map(function(lg){
+          return '<div><span class="n">' + lg.p + "</span>试置 <b class='mono'>D" + lg.bit + "=1</b> → 试探码 <b class='mono'>" + H2(lg.trial) + " (" + lg.vTrial.toFixed(3) + "V)</b> vs VIN(" + sarSt.vin.toFixed(3) + "V) → " +
+            (lg.keep ? '<span class="ok">≤ VIN 保留 1</span>' : '<span class="bad">&gt; VIN 清回 0</span>') + "（SAR=" + H2(lg.after) + "）</div>";
+        }).join("");
+        if(sarSt.step === 8){
+          var center = sarSt.code * lsb;
+          html += '<div style="border-color:#10b981"><span class="n">✓</span><b>8 拍完成！</b>输出数字码 <b class="mono">' + H2(sarSt.code) + " (" + sarSt.code + ")</b>，对应中心值 <b>" + center.toFixed(3) + "V</b>，量化区间 <b>[" + Math.max(0, center - 0.5 * lsb).toFixed(3) + "V, " + (center + 0.5 * lsb).toFixed(3) + "V)</b>。</div>";
+        }
+        $("#sarLog").innerHTML = html;
+      }
+    }
+    $("#sarNext").onclick = stepSar;
+    $("#sarAll").onclick = function(){ while(sarSt.step < 8) stepSar(); };
+    $("#sarReset").onclick = resetSar;
+    $("#sarVin").oninput = resetSar;
+    $$("[data-sarv]").forEach(function(b){
+      b.onclick = function(){
+        sarSt.vref = parseFloat(b.dataset.sarv);
+        $$("[data-sarv]").forEach(function(x){ x.classList.toggle("on", x === b); });
+        resetSar();
+      };
+    });
+    $$("[data-sarp]").forEach(function(b){
+      b.onclick = function(){
+        var parts = b.dataset.sarp.split(",");
+        $("#sarVin").value = parts[0];
+        sarSt.vref = parseFloat(parts[1]);
+        $$("[data-sarv]").forEach(function(x){ x.classList.toggle("on", parseFloat(x.dataset.sarv) === sarSt.vref); });
+        resetSar();
+        while(sarSt.step < 8) stepSar();
+      };
+    });
+    resetSar();
+    steppers.chip = function(){ if(sarSt.step < 8) stepSar(); else resetSar(); };
+  })();
+
+  /* =========================================================================
+     TAB 4: 程序单步调试台（4 套典型程序 + 踩坑开关）
+     ========================================================================= */
+  (function initDebugger(){
+    var curProg = 0, curStep = 0, bugs = {}, timer = null;
+
+    var PROGS = [
+      {
+        title: "程序① DAC0832 双缓冲两路同步输出",
+        bugs: [{ id: "incDptr", label: "故意踩坑：把 INC DPH 误写成 INC DPTR（16位加1进位跑偏）" }],
+        build: function(b){
+          var useBad = !!b.incDptr;
+          return {
+            lines: [
+              "MOV  DPTR, #0FDFFH   ; 指向 1# DAC 输入锁存器",
+              "MOV  A, #40H         ; 准备 X 轴数据 40H",
+              "MOVX @DPTR, A        ; 锁存进 1# 输入寄存器(未出电压)",
+              useBad ? "INC  DPTR            ; ❌ 误写 INC DPTR (0FDFFH→0FE00H!)" : "INC  DPH             ; ✓ 仅高字节+1 (0FDFFH→0FEFFH)",
+              "MOV  A, #0C0H        ; 准备 Y 轴数据 C0H",
+              "MOVX @DPTR, A        ; 写入 2# 输入寄存器",
+              "MOV  DPTR, #0FBFFH   ; 公共 /WR2(/XFER) 同步地址",
+              "MOVX @DPTR, A        ; 两片 DAC 寄存器同时更新输出!"
+            ],
+            steps: [
+              { ln: 0, pc: "0100H", dptr: "FDFFH", a: "00H", cy: 0, ram: "—", lamps: [["1#输入锁存", "40H待命", ""], ["2#输入锁存", "空", ""], ["X/Y输出", "0V / 0V", ""]], msg: "装载 1# DAC0832 的输入锁存器口地址 0FDFFH（DPH=FDH，DPL=FFH）。" },
+              { ln: 1, pc: "0103H", dptr: "FDFFH", a: "40H", cy: 0, ram: "—", lamps: [["1#输入锁存", "空", ""], ["2#输入锁存", "空", ""], ["X/Y输出", "0V / 0V", ""]], msg: "把 X 轴数字量 40H 装入累加器 A（记住：MOVX 没有立即数形式，必须先过 A）。" },
+              { ln: 2, pc: "0105H", dptr: "FDFFH", a: "40H", cy: 0, ram: "—", lamps: [["1#输入锁存", "已存 40H", "busy"], ["2#输入锁存", "空", ""], ["X/Y输出", "仍为 0V (未打通)", ""]], msg: "执行 MOVX @DPTR,A：40H 进入 1# 芯片的第一级「输入锁存器」，但因 /WR2 未有效，模拟输出暂不跳变。" },
+              useBad
+                ? { ln: 3, bad: 1, pc: "0106H", dptr: "FE00H", a: "40H", cy: 0, ram: "—", lamps: [["1#输入锁存", "已存 40H", "busy"], ["DPL被清零!", "FE00H 跑偏", "err"], ["X/Y输出", "0V / 0V", ""]], msg: "⚠️ 踩坑！执行 INC DPTR 对 16 位整体加 1：低字节 FFH+1 溢出变 00H 并进位，DPTR 变成 0FE00H 而不是 0FEFFH！" }
+                : { ln: 3, pc: "0106H", dptr: "FEFFH", a: "40H", cy: 0, ram: "—", lamps: [["1#输入锁存", "已存 40H", "busy"], ["DPTR高字节+1", "0FEFFH 精准", "on"], ["X/Y输出", "0V / 0V", ""]], msg: "✓ 正确执行 INC DPH：只让高 8 位 DPH 从 FDH 加到 FEH，低 8 位 DPL 保持 FFH 不变，精准指向 0FEFFH！" },
+              { ln: 4, pc: "0108H", dptr: useBad ? "FE00H" : "FEFFH", a: "C0H", cy: 0, ram: "—", lamps: [["1#输入锁存", "已存 40H", "busy"], ["2#输入锁存", "待写入", ""], ["X/Y输出", "0V / 0V", ""]], msg: "把 Y 轴数据 C0H 装入累加器 A。" },
+              useBad
+                ? { ln: 5, bad: 1, pc: "010AH", dptr: "FE00H", a: "C0H", cy: 0, ram: "—", lamps: [["1#输入锁存", "已存 40H", "busy"], ["2#输入锁存", "未选中! 丢失C0H", "err"], ["X/Y输出", "0V / 0V", ""]], msg: "⚠️ 因为 DPTR=0FE00H（低位不是 FFH），2# 芯片片选无效，C0H 写进了空气，2# 输入锁存器仍是旧值！" }
+                : { ln: 5, pc: "010AH", dptr: "FEFFH", a: "C0H", cy: 0, ram: "—", lamps: [["1#输入锁存", "已存 40H", "busy"], ["2#输入锁存", "已存 C0H", "busy"], ["X/Y输出", "仍等待同步脉冲", ""]], msg: "MOVX @DPTR,A 将 C0H 锁存进 2# 芯片的第一级输入锁存器；此时两路数据均已在各自门口待命。" },
+              { ln: 6, pc: "010BH", dptr: "FBFFH", a: "C0H", cy: 0, ram: "—", lamps: [["1#输入锁存", "已存 40H", "busy"], ["2#输入锁存", "已存 C0H", "busy"], ["公共 /WR2", "准备打通", "on"]], msg: "DPTR 指向两片共用的第二级转换控制口地址 0FBFFH。" },
+              useBad
+                ? { ln: 7, bad: 1, pc: "010EH", dptr: "FBFFH", a: "C0H", cy: 0, ram: "—", lamps: [["X轴输出", "40H 正常更新", "on"], ["Y轴输出", "00H 错误!", "err"], ["同步结果", "Y轴失灵走偏!", "err"]], msg: "⚠️ 公共 /WR2 打通瞬间，X 轴正常输出 40H，但 Y 轴因为刚才地址跑偏没收到 C0H，两轴严重走歪！" }
+                : { ln: 7, pc: "010EH", dptr: "FBFFH", a: "C0H", cy: 0, ram: "—", lamps: [["X轴输出", "40H 同步生效", "on"], ["Y轴输出", "C0H 同步生效", "on"], ["同步结果", "✓ 零时差同步!", "on"]], msg: "✓ 发出公共写脉冲同时打开两片的第二级 DAC 寄存器，X、Y 两轴模拟电压在同一微秒跳变到位！" }
+            ]
+          };
+        }
+      },
+      {
+        title: "程序② DAC0832 三角波发生器",
+        bugs: [{ id: "jnzUp", label: "故意踩坑：把上升循环 JNZ UP1 误写成 JNZ UP（跳回清零死锁）" }],
+        build: function(b){
+          var useBad = !!b.jnzUp;
+          return {
+            lines: [
+              "      MOV  DPTR, #7FFFH  ; 指向单缓冲 DAC0832",
+              "UP:   MOV  A, #00H       ; 起点清零",
+              "UP1:  MOVX @DPTR, A      ; 输出当前台阶电压",
+              "      INC  A             ; 台阶 +1",
+              useBad ? "      JNZ  UP            ; ❌ 误跳回 UP (立刻又被清0!)" : "      JNZ  UP1           ; ✓ 未溢出(≠0)跳 UP1 继续爬坡",
+              "DOWN: DEC  A             ; 到顶后拾级而下",
+              "      MOVX @DPTR, A      ; 输出下降段电压",
+              "      JNZ  DOWN          ; 未到底继续减"
+            ],
+            steps: [
+              { ln: 0, pc: "0000H", dptr: "7FFFH", a: "00H", cy: 0, ram: "DAC=0V", lamps: [["DAC端口", "7FFFH", "on"], ["当前输出码", "00H (0.00V)", ""], ["波形状态", "初始化", ""]], msg: "设置单缓冲 DAC0832 端口地址 7FFFH。" },
+              { ln: 1, pc: "0003H", dptr: "7FFFH", a: "00H", cy: 0, ram: "DAC=00H", lamps: [["累加器 A", "00H", "on"], ["当前输出码", "00H (0.00V)", ""], ["波形状态", "谷底起点", ""]], msg: "进入 UP 标号：把累加器 A 置为 00H（三角波最低点）。" },
+              { ln: 2, pc: "0005H", dptr: "7FFFH", a: "00H", cy: 0, ram: "DAC=00H", lamps: [["MOVX写输出", "00H → 0.00V", "on"], ["台阶序号", "第 1 拍", ""], ["波形状态", "输出 00H", ""]], msg: "进入 UP1：把 A=00H 写出到 DAC，示波器当前电压 0.00V。" },
+              { ln: 3, pc: "0006H", dptr: "7FFFH", a: "01H", cy: 0, ram: "DAC=00H", lamps: [["INC A 后", "A = 01H (非0)", "on"], ["当前输出码", "00H", ""], ["波形状态", "准备跳下一拍", ""]], msg: "执行 INC A，累加器变成 01H（不等于 0）。关键看下一条跳转去哪！" },
+              useBad
+                ? { ln: 4, bad: 1, pc: "0007H", dptr: "7FFFH", a: "01H", cy: 0, ram: "DAC=00H", lamps: [["JNZ UP", "跳回 MOV A,#00H!", "err"], ["下一拍 A", "又被清成 00H!", "err"], ["示波器波形", "死锁 0V 直线!", "err"]], msg: "⚠️ 致命 Bug！因为 A=01H≠0，JNZ UP 跳回了第 2 行 UP: MOV A,#00H，刚加出来的 01H 还没输出就被抹成 00H！示波器永远是一条 0V 死直线！" }
+                : { ln: 4, pc: "0007H", dptr: "7FFFH", a: "01H", cy: 0, ram: "DAC=01H..", lamps: [["JNZ UP1", "跳 UP1 输出 01H", "on"], ["爬坡范围", "00H→01H→…→FFH", "on"], ["示波器波形", "✓ 线性爬坡", "on"]], msg: "✓ 正确跳回 UP1（绕开 MOV A,#00H）！随后输出 01H、02H… 一路线性爬坡到顶点 FFH！" }
+            ].concat(useBad ? [] : [
+              { ln: 5, pc: "000BH", dptr: "7FFFH", a: "FFH", cy: 0, ram: "峰值 FFH→DEC", lamps: [["峰值溢出", "FFH+1→00H出循环", "on"], ["进入 DOWN", "DEC A=FFH", "on"], ["示波器波形", "准备下行", "on"]], msg: "上升到 FFH 后再 INC A 溢出变 00H，JNZ UP1 不再跳，顺序落入 DOWN: DEC A 从 FFH（−VREF 满幅）开始拾级而下！" },
+              { ln: 6, pc: "000CH", dptr: "7FFFH", a: "FEH", cy: 0, ram: "三角波完整周期", lamps: [["下降输出", "FFH→FEH→…→01H", "on"], ["周期点数", "共510个台阶", "on"], ["示波器波形", "✓ 标准连续三角波", "on"]], msg: "✓ 在 DOWN 循环里逐拍输出 FEH…01H 直到 00H 后跳回 UP 重新开始，示波器稳稳画出连续对称三角波！" }
+            ])
+          };
+        }
+      },
+      {
+        title: "程序③ 图 8-17 ADC0809 查询方式采集（IN7 → 30H）",
+        bugs: [{ id: "jnbBug", label: "故意踩坑：忽略图 8-17 的反相器，把 JB P3.3,WAIT 误写成 JNB P3.3,WAIT" }],
+        build: function(b){
+          var useBad = !!b.jnbBug;
+          return {
+            lines: [
+              "      MOV  DPTR, #7FFFH  ; P2.7=0 选片, CBA=111B 选 IN7",
+              "      MOVX @DPTR, A      ; /WR 写脉冲：锁通道(ALE)+启动(START)",
+              useBad ? "WAIT: JNB  P3.3, WAIT    ; ❌ 误写 JNB (反相后忙=1，直接穿透!)" : "WAIT: JB   P3.3, WAIT    ; ✓ 反相后忙=1，用 JB 原地等待",
+              "      MOVX A, @DPTR      ; /RD 读脉冲：打开三态门(OE)读结果",
+              "      MOV  30H, A        ; 转换结果存入片内 RAM 30H"
+            ],
+            steps: [
+              { ln: 0, pc: "0200H", dptr: "7FFFH", a: "任意", cy: 0, ram: "30H=??", lamps: [["EOC原信号", "1 (空闲)", ""], ["反相后 P3.3", "0", ""], ["ADC状态", "待机", ""]], msg: "装载 IN7 通道口地址 7FFFH（P2.7=0 片选，低 3 位 111B 对应 IN7）。" },
+              { ln: 1, pc: "0203H", dptr: "7FFFH", a: "任意", cy: 0, ram: "30H=??", lamps: [["ALE+START", "触发!", "on"], ["EOC原信号", "0 (正在转换)", "busy"], ["反相后 P3.3", "1 (忙=高!)", "busy"]], msg: "执行 MOVX @DPTR,A（A 的值无所谓）：写信号下降沿锁存通道地址 IN7，上升沿启动 8 拍 SAR 转换。此时 EOC 变 0，经反相器后 P3.3 变为 1！" },
+              useBad
+                ? { ln: 2, bad: 1, pc: "0204H", dptr: "7FFFH", a: "任意", cy: 0, ram: "30H=??", lamps: [["EOC原信号", "0 (还在转第1拍)", "busy"], ["反相后 P3.3", "1", "err"], ["JNB P3.3", "见1不跳·直接穿透!", "err"]], msg: "⚠️ 踩中全卷头号大坑！转换才刚开始（需 100µs），因反相器使 P3.3=1，JNB（为 0 才跳）条件不成立，根本不等就直接往下穿透！" }
+                : { ln: 2, pc: "0204H", dptr: "7FFFH", a: "任意", cy: 0, ram: "30H=??", lamps: [["转换进行中", "JB 守住 ~100µs", "busy"], ["转换完成 EOC", "0 → 1", "on"], ["反相后 P3.3", "1 → 0 (放行!)", "on"]], msg: "✓ 转换期间 P3.3=1，JB P3.3,WAIT 稳稳原地等待约 100µs；当 8 拍转换结束 EOC 回 1，经反相器 P3.3 变 0，跳出等待！" },
+              useBad
+                ? { ln: 3, bad: 1, pc: "0207H", dptr: "7FFFH", a: "旧乱码", cy: 0, ram: "30H=??", lamps: [["OE读开门", "提前误开", "err"], ["读回数据 A", "上一次旧值/乱码", "err"], ["采集结果", "✗ 彻底失败", "err"]], msg: "⚠️ 在 SAR 还没转完时强行执行 MOVX A,@DPTR，读回的是上一次残留旧码！" }
+                : { ln: 3, pc: "0207H", dptr: "7FFFH", a: "96H", cy: 0, ram: "30H=??", lamps: [["OE三态门", "打开输出", "on"], ["读回数据 A", "96H (准确)", "on"], ["采集结果", "✓ 转换成功", "on"]], msg: "执行 MOVX A,@DPTR：/RD 信号与 P2.7 打开 ADC0809 的 OE 三态门，准确读回 8 位转换码 96H。" },
+              { ln: 4, pc: "0208H", dptr: "7FFFH", a: useBad ? "旧乱码" : "96H", cy: 0, ram: useBad ? "30H=错码" : "30H=96H", lamps: [["片内 RAM", useBad ? "30H=错误数据" : "30H=96H", useBad ? "err" : "on"]], msg: useBad ? "错误结果被存入 30H。订正：图 8-17 接法必须用 JB P3.3,WAIT！" : "将转换结果 96H 存入片内 RAM 30H 单元，本轮采集完美收工。" }
+            ]
+          };
+        }
+      },
+      {
+        title: "程序④ 恒温闭环与中断改错综合（考卷17 & 18题原型）",
+        bugs: [
+          { id: "skipDptr", label: "故意踩坑①：OUT_LOW 分支漏写 MOV DPTR（把控制码误写回 ADC 口！）" },
+          { id: "useRet", label: "故意踩坑②：中断服务末尾把 RETI 误写成 RET（优先级锁死）" }
+        ],
+        build: function(b){
+          var noDptr = !!b.skipDptr, badRet = !!b.useRet;
+          return {
+            lines: [
+              "PINT1: MOV  DPTR, #7FF8H  ; 指向 ADC0809 IN0 端口",
+              "       MOVX A, @DPTR      ; 读入温度采样码 (设本次 A=64H)",
+              "       CJNE A, #80H, CHK  ; 与阈值 80H 比较 (A<80H 则 CY=1)",
+              "CHK:   JC   OUT_LOW       ; CY=1 (温度偏低) 跳 OUT_LOW",
+              "       MOV  DPTR, #7FFFH  ; 指向 DAC 端口准备送满码",
+              "       MOV  A, #0FFH      ; (注意：严禁写 MOVX @DPTR,#0FFH!)",
+              "       SJMP DO_OUT",
+              noDptr ? "OUT_LOW:                  ; ❌ 漏写 MOV DPTR,#7FFFH (DPTR仍为7FF8H!)" : "OUT_LOW: MOV DPTR, #7FFFH ; ✓ 关键！在分支内重指 DAC 端口",
+              "DO_OUT: MOVX @DPTR, A     ; 写出控制码到 DAC",
+              badRet ? "       RET                ; ❌ 误用 RET (中断优先级锁死!)" : "       RETI               ; ✓ 恢复中断优先级锁存器并返回"
+            ],
+            steps: [
+              { ln: 0, pc: "0110H", dptr: "7FF8H", a: "??", cy: 0, ram: "DAC=待定", lamps: [["当前DPTR", "7FF8H (ADC口)", "on"], ["INT1优先级锁", "已置位(响应中)", "busy"]], msg: "响应外中断 1 进入 PINT1：先把 DPTR 指向 ADC0809 口地址 7FF8H。" },
+              { ln: 1, pc: "0113H", dptr: "7FF8H", a: "64H", cy: 0, ram: "DAC=待定", lamps: [["读入采样码", "A = 64H (100)", "on"], ["当前DPTR", "7FF8H (ADC口)", "busy"]], msg: "从 ADC 读回当前温度采样值 A = 64H（十进制 100，低于上限 80H=128）。" },
+              { ln: 2, pc: "0114H", dptr: "7FF8H", a: "64H", cy: 1, ram: "DAC=待定", lamps: [["CJNE比较", "64H < 80H", "on"], ["进位标志 CY", "置 CY = 1!", "on"]], msg: "执行 CJNE A,#80H,CHK：因 A(64H) < 80H，硬件自动将进位标志 CY 置 1！" },
+              { ln: 3, pc: "0117H", dptr: "7FF8H", a: "64H", cy: 1, ram: "DAC=待定", lamps: [["JC OUT_LOW", "CY=1 跳转成立!", "on"], ["跳过中间3行", "直奔 OUT_LOW", "busy"]], msg: "JC OUT_LOW 条件成立，直接跳转到 OUT_LOW（注意：中间那句 MOV DPTR,#7FFFH 被跳过去了！）。" },
+              noDptr
+                ? { ln: 7, bad: 1, pc: "011EH", dptr: "7FF8H", a: "64H", cy: 1, ram: "DAC=待定", lamps: [["OUT_LOW分支", "未改 DPTR!", "err"], ["当前DPTR", "仍指 7FF8H(ADC)!", "err"]], msg: "⚠️ 踩中隐蔽大坑！JC 跳过来后没有写 MOV DPTR,#7FFFH，此时 DPTR 仍然停留在 ADC 端口 7FF8H！" }
+                : { ln: 7, pc: "011EH", dptr: "7FFFH", a: "64H", cy: 1, ram: "DAC=待定", lamps: [["OUT_LOW分支", "补写 MOV DPTR", "on"], ["当前DPTR", "7FFFH (DAC口)", "on"]], msg: "✓ 关键防守：在 OUT_LOW 分支里显式执行 MOV DPTR,#7FFFH，把指针改指 DAC0832 端口！" },
+              noDptr
+                ? { ln: 8, bad: 1, pc: "0121H", dptr: "7FF8H", a: "64H", cy: 1, ram: "DAC=未更新!", lamps: [["MOVX @DPTR,A", "误写回 7FF8H!", "err"], ["DAC0832", "根本没收到数!", "err"]], msg: "⚠️ 灾难后果：MOVX @DPTR,A 把控制量 64H 写回了 ADC0809 的 7FF8H（意外重触发 ADC），而 DAC0832 毫无反应！" }
+                : { ln: 8, pc: "0121H", dptr: "7FFFH", a: "64H", cy: 1, ram: "DAC=64H", lamps: [["MOVX @DPTR,A", "写入 7FFFH", "on"], ["DAC0832", "✓ 输出 64H", "on"]], msg: "✓ MOVX @DPTR,A 把 64H 准确送入 DAC0832 端口 7FFFH。" },
+              badRet
+                ? { ln: 9, bad: 1, pc: "主程序", dptr: noDptr ? "7FF8H" : "7FFFH", a: "64H", cy: 1, ram: "中断锁死", lamps: [["返回指令", "误用 RET!", "err"], ["优先级触发器", "未清零·同级全封锁!", "err"]], msg: "⚠️ 踩坑！用 RET 代替 RETI 虽然弹回了 PC，但没有清除硬件「中断优先级生效触发器」，从此以后 INT1 再也进不来了！" }
+                : { ln: 9, pc: "主程序", dptr: noDptr ? "7FF8H" : "7FFFH", a: "64H", cy: 1, ram: "正常循环", lamps: [["返回指令", "✓ RETI", "on"], ["优先级触发器", "硬件同步清零", "on"]], msg: "✓ 执行 RETI：弹出返回地址并清除同级中断优先级触发器，下次转换完成可正常再次触发 INT1！" }
+            ]
+          };
+        }
+      }
+    ];
+
+    function stopAuto(){ if(timer){ clearInterval(timer); timer = null; } $("#dbgAuto").textContent = "▶ 自动连续"; }
+
+    function renderProgUI(){
+      stopAuto();
+      var P = PROGS[curProg];
+      $("#dbgBugBar").innerHTML = P.bugs.map(function(bg){
+        return '<label class="sw"><input type="checkbox" data-bug="' + bg.id + '"' + (bugs[bg.id] ? " checked" : "") + "> " + bg.label + "</label>";
+      }).join("");
+      $$("#dbgBugBar input").forEach(function(inp){
+        inp.onchange = function(){
+          bugs[inp.dataset.bug] = inp.checked;
+          curStep = 0;
+          renderStep();
+        };
+      });
+      renderStep();
+    }
+
+    function renderStep(){
+      var built = PROGS[curProg].build(bugs);
+      if(curStep >= built.steps.length) curStep = built.steps.length - 1;
+      if(curStep < 0) curStep = 0;
+      var st = built.steps[curStep];
+      $("#dbgStepPos").textContent = "当前步骤：第 " + (curStep + 1) + " / " + built.steps.length + " 步";
+      $("#dbgCode").innerHTML = built.lines.map(function(line, idx){
+        var cls = (idx === st.ln) ? (st.bad ? "badl" : "hl") : "";
+        return '<div class="' + cls + '"><span class="ln">' + (idx + 1) + "</span>" + line.replace(/</g, "&lt;") + "</div>";
+      }).join("");
+      $("#dbgRegs").innerHTML =
+        '<div class="regbox">PC <b>' + st.pc + "</b></div>" +
+        '<div class="regbox chg">DPTR <b>' + st.dptr + "</b></div>" +
+        '<div class="regbox">ACC (A) <b>' + st.a + "</b></div>" +
+        '<div class="regbox">CY 标志 <b>' + st.cy + "</b></div>";
+      $("#dbgLamps").innerHTML = st.lamps.map(function(l){
+        return '<span class="lamp ' + (l[2] || "") + '"><i></i>' + l[0] + "：" + l[1] + "</span>";
+      }).join("");
+      $("#dbgExplain").innerHTML = st.msg;
+
+      // Visual trace on right column (triangle scope for prog 1, step bars otherwise)
+      if(curProg === 1){
+        var badTri = !!bugs.jnzUp && curStep >= 4;
+        var waveSvg = badTri
+          ? '<line x1="20" y1="108" x2="440" y2="108" stroke="var(--svg-ro)" stroke-width="3"/><text x="230" y="75" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--svg-ro)">✗ JNZ UP 卡死：输出永远趴在 0V 水平线</text>'
+          : '<polyline points="20,108 125,36 230,108 335,36 440,108" fill="none" stroke="var(--svg-em)" stroke-width="2.5"/><text x="230" y="125" text-anchor="middle" font-size="11" fill="var(--svg-em)">✓ 00H → FFH(5V边沿) → 00H 连续对称三角波（周期 510 拍）</text>';
+        $("#dbgScope").innerHTML =
+          '<svg viewBox="0 0 460 138" style="border:1px solid var(--border);border-radius:8px">' +
+          '<text x="16" y="20" font-size="11.5" font-weight="700" fill="var(--svg-fg)">虚拟示波器（DAC0832 模拟输出波形）：</text>' +
+          waveSvg + "</svg>" +
+          '<div class="note" style="margin-top:6px">外设/RAM 快照：<b class="mono">' + st.ram + "</b></div>";
+      } else {
+        var total = built.steps.length;
+        var bars = built.steps.map(function(s, i){
+          var active = i <= curStep;
+          var col = s.bad ? "var(--svg-ro)" : (i === curStep ? "var(--svg-am)" : (active ? "var(--svg-em)" : "rgba(148,163,184,.28)"));
+          return '<rect x="' + (20 + i * (420 / total)) + '" y="' + (s.bad ? 25 : 42) + '" width="' + Math.max(24, 380 / total) + '" height="55" rx="5" fill="' + col + '"/>' +
+            '<text x="' + (20 + i * (420 / total) + Math.max(12, 190 / total)) + '" y="116" text-anchor="middle" font-family="Consolas,monospace" font-size="11" fill="var(--svg-fg)">S' + (i + 1) + "</text>";
+        }).join("");
+        $("#dbgScope").innerHTML =
+          '<svg viewBox="0 0 460 135" style="border:1px solid var(--border);border-radius:8px">' +
+          '<text x="16" y="20" font-size="11.5" font-weight="700" fill="var(--svg-fg)">执行轨迹状态条（绿=正常推进，黄=当前拍，红=触发Bug）：</text>' +
+          bars + "</svg>" +
+          '<div class="note" style="margin-top:6px">外设/RAM 快照：<b class="mono">' + st.ram + "</b></div>";
+      }
+    }
+
+    $$("#dbgProgBar button").forEach(function(b){
+      b.onclick = function(){
+        curProg = +b.dataset.prog;
+        curStep = 0;
+        bugs = {};
+        $$("#dbgProgBar button").forEach(function(x){ x.classList.toggle("on", x === b); });
+        renderProgUI();
+      };
+    });
+    $("#dbgStep").onclick = function(){
+      var len = PROGS[curProg].build(bugs).steps.length;
+      curStep = (curStep + 1) % len;
+      renderStep();
+    };
+    $("#dbgPrev").onclick = function(){
+      curStep = Math.max(0, curStep - 1);
+      renderStep();
+    };
+    $("#dbgReset").onclick = function(){ stopAuto(); curStep = 0; renderStep(); };
+    $("#dbgAuto").onclick = function(){
+      if(timer){ stopAuto(); return; }
+      this.textContent = "⏸ 暂停";
+      timer = setInterval(function(){
+        var len = PROGS[curProg].build(bugs).steps.length;
+        if(curStep < len - 1){ curStep++; renderStep(); }
+        else stopAuto();
+      }, 1100);
+    };
+    renderProgUI();
+    steppers.dbg = function(){ $("#dbgStep").click(); };
+
+    // 图 8-17 三大硬件为什么 · 纳秒级时序显微镜
+    var amMode = "std";
+    function renderAdcMicro(){
+      var svg = "", sum = "";
+      if(amMode === "std"){
+        svg =
+          '<text x="14" y="20" font-size="11.5" font-weight="700" fill="var(--svg-em)">① 标准图 8-17：或非门造正脉冲启动 + EOC 反相后接 P3.3(/INT1)</text>' +
+          '<text x="14" y="50" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-cy)">P2.7 &amp; /WR</text>' +
+          '<polyline points="122,40 164,40 164,58 198,58 198,40 488,40" fill="none" stroke="var(--svg-cy)" stroke-width="2.2"/>' +
+          '<text x="275" y="36" font-family="Consolas,monospace" font-size="9.5" fill="var(--svg-mut)">MOVX写时 OE=0 高阻 → A里任意数皆可</text>' +
+          '<text x="14" y="96" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-am)">或非门→START</text>' +
+          '<polyline points="122,104 164,104 164,82 198,82 198,104 488,104" fill="none" stroke="var(--svg-am)" stroke-width="2.2"/>' +
+          '<text x="275" y="96" font-family="Consolas,monospace" font-size="9.5" fill="var(--svg-am)">Y=/(0+0)=1：负脉冲被翻成正启动</text>' +
+          '<text x="14" y="142" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-fg)">芯片 EOC 脚</text>' +
+          '<polyline points="122,130 202,130 202,150 426,150 426,130 488,130" fill="none" stroke="var(--svg-wire)" stroke-width="2.2"/>' +
+          '<text x="314" y="143" text-anchor="middle" font-family="Consolas,monospace" font-size="9.5" fill="var(--svg-mut)">转换忙 EOC=0 (~100μs)</text>' +
+          '<text x="14" y="192" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-em)">反相器→P3.3</text>' +
+          '<polyline points="122,198 202,198 202,176 426,176 426,198 488,198" fill="none" stroke="var(--svg-em)" stroke-width="2.6"/>' +
+          '<text x="314" y="192" text-anchor="middle" font-family="Consolas,monospace" font-size="9.5" fill="var(--svg-em)">反相后忙=1(忍住不中断)</text>' +
+          '<circle cx="426" cy="187" r="10" fill="none" stroke="var(--svg-em)" stroke-width="2"/>' +
+          '<text x="434" y="216" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--svg-em)">1→0 精准触发 INT1!</text>' +
+          '<line x1="198" y1="32" x2="198" y2="210" stroke="var(--svg-wire)" stroke-dasharray="3,3"/>' +
+          '<line x1="426" y1="126" x2="426" y2="205" stroke="var(--svg-em)" stroke-dasharray="3,3"/>' +
+          '<rect x="504" y="38" width="144" height="174" rx="7" fill="rgba(16,185,129,.08)" stroke="var(--svg-em)"/>' +
+          '<text x="576" y="64" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--svg-em)">为什么严丝合缝</text>' +
+          '<text x="576" y="90" text-anchor="middle" font-size="10.5" fill="var(--svg-fg)">1. NOR门做正脉冲</text>' +
+          '<text x="576" y="114" text-anchor="middle" font-size="10.5" fill="var(--svg-fg)">2. 写指令只借/WR</text>' +
+          '<text x="576" y="138" text-anchor="middle" font-size="10.5" fill="var(--svg-fg)">3. 反相后忙=1</text>' +
+          '<text x="576" y="162" text-anchor="middle" font-size="10.5" fill="var(--svg-fg)">4. 完时1→0入中断</text>' +
+          '<text x="576" y="186" text-anchor="middle" font-size="10.5" fill="var(--svg-em)">兼顾JB查询与INT1</text>';
+        sum = "<b>① 正常接法逻辑自洽：</b>或非门只在 <b class='mono'>P2.7=0</b> 且 <b class='mono'>/WR=0</b> 时才出高电平正脉冲 <b class='mono'>1</b>；<b class='mono'>EOC</b> 经过反相器后在 100μs 转换期间把 <b class='mono'>P3.3</b> 拉高到 <b class='mono'>1</b>（让低/下降沿触发的 /INT1 安静等待），转换完的瞬间翻成 <b class='mono'>1→0</b> 下降沿准时触发中断！";
+      } else if(amMode === "noinv"){
+        svg =
+          '<text x="14" y="20" font-size="11.5" font-weight="700" fill="var(--svg-ro)">② 故障实验：故意省掉 EOC 反相器，直接把 EOC 焊上 P3.3 (/INT1)！</text>' +
+          '<text x="14" y="54" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-am)">ALE+START</text>' +
+          '<polyline points="122,62 164,62 164,40 198,40 198,62 488,62" fill="none" stroke="var(--svg-am)" stroke-width="2.2"/>' +
+          '<text x="14" y="114" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-ro)">EOC直连P3.3</text>' +
+          '<polyline points="122,98 202,98 202,126 426,126 426,98 488,98" fill="none" stroke="var(--svg-ro)" stroke-width="2.6"/>' +
+          '<circle cx="202" cy="112" r="14" fill="rgba(244,63,94,.20)" stroke="var(--svg-ro)" stroke-width="2.2"/>' +
+          '<text x="224" y="92" font-size="10.5" font-weight="700" fill="var(--svg-ro)">← t=0 启动瞬间 EOC 从 1→0 跌落！</text>' +
+          '<text x="314" y="146" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--svg-ro)">转换才刚开始 0.1μs，/INT1 立刻在 t=0 误触发假中断！</text>' +
+          '<text x="14" y="188" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-ro)">CPU 实际响应</text>' +
+          '<rect x="202" y="168" width="90" height="26" rx="4" fill="rgba(244,63,94,.22)" stroke="var(--svg-ro)"/>' +
+          '<text x="247" y="185" text-anchor="middle" font-family="Consolas,monospace" font-size="10" font-weight="700" fill="var(--svg-ro)">立即读出旧垃圾</text>' +
+          '<rect x="504" y="38" width="144" height="174" rx="7" fill="rgba(244,63,94,.08)" stroke="var(--svg-ro)"/>' +
+          '<text x="576" y="64" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--svg-ro)">为什么必加非门</text>' +
+          '<text x="576" y="92" text-anchor="middle" font-size="10.5" fill="var(--svg-fg)">/INT1 认 1→0 下降沿</text>' +
+          '<text x="576" y="116" text-anchor="middle" font-size="10.5" fill="var(--svg-fg)">但 EOC 启动就是 1→0</text>' +
+          '<text x="576" y="140" text-anchor="middle" font-size="10.5" fill="var(--svg-fg)">若不反相会在 t=0</text>' +
+          '<text x="576" y="164" text-anchor="middle" font-size="10.5" fill="var(--svg-ro)">抢跑读回上次结果</text>' +
+          '<text x="576" y="188" text-anchor="middle" font-size="10.5" fill="var(--svg-fg)">反相后完时 0→1 变 1→0</text>';
+        sum = "<b>② 这就是为什么图 8-17 角落里藏着一颗反相器！</b> 80C51 的外部中断 <b class='mono'>/INT1</b> 只能被<b>低电平或下降沿（1→0）</b>触发；偏偏 ADC0809 在收到启动脉冲的一瞬间，<b class='mono'>EOC</b> 正好从 <b class='mono'>1→0</b> 跌落！如果省掉反相器直连 <b class='mono'>P3.3</b>，转换根本还没开始，CPU 在 <b class='mono'>t=0</b> 就会立刻冲进中断服务程序把旧值读走。";
+      } else {
+        svg =
+          '<text x="14" y="20" font-size="11.5" font-weight="700" fill="var(--svg-am)">③ t = 0 ～ 2 μs 纳秒级放大镜：为什么 EOC 直连 P1.7 必须「先 JB 后 JNB」？</text>' +
+          '<rect x="184" y="34" width="76" height="168" fill="rgba(244,63,94,.12)" stroke="var(--svg-ro)" stroke-dasharray="3,2"/>' +
+          '<text x="222" y="218" text-anchor="middle" font-size="10" font-weight="700" fill="var(--svg-ro)">几十ns～1周期险窗(EOC仍=1)</text>' +
+          '<text x="14" y="64" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-cy)">MOVX 启动结束</text>' +
+          '<rect x="122" y="46" width="62" height="24" rx="4" fill="rgba(2,132,199,.18)" stroke="var(--svg-cy)"/>' +
+          '<text x="153" y="62" text-anchor="middle" font-family="Consolas,monospace" font-size="10" fill="var(--svg-fg)">START</text>' +
+          '<text x="14" y="116" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-fg)">直连 P1.7(EOC)</text>' +
+          '<polyline points="122,102 260,102 260,130 486,130" fill="none" stroke="var(--svg-am)" stroke-width="2.8"/>' +
+          '<text x="372" y="122" text-anchor="middle" font-size="10" fill="var(--svg-mut)">延迟后才落0进入100μs转换…</text>' +
+          // 错误分支 vs 正确分支
+          '<text x="14" y="160" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-ro)">✗ 漏写JB直写JNB</text>' +
+          '<circle cx="216" cy="156" r="5" fill="var(--svg-ro)"/><line x1="216" y1="156" x2="360" y2="156" stroke="var(--svg-ro)" stroke-width="2"/>' +
+          '<text x="292" y="150" text-anchor="middle" font-size="10" font-weight="700" fill="var(--svg-ro)">在险窗读到残余1→穿透读旧值!</text>' +
+          '<text x="14" y="192" font-family="Consolas,monospace" font-size="10.5" fill="var(--svg-em)">✓ 先JB 再JNB</text>' +
+          '<line x1="216" y1="188" x2="260" y2="188" stroke="var(--svg-em)" stroke-width="2.5"/><circle cx="260" cy="188" r="4" fill="var(--svg-em)"/>' +
+          '<text x="366" y="192" text-anchor="middle" font-size="10" font-weight="700" fill="var(--svg-em)">JB原地兜住残1 → 见0放行进JNB安全等!</text>' +
+          '<rect x="504" y="38" width="144" height="174" rx="7" fill="rgba(245,158,11,.08)" stroke="var(--svg-am)"/>' +
+          '<text x="576" y="64" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--svg-am)">纳秒时差陷阱</text>' +
+          '<text x="576" y="92" text-anchor="middle" font-size="10.5" fill="var(--svg-fg)">1. 启动到EOC变0</text>' +
+          '<text x="576" y="114" text-anchor="middle" font-size="10.5" fill="var(--svg-fg)">有硬件传播延迟</text>' +
+          '<text x="576" y="138" text-anchor="middle" font-size="10.5" fill="var(--svg-fg)">2. 下条指令查P1.7时</text>' +
+          '<text x="576" y="160" text-anchor="middle" font-size="10.5" fill="var(--svg-ro)">可能还是旧高电平1</text>' +
+          '<text x="576" y="186" text-anchor="middle" font-size="10.5" fill="var(--svg-em)">先JB确认落0再等1!</text>';
+        sum = "<b>③ 先 <span class='mono'>JB P1.7,$</span> 再 <span class='mono'>JNB P1.7,$</span> 不是多此一举！</b> 物理芯片从收到 <b class='mono'>START</b> 到把 <b class='mono'>EOC</b> 从旧的 <b class='mono'>1</b> 拉低为 <b class='mono'>0</b> 存在几十 ns 到 1 个机器周期的传播延迟险窗。紧跟在 <b class='mono'>MOVX</b> 后若只写 <b class='mono'>JNB P1.7,$</b>，CPU 刚好看到了尚未落 0 的旧高电平，瞬间放行读错！";
+      }
+      $("#adcMicroSvgBox").innerHTML = '<svg viewBox="0 0 660 228" style="border:1px solid var(--border);border-radius:8px">' + svg + "</svg>";
+      $("#adcMicroSummary").innerHTML = sum;
+    }
+    $$("#adcMicroBar button").forEach(function(b){
+      b.onclick = function(){
+        amMode = b.dataset.am;
+        $$("#adcMicroBar button").forEach(function(x){ x.classList.toggle("on", x === b); });
+        renderAdcMicro();
+      };
+    });
+    renderAdcMicro();
+  })();
+
+  /* =========================================================================
+     TAB 5: 万能分步计算器
+     ========================================================================= */
+  (function initCalculator(){
+    var cType = "uni";
+    var PRESETS = {
+      uni: [
+        { label: "课件P24①：VREF=−5V, D=80H (正算)", dir: "f", vref: -5, dHex: "80", vTarget: 2.5 },
+        { label: "考卷13(1)：VREF=+5V, D=C8H (正算)", dir: "f", vref: 5, dHex: "C8", vTarget: -3.906 },
+        { label: "小测Q04：VREF=−8V, D=40H (正算)", dir: "f", vref: -8, dHex: "40", vTarget: 2.0 },
+        { label: "课件P24③：VREF=−5V, 求 +3.00V (反求D)", dir: "r", vref: -5, dHex: "9A", vTarget: 3.0 }
+      ],
+      bip: [
+        { label: "考卷13(2)：VREF=+5V, 求 +2.50V (→C0H)", dir: "r", vref: 5, dHex: "C0", vTarget: 2.5 },
+        { label: "小测Q05：VREF=+10V, 求 −2.50V (→60H)", dir: "r", vref: 10, dHex: "60", vTarget: -2.5 },
+        { label: "锚点验证：VREF=+5V, D=80H (→0V)", dir: "f", vref: 5, dHex: "80", vTarget: 0 },
+        { label: "满码验证：VREF=+5V, D=FFH (差1LSB)", dir: "f", vref: 5, dHex: "FF", vTarget: 4.961 }
+      ],
+      adc: [
+        { label: "考卷14(1)：5.12V 读回 64H (→2.00V)", vrefP: 5.12, vrefM: 0, codeHex: "64" },
+        { label: "小测Q08：2.56V 读回 78H (→1200mV)", vrefP: 2.56, vrefM: 0, codeHex: "78" },
+        { label: "课件P33：5.12V 读回 96H (→3.00V)", vrefP: 5.12, vrefM: 0, codeHex: "96" },
+        { label: "练习3变式：5.00V 读回 0AH", vrefP: 5.00, vrefM: 0, codeHex: "0A" }
+      ],
+      res: [
+        { label: "考卷14(2)：5.12V 下 8位 vs 12位 AD574A", span: 5.12, b1: 8, b2: 12 },
+        { label: "课件P45：10.0V 下 8位 vs 12位 AD574A", span: 10.0, b1: 8, b2: 12 },
+        { label: "练习4：5.12V 下 8位 vs 10位", span: 5.12, b1: 8, b2: 10 }
+      ]
+    };
+    var st = { dir: "f", vref: -5, dHex: "80", vTarget: 2.5, vrefP: 5.12, vrefM: 0, codeHex: "64", span: 5.12, b1: 8, b2: 12 };
+
+    function renderCalcControls(){
+      var list = PRESETS[cType] || [];
+      $("#calcPresetBar").innerHTML = '<span>一键代入真题/课件例题：</span>' + list.map(function(p, i){
+        return '<button class="btn sm" data-pi="' + i + '">' + p.label + "</button>";
+      }).join("");
+      $$("#calcPresetBar button").forEach(function(b){
+        b.onclick = function(){
+          Object.assign(st, list[+b.dataset.pi]);
+          renderCalcInputs();
+          runCalc();
+        };
+      });
+      renderCalcInputs();
+      runCalc();
+    }
+
+    function renderCalcInputs(){
+      var box = $("#calcInputs");
+      if(cType === "uni" || cType === "bip"){
+        box.innerHTML =
+          '<label>求解方向 <select class="hx" id="ciDir"><option value="f"' + (st.dir === "f" ? " selected" : "") + '>已知数字码 D → 求输出电压 V</option><option value="r"' + (st.dir === "r" ? " selected" : "") + '>已知目标电压 V → 反求数字码 D</option></select></label>' +
+          '<label>参考电压 V<sub>REF</sub> (V) <input class="hx" type="number" id="ciVref" value="' + st.vref + '" step="0.5" style="width:95px"></label>' +
+          (st.dir === "f"
+            ? '<label>输入十六进制码 D (00～FF) <input class="hx" type="text" id="ciDHex" value="' + st.dHex + '" maxlength="4" style="width:90px"></label>'
+            : '<label>目标输出电压 V (V) <input class="hx" type="number" id="ciVTarget" value="' + st.vTarget + '" step="0.05" style="width:105px"></label>');
+        $("#ciDir").onchange = function(){ st.dir = this.value; renderCalcInputs(); runCalc(); };
+        $("#ciVref").oninput = function(){ st.vref = parseFloat(this.value) || 5; runCalc(); };
+        if($("#ciDHex")) $("#ciDHex").oninput = function(){ st.dHex = this.value; runCalc(); };
+        if($("#ciVTarget")) $("#ciVTarget").oninput = function(){ st.vTarget = parseFloat(this.value) || 0; runCalc(); };
+      } else if(cType === "adc"){
+        box.innerHTML =
+          '<label>V<sub>REF(+)</sub> (V) <input class="hx" type="number" id="ciVp" value="' + st.vrefP + '" step="0.1" style="width:95px"></label>' +
+          '<label>V<sub>REF(−)</sub> (V) <input class="hx" type="number" id="ciVm" value="' + st.vrefM + '" step="0.1" style="width:85px"></label>' +
+          '<label>CPU 读回十六进制码 (00～FF) <input class="hx" type="text" id="ciCode" value="' + st.codeHex + '" maxlength="4" style="width:90px"></label>';
+        $("#ciVp").oninput = function(){ st.vrefP = parseFloat(this.value) || 5.12; runCalc(); };
+        $("#ciVm").oninput = function(){ st.vrefM = parseFloat(this.value) || 0; runCalc(); };
+        $("#ciCode").oninput = function(){ st.codeHex = this.value; runCalc(); };
+      } else {
+        box.innerHTML =
+          '<label>满量程电压 (V) <input class="hx" type="number" id="ciSpan" value="' + st.span + '" step="0.1" style="width:95px"></label>' +
+          '<label>原位数 n1 <select class="hx" id="ciB1"><option value="8"' + (st.b1 === 8 ? " selected" : "") + '>8 位 (256级)</option><option value="10"' + (st.b1 === 10 ? " selected" : "") + '>10 位 (1024级)</option></select></label>' +
+          '<label>对比位数 n2 <select class="hx" id="ciB2"><option value="10"' + (st.b2 === 10 ? " selected" : "") + '>10 位 (1024级)</option><option value="12"' + (st.b2 === 12 ? " selected" : "") + '>12 位 (4096级)</option></select></label>';
+        $("#ciSpan").oninput = function(){ st.span = parseFloat(this.value) || 5.12; runCalc(); };
+        $("#ciB1").onchange = function(){ st.b1 = +this.value; runCalc(); };
+        $("#ciB2").onchange = function(){ st.b2 = +this.value; runCalc(); };
+      }
+    }
+
+    function parseHexByte(raw){
+      var s = String(raw || "").trim().replace(/^0x/i, "").replace(/h$/i, "");
+      var n = parseInt(s, 16);
+      return isNaN(n) ? 0 : Math.max(0, Math.min(255, n));
+    }
+
+    function runCalc(){
+      var steps = [], finalStr = "", asm = [], tip = "";
+      if(cType === "uni"){
+        var vref = st.vref;
+        var lsb = Math.abs(vref) / 256;
+        if(st.dir === "f"){
+          var d = parseHexByte(st.dHex);
+          var vout = -vref * d / 256;
+          steps.push("<b>第 1 步（写出理想模型算式）</b>：单极性反相输出 <b class='mono'>V<sub>OUT1</sub> = −V<sub>REF</sub> × D / 256</b>（1 LSB = |V<sub>REF</sub>|/256 = <b>" + (lsb * 1000).toFixed(2) + " mV</b>）。");
+          steps.push("<b>第 2 步（十六进制 → 十进制换算）</b>：<b class='mono'>" + H2(d) + " = " + (d >> 4) + "×16 + " + (d & 15) + " = " + d + "</b>。");
+          steps.push("<b>第 3 步（代入求值并核对正负号）</b>：<b class='mono'>V<sub>OUT1</sub> = −(" + vref + " V) × " + d + " / 256 = " + (vout >= 0 ? "+" : "") + vout.toFixed(4) + " V</b>（保留两位或三位小数即 <b>" + (vout >= 0 ? "+" : "") + vout.toFixed(3) + " V</b>）。");
+          finalStr = "VOUT1 = " + (vout >= 0 ? "+" : "") + vout.toFixed(3) + " V";
+          asm = ["MOV  DPTR, #7FFFH   ; 指向 DAC0832 口地址", "MOV  A, #" + HA2(d) + "      ; D=" + d, "MOVX @DPTR, A       ; 输出 " + (vout >= 0 ? "+" : "") + vout.toFixed(2) + "V"];
+          tip = "阅卷采分点：公式含负号与分母 256（2分）+ 十六进制换算十进制（1分）+ 结果与正负号（1分）。";
+        } else {
+          var rawD = -st.vTarget * 256 / vref;
+          var nearD = Math.max(0, Math.min(255, Math.round(rawD)));
+          var actualV = -vref * nearD / 256;
+          var errMv = (actualV - st.vTarget) * 1000;
+          var exact = Math.abs(rawD - nearD) < 1e-6;
+          steps.push("<b>第 1 步（列反向求解方程）</b>：由 <b class='mono'>V<sub>OUT1</sub> = −V<sub>REF</sub> × D / 256</b> 得 <b class='mono'>D = −V<sub>OUT1</sub> × 256 / V<sub>REF</sub></b>。");
+          steps.push("<b>第 2 步（求理论值并取整）</b>：<b class='mono'>D = −(" + st.vTarget + ") × 256 / (" + vref + ") = " + rawD.toFixed(3) + "</b> → " + (exact ? "恰好为整数 <b>" + nearD + "</b>" : "四舍五入取最近整数 <b>" + nearD + "</b>") + "。");
+          steps.push("<b>第 3 步（十进制 → 十六进制）</b>：<b class='mono'>" + nearD + " = " + (nearD >> 4) + "×16 + " + (nearD & 15) + " = " + H2(nearD) + "</b>。");
+          steps.push("<b>第 4 步（验算实际输出与误差）</b>：实得 <b class='mono'>V = " + (actualV >= 0 ? "+" : "") + actualV.toFixed(4) + " V</b>，误差 = <b>" + (errMv >= 0 ? "+" : "") + errMv.toFixed(2) + " mV</b>（1 LSB = " + (lsb * 1000).toFixed(2) + " mV）。");
+          finalStr = "D = " + H2(nearD) + " (" + nearD + ")";
+          asm = ["MOV  DPTR, #7FFFH", "MOV  A, #" + HA2(nearD) + "      ; 最接近 " + st.vTarget + "V 的编码", "MOVX @DPTR, A"];
+          tip = "当理论 D 不是整数（如 153.6）时，必须写明取最近整数 154 = 9AH 并算出实际输出电压。";
+        }
+      } else if(cType === "bip"){
+        var vref2 = st.vref;
+        if(st.dir === "f"){
+          var d2 = parseHexByte(st.dHex);
+          var v2 = vref2 * (d2 - 128) / 128;
+          steps.push("<b>第 1 步（写出双极性两级运放公式）</b>：<b class='mono'>V<sub>OUT2</sub> = V<sub>REF</sub> × (D − 128) / 128</b>（中点 80H=128 对应 0V）。");
+          steps.push("<b>第 2 步（换算十进制与零点偏移）</b>：<b class='mono'>" + H2(d2) + " = " + d2 + "</b>，偏移量 <b class='mono'>D − 128 = " + (d2 - 128) + "</b>。");
+          steps.push("<b>第 3 步（代入求值）</b>：<b class='mono'>V<sub>OUT2</sub> = " + vref2 + " × (" + (d2 - 128) + ") / 128 = " + (v2 >= 0 ? "+" : "") + v2.toFixed(4) + " V</b>。");
+          finalStr = "VOUT2 = " + (v2 >= 0 ? "+" : "") + v2.toFixed(3) + " V";
+          asm = ["MOV  DPTR, #0BFFFH", "MOV  A, #" + HA2(d2), "MOVX @DPTR, A"];
+          tip = "快速自检：D > 80H(128) 输出与 VREF 同号；D < 80H 输出与 VREF 反号；D = 80H 必为 0V。";
+        } else {
+          var rawD2 = 128 + (st.vTarget * 128 / vref2);
+          var nearD2 = Math.max(0, Math.min(255, Math.round(rawD2)));
+          steps.push("<b>第 1 步（列双极性方程）</b>：<b class='mono'>" + vref2 + " × (D − 128) / 128 = " + st.vTarget + "</b>。");
+          steps.push("<b>第 2 步（解出十进制 D）</b>：<b class='mono'>D − 128 = " + (st.vTarget * 128 / vref2).toFixed(2) + " → D = 128 + (" + (st.vTarget * 128 / vref2).toFixed(2) + ") = " + nearD2 + "</b>。");
+          steps.push("<b>第 3 步（转十六进制）</b>：<b class='mono'>" + nearD2 + " = " + (nearD2 >> 4) + "×16 + " + (nearD2 & 15) + " = " + H2(nearD2) + "</b>。");
+          finalStr = "D = " + H2(nearD2) + " (" + nearD2 + ")";
+          asm = ["MOV  DPTR, #0BFFFH", "MOV  A, #" + HA2(nearD2) + "      ; 双极性输出 " + st.vTarget + "V", "MOVX @DPTR, A"];
+          tip = "考卷 13(2) 与小测 Q05 同型题：算完一定检查要是正电压则 D > 80H，负电压则 D < 80H！";
+        }
+      } else if(cType === "adc"){
+        var span = st.vrefP - st.vrefM;
+        var lsbA = span / 256;
+        var lsbMv = lsbA * 1000;
+        var c = parseHexByte(st.codeHex);
+        var centerV = st.vrefM + c * lsbA;
+        var loV = c === 0 ? st.vrefM : centerV - 0.5 * lsbA;
+        var hiV = c === 255 ? st.vrefP : centerV + 0.5 * lsbA;
+        steps.push("<b>第 1 步（求量化阶距 1 LSB）</b>：<b class='mono'>1 LSB = (V<sub>REF(+)</sub> − V<sub>REF(−)</sub>) / 256 = " + span.toFixed(2) + " V / 256 = " + lsbA.toFixed(5) + " V = " + lsbMv.toFixed(2) + " mV</b>。");
+        steps.push("<b>第 2 步（读回码转十进制）</b>：<b class='mono'>" + H2(c) + " = " + (c >> 4) + "×16 + " + (c & 15) + " = " + c + "</b>。");
+        steps.push("<b>第 3 步（求理想输入电压中心值）</b>：<b class='mono'>V<sub>中心</sub> = " + c + " × " + lsbMv.toFixed(2) + " mV = " + (centerV * 1000).toFixed(1) + " mV = " + centerV.toFixed(4) + " V</b>。");
+        steps.push("<b>第 4 步（写出 ±0.5 LSB 量化区间）</b>：半阶距 <b class='mono'>0.5 LSB = " + (0.5 * lsbMv).toFixed(2) + " mV = " + (0.5 * lsbA).toFixed(4) + " V</b> → 对应区间为 <b>[" + loV.toFixed(4) + " V, " + hiV.toFixed(4) + (c === 255 ? " V]" : " V)") + "</b>。");
+        finalStr = "中心值 " + centerV.toFixed(3) + " V (" + Math.round(centerV * 1000) + " mV)";
+        asm = ["; 读回 A = " + H2(c) + " 时的物理量还原", "; 1 LSB = " + lsbMv.toFixed(2) + " mV, 中心值 = " + centerV.toFixed(3) + " V"];
+        tip = "为什么工程上偏爱 VREF=5.12V 或 2.56V？因为除以 256 后 1 LSB 恰好是整数 20mV 或 10mV，单片机做定点数乘法不用算浮点！";
+      } else {
+        var n1 = 1 << st.b1, n2 = 1 << st.b2;
+        var l1 = st.span * 1000 / n1, l2 = st.span * 1000 / n2;
+        var ratio = n2 / n1;
+        steps.push("<b>第 1 步（求 " + st.b1 + " 位芯片分辨率与 1 LSB）</b>：状态数 <b class='mono'>2<sup>" + st.b1 + "</sup> = " + n1 + "</b>（最大码 " + (n1 - 1) + "），<b class='mono'>1 LSB = " + st.span + "V / " + n1 + " = " + l1.toFixed(3) + " mV</b>。");
+        steps.push("<b>第 2 步（求 " + st.b2 + " 位芯片分辨率与 1 LSB）</b>：状态数 <b class='mono'>2<sup>" + st.b2 + "</sup> = " + n2 + "</b>（最大码 " + (n2 - 1) + "），<b class='mono'>1 LSB = " + st.span + "V / " + n2 + " = " + l2.toFixed(3) + " mV</b>。");
+        steps.push("<b>第 3 步（倍率关系总结）</b>：位数增加 <b class='mono'>" + (st.b2 - st.b1) + "</b> 位，量化台阶缩小为原来的 <b class='mono'>1 / 2<sup>" + (st.b2 - st.b1) + "</sup> = 1 / " + ratio + "</b>，分辨率精度提升 <b>" + ratio + " 倍</b>。");
+        steps.push("<b>第 4 步（工程辨析：分辨率 ≠ 实际总精度）</b>：位数提高只减小了理论<b>量化误差</b>；若参考源 V<sub>REF</sub> 漂移、前端未加 S/H 或运放失调较大，12 位芯片的实际误差仍可能大于 8 位芯片的 1 LSB。");
+        finalStr = l1.toFixed(2) + " mV → " + l2.toFixed(2) + " mV（细 " + ratio + " 倍）";
+        asm = ["; 8位 ADC0809: 1次 MOVX 读 8位", "; 12位 AD574A: 需分高8位+低4位两次读取"];
+        tip = "记住常数：2^8 = 256，2^10 = 1024，2^12 = 4096。每多 2 位细 4 倍，每多 4 位细 16 倍。";
+      }
+      $("#calcSteps").innerHTML = steps.map(function(s, i){
+        return '<div><span class="n">' + (i + 1) + "</span>" + s + "</div>";
+      }).join("");
+      $("#calcFinal").textContent = finalStr;
+      $("#calcAsm").innerHTML = asm.map(function(l, i){
+        return '<div><span class="ln">' + (i + 1) + "</span>" + l + "</div>";
+      }).join("");
+      $("#calcTip").textContent = tip;
+    }
+
+    $$("#calcTypeBar button").forEach(function(b){
+      b.onclick = function(){
+        cType = b.dataset.ct;
+        if(PRESETS[cType] && PRESETS[cType][0]) Object.assign(st, PRESETS[cType][0]);
+        $$("#calcTypeBar button").forEach(function(x){ x.classList.toggle("on", x === b); });
+        renderCalcControls();
+      };
+    });
+    renderCalcControls();
+  })();
+
+  /* =========================================================================
+     TAB 6: 14 型号分诊 · 引脚词根翻牌 · 疑点卡 · 即时自测
+     ========================================================================= */
+  (function initGlossAndQuiz(){
+    var CHIPS = [
+      ["CD4051", "8.1 多路开关", 3, "主角：8选1双向模拟开关", "C/B/A 3根线选通 IN0~7，INH=0导通、INH=1全断(>10⁹Ω高阻)；必考 74LS139+4×CD4051 的32路画图大题！"],
+      ["DAC0832", "8.2 数→模", 3, "主角：8位电流型 D/A（带两级锁存）", "内部 IOUT1 接运放得 −VREF·D/256；80H=−0.5VREF，FFH 差1 LSB；双缓冲用 INC DPH + 公共/WR2 同步。"],
+      ["ADC0809", "8.3 模→数", 3, "主角：8路8位 SAR 型 A/D", "单+5V供电；ALE/START 正脉冲启转，EOC 0忙1完（图8-17反相接P3.3）；5.12V 基准下 1 LSB=20mV。"],
+      ["74LS139", "8.1 胶水译码", 2, "配角：双 2-4 线译码器（低有效）", "把 A4A3 译成4个「独热低有效」/Y0~/Y3 直连 4 片 CD4051 的 INH；严禁加非门！"],
+      ["74LS373", "地址总线胶水", 2, "配角：8位 D 锁存器（分时拆总线）", "51 的 P0 分时传地址与数据，靠 ALE 上升/高电平把低 8 位地址(含 CBA)锁存在 373 输出端不丢。"],
+      ["LF198 / LF398", "8.1 采样保持", 2, "配角：高速相机 S/H（198军品/398民品）", "8脚=1跟踪、=0靠聚苯乙烯电容 CH 锁住100μs防晃动；前后 A1/A2 跟随运放防止泄漏。"],
+      ["R-2R + 运放A2", "8.2 电平偏移", 2, "配角：双极性 2R/R/2R 运放电路", "把单极性区间「×(−2) 再减 VREF」，得 VOUT2=VREF·(D−128)/128，00H→−VREF，80H→0V。"],
+      ["CD4067B", "8.1 多路拓展", 1, "兄弟：16选1 双向模拟开关", "把 CD4051 的 3 根选线 CBA 加 1 根变成 4 根 DCBA（2⁴=16路），原理完全一致，仅选线多 1 位。"],
+      ["CD4052 / 4097B", "8.1 差动开关", 1, "兄弟：双 4选1 / 双 8选1 差动开关", "两路同步一起切，专门用来切「正/负差动微弱电压信号（如热电偶两端）」。"],
+      ["AD7501 / 7506", "8.1 老单向开关", 1, "旁系：早期单向 8选1 / 16选1", "只能当多路开关（多到一送 A/D），内部非对称不可反过来当多路分配器。"],
+      ["AD667", "8.2 12位 D/A", 1, "升级款：12位高精度 D/A", "8位单片机分两次写进双缓冲（先高4位、再低8位），分辨率细化为 4096 级。"],
+      ["AD574A", "8.3 12位 A/D", 1, "升级款：12位并行高速 SAR（15μs）", "因 P0 只有 8 位，需接 12/8̄=0 且用 A0 分两次读（A0=0读高8位，A0=1读低4位）；STS=0 表完工。"],
+      ["TLC0831", "8.3 串行 A/D", 1, "轻量化：3线串行 8位 A/D", "用 CS/CLK/DO 3 根普通 I/O 口一位一位串行吐数，极其省单片机引脚，适合低速省线场景。"],
+      ["ICL7135", "8.3 双积分 A/D", 1, "抗干扰：双积分型（数字万用表主力）", "转换慢（毫秒级），但积分窗口把 50Hz 工频正负交流噪声恰好对冲消零，抗干扰极强！"]
+    ];
+    var curCm = "all";
+    function renderChipMap(){
+      $("#chipMapBody").innerHTML = CHIPS.filter(function(r){ return curCm === "all" || String(r[2]) === curCm; }).map(function(r){
+        var cls = r[2] === 3 ? "tag3" : (r[2] === 2 ? "tag2" : "tag1");
+        var lbl = r[2] === 3 ? "★★★ 主角必会" : (r[2] === 2 ? "★★☆ 机制配角" : "★☆☆ 混脸熟");
+        return '<tr><td class="abbr">' + r[0] + '</td><td style="white-space:nowrap">' + r[1] + '</td>' +
+          '<td><span class="' + cls + '">' + lbl + '</span></td>' +
+          '<td class="cn" style="white-space:normal">' + r[3] + '</td>' +
+          '<td>' + r[4] + "</td></tr>";
+      }).join("");
+    }
+    $$("#chipMapBar button").forEach(function(b){
+      b.onclick = function(){
+        curCm = b.dataset.cm;
+        $$("#chipMapBar button").forEach(function(x){ x.classList.toggle("on", x === b); });
+        renderChipMap();
+      };
+    });
+    renderChipMap();
+
+    var DIPS = {
+      cd4051: {
+        title: "CD4051", sub: "16-DIP\n图 8-1", defPin: 6,
+        left: [
+          [1, "4#", 0, "模拟通道 4 (Channel 4)", "C B A = 100B 时导通并与公共端 OUT/IN 相连；电流可双向进出。"],
+          [2, "6#", 0, "模拟通道 6 (Channel 6)", "C B A = 110B 时导通并与公共端 OUT/IN 相连。"],
+          [3, "OUT/IN", 1, "公共输出/输入端 (Common In/Out)", "多路双向模拟口。当作为多路开关送给 S/H 或 A/D 时，32 路扩展会把 4 片 CD4051 的 3 脚直接并接！"],
+          [4, "7#", 0, "模拟通道 7 (Channel 7)", "C B A = 111B 时导通并与公共端 OUT/IN 相连。"],
+          [5, "5#", 0, "模拟通道 5 (Channel 5)", "C B A = 101B 时导通并与公共端 OUT/IN 相连。"],
+          [6, "INH", 1, "禁止控制端 (Inhibit，唯一反骨高阻开关)", "字面意思是「禁止」：INH=1 时 8 路全断呈 >10⁹Ω 高阻；INH=0 才允许按 CBA 选通 1 路。32 路扩展直接连 74LS139 的 /Y0～/Y3（严禁加非门）！"],
+          [7, "VEE", 0, "负模拟电源输入 (Neg Analog Supply)", "传送单极性 0～+5V 时接地；传送双极性 ±5V 信号时接 −5V。"],
+          [8, "VSS", 0, "数字参考地 (Digital GND)", "接系统数字地 GND，决定 A/B/C/INH 数字逻辑低电平基准。"]
+        ],
+        right: [
+          [16, "VDD", 0, "正电源输入 (+5V～+15V)", "逻辑与开关正供电，单极性系统常接 +5V。"],
+          [15, "2#", 0, "模拟通道 2 (Channel 2)", "C B A = 010B 时导通。"],
+          [14, "1#", 0, "模拟通道 1 (Channel 1)", "C B A = 001B 时导通。"],
+          [13, "0#", 0, "模拟通道 0 (Channel 0)", "C B A = 000B 时导通。"],
+          [12, "3#", 0, "模拟通道 3 (Channel 3)", "C B A = 011B 时导通。"],
+          [11, "A", 1, "最低位通道选择线 A (2⁰)", "接地址低位 A0，决定通道号二进制最低位。"],
+          [10, "B", 1, "中位通道选择线 B (2¹)", "接地址 A1，与 C、A 共同组成 3 位编码 CBA。"],
+          [9, "C", 1, "最高位通道选择线 C (2²)", "接地址 A2（注意教材标注最高位为 C，即权重顺序 C-B-A）。"]
+        ]
+      },
+      dac0832: {
+        title: "DAC0832", sub: "20-DIP\n图 8-7 标号", defPin: 12,
+        left: [
+          [1, "/CS", 1, "片选端 (Chip Select，低电平 0 有效)", "接高位地址译码线（如 7FFFH 中的 P2.7）。只有 /CS=0 且 ILE=1、/WR1=0 时才把数据放进第 1 级输入信箱。"],
+          [2, "/WR1", 1, "第 1 级写信号 (Write 1，低电平 0 有效)", "常接 80C51 的 /WR 引脚，在 MOVX @DPTR,A 写脉冲期间产生负跳变，把 P0 数据写入输入锁存器。"],
+          [3, "AGND", 0, "模拟地 (Analog Ground)", "R-2R 模拟回路接地端（按教材图 8-7 标号；实际焊接时以对应型号器件封装手册为准）。"],
+          [4, "DI3", 0, "数字输入位 3 (Data Input D3)", "接 80C51 数据总线 P0.3。"],
+          [5, "DI2", 0, "数字输入位 2 (Data Input D2)", "接 80C51 数据总线 P0.2。"],
+          [6, "DI1", 0, "数字输入位 1 (Data Input D1)", "接 80C51 数据总线 P0.1。"],
+          [7, "DI0", 0, "最低数据位 LSB (Data Input D0)", "接 P0.0，权电流占比 1/256。"],
+          [8, "VREF", 1, "参考基准电压输入 (−10V～+10V)", "可接正或负直流参考！单极性输出恒与 VREF 反号：想得到正电压输出常给 8 脚接 −5V。"],
+          [9, "RFB", 1, "片内精密反馈电阻 (Feedback Resistor ≡ R)", "必须接外置运放 A1 的输出端！与 R-2R 基准电阻做到同一硅片上同温漂，三步 KCL 推出 VOUT1 = −VREF·D/256。"],
+          [10, "DGND", 0, "数字地 (Digital Ground)", "接 80C51 数字系统地（单点共地降噪）。"]
+        ],
+        right: [
+          [20, "VCC", 0, "正供电电源 (+5V～+15V)", "通常接 +5V 与 80C51 共电源。"],
+          [19, "ILE", 1, "输入锁存允许 (Input Latch Enable，高 1 有效)", "带 Enable 字样高电平 1 有效！在 51 系统中常直接死接 +5V (VCC)，让第 1 级门只看 /CS 与 /WR1 脸色。"],
+          [18, "/WR2", 1, "第 2 级写信号 / 发令枪 (Write 2，低电平 0 有效)", "单缓冲时直接接地 0V 永久开通；双缓冲时接公共发令地址（如 0FBFFH），一枪令 X/Y 齐跳！"],
+          [17, "/XFER", 1, "数据传送控制 (Transfer Control，低电平 0 有效)", "与 /WR2 共同守卫第 2 级 DAC 寄存器。双缓冲中常与 /WR2 短接共受公共发令线控制；单缓冲直接接地。"],
+          [16, "DI7", 0, "最高数据位 MSB (Data Input D7)", "接 80C51 P0.7，决定最高权重 IREF/2。"],
+          [15, "DI6", 0, "数字输入位 6 (Data Input D6)", "接 80C51 P0.6。"],
+          [14, "DI5", 0, "数字输入位 5 (Data Input D5)", "接 80C51 P0.5。"],
+          [13, "DI4", 0, "数字输入位 4 (Data Input D4)", "接 80C51 P0.4。"],
+          [12, "IOUT1", 1, "正向权电流输出端 (Current Output 1)", "必须接外置运放反相输入端（虚地 0V）！切忌悬空或直接分压测量，否则 2R 虚地条件被破坏导致线性失真。"],
+          [11, "IOUT2", 1, "互补电流输出端 (Current Output 2)", "必须接模拟地 AGND（真实 0V），吸收数字码为 0 的那部分分支电流，保证流过总线总电流恒定。"]
+        ]
+      },
+      adc0809: {
+        title: "ADC0809", sub: "28-DIP\n图 8-16", defPin: 7,
+        left: [
+          [1, "IN3", 0, "模拟通道 3 (Analog Input 3)", "C B A = 011B (口地址 7FFBH) 时接入比较器。单 +5V 供电只允许输入 0～+5V 电压。"],
+          [2, "IN4", 0, "模拟通道 4 (Analog Input 4)", "C B A = 100B (小测 Q01 考点 7FFCH) 时选通。"],
+          [3, "IN5", 0, "模拟通道 5 (Analog Input 5)", "C B A = 101B (小测 Q09 考点 7FFDH) 时选通。"],
+          [4, "IN6", 0, "模拟通道 6 (Analog Input 6)", "C B A = 110B (7FFEH) 时选通。"],
+          [5, "IN7", 0, "模拟通道 7 (Analog Input 7)", "C B A = 111B (7FFFH) 时选通。"],
+          [6, "START", 1, "启动转换正脉冲 (Start Conversion，正脉冲有效)", "上升沿把 SAR 清零，下降沿正式开始 8 拍逼近！图 8-17 把 START 与 ALE 并联在 /(P2.7+/WR) 或非门输出上。"],
+          [7, "EOC", 1, "转换结束标志 (End of Conversion：原脚 忙0完1)", "启动瞬间从 1→0 跌落！① 若直接接 P1.7，软件必须先 JB P1.7,$ 再 JNB P1.7,$；② 图 8-17 加非门接 P3.3(/INT1)，则忙=1、完时 1→0 精准触发中断！"],
+          [8, "D3", 0, "三态输出位 3", "接 P0.3，仅 OE=1 时才释放到总线。"],
+          [9, "OE", 1, "三态输出允许 (Output Enable，高电平 1 开门)", "带 Enable 高有效！图 8-17 接 /(P2.7+/RD) 或非门：仅当 MOVX A,@DPTR 读数瞬间 OE=1 开门交数，写启动时 OE=0 高阻。"],
+          [10, "CLK", 1, "ADC 工作时钟输入 (~500kHz，最高 1280kHz)", "决定 8 拍 SAR 称重速度（~64 个时钟 ≈ 100μs）。常接 80C51 ALE 引脚或经触发器二分频后的时钟信号。"],
+          [11, "VCC", 0, "正供电电源 (+5V)", "单 +5V 供电，决定片内模拟开关允许的最高输入上限。"],
+          [12, "VR(+)", 1, "正参考基准 VREF(+)", "常接 +5.00V 或精密基准 +5.12V（5.12V 时 1 LSB 恰好等于整除的 20mV）！"],
+          [13, "GND", 0, "系统参考地 (0V)", "接数字与模拟公共参考地。"],
+          [14, "D1", 0, "三态输出位 1", "接 P0.1（注意 ADC0809 引脚号：D1=14, D2=15, D0=17）。"]
+        ],
+        right: [
+          [28, "IN2", 0, "模拟通道 2 (Analog Input 2)", "C B A = 010B (7FFAH) 时选通。"],
+          [27, "IN1", 0, "模拟通道 1 (Analog Input 1)", "C B A = 001B (7FF9H) 时选通。"],
+          [26, "IN0", 0, "模拟通道 0 (Analog Input 0)", "C B A = 000B (图 8-17 例程主力通道 7FF8H) 时选通。"],
+          [25, "A", 1, "通道最低位地址 ADDA (接 A0/P0.0)", "经 74LS373 锁存后的低位地址 A0 决定 0～7 通道编号的 bit 0。"],
+          [24, "B", 1, "通道中位地址 ADDB (接 A1/P0.1)", "经 74LS373 锁存后的 A1 决定通道编号的 bit 1。"],
+          [23, "C", 1, "通道最高位地址 ADDC (接 A2/P0.2)", "经 74LS373 锁存后的 A2 决定通道编号的 bit 2（4-2-1 权重为 CBA）。"],
+          [22, "ALE", 1, "通道地址锁存允许 (Address Latch Enable，高脉冲)", "把 ADDA/B/C 上的通道编码锁存进多路开关寄存器。常直接与 6 脚 START 并联同脉冲触发。"],
+          [21, "D7", 0, "三态最高输出位 MSB", "接 80C51 P0.7。"],
+          [20, "D6", 0, "三态输出位 6", "接 80C51 P0.6。"],
+          [19, "D5", 0, "三态输出位 5", "接 80C51 P0.5。"],
+          [18, "D4", 0, "三态输出位 4", "接 80C51 P0.4。"],
+          [17, "D0", 0, "三态最低输出位 LSB", "接 80C51 P0.0。"],
+          [16, "VR(−)", 1, "负参考基准 VREF(−)", "标准量程 0～5V 时直接接地 0V；可调压缩量程时接下限基准电压。"],
+          [15, "D2", 0, "三态输出位 2", "接 80C51 P0.2。"]
+        ]
+      }
+    };
+    var curDip = "cd4051", curPin = 6;
+    function renderDip(){
+      var D = DIPS[curDip];
+      if(!D) return;
+      var allPins = D.left.concat(D.right);
+      var selObj = allPins.filter(function(p){ return p[0] === curPin; })[0] || allPins[0];
+      curPin = selObj[0];
+      function mkPin(p, side){
+        var cls = "pinbtn" + (p[2] ? " keypin" : "") + (p[0] === curPin ? " sel" : "");
+        var txt = side === "L"
+          ? '<span class="pi">' + p[0] + '</span><b>' + p[1] + "</b>"
+          : '<b>' + p[1] + '</b><span class="pi">' + p[0] + "</span>";
+        return '<button class="' + cls + '" type="button" data-pin="' + p[0] + '">' + txt + "</button>";
+      }
+      $("#dipBox").innerHTML =
+        '<div class="dip"><div class="pl">' + D.left.map(function(p){ return mkPin(p, "L"); }).join("") +
+        '</div><div class="body"><span>' + D.title + '</span><span style="font-size:11.5px;font-weight:500;opacity:.75;margin-top:6px;white-space:pre-line">' + D.sub + '</span></div>' +
+        '<div class="pr">' + D.right.map(function(p){ return mkPin(p, "R"); }).join("") + "</div></div>";
+      $("#dipInfo").innerHTML =
+        '<div style="font-size:17px;font-weight:700;margin-bottom:6px;color:var(--cyan100)">' + D.title + " · 第 <b class='mono'>" + selObj[0] + "</b> 脚：<span class='mono'>" + selObj[1] + "</span>" +
+        (selObj[2] ? ' <span class="tag3" style="margin-left:6px">核心高频考脚</span>' : "") + "</div>" +
+        "<div><b>英文与角色：</b>" + selObj[3] + "</div>" +
+        '<div style="margin-top:6px"><b>接线与考试铁律：</b>' + selObj[4] + "</div>" +
+        '<div class="sub" style="margin:8px 0 0">提示：黄色描边脚为课堂必记核心控制/信号脚；可点击任意脚号核对教材封装图。</div>';
+      $$("#dipBox .pinbtn").forEach(function(b){
+        b.onclick = function(){ curPin = +b.dataset.pin; renderDip(); };
+      });
+    }
+    function selectDip(name){
+      if(!DIPS[name]) return;
+      curDip = name;
+      curPin = DIPS[name].defPin;
+      $$("#dipBar button").forEach(function(x){ x.classList.toggle("on", x.dataset.dip === name); });
+      renderDip();
+    }
+    dipSelectorHook = selectDip;
+    $$("#dipBar button").forEach(function(b){
+      b.onclick = function(){ selectDip(b.dataset.dip); };
+    });
+    renderDip();
+
+    var GLOSS = [
+      ["CD4051", "INH", "Inhibit", "【唯一反骨：Inhibit=禁止】禁止端总开关", "低电平 0 开放！INH=1 表示有效禁止，8 路全断呈 >10⁹Ω 高阻墙"],
+      ["CD4051", "C, B, A", "Channel Select C/B/A", "【权重 4-2-1】3 位二进制通道选通", "C 最高位、A 最低位（注意书写顺序是 CBA，对应 0#～7#）"],
+      ["CD4051", "TG", "Transmission Gate", "【双向开关】CMOS 并联对称传输门", "N管+P管并联，电流可进可出，才能兼任多路开关与多路分配器"],
+      ["CD4051", "S/H (C_H)", "Sample and Hold", "【采样-保持器】LF198/398＋聚苯乙烯电容", "采样态开关闭合跟踪；保持态断开靠 CH 冻住电压 100μs 供 SAR 稳妥量化"],
+      ["DAC0832", "DI7～DI0", "Data Input 7~0", "【Data In】8 位数字量输入口", "接 80C51 的 P0 口；00H=0，80H=128(中点)，FFH=255"],
+      ["DAC0832", "ILE", "Input Latch Enable", "【I=Input, L=Latch, E=Enable】输入锁存允许", "带 Enable 高电平 1 有效！常直接死接 +5V(VCC)"],
+      ["DAC0832", "/CS, /WR1", "Chip Select / Write 1", "【头顶带 /】片选 / 第 1 级信箱写门控", "均低电平 0 有效！ILE=1 且 /CS=/WR1=0 时数据放进第 1 级信箱"],
+      ["DAC0832", "/XFER, /WR2", "Transfer / Write 2", "【X=Trans 传送】传送 / 第 2 级发令枪", "均低电平 0 有效！两线同时为 0 才把信箱数据打入 DAC 寄存器改电压"],
+      ["DAC0832", "IOUT1, IOUT2", "Current Output 1 / 2", "【I=电流】两路互补权电流输出端", "IOUT1 必须接运放反相端(虚地 0V)，IOUT2 接真实地 0V，否则分流比崩塌"],
+      ["DAC0832", "RFB", "Feedback Resistor", "【FB=Feedback 反馈】片内精准匹配电阻", "RFB≡R 同温漂！接外置运放输出端，三步推出 VOUT1 = −VREF·D/256"],
+      ["DAC0832", "VREF", "Reference Voltage", "【Ref=参考基准】参考电压输入端", "可正可负！单极性与 VREF 反号（接 −5V 反而出 0～+5V 正电压）"],
+      ["ADC0809", "IN0～IN7", "Analog Input 0~7", "【Analog In】8 路单端模拟电压入口", "单 +5V 供电只许输 0～+5V（绝对严禁直接喂负电压！）"],
+      ["ADC0809", "ADDA,B,C", "Address A/B/C", "【Address】通道地址选择线", "接 74LS373 锁存后的低 3 位地址 A0、A1、A2（000B～111B 选 IN0~7）"],
+      ["ADC0809", "ALE", "Address Latch Enable", "【A=地址 L=锁存 E=允许】通道锁存允许", "高电平/上升沿把 CBA 锁进通道寄存器；常直接与 START 并联"],
+      ["ADC0809", "START", "Start Conversion", "【Start=开始】启动转换正脉冲", "正脉冲有效：上升沿把天平清 0，下降沿正式开始 8 拍逼近"],
+      ["ADC0809", "EOC", "End of Conversion", "【End of Conv.=转换结束】状态标志端", "原脚：忙=0，完=1！图8-17加非门接 P3.3 后变：忙=1，完=0（兼容 /INT1）"],
+      ["ADC0809", "OE", "Output Enable", "【Out Enable=输出允许】三态门开门端", "高电平 1 开门！由 /RD 与 P2.7 或非驱动，仅读指令有效，写指令为高阻"],
+      ["ADC0809", "SAR", "Successive Approx. Reg.", "【天平砝码核心】逐次逼近寄存器", "从最高 D7 试到 D0：内部 VDAC ≤ VIN 保留 1、太重清 0，共耗时 ~100μs"]
+    ];
+    var curGf = "all", maskCn = false, peekRows = {};
+    function renderGloss(){
+      $("#glossBody").innerHTML = GLOSS.map(function(r, idx){ return { r: r, idx: idx }; }).filter(function(item){ return curGf === "all" || item.r[0] === curGf; }).map(function(item){
+        var r = item.r, idx = item.idx;
+        var hidden = maskCn && !peekRows[idx];
+        return '<tr data-gidx="' + idx + '" style="cursor:' + (maskCn ? "pointer" : "default") + '"><td><span class="btn sm" style="pointer-events:none;min-height:24px;padding:1px 7px">' + r[0] + '</span></td>' +
+          '<td class="abbr">' + r[1] + '</td><td class="en">' + r[2] + '</td>' +
+          '<td class="cn" style="white-space:normal">' + (hidden ? '<span style="color:var(--amber300)">[点击此行翻牌揭晓 ▼]</span>' : r[3]) + '</td>' +
+          '<td>' + (hidden ? "—" : r[4]) + "</td></tr>";
+      }).join("");
+      $$("#glossBody tr").forEach(function(tr){
+        tr.onclick = function(){
+          if(!maskCn) return;
+          var idx = +tr.dataset.gidx;
+          peekRows[idx] = !peekRows[idx];
+          renderGloss();
+        };
+      });
+    }
+    $$("[data-gf]").forEach(function(b){
+      b.onclick = function(){
+        curGf = b.dataset.gf;
+        $$("[data-gf]").forEach(function(x){ x.classList.toggle("on", x === b); });
+        renderGloss();
+      };
+    });
+    $("#glossMaskBtn").onclick = function(){
+      maskCn = !maskCn;
+      peekRows = {};
+      this.textContent = maskCn ? "👀 全部显示中文含义与记法" : "🙈 遮住中文与记法自测（支持单行点击翻牌）";
+      renderGloss();
+    };
+    renderGloss();
+
+    var PITS = [
+      ["疑点①：为什么 8 位 DAC/ADC 分母是 256，最大码却是 255(FFH)？", "8 位二进制从 00H 到 FFH 一共 2^8 = 256 个状态（00H 占掉了第 1 个状态 0V）。所以每个台阶宽 1 LSB = VREF / 256，而最大数字码 FFH = 255，对应 255/256 × VREF，永远离满度差 1 LSB。"],
+      ["疑点②：为什么 74LS139 扩 32 路 CD4051 时绝不能加反相器？", "因为 74LS139 的译码输出 /Y0~/Y3 本身就是低电平有效（选中为 0），而 CD4051 的 /INH 也是低电平有效（0 选通、1 全断）。低有效对低有效必须直连！加反相器会导致未选中的 3 片同时导通短路。"],
+      ["疑点③：双缓冲 0FDFFH 切到 0FEFFH 为什么不能写 INC DPTR？", "0FDFFH 的低字节 DPL = FFH。执行 16 位加一指令 INC DPTR 时，FFH + 1 会溢出变为 00H 并向高字节进位，结果变成 0FE00H（丢失低位片选信号）。只改高字节必须写 INC DPH！"],
+      ["疑点④：为什么 MOVX @DPTR,A 一条写指令就能把 ADC0809 的选通道和启动全干完？", "图 8-17 把 ALE 与 START 并联接在片选写脉冲（P2.7 与 /WR 或非）上。执行 MOVX @DPTR,A 时，P0 先送出通道号 CBA 被锁存，同时写脉冲触发 ALE 锁存通道并由 START 启动转换，所以 A 里装什么数都无所谓。"],
+      ["疑点⑤：EOC 直连 P1.7 与经反相器接 P3.3，软件等待指令怎么区分？", "看电路有没有反相器！① 图 8-17 经反相器接 P3.3：忙时 EOC=0 → P3.3=1，只写一句 JB P3.3,WAIT；② 直连 P1.7 无反相器：先 JB P1.7,$（等它从空闲 1 落到 0，防启动险窗），再 JNB P1.7,$（等它转完回 1）。"],
+      ["疑点⑥：恒温闭环里 CJNE A,#0B4H,CHK 之后，为什么 JNC 是“大于等于”？", "CJNE 用 A 减立即数作比较：当 A < #data 时不够减向高位借位，硬件置 CY=1；当 A ≥ #data 时够减，CY=0。所以 JC（CY=1 跳）代表 A < 阈值，JNC（CY=0 跳）代表 A ≥ 阈值！"]
+    ];
+    $("#pitBox").innerHTML = PITS.map(function(p){
+      return '<div class="kp-pit"><div class="q">' + p[0] + "</div><p>" + p[1] + "</p></div>";
+    }).join("");
+
+    var QUIZ = [
+      { t: "1. 在 32 路 CD4051 + 74LS139 扩展电路中，若某片 CD4051 的 /INH 引脚为高电平 1，且 C B A = 101B，该片处于什么状态？", o: ["A. 选通片内 IN5 通道", "B. 选通片内 IN2 通道", "C. 8 路通道全部断开，输出呈高阻态", "D. 输出固定为 0V 接地电平"], a: 2, e: "CD4051 第一铁律：/INH=1（禁止）时，不管 CBA 给什么编码，8 路开关全部断开呈高阻态。" },
+      { t: "2. DAC0832 单极性输出电路 VOUT1 = −VREF×D/256，当 VREF = −5.0V、输入 D = 80H 时，VOUT1 等于：", o: ["A. −2.50 V", "B. +2.50 V", "C. +2.51 V", "D. 0.00 V"], a: 1, e: "80H = 128；VOUT1 = −(−5.0) × 128 / 256 = +2.50V（负参考与运放反相负负得正）。" },
+      { t: "3. 双极性两级运放 DAC0832 电路（VREF = +5V），要让输出 VOUT2 恰好为 0.00V，应写入十六进制码：", o: ["A. 00H", "B. 7FH", "C. 80H", "D. FFH"], a: 2, e: "双极性公式 VOUT2 = VREF×(D−128)/128，当 D = 128 = 80H 时输出恰好为 0V（00H 对应 −5V）。" },
+      { t: "4. ADC0809 接 VREF(+) = 5.12V、VREF(−) = 0V，1 LSB 等于多少？读回 01H 时的理想电压中心值是多少？", o: ["A. 1 LSB = 20 mV，中心值 20 mV", "B. 1 LSB = 19.5 mV，中心值 19.5 mV", "C. 1 LSB = 10 mV，中心值 10 mV", "D. 1 LSB = 20 mV，中心值 40 mV"], a: 0, e: "5.12V / 256 = 0.02V = 20mV；01H = 1 → 中心值 1 × 20mV = 20mV。" },
+      { t: "5. 图 8-17 中 ADC0809 的 EOC 经反相器接 P3.3，启动转换后查询等待转换结束的正确指令是：", o: ["A. WAIT: JNB P3.3, WAIT", "B. WAIT: JB P3.3, WAIT", "C. WAIT: JZ WAIT", "D. WAIT: JC WAIT"], a: 1, e: "转换期间 EOC=0，经过反相器后 P3.3=1，故忙时应使用 JB P3.3, WAIT 原地等待，直到转完变 0。" },
+      { t: "6. 在外中断 1 服务程序里读完 ADC0809 并送 DAC0832 时，若因 JC OUT_LOW 跳过了 MOV DPTR,#7FFFH，会发生什么？", o: ["A. 汇编器直接报错无法生成 HEX", "B. DPTR 仍指向 ADC 口地址，把数据误写回 ADC 端口", "C. 自动把数据写进片内 RAM 7FH", "D. 没有任何影响，DAC 照常更新"], a: 1, e: "JC 跳过了改写 DPTR 的语句，导致 DPTR 仍保持开头读 ADC 时的 7FF8H，结果 MOVX @DPTR,A 把控制量误写回了 ADC！" }
+    ];
+    var qDone = {};
+    $("#qzBox").innerHTML = QUIZ.map(function(q, i){
+      return '<div class="qq"><div class="t">' + q.t + "</div>" +
+        q.o.map(function(opt, j){ return '<button class="o" data-qi="' + i + '" data-oj="' + j + '">' + opt + "</button>"; }).join("") +
+        '<div class="e hide"></div></div>';
+    }).join("");
+    $$("#qzBox .o").forEach(function(btn){
+      btn.onclick = function(){
+        var i = +btn.dataset.qi, j = +btn.dataset.oj, q = QUIZ[i];
+        if(qDone[i] != null) return;
+        qDone[i] = (j === q.a);
+        btn.classList.add(j === q.a ? "ok" : "no");
+        $$('#qzBox .o[data-qi="' + i + '"]')[q.a].classList.add("ok");
+        var exp = btn.parentNode.querySelector(".e");
+        exp.innerHTML = "<b>解析：</b>" + q.e;
+        exp.classList.remove("hide");
+        var tot = Object.keys(qDone).length;
+        var okCnt = Object.keys(qDone).filter(function(k){ return qDone[k]; }).length;
+        $("#qzS").innerHTML = "随页自测进度：已答 <b>" + tot + " / " + QUIZ.length + "</b> 题，答对 <b class='ok'>" + okCnt + "</b> 题。";
+      };
+    });
+  })();
+  syncHash();
+})();
+</script>
+</body>
+</html>

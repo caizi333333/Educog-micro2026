@@ -160,7 +160,7 @@ describe('期末客观模拟蓝图抽样', () => {
       }
     }
     const seatIds = new Set(FINAL_OBJECTIVE_BLUEPRINT.map((seat) => seat.id));
-    const variants = quizQuestions.filter((question) => question.id >= 589);
+    const variants = quizQuestions.filter((question) => question.id >= 589 && question.id <= 626);
     expect(variants.map((question) => question.id)).toEqual(Array.from({ length: 38 }, (_, index) => 589 + index));
     for (const question of variants) {
       const tag = readFinalObjectiveSeatTag(question.explanation);

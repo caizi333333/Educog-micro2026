@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第6章 串行通信 · 课堂交互演示台（80C51 升级版）</title>
+<script>
+(function(){try{var t=localStorage.getItem("mcu-ui-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
+</script>
+<style>
+:root{
+  --bg:#070c14; --card:rgba(15,23,42,.86); --surface:rgba(30,41,59,.72); --line:rgba(148,163,184,.22);
+  --fg:#f1f5f9; --fg2:#cbd5e1; --muted:#94a3b8;
+  --cyan:#38bdf8; --cyan-bg:rgba(56,189,248,.14); --cyan-bd:rgba(56,189,248,.48);
+  --emerald:#34d399; --em-bg:rgba(52,211,153,.13); --em-bd:rgba(52,211,153,.45);
+  --amber:#fbbf24; --am-bg:rgba(251,191,36,.13); --am-bd:rgba(251,191,36,.48);
+  --rose:#fb7185; --ro-bg:rgba(251,113,133,.14); --ro-bd:rgba(251,113,133,.48);
+  --code-bg:#020617;
+  --fs:Inter,"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+  --fm:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+}
+html[data-theme="light"]{
+  --bg:#f4f7fb; --card:#ffffff; --surface:#f1f5f9; --line:#cbd5e1;
+  --fg:#0f172a; --fg2:#334155; --muted:#64748b;
+  --cyan:#0369a1; --cyan-bg:#e0f2fe; --cyan-bd:#38bdf8;
+  --emerald:#047857; --em-bg:#ecfdf5; --em-bd:#6ee7b7;
+  --amber:#b45309; --am-bg:#fffbeb; --am-bd:#fcd34d;
+  --rose:#be123c; --ro-bg:#fff1f2; --ro-bd:#fda4af;
+  --code-bg:#0f172a;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--fg);font:16px/1.6 var(--fs);
+  background-image:radial-gradient(circle at 10% 8%,rgba(56,189,248,.10),transparent 32rem),
+                   radial-gradient(circle at 88% 12%,rgba(251,191,36,.07),transparent 28rem);
+  min-height:100vh;padding-bottom:48px;
+}
+body.zoom1{font-size:18px} body.zoom2{font-size:20px}
+.wrap{max-width:1280px;margin:0 auto;padding:18px 20px}
+.topbar{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.eyebrow{font:700 13px var(--fm);letter-spacing:.08em;color:var(--cyan);margin-bottom:4px}
+h1{font-size:26px;font-weight:700;letter-spacing:-.01em}
+.lead{color:var(--muted);font-size:14px;margin-top:4px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{
+  cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--fg);
+  border-radius:8px;padding:7px 13px;font:600 14px var(--fs);min-height:38px;transition:.15s;
+}
+.btn:hover{border-color:var(--cyan-bd);background:var(--cyan-bg);color:var(--cyan)}
+.btn.pri{background:var(--cyan-bg);border-color:var(--cyan-bd);color:var(--cyan)}
+.btn.amb{background:var(--am-bg);border-color:var(--am-bd);color:var(--amber)}
+.btn.em{background:var(--em-bg);border-color:var(--em-bd);color:var(--emerald)}
+.btn.ro{background:var(--ro-bg);border-color:var(--ro-bd);color:var(--rose)}
+.btn.active{background:var(--cyan);color:#04111d;border-color:transparent}
+.tabs{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:8px;
+  position:sticky;top:8px;z-index:30;padding:8px;border-radius:12px;
+  border:1px solid var(--line);background:var(--card);backdrop-filter:blur(10px);margin-bottom:16px;
+}
+@media(max-width:860px){.tabs{grid-template-columns:repeat(2,1fr)}}
+.tab{
+  cursor:pointer;border:1px solid transparent;border-radius:9px;padding:9px 10px;
+  background:var(--surface);color:var(--fg2);text-align:left;transition:.15s;
+}
+.tab strong{display:block;font-size:14px}
+.tab small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.tab[aria-selected="true"]{background:var(--cyan-bg);border-color:var(--cyan-bd);color:var(--cyan)}
+.tab[aria-selected="true"] small{color:var(--fg2)}
+.pane{display:none} .pane.on{display:block;animation:fade .22s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:16px 18px;margin-bottom:14px}
+.card h2{font-size:19px;margin-bottom:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{font:700 12px var(--fm);padding:2px 8px;border-radius:999px;border:1px solid var(--cyan-bd);background:var(--cyan-bg);color:var(--cyan)}
+.badge.ro{border-color:var(--ro-bd);background:var(--ro-bg);color:var(--rose)}
+.badge.em{border-color:var(--em-bd);background:var(--em-bg);color:var(--emerald)}
+.badge.am{border-color:var(--am-bd);background:var(--am-bg);color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:860px){.grid2,.grid3{grid-template-columns:1fr}}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+input,select{
+  background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:8px;
+  padding:8px 10px;font:600 15px var(--fm);min-height:38px;
+}
+label.fld{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:600}
+.callout{border-radius:10px;padding:11px 14px;margin:10px 0;font-size:14px;line-height:1.65;border:1px solid var(--line)}
+.callout.ro{background:var(--ro-bg);border-color:var(--ro-bd);color:var(--fg)}
+.callout.em{background:var(--em-bg);border-color:var(--em-bd);color:var(--fg)}
+.callout.am{background:var(--am-bg);border-color:var(--am-bd);color:var(--fg)}
+.callout.cy{background:var(--cyan-bg);border-color:var(--cyan-bd);color:var(--fg)}
+.mono{font-family:var(--fm)}
+pre.code{
+  background:var(--code-bg);color:#e2e8f0;border:1px solid rgba(148,163,184,.25);
+  border-radius:10px;padding:13px 15px;font:13.5px/1.55 var(--fm);overflow-x:auto;white-space:pre;
+}
+.hl-err{background:rgba(244,63,94,.26);color:#fecdd3;display:inline-block;width:100%}
+.hl-ok{background:rgba(16,185,129,.22);color:#a7f3d0;display:inline-block;width:100%}
+/* Frame cells */
+.frame-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:6px;margin:12px 0}
+.fcell{
+  border:2px solid var(--line);border-radius:9px;padding:8px 4px;text-align:center;
+  background:var(--surface);transition:.18s;
+}
+.fcell .fl{font:700 12px var(--fm);color:var(--muted)}
+.fcell .fv{font:800 24px var(--fm);margin-top:2px}
+.fcell.high .fv{color:var(--cyan)}
+.fcell.start{border-color:var(--ro-bd);background:var(--ro-bg)}
+.fcell.stop{border-color:var(--em-bd);background:var(--em-bg)}
+.fcell.active{border-color:var(--amber);background:var(--am-bg);transform:translateY(-3px);box-shadow:0 6px 16px rgba(251,191,36,.22)}
+.wave-box{border:1px solid var(--line);border-radius:10px;background:var(--surface);height:132px;overflow:hidden;margin:10px 0}
+/* SCON bits */
+.bits{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin:12px 0}
+@media(max-width:720px){.bits{grid-template-columns:repeat(4,1fr)}}
+.bit{
+  cursor:pointer;border:2px solid var(--line);border-radius:10px;padding:10px 6px;
+  text-align:center;background:var(--surface);transition:.15s;user-select:none;
+}
+.bit:hover{border-color:var(--cyan-bd)}
+.bit.on{border-color:var(--amber);background:var(--am-bg)}
+.bit .bn{font:800 15px var(--fm)}
+.bit .ba{font:600 11px var(--fm);color:var(--muted);margin-top:2px}
+.bit .bv{font:800 26px var(--fm);margin-top:4px;color:var(--muted)}
+.bit.on .bv{color:var(--amber)}
+.hex-big{font:800 40px var(--fm);color:var(--cyan);letter-spacing:.03em}
+/* Tables */
+table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+th{background:var(--surface);color:var(--cyan);font-weight:700}
+/* Multi-machine */
+.machines{display:grid;grid-template-columns:1.15fr 1fr 1fr 1fr;gap:10px;margin:12px 0}
+@media(max-width:860px){.machines{grid-template-columns:1fr 1fr}}
+.mch{border:2px solid var(--line);border-radius:10px;padding:12px;background:var(--surface);transition:.2s}
+.mch.master{border-color:var(--cyan-bd);background:var(--cyan-bg)}
+.mch.hit{border-color:var(--em-bd);background:var(--em-bg)}
+.mch.drop{border-color:var(--ro-bd);opacity:.72}
+.mch h3{font-size:15px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.kv{display:flex;justify-content:space-between;font:600 13px var(--fm);padding:3px 0;border-bottom:1px dashed var(--line)}
+.kv:last-child{border-bottom:none}
+/* Pitfall cards */
+.pit-card{cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:13px 15px;background:var(--surface);transition:.15s}
+.pit-card:hover{border-color:var(--cyan-bd)}
+.pit-card .ans{display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:13.5px;color:var(--fg2)}
+.pit-card.open .ans{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <div class="eyebrow">80C51 · 第6章 串行通信技术 · 0872 / 3084 共用互动台</div>
+      <h1>一根线如何稳稳传字节？串口核心交互工作台</h1>
+      <p class="lead">支持投影放大与明暗主题切换；已与《6 80C51单片机的串行口（优化升级版）》41 页 PPT 及芯智育才平台同步。</p>
+    </div>
+    <div class="tools">
+      <button class="btn" id="btnZoom0" onclick="setZoom(0)">100%</button>
+      <button class="btn" id="btnZoom1" onclick="setZoom(1)">投影+12%</button>
+      <button class="btn" id="btnZoom2" onclick="setZoom(2)">投影+25%</button>
+      <button class="btn amb" onclick="toggleTheme()">明 / 暗主题</button>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="串口互动模块">
+    <button class="tab" role="tab" data-pane="uart-frame" aria-selected="true">
+      <strong>① 异步帧动画</strong><small>低位在前 D0→D7 波形</small>
+    </button>
+    <button class="tab" role="tab" data-pane="uart-scon" aria-selected="false">
+      <strong>② SCON / PCON 拼字节</strong><small>98H 位寻址 vs 87H 警示</small>
+    </button>
+    <button class="tab" role="tab" data-pane="uart-baud" aria-selected="false">
+      <strong>③ 波特率与 TH1 精算</strong><small>11.0592 vs 12MHz 误差</small>
+    </button>
+    <button class="tab" role="tab" data-pane="uart-multi" aria-selected="false">
+      <strong>④ 多机通信点名台</strong><small>SM2 × RB8 四步演练</small>
+    </button>
+    <button class="tab" role="tab" data-pane="uart-debug" aria-selected="false">
+      <strong>⑤ 双机找茬与六避坑</strong><small>原课件 3 处勘误对比</small>
+    </button>
+  </div>
+
+  <!-- PANE 1: 异步帧动画 -->
+  <section class="pane on" id="uart-frame">
+    <div class="card">
+      <h2>异步帧逐位发送演示 <span class="badge">6.1.3 / 6.2.3</span> <span class="badge am">低位 D0 先发</span></h2>
+      <div class="row">
+        <label class="fld">待发送字节（十六进制）
+          <input id="frHex" value="41" maxlength="2" style="width:96px" oninput="renderFrame()">
+        </label>
+        <label class="fld">快捷样本
+          <div class="row" style="margin:0">
+            <button class="btn" onclick="pickByte('41')">'A' (41H)</button>
+            <button class="btn" onclick="pickByte('55')">交替 (55H)</button>
+            <button class="btn" onclick="pickByte('A5')">A5H</button>
+            <button class="btn" onclick="pickByte('30')">'0' (30H)</button>
+          </div>
+        </label>
+        <label class="fld">工作方式
+          <select id="frMode" onchange="renderFrame()">
+            <option value="1">方式 1（10 位帧：1起+8数+1停）</option>
+            <option value="3-1">方式 3 地址帧（11 位：TB8=1）</option>
+            <option value="3-0">方式 3 数据帧（11 位：TB8=0）</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <button class="btn pri" onclick="playFrame()">▶ 逐位播放动画</button>
+        <button class="btn" onclick="stepFrame()">⏭ 单步下一位</button>
+        <button class="btn" onclick="resetFrame()">↺ 重置</button>
+        <span id="frStatus" class="mono" style="color:var(--amber);font-weight:700"></span>
+      </div>
+      <div class="frame-strip" id="frameStrip"></div>
+      <div class="wave-box"><svg id="waveSvg" viewBox="0 0 1000 132" preserveAspectRatio="none" width="100%" height="100%"></svg></div>
+      <div class="grid2">
+        <div class="callout cy" id="frReadout"></div>
+        <div class="callout am">
+          <b>课堂必背口诀：</b>空闲恒高电平 <code>1</code> → 下降沿 <code>1→0</code> 起始位同步双方时钟 → <b>低位 D0 先发、高位 D7 后发</b> → 停止位恒 <code>1</code> 保证下一帧能再产生下降沿！接收机以 16 倍频在第 7/8/9 拍三取二采样。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PANE 2: SCON & PCON -->
+  <section class="pane" id="uart-scon">
+    <div class="card">
+      <h2>SCON（98H）实时拼字节与 PCON（87H）勘误警示 <span class="badge">6.2.2</span></h2>
+      <div class="row">
+        <span style="color:var(--muted);font-size:14px;font-weight:600">高频预设一键装入：</span>
+        <button class="btn" onclick="setScon(0x00)">00H 方式0输出</button>
+        <button class="btn" onclick="setScon(0x10)">10H 方式0输入</button>
+        <button class="btn" onclick="setScon(0x40)">40H 方式1仅发</button>
+        <button class="btn pri" onclick="setScon(0x50)">★ 50H 方式1收发</button>
+        <button class="btn" onclick="setScon(0xD0)">D0H 方式3主机</button>
+        <button class="btn amb" onclick="setScon(0xF0)">★ F0H 多机从机待命</button>
+      </div>
+      <div class="bits" id="sconBits"></div>
+      <div class="grid2">
+        <div class="callout cy">
+          <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+            <span class="hex-big" id="sconHex">50H</span>
+            <span class="mono" id="sconBin" style="font-size:18px;color:var(--fg2)">0101 0000B</span>
+          </div>
+          <div id="sconDesc" style="margin-top:8px;font-size:14.5px"></div>
+        </div>
+        <div class="callout ro">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <b style="color:var(--rose)">⚠ PCON（字节地址 87H，非 97H！）不可位寻址</b>
+            <button class="btn ro" id="btnSmod" onclick="toggleSmod()">当前 SMOD = 0（点击切换倍增）</button>
+          </div>
+          <p style="margin-top:8px">原旧课件误印为 97H，正确 SFR 地址为 <b>87H</b>。因地址末尾不是 0 或 8，<b>严禁写 <code>SETB SMOD</code></b>！必须整字节赋值：</p>
+          <pre class="code" id="sconCode" style="margin-top:8px"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PANE 3: 波特率计算器 -->
+  <section class="pane" id="uart-baud">
+    <div class="card">
+      <h2>方式 1 / 方式 3 波特率与 TH1 初值精算器 <span class="badge">6.2.4 核心</span> <span class="badge em">T1 方式 2 自动重装</span></h2>
+      <div class="row">
+        <label class="fld">晶振频率 f_osc (MHz)
+          <select id="bOsc" onchange="calcBaud()">
+            <option value="11.0592" selected>11.0592 MHz（标准通信晶振）</option>
+            <option value="12">12.0000 MHz（常见教学板晶振）</option>
+            <option value="6">6.0000 MHz</option>
+            <option value="22.1184">22.1184 MHz</option>
+          </select>
+        </label>
+        <label class="fld">目标波特率 (bps)
+          <select id="bTarget" onchange="calcBaud()">
+            <option value="19200">19200 bps</option>
+            <option value="9600" selected>9600 bps ★</option>
+            <option value="4800">4800 bps</option>
+            <option value="2400">2400 bps ★</option>
+            <option value="1200">1200 bps</option>
+          </select>
+        </label>
+        <label class="fld">倍增位 SMOD (PCON.7)
+          <select id="bSmod" onchange="calcBaud()">
+            <option value="0" selected>SMOD = 0（不倍增）</option>
+            <option value="1">SMOD = 1（波特率 ×2）</option>
+          </select>
+        </label>
+      </div>
+      <div class="grid2">
+        <div id="baudResult" class="callout em"></div>
+        <div>
+          <div style="font:700 13px var(--fm);color:var(--cyan);margin-bottom:6px">自动生成的 80C51 初始化汇编（含必防坑 CLR ET1）</div>
+          <pre class="code" id="baudCode"></pre>
+        </div>
+      </div>
+      <h3 style="font-size:15px;margin:12px 0 6px;color:var(--cyan)">11.0592 MHz vs 12.000 MHz 误差速查对照表（容限 &lt; 2.5%）</h3>
+      <table>
+        <thead>
+          <tr><th>目标波特率</th><th>11.0592MHz (SMOD)</th><th>TH1 初值</th><th>误差</th><th>12MHz 最佳配置</th><th>12MHz 误差判定</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="mono">19200</td><td>SMOD=1</td><td class="mono"><b>FDH</b> (253)</td><td style="color:var(--emerald)">0.00% ✓</td><td>TH1=FDH, SMOD=1 → 20833</td><td style="color:var(--rose)">+8.51% ✗ 乱码</td></tr>
+          <tr><td class="mono"><b>9600 ★</b></td><td>SMOD=0</td><td class="mono"><b>FDH</b> (253)</td><td style="color:var(--emerald)">0.00% ✓</td><td>TH1=FDH, SMOD=0 → 10417</td><td style="color:var(--rose)">+8.51% ✗ 乱码</td></tr>
+          <tr><td class="mono">4800</td><td>SMOD=0</td><td class="mono"><b>FAH</b> (250)</td><td style="color:var(--emerald)">0.00% ✓</td><td>TH1=F3H, SMOD=1 → 4808</td><td style="color:var(--emerald)">+0.16% ✓ 可用补救</td></tr>
+          <tr><td class="mono"><b>2400 ★</b></td><td>SMOD=0</td><td class="mono"><b>F4H</b> (244)</td><td style="color:var(--emerald)">0.00% ✓</td><td>TH1=F3H, SMOD=0 → 2404</td><td style="color:var(--emerald)">+0.16% ✓ 可用</td></tr>
+          <tr><td class="mono">1200</td><td>SMOD=0</td><td class="mono"><b>E8H</b> (232)</td><td style="color:var(--emerald)">0.00% ✓</td><td>TH1=E6H, SMOD=0 → 1202</td><td style="color:var(--emerald)">+0.16% ✓ 可用</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- PANE 4: 多机通信点名台 -->
+  <section class="pane" id="uart-multi">
+    <div class="card">
+      <h2>多机通信（方式 2 / 方式 3）：SM2 × RB8 四步点名模拟 <span class="badge">6.3.4</span></h2>
+      <div class="row">
+        <label class="fld">点名目标从机
+          <select id="mTarget">
+            <option value="01H">01# 从机 (地址 01H)</option>
+            <option value="02H" selected>02# 从机 (地址 02H)</option>
+            <option value="03H">03# 从机 (地址 03H)</option>
+          </select>
+        </label>
+        <button class="btn" onclick="multiStep(1)">① 全员待命 (SM2=1)</button>
+        <button class="btn pri" onclick="multiStep(2)">② 主机发地址帧 (TB8=1)</button>
+        <button class="btn em" onclick="multiStep(3)">③ 目标从机清 SM2=0</button>
+        <button class="btn amb" onclick="multiStep(4)">④ 主机发数据 5AH (TB8=0)</button>
+      </div>
+      <div class="callout cy" id="multiLog">点击上方 ①→②→③→④ 逐步演示：观察只有被点名的从机会清 SM2=0 接收数据帧，其余从机在硬件层直接丢弃（RI 保持 0），零 CPU 打扰！</div>
+      <div class="machines" id="machinesGrid"></div>
+      <div class="grid2" style="margin-top:12px">
+        <table>
+          <thead><tr><th>SM2</th><th>RB8</th><th>触发 RI=1？</th><th>硬件判决结果</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">1</td><td class="mono">1</td><td style="color:var(--emerald)"><b>✓ 是</b></td><td>地址帧 → 进 SBUF 并中断比对本机号</td></tr>
+            <tr style="background:var(--ro-bg)"><td class="mono"><b>1</b></td><td class="mono"><b>0</b></td><td style="color:var(--rose)"><b>✗ 否（丢弃）</b></td><td>别人数据帧 → 硬件直接屏蔽，不打扰 CPU</td></tr>
+            <tr><td class="mono">0</td><td class="mono">1</td><td style="color:var(--emerald)">✓ 是</td><td>已选中状态下收帧 → 正常置 RI=1</td></tr>
+            <tr><td class="mono">0</td><td class="mono">0</td><td style="color:var(--emerald)">✓ 是</td><td>已选中状态收数据帧 → 正常置 RI=1</td></tr>
+          </tbody>
+        </table>
+        <pre class="code">; 从机核心 3 条开关指令（必记）
+MOV  SCON, #0F0H   ; ① 方式3 + SM2=1 + REN=1（待命）
+; ... 中断收到地址帧(RI=1)后比对 ...
+CLR  SM2           ; ② 叫到我了！打开数据接收门
+; ... 收完数据块后 ...
+SETB SM2           ; ③ 恢复关门待命，等下次点名</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- PANE 5: 双机找茬与六大避坑 -->
+  <section class="pane" id="uart-debug">
+    <div class="card">
+      <h2>课堂找茬：B 机接收程序原课件 3 处经典暗坑修复对比 <span class="badge ro">工程排错</span></h2>
+      <div class="grid2">
+        <div>
+          <div style="font:700 13.5px var(--fs);color:var(--rose);margin-bottom:6px">❌ 原教材 / 旧课件片段（含 3 处真实缺陷）</div>
+          <pre class="code">        MOV  R0, #40H
+        MOV  R7, #10H
+        MOV  R6, #00H
+BLOOP2: JNB  RI, $
+        CLR  RI
+        MOV  A, SBUF
+        MOV  @R0, A
+<span class="hl-err">        INC  RO             ; 坑① 字母O当数字0，汇编报错！</span>
+        ADD  A, R6
+        MOV  R6, A
+        DJNZ R7, BLOOP2
+        ... (校验不相等时) ...
+        MOV  SBUF, #0FFH
+        JNB  TI, $ / CLR TI
+<span class="hl-err">        SJMP BLOOP2         ; 坑② 漏重置R0/R7/R6，写飞256B！</span>
+END1:   MOV  SBUF, #00H
+<span class="hl-err">        RET                 ; 坑③ 未等TI发完就返回，易截断！</span></pre>
+        </div>
+        <div>
+          <div style="font:700 13.5px var(--fs);color:var(--emerald);margin-bottom:6px">✅ 优化升级版修复后（可直接烧录验证）</div>
+          <pre class="code"><span class="hl-ok">BLOOP_RST:                  ; ★新增重传入口！</span>
+        MOV  R0, #40H       ; 每次重传重新对齐首址 40H
+        MOV  R7, #10H       ; 重新装入 16 字节长度
+        MOV  R6, #00H       ; 校验和清零
+BLOOP2: JNB  RI, $
+        CLR  RI
+        MOV  A, SBUF
+        MOV  @R0, A
+<span class="hl-ok">        INC  R0             ; ✓ 修正为寄存器 R0（数字0）</span>
+        ADD  A, R6
+        MOV  R6, A
+        DJNZ R7, BLOOP2
+        ... (校验不相等时) ...
+        MOV  SBUF, #0FFH
+        JNB  TI, $ / CLR TI
+<span class="hl-ok">        SJMP BLOOP_RST      ; ✓ 跳回重置指针，安全重传</span>
+END1:   MOV  SBUF, #00H
+<span class="hl-ok">        JNB  TI, $ / CLR TI ; ✓ 等 00H 帧发完再 RET</span>
+        RET</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>考前排雷：六大避坑翻牌卡片 <span class="badge am">点击展开验证</span></h2>
+      <div class="grid3" id="pitGrid"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+function padLeft(str,len,ch){str=String(str);while(str.length<len)str=ch+str;return str;}
+// Theme & Zoom
+function toggleTheme(){
+  var cur=document.documentElement.getAttribute("data-theme");
+  var next=cur==="light"?"dark":"light";
+  document.documentElement.setAttribute("data-theme",next);
+  try{localStorage.setItem("mcu-ui-theme",next);}catch(e){}
+}
+function setZoom(n){
+  document.body.classList.remove("zoom1","zoom2");
+  if(n===1)document.body.classList.add("zoom1");
+  if(n===2)document.body.classList.add("zoom2");
+  [0,1,2].forEach(function(i){document.getElementById("btnZoom"+i).classList.toggle("active",i===n);});
+}
+setZoom(0);
+
+// Tabs + hash sync (works both standalone & inside EduCog-Micro /lesson-notes iframe!)
+var tabs=Array.prototype.slice.call(document.querySelectorAll(".tab"));
+var panes=Array.prototype.slice.call(document.querySelectorAll(".pane"));
+function openPane(id, pushHash){
+  if(!document.getElementById(id)) id="uart-frame";
+  tabs.forEach(function(t){t.setAttribute("aria-selected",t.dataset.pane===id?"true":"false");});
+  panes.forEach(function(p){p.classList.toggle("on",p.id===id);});
+  if(pushHash){try{history.replaceState(null,"","#"+id);}catch(e){location.hash=id;}}
+}
+tabs.forEach(function(t){t.addEventListener("click",function(){openPane(t.dataset.pane,true);});});
+window.addEventListener("hashchange",function(){
+  var h=location.hash.replace(/^#/,"");
+  if(h) openPane(h,false);
+});
+if(location.hash){openPane(location.hash.replace(/^#/,""),false);}
+
+// -------- PANE 1: Frame animation --------
+var frCells=[], frIdx=-1, frTimer=null;
+function pickByte(hex){document.getElementById("frHex").value=hex;renderFrame();}
+function renderFrame(){
+  clearInterval(frTimer); frTimer=null; frIdx=-1;
+  var raw=(document.getElementById("frHex").value||"41").replace(/[^0-9a-fA-F]/g,"").slice(0,2);
+  var val=parseInt(raw||"41",16)&0xFF;
+  var mode=document.getElementById("frMode").value;
+  frCells=[{lab:"空闲",v:1,cls:"high"},{lab:"起始位",v:0,cls:"start"}];
+  for(var i=0;i<8;i++){
+    var bit=(val>>i)&1;
+    frCells.push({lab:"D"+i,v:bit,cls:bit?"high":""});
+  }
+  if(mode==="3-1") frCells.push({lab:"TB8(址)",v:1,cls:"high"});
+  if(mode==="3-0") frCells.push({lab:"TB8(数)",v:0,cls:""});
+  frCells.push({lab:"停止位",v:1,cls:"stop high"});
+  frCells.push({lab:"空闲",v:1,cls:"high"});
+
+  var strip=document.getElementById("frameStrip");
+  strip.innerHTML=frCells.map(function(c,idx){
+    return '<div class="fcell '+c.cls+'" id="fc_'+idx+'"><div class="fl">'+c.lab+'</div><div class="fv">'+c.v+'</div></div>';
+  }).join("");
+
+  // Draw SVG waveform
+  var W=1000, step=W/frCells.length, yH=28, yL=96;
+  var pts=[];
+  frCells.forEach(function(c,idx){
+    var x1=idx*step, x2=(idx+1)*step, y=c.v?yH:yL;
+    if(idx>0){
+      var prevY=frCells[idx-1].v?yH:yL;
+      if(prevY!==y) pts.push(x1.toFixed(1)+","+y);
+    }
+    pts.push(x1.toFixed(1)+","+y, x2.toFixed(1)+","+y);
+  });
+  var grid="";
+  for(var g=1;g<frCells.length;g++){
+    var gx=(g*step).toFixed(1);
+    grid+='<line x1="'+gx+'" y1="10" x2="'+gx+'" y2="122" stroke="rgba(148,163,184,0.22)" stroke-dasharray="4 4"/>';
+  }
+  var labels=frCells.map(function(c,idx){
+    var cx=((idx+0.5)*step).toFixed(1);
+    return '<text x="'+cx+'" y="122" fill="#94a3b8" font-size="11" font-family="monospace" text-anchor="middle">'+c.lab+'</text>';
+  }).join("");
+  document.getElementById("waveSvg").innerHTML=
+    grid+
+    '<line x1="0" y1="'+yH+'" x2="1000" y2="'+yH+'" stroke="rgba(56,189,248,0.18)"/>'+
+    '<line x1="0" y1="'+yL+'" x2="1000" y2="'+yL+'" stroke="rgba(251,113,133,0.18)"/>'+
+    '<polyline fill="none" stroke="#38bdf8" stroke-width="3.5" points="'+pts.join(" ")+'"/>'+
+    '<rect id="waveHi" x="0" y="10" width="'+step.toFixed(1)+'" height="100" fill="rgba(251,191,36,0.22)" visibility="hidden"/>'+
+    labels;
+
+  var binStr=padLeft(val.toString(2),8,"0");
+  var ascii=(val>=32&&val<=126)?"（ASCII '"+String.fromCharCode(val)+"'）":"";
+  var totalBits=mode==="1"?10:11;
+  document.getElementById("frReadout").innerHTML=
+    '<b>当前字节：</b><code>'+padLeft(val.toString(16).toUpperCase(),2,"0")+'H</code> = <code>'+binStr.slice(0,4)+' '+binStr.slice(4)+'B</code> '+ascii+'<br>'+
+    '<b>线上实际发送序列（先低后高）：</b>起始<code>0</code> → <code>'+binStr.split("").reverse().join("")+'</code> → '+(mode==="1"?"":('TB8=<code>'+(mode==="3-1"?1:0)+'</code> → '))+'停止<code>1</code>（共 '+totalBits+' 位，9600bps 下约 '+(9600/totalBits).toFixed(0)+' 帧/秒）';
+  document.getElementById("frStatus").textContent="就绪：共 "+totalBits+" 位有效帧（含两侧空闲高电平）";
+}
+function highlightFrame(idx){
+  frCells.forEach(function(_,i){
+    var el=document.getElementById("fc_"+i);
+    if(el) el.classList.toggle("active",i===idx);
+  });
+  var hi=document.getElementById("waveHi");
+  if(hi){
+    if(idx>=0&&idx<frCells.length){
+      var step=1000/frCells.length;
+      hi.setAttribute("x",(idx*step).toFixed(1));
+      hi.setAttribute("visibility","visible");
+      document.getElementById("frStatus").textContent="正在发送第 "+(idx+1)+"/"+frCells.length+" 拍：【"+frCells[idx].lab+"】= "+frCells[idx].v;
+    }else{
+      hi.setAttribute("visibility","hidden");
+    }
+  }
+}
+function stepFrame(){
+  frIdx=(frIdx+1)%frCells.length;
+  highlightFrame(frIdx);
+}
+function playFrame(){
+  clearInterval(frTimer); frIdx=-1;
+  frTimer=setInterval(function(){
+    frIdx++;
+    if(frIdx>=frCells.length){
+      clearInterval(frTimer); frTimer=null;
+      document.getElementById("frStatus").textContent="✅ 一帧发送完成！硬件置 TI = 1（接收端置 RI = 1），切记软件清零！";
+      return;
+    }
+    highlightFrame(frIdx);
+  },480);
+}
+function resetFrame(){clearInterval(frTimer);frTimer=null;frIdx=-1;highlightFrame(-1);document.getElementById("frStatus").textContent="已重置";}
+
+// -------- PANE 2: SCON & PCON --------
+var sconVal=0x50, smodVal=0;
+var SCON_META=[
+  {bit:7,name:"SM0",addr:"9FH",desc:"方式选择高位"},
+  {bit:6,name:"SM1",addr:"9EH",desc:"方式选择低位"},
+  {bit:5,name:"SM2",addr:"9DH",desc:"多机筛选开关"},
+  {bit:4,name:"REN",addr:"9CH",desc:"允许接收使能"},
+  {bit:3,name:"TB8",addr:"9BH",desc:"发送第9位"},
+  {bit:2,name:"RB8",addr:"9AH",desc:"接收第9位"},
+  {bit:1,name:"TI",addr:"99H",desc:"发完标志(软清)"},
+  {bit:0,name:"RI",addr:"98H",desc:"收完标志(软清)"},
+];
+function setScon(v){sconVal=v&0xFF;renderScon();}
+function toggleSmod(){smodVal=smodVal?0:1;renderScon();}
+function renderScon(){
+  var box=document.getElementById("sconBits");
+  box.innerHTML=SCON_META.map(function(m){
+    var on=(sconVal>>m.bit)&1;
+    return '<div class="bit '+(on?'on':'')+'" onclick="setScon(sconVal^(1<<'+m.bit+'))">'+
+      '<div class="bn">'+m.name+'</div><div class="ba">D'+m.bit+' · '+m.addr+'</div><div class="bv">'+on+'</div><div class="ba">'+m.desc+'</div></div>';
+  }).join("");
+  var hex=padLeft(sconVal.toString(16).toUpperCase(),2,"0")+"H";
+  var bin=padLeft(sconVal.toString(2),8,"0");
+  document.getElementById("sconHex").textContent=hex;
+  document.getElementById("sconBin").textContent=bin.slice(0,4)+" "+bin.slice(4)+"B";
+  var mode=(sconVal>>6)&3;
+  var modeNames=[
+    "方式 0（8 位同步移位寄存器，固定波特率 f_osc/12，用于 74LS164/165 扩展）",
+    "方式 1（10 位异步 UART，1起+8数+1停，波特率由 T1 决定，最常用！）",
+    "方式 2（11 位异步 UART，固定波特率 f_osc/64 或 f_osc/32，用于多机）",
+    "方式 3（11 位异步 UART，可变波特率由 T1 决定，用于多机/带校验）"
+  ];
+  var ren=(sconVal>>4)&1, sm2=(sconVal>>5)&1;
+  document.getElementById("sconDesc").innerHTML=
+    "<b>当前模式：</b>"+modeNames[mode]+"<br>"+
+    "<b>接收开关 REN：</b>"+(ren?"1（允许接收）":"0（禁止接收，仅发送）")+"　|　"+
+    "<b>多机筛选 SM2：</b>"+(sm2?"1（仅响应 RB8=1 地址帧）":"0（所有帧均置 RI=1）");
+  document.getElementById("btnSmod").textContent="当前 SMOD = "+smodVal+"（点击切换"+(smodVal?"关闭":"倍增")+"）";
+  var pconHex=smodVal?"#80H":"#00H";
+  document.getElementById("sconCode").textContent=
+    "MOV  SCON, #"+(hex[0]>="A"?"0":"")+hex+"    ; 配置串口控制字\n"+
+    "MOV  PCON, "+pconHex+"     ; "+(smodVal?"SMOD=1 波特率加倍（不可写 SETB SMOD!）":"SMOD=0 不倍增（PCON 地址 87H）");
+}
+
+// -------- PANE 3: Baud Rate Calculator --------
+function calcBaud(){
+  var fMHz=parseFloat(document.getElementById("bOsc").value);
+  var target=parseInt(document.getElementById("bTarget").value,10);
+  var smod=parseInt(document.getElementById("bSmod").value,10);
+  var fHz=fMHz*1e6;
+  var mult=smod?2:1;
+  var nExact=(fHz*mult)/(384*target);
+  var nInt=Math.max(1,Math.min(255,Math.round(nExact)));
+  var th1=256-nInt;
+  var th1Hex=padLeft(th1.toString(16).toUpperCase(),2,"0")+"H";
+  var actual=(fHz*mult)/(384*nInt);
+  var err=((actual-target)/target)*100;
+  var ok=Math.abs(err)<2.5;
+
+  var box=document.getElementById("baudResult");
+  box.className="callout "+(ok?"em":"ro");
+  box.innerHTML=
+    '<div><b>理论步长 N = f_osc × 2<sup>SMOD</sup> / (384 × Baud) = </b><code>'+nExact.toFixed(3)+'</code> → 取整 <code>'+nInt+'</code></div>'+
+    '<div style="margin-top:6px"><b>装入初值：</b><span class="hex-big" style="font-size:30px">TH1 = TL1 = '+th1Hex+'</span>（十进制 '+th1+'）</div>'+
+    '<div style="margin-top:6px"><b>实际波特率：</b><code>'+actual.toFixed(1)+' bps</code>　|　<b>相对误差：</b><b style="color:'+(ok?'var(--emerald)':'var(--rose)')+'">'+(err>=0?'+':'')+err.toFixed(2)+'% '+(ok?'✅ 合格（< 2.5%，稳定通信）':'❌ 超限（≥ 2.5%，必然乱码！）')+'</b></div>'+
+    (!ok?'<div style="margin-top:6px;color:var(--amber)"><b>工程补救建议：</b>换用 11.0592MHz 晶振，或在 12MHz 下设 SMOD=1 并将波特率降为 4800 bps（误差仅 +0.16%）。</div>':'');
+
+  var asmHex=(th1Hex[0]>="A"?"0":"")+th1Hex;
+  document.getElementById("baudCode").textContent=
+    "MOV  TMOD, #20H     ; T1 定时方式 2（8位自动重装）\n"+
+    "MOV  TH1,  #"+asmHex+"   ; "+target+" bps 重装值 ("+fMHz+"MHz)\n"+
+    "MOV  TL1,  #"+asmHex+"   ; 初始计数值同步装载\n"+
+    "MOV  PCON, #"+(smod?"80H":"00H")+"     ; SMOD="+smod+"（87H 不可位寻址）\n"+
+    "MOV  SCON, #50H     ; 方式 1，允许接收 (REN=1)\n"+
+    "CLR  ET1            ; ★关键：禁止 T1 中断防跑飞！\n"+
+    "SETB TR1            ; 启动 T1 输出波特率时钟";
+}
+
+// -------- PANE 4: Multi-machine --------
+var slaves=[
+  {id:"01H",sm2:1,rb8:"-",ri:0,sbuf:"--",note:"待命"},
+  {id:"02H",sm2:1,rb8:"-",ri:0,sbuf:"--",note:"待命"},
+  {id:"03H",sm2:1,rb8:"-",ri:0,sbuf:"--",note:"待命"},
+];
+var masterState={tb8:1,sbuf:"--",note:"空闲"};
+function renderMulti(){
+  var g=document.getElementById("machinesGrid");
+  var html='<div class="mch master"><h3>主机 Master <span class="badge">方式 3</span></h3>'+
+    '<div class="kv"><span>SCON</span><b>D0H (SM2=0)</b></div>'+
+    '<div class="kv"><span>当前 TB8</span><b>'+masterState.tb8+' ('+(masterState.tb8?'地址帧':'数据帧')+')</b></div>'+
+    '<div class="kv"><span>发送 SBUF</span><b>'+masterState.sbuf+'</b></div>'+
+    '<div class="kv"><span>动作</span><b>'+masterState.note+'</b></div></div>';
+  slaves.forEach(function(s){
+    var cls=s.ri?"hit":(s.note.indexOf("丢弃")>=0?"drop":"");
+    html+='<div class="mch '+cls+'"><h3>从机 '+s.id+' <span class="badge '+(s.sm2?'am':'em')+'">SM2='+s.sm2+'</span></h3>'+
+      '<div class="kv"><span>收到 RB8</span><b>'+s.rb8+'</b></div>'+
+      '<div class="kv"><span>中断 RI</span><b style="color:'+(s.ri?'var(--emerald)':'var(--rose)')+'">'+s.ri+'</b></div>'+
+      '<div class="kv"><span>SBUF</span><b>'+s.sbuf+'</b></div>'+
+      '<div class="kv"><span>状态</span><b>'+s.note+'</b></div></div>';
+  });
+  g.innerHTML=html;
+}
+function multiStep(step){
+  var tgt=document.getElementById("mTarget").value;
+  var log=document.getElementById("multiLog");
+  if(step===1){
+    masterState={tb8:1,sbuf:"--",note:"准备呼叫"};
+    slaves.forEach(function(s){s.sm2=1;s.rb8="-";s.ri=0;s.sbuf="--";s.note="MOV SCON,#0F0H 待命";});
+    log.innerHTML="<b>步骤 ①：全员待命。</b>所有从机执行 <code>MOV SCON, #0F0H</code>（方式 3，REN=1，<b>SM2=1</b>），只监听地址帧。";
+  }else if(step===2){
+    masterState={tb8:1,sbuf:tgt,note:"广播地址帧 "+tgt};
+    slaves.forEach(function(s){s.sm2=1;s.rb8=1;s.ri=1;s.sbuf=tgt;s.note=s.id===tgt?"★匹配本机号！":"地址不符，保持SM2=1";});
+    log.innerHTML="<b>步骤 ②：主机点名。</b>主机置 <code>TB8=1</code> 发送目标地址 <code>"+tgt+"</code>；因 <code>RB8=1</code>，全部从机均置 <code>RI=1</code> 进入中断比对本机号！";
+  }else if(step===3){
+    masterState={tb8:0,sbuf:"--",note:"准备发数据"};
+    slaves.forEach(function(s){
+      s.ri=0;
+      if(s.id===tgt){s.sm2=0;s.note="已执行 CLR SM2（开门收数）";}
+      else{s.sm2=1;s.note="维持 SM2=1（关门屏蔽）";}
+    });
+    log.innerHTML="<b>步骤 ③：对号入座。</b>仅 <b>"+tgt+" 从机</b>执行 <code>CLR SM2</code> 打开数据门；其余从机保持 <code>SM2=1</code> 不变。";
+  }else if(step===4){
+    masterState={tb8:0,sbuf:"5AH",note:"发送数据帧 5AH"};
+    slaves.forEach(function(s){
+      s.rb8=0;
+      if(s.sm2===0){s.ri=1;s.sbuf="5AH";s.note="✅ 正常接收 5AH（RI=1）";}
+      else{s.ri=0;s.sbuf="--";s.note="🚫 SM2=1&RB8=0 硬件丢弃";}
+    });
+    log.innerHTML="<b>步骤 ④：专属通信。</b>主机置 <code>TB8=0</code> 发送数据 <code>5AH</code>。只有 <b>"+tgt+" 从机</b>（SM2=0）收到并置 <code>RI=1</code>；其余从机硬件自动丢弃，零中断干扰！通信结束后目标从机再 <code>SETB SM2</code>。";
+  }
+  renderMulti();
+}
+
+// -------- PANE 5: 6 Pitfalls --------
+var PITS=[
+  {t:"坑 1 · PCON 地址与位寻址",q:"写 SETB SMOD 或把 PCON 地址记成 97H？",a:"❌ 错！PCON 字节地址是 <b>87H</b>（末尾非 0/8，不可位寻址）。正确写法：<code>MOV PCON, #80H</code> 或 <code>ORL PCON, #80H</code>。"},
+  {t:"坑 2 · TI / RI 硬件清零误区",q:"响应串口中断 0023H 后硬件会自动清 TI/RI 吗？",a:"❌ 绝不会！TI 与 RI 必须<b>软件手动清零</b>（<code>CLR TI</code> / <code>CLR RI</code>），且进入 0023H 后必须先判是 TI 还是 RI。"},
+  {t:"坑 3 · SBUF 同名不同体",q:"同时发数据和收数据，99H 单元会互相覆盖吗？",a:"不会！发送 SBUF 和接收 SBUF <b>逻辑同名（99H）、物理分开</b>；接收端还有双缓冲，只要在前一字节移位完前读走即可。"},
+  {t:"坑 4 · T1 误开中断跑飞",q:"T1 产生波特率时顺手开了 SETB ET1 会怎样？",a:"灾难！9600bps 下 T1 每秒溢出 307,200 次，CPU 会被 001BH 中断彻底拖死！初始化务必保证 <b><code>CLR ET1</code></b>。"},
+  {t:"坑 5 · 12MHz 算 9600 乱码",q:"实验室 12MHz 晶振直接照抄 TH1=FDH 能通吗？",a:"❌ 误差达 <b>+8.51%</b>（超 2.5% 上限），必然乱码！应换 11.0592MHz（误差 0%），或在 12MHz 下改 SMOD=1、4800bps（TH1=F3H）。"},
+  {t:"坑 6 · 帧位序与重传指针",q:"示波器看到波形 0-10000010-1，数据字节是多少？",a:"低位在前！从右往左拼 D7→D0 = <code>0100 0001B = 41H ('A')</code>！另外双机重传必须重置 R0、R7、R6。"},
+];
+document.getElementById("pitGrid").innerHTML=PITS.map(function(p,i){
+  return '<div class="pit-card" onclick="this.classList.toggle(\'open\')">'+
+    '<div style="font-weight:700;color:var(--amber)">'+p.t+'</div>'+
+    '<div style="font-size:14px;margin-top:5px">'+p.q+'</div>'+
+    '<div class="ans">'+p.a+'</div></div>';
+}).join("");
+
+renderFrame();
+renderScon();
+calcBaud();
+renderMulti();
+</script>
+</body>
+</html>

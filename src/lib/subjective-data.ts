@@ -1230,6 +1230,38 @@ export const subjectiveQuestions: SubjectiveQuestion[] = [
     "questionText": "好的工程产品必须做到硬件屏蔽隔离与软件纵深防御双保险（教材 11.2.3 节）。某 80C51 高可靠性智能控柜设计软件抗干扰体系：\n① 开关量输入（如限位、急停信号）与模拟量采集分别采用什么低成本软件方法剔除电火花脉冲瞬态误触发（写出开关量连续采样投票与中位值均值方法思想）？\n② 为什么在重要输出刷新上（如控制继电器、电机状态的 P1 口与中断允许 IE 寄存器）推荐“在主循环周期性重复刷新写回原状态”，而不是只在开机初始化写 1 遍？\n③ 写出防止 PC 指针遭强干扰篡改跑飞后迷失方向的两种核心 ROM 编程防线：\n   (1) 指令冗余：在 LJMP / SJMP / LCALL / RETI 等重要跳转或改向指令前面连续插入 2～3 条什么单字节指令，说明为什么刚好塞 2～3 条能把脱轨 PC 拉回正轨；\n   (2) 软件陷阱（拦截跑飞到未用空白 ROM 区的野指针）：写出标准 3 指令软件陷阱汇编代码（指向 0000H 或 ERR_RESTART 复位入口，说明为什么头两条也必须是 NOP 以及复位于软件重启时务必对堆栈指针 SP 做何种重设）。",
     "correctAnswer": "① 输入防误触软件防线：\n• 开关量防误触：采用【连续多次采样一致/多数表决确认法】（例如相隔几毫秒连续读取 3 次开关引脚状态，只有连续 3 次均相同且持续确认后才认可有效跳变，单次干扰毛刺瞬时滤除）；\n• 模拟量去脉冲干扰：采用【去极值算术平均 / 中位值均值复合滤波】（连续采 N 点踢掉最大最小野值后再平均，见第 8 章防脉冲尖峰）。\n② 周期性刷新重要端口与控制寄存器（防状态“软翻转”）：\n• 高能量空间电磁脉冲虽未把 MCU 跑飞，极易击穿改写某个 RAM 变量、SFR 或 P1 锁存器个别位翻转（使继电器误关误吸或中断 IE 被关掉失效）！\n• 如果只靠开机初始化设置一遍，一旦在运行半小时后被干扰篡改就会永远带着错态运转！因此在主循环每个调度周期里，根据系统内存备份状态字重新刷新重写一次 P1、TMOD、IE 等关键状态，可将单次瞬态位翻转影响极限缩短至几十毫秒内迅速自愈！\n③ PC 跑飞双道 ROM 防线：\n• (1) 指令冗余（插 2～3 条单字节空操作指令 NOP）：\n  双/三字节指令的操作码（第1字节）若因干扰没读正，PC 把后面的操作数错当操作码继续乱抓会一路错位解体！由于 80C51 最长指令为 3 字节，在关键转移指令（LJMP/LCALL/RETI）或重要变量赋值之前故意塞入 2～3 个单字节 NOP，即使跑飞 PC 误落到了前面半截错位操作数里，最多滑过 2 字节就会正正撞入一连串 00H(NOP) 重新完成指令边界同步对齐，稳稳接回随后正常执行指令！\n• (2) 未用空白 ROM 区填充“软件陷阱”：\n  标准写法：\n      NOP\n      NOP\n      LJMP ERR_RESET   ; 或直接 LJMP 0000H\n  原理解析：前两条放 NOP 恰好对齐万一野 PC 闯进陷阱中段多字节指令尾巴时也能滑入后面的 LJMP 安全抓捕！\n• 跑飞热复位入口 ERR_RESET 绝对要点：跑飞之前不知经历过多少乱入 CALL/PUSH，堆栈指针 SP 早已乱套溢出！绝不可只用单句 RET/RETI 敷衍，若纯靠软件跳转到 RESET 时务必第一句话强制重置堆栈 MOV SP, #60H 并关闭清理可能乱开的定时器/外设口（重做系统冷/热初始化还原）！",
     "rubric": "① 开关量连续采样表决 + 模拟中位均值（2 分）；② 周期重写 P1/IE 防状态位受扰软翻转无法复原（2 分）；③ 解释 2～3 条单字节 NOP 重新同步指令边界原理（2 分）与写出 NOP/NOP/LJMP 陷阱代码及热复位务必重整 SP 与清理外设（2 分）。"
+  },
+  {
+    "id": 76,
+    "origId": "QS76",
+    "chapter": 6,
+    "chapters": [
+      6
+    ],
+    "section": "6.3.2 双机通信代码排错",
+    "type": "程序排错与改写",
+    "points": 8,
+    "level": "综合",
+    "title": "经典双机串口接收程序（2400bps 校验重传）三处工程暗坑定位与修复",
+    "questionText": "双机通信（f_osc = 11.0592MHz，方式 1，2400bps，TH1 = F4H）中，B 机接收 16 字节存入 40H～4FH 并做累加和校验，程序如下（节选）：\n    MOV R0, #40H / MOV R7, #10H / MOV R6, #00H\nBLOOP2: JNB RI, $ / CLR RI / MOV A, SBUF / MOV @R0, A\n    INC RO\n    ADD A, R6 / MOV R6, A / DJNZ R7, BLOOP2\n    JNB RI, $ / CLR RI / MOV A, SBUF / XRL A, R6 / JZ END1\n    MOV SBUF, #0FFH / JNB TI, $ / CLR TI / SJMP BLOOP2\nEND1: MOV SBUF, #00H / RET\n请找出上述程序中隐藏的 3 处错误（语法错误、逻辑重传致命坑、收尾截断隐患），说明每处后果并写出修复后的正确代码。",
+    "correctAnswer": "三处错误与修复如下：\n① 语法错误：INC RO 把寄存器 R0 的数字 0 误写成字母 O，汇编器直接报错 → 修正为 INC R0。\n② 重传致命逻辑坑：校验不相等时执行 SJMP BLOOP2，此时 R0 已自增至 50H、R7 已减为 00H、R6 仍存着旧校验和！重跳 BLOOP2 后 DJNZ R7 会先 00H→FFH 实际错误循环 256 次，直接把片内 RAM 写飞 → 必须在 MOV R0, #40H 之前增加标号 BLOOP_RST:，校验出错改为 SJMP BLOOP_RST 重新初始化 R0/R7/R6！\n③ 收尾截断隐患：END1: MOV SBUF, #00H 后直接 RET，未等待 00H 帧移位发送完毕；若主程序紧接着修改 SCON 或关闭串口会截断确认帧 → 在 RET 前补齐 JNB TI, $ 与 CLR TI。",
+    "rubric": "① 指出 INC RO→INC R0（2 分）；② 指出 SJMP BLOOP2 漏重置 R0/R7/R6 且算出 DJNZ 错跑 256 次，给出 BLOOP_RST 修复（4 分）；③ 指出 END1 发 00H 后须补 JNB TI,$ / CLR TI（2 分）。"
+  },
+  {
+    "id": 77,
+    "origId": "QS77",
+    "chapter": 6,
+    "chapters": [
+      6
+    ],
+    "section": "6.2.4&6.3 串口中断回显编程",
+    "type": "完整汇编编程",
+    "points": 10,
+    "level": "进阶/综合",
+    "title": "11.0592MHz 方式 1 · 9600bps 串口中断回显并同步驱动 P1 口 LED",
+    "questionText": "设 80C51 晶振 f_osc = 11.0592 MHz，要求采用串行口方式 1、波特率 9600 bps（SMOD = 0）、中断方式实现“收到上位机 1 字节后立即送 P1 口 LED 显示并原样回发给上位机”。\n请写出包含 ORG 0000H、ORG 0023H、完整初始化代码及串口中断服务程序 UART_ISR 的 80C51 汇编程序（重点注意 PCON 寻址方式、ET1 开关以及 RI/TI 联合判别与软件清零）。",
+    "correctAnswer": "        ORG  0000H\n        LJMP MAIN\n        ORG  0023H\n        LJMP UART_ISR\n        ORG  0030H\nMAIN:   MOV  SP, #60H\n        MOV  TMOD, #20H     ; T1 方式2自动重装\n        MOV  TH1,  #0FDH    ; 11.0592MHz, 9600bps, SMOD=0\n        MOV  TL1,  #0FDH\n        MOV  PCON, #00H     ; PCON(87H)整字节写，SMOD=0\n        MOV  SCON, #50H     ; 方式1，允许接收 REN=1\n        CLR  ET1            ; ★必关T1中断防跑飞\n        SETB TR1            ; 启动T1\n        SETB ES             ; 开串口中断\n        SETB EA             ; 开总中断\nWAIT:   SJMP WAIT\n\nUART_ISR:\n        PUSH ACC\n        PUSH PSW\n        JNB  RI, CHK_TI     ; 判是否接收中断\n        CLR  RI             ; ★必须软件清RI\n        MOV  A, SBUF\n        MOV  P1, A          ; 送P1口LED显示\n        MOV  SBUF, A        ; 原样回发上位机\nCHK_TI: JNB  TI, ISR_END    ; 回发完成会触发TI中断！\n        CLR  TI             ; ★必须软件清TI防死循环\nISR_END:\n        POP  PSW\n        POP  ACC\n        RETI\n        END",
+    "rubric": "入口 0023H 与中断返回 RETI（2 分）；TMOD=#20H、TH1=TL1=#0FDH、PCON=#00H、SCON=#50H（3 分）；显式 CLR ET1 + SETB TR1/ES/EA（2 分）；ISR 中区分并分别软件清零 RI 与 TI（3 分，漏清 TI 致死循环扣 2 分）。"
   }
 ];
 

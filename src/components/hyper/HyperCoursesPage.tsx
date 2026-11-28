@@ -52,7 +52,7 @@ import { NextStepBanner } from '@/components/onboarding/NextStepBanner';
 import { cellSurfaceClass, CellGrid } from '@/components/shared/Cell';
 import { EvidenceIdentity, PublicSiteHeader } from '@/components/shared/PublicSiteChrome';
 import { ADDRESSING_TASK_PRESET, type LearningTaskStepType } from '@/lib/lesson-tasks';
-import { COURSE_SYLLABUS_TOPICS, COURSE_UNIT_ALIGNMENT } from '@/lib/course-curriculum';
+import { CURRENT_TEACHING_FOCUS, COURSE_SYLLABUS_TOPICS, COURSE_UNIT_ALIGNMENT, DUAL_TRACK_PROFILES, type CourseTrackId } from '@/lib/course-curriculum';
 
 const topicIcons: Record<string, LucideIcon> = {
   基础入门: ToggleRight,
@@ -830,6 +830,126 @@ function CourseMaterialPanel() {
   );
 }
 
+function DualTrackScheduleCard(): React.JSX.Element {
+  const [track, setTrack] = useState<CourseTrackId>('0872');
+  const [open, setOpen] = useState(false);
+  const profile = DUAL_TRACK_PROFILES[track];
+
+  return (
+    <section
+      aria-label="双轨课程安排与考纲边界"
+      className="mb-5 rounded-lg border border-white/[0.09] bg-[#0c1117] p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="font-mono text-[11px] text-cyan-200">课程安排与考核边界 · 双轨总览</div>
+          <p className="mt-0.5 text-xs text-slate-400">
+            一键切换 0872 智工班与 3084 机电班，核对章号对照、当前进度与期末考查范围。
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {(['0872', '3084'] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={track === id}
+              onClick={() => { setTrack(id); setOpen(true); }}
+              className={cn(
+                'inline-flex min-h-9 items-center rounded-md border px-3 text-xs font-semibold transition',
+                track === id
+                  ? 'border-cyan-300/50 bg-cyan-300/15 text-cyan-100'
+                  : 'border-white/[0.1] bg-white/[0.03] text-slate-300 hover:bg-white/[0.07]',
+              )}
+            >
+              {id === '0872' ? '0872 智工班 (48h)' : '3084 机电班 (64h)'}
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.04] px-3 text-xs text-slate-200 hover:bg-white/[0.08]"
+          >
+            {open ? '收起进度表' : '展开进度表'}
+            <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-180')} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {open && (
+        <div className="mt-4 space-y-3 border-t border-white/[0.08] pt-3">
+          <div className="grid gap-2.5 text-xs sm:grid-cols-3">
+            <div className="rounded-md border border-white/[0.07] bg-white/[0.025] p-2.5">
+              <div className="text-slate-500">课程与对象</div>
+              <div className="mt-1 font-semibold text-slate-100">{profile.name}</div>
+              <div className="mt-0.5 text-slate-400">{profile.audience}</div>
+            </div>
+            <div className="rounded-md border border-white/[0.07] bg-white/[0.025] p-2.5">
+              <div className="text-slate-500">学时与考核</div>
+              <div className="mt-1 font-semibold text-cyan-100">{profile.creditsAndHours}</div>
+              <div className="mt-0.5 text-slate-400">{profile.assessment}</div>
+            </div>
+            <div className="rounded-md border border-amber-300/20 bg-amber-300/[0.05] p-2.5">
+              <div className="text-amber-200 font-medium">期末考查边界</div>
+              <div className="mt-1 leading-5 text-amber-50/90">{profile.examBoundary}</div>
+            </div>
+          </div>
+
+          <div className="grid gap-2">
+            {profile.items.map((item) => (
+              <div
+                key={`${profile.id}-${item.chapterLabel}`}
+                className={cn(
+                  'flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between',
+                  item.status === 'current'
+                    ? 'border-cyan-300/35 bg-cyan-300/[0.07]'
+                    : 'border-white/[0.07] bg-white/[0.02]',
+                )}
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-mono font-semibold text-cyan-200">{item.chapterLabel}</span>
+                    <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-slate-300">{item.hours}</span>
+                    <span
+                      className={cn(
+                        'rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                        item.status === 'current'
+                          ? 'bg-amber-300/20 text-amber-200'
+                          : item.status === 'done'
+                            ? 'bg-emerald-300/15 text-emerald-200'
+                            : 'bg-white/[0.06] text-slate-400',
+                      )}
+                    >
+                      {item.status === 'current' ? '本周重点' : item.status === 'done' ? '已学完' : '后续安排'}
+                    </span>
+                  </div>
+                  <div className="mt-1 text-sm font-medium text-slate-100">{item.title}</div>
+                  <div className="mt-0.5 text-xs text-slate-400">{item.note}</div>
+                </div>
+                <Link
+                  href={item.href}
+                  className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-cyan-300/25 bg-cyan-300/[0.08] px-3 text-xs font-medium text-cyan-100 hover:bg-cyan-300/[0.16]"
+                >
+                  进入学习 →
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function lessonNotesHrefForUnit(chapterNumber: number): string | null {
+  if (chapterNumber === 2 || chapterNumber === 3 || chapterNumber === 4) {
+    return `/lesson-notes?unit=${chapterNumber}`;
+  }
+  if (chapterNumber === 5 || chapterNumber === 6) return '/lesson-notes?unit=5';
+  if (chapterNumber === 7) return '/lesson-notes?unit=6';
+  return null;
+}
+
 function ChapterCard({ chapter, forceExpanded = false, defaultExpanded = false }: { chapter: KnowledgePoint; forceExpanded?: boolean; defaultExpanded?: boolean }) {
   const childPoints = getChildPoints(chapter.id);
   const chapterPoints = childPoints.length + 1;
@@ -891,6 +1011,19 @@ function ChapterCard({ chapter, forceExpanded = false, defaultExpanded = false }
               进入单元测验
             </Link>
           )}
+          {(() => {
+            const notesHref = lessonNotesHrefForUnit(chapter.chapter);
+            if (!notesHref) return null;
+            return (
+              <Link
+                href={notesHref}
+                className="inline-flex min-h-11 items-center gap-1 rounded-md border border-amber-300/30 bg-amber-300/[0.09] px-3 py-2 font-mono text-[11px] text-amber-100 hover:border-amber-300/55 hover:bg-amber-300/[0.16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/60"
+              >
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                {chapter.chapter === 7 ? '第6章串口互动台' : '进入交互讲义'}
+              </Link>
+            );
+          })()}
             </div>
             <h3 className="mt-3 text-lg font-semibold text-slate-50">{chapter.name}</h3>
             <p className="mt-2 text-sm leading-6 text-slate-400">{chapter.description}</p>
@@ -1178,10 +1311,70 @@ function CourseChaptersView({
         <div className="font-mono text-xs text-slate-400">{filteredChapters.length} / {courseChapters.length} UNITS</div>
       </div>
 
+      {!isSearching && (
+        <section
+          aria-label="本周主课直达"
+          className="mb-5 overflow-hidden rounded-lg border border-cyan-300/25 bg-gradient-to-br from-[#0e1926] via-[#0c131d] to-[#12161e] p-4 shadow-[0_12px_32px_rgba(0,0,0,0.28)] sm:p-5"
+        >
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-amber-300/[0.1] px-2.5 py-0.5 font-mono text-[11px] text-amber-200">
+                <Zap className="h-3 w-3" aria-hidden="true" />
+                {CURRENT_TEACHING_FOCUS.eyebrow}
+              </div>
+              <h2 className="mt-2 text-lg font-semibold text-slate-50 sm:text-xl">
+                {CURRENT_TEACHING_FOCUS.title}
+              </h2>
+              <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-300 sm:text-sm sm:leading-6">
+                {CURRENT_TEACHING_FOCUS.subtitle}
+              </p>
+            </div>
+            <Link
+              href="/lesson-notes?unit=6"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 self-start rounded-md bg-cyan-300 px-4 text-sm font-semibold text-[#001014] transition hover:bg-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-100"
+            >
+              直达互动台
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+          <p className="mt-2.5 rounded-md border border-white/[0.08] bg-black/25 px-3 py-2 text-xs leading-5 text-slate-400">
+            <span className="font-semibold text-cyan-200">双轨课号对照：</span>
+            {CURRENT_TEACHING_FOCUS.dualTrackNote}
+          </p>
+          <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+            {CURRENT_TEACHING_FOCUS.actions.map((action) => (
+              <Link
+                key={action.href}
+                href={action.href}
+                className={cn(
+                  'group flex flex-col justify-between rounded-md border p-3 transition hover:-translate-y-0.5',
+                  action.tone === 'amber'
+                    ? 'border-amber-300/25 bg-amber-300/[0.06] hover:border-amber-300/50 hover:bg-amber-300/[0.11]'
+                    : action.tone === 'emerald'
+                      ? 'border-emerald-300/25 bg-emerald-300/[0.06] hover:border-emerald-300/50 hover:bg-emerald-300/[0.11]'
+                      : 'border-cyan-300/25 bg-cyan-300/[0.06] hover:border-cyan-300/50 hover:bg-cyan-300/[0.11]',
+                )}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-slate-300">{action.badge}</span>
+                    <ArrowRight className="h-3.5 w-3.5 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-slate-100" aria-hidden="true" />
+                  </div>
+                  <div className="mt-1.5 text-sm font-semibold text-slate-50">{action.title}</div>
+                  <div className="mt-1 text-xs leading-5 text-slate-400">{action.desc}</div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!isSearching && <DualTrackScheduleCard />}
+
       {filteredChapters.length > 0 ? (
         <div className="grid gap-4">
           {filteredChapters.map((chapter) => (
-            <ChapterCard key={chapter.id} chapter={chapter} forceExpanded={isSearching} defaultExpanded={!isPublicShell && chapter.chapter === 3} />
+            <ChapterCard key={chapter.id} chapter={chapter} forceExpanded={isSearching} defaultExpanded={!isPublicShell && chapter.chapter === 7} />
           ))}
         </div>
       ) : (
@@ -1377,7 +1570,7 @@ export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {})
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-md border border-cyan-300/20 bg-cyan-300/[0.08] px-3 py-1 text-xs text-cyan-100">
               <Cpu aria-hidden="true" className="h-3.5 w-3.5" />
-              MICROCONTROLLER COURSE · 8051 · AT89C52
+              MICROCONTROLLER COURSE · 80C51 · 0872 / 3084 双轨教学
             </div>
             <h1 className="heading-gradient text-2xl font-semibold tracking-tight md:text-3xl">
               {section === 'chapters' ? '课程内容' : '课程实验工作台'}

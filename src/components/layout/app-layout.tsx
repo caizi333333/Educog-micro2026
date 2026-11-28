@@ -73,9 +73,9 @@ import { AppSiteVersionFooter, SiteVersionFooter, StudentFeedbackLauncher } from
 // task review at the same visual position so the next action matches the role.
 const sharedLearningItems = [
   { href: '/hyper', label: '总览工作台', icon: Sparkles },
+  { href: '/course-map', label: '核心导图', icon: BookOpen },
   { href: '/knowledge-graph', label: '知识图谱', icon: Share2 },
-  // 讲解笔记：图谱定位之后、上仿真台之前的那一环，按单元逐条讲透。目前只覆盖
-  // 单元 2，处于试运行状态，因此不进主导航，只在登录后的学习分组里出现。
+  // 讲解笔记：图谱定位之后、上仿真台之前的那一环，按单元逐条讲透（已覆盖单元 2–6、8）。
   { href: '/lesson-notes', label: '讲解笔记', icon: NotebookPen },
   { href: '/simulation', label: '实验仿真', icon: Cpu },
   { href: '/quiz', label: '在线测评', icon: ClipboardCheck },
@@ -443,6 +443,13 @@ function Header({
         )}
       </div>
       <div className="flex-1" />
+      <Link
+        href="/lesson-notes?unit=6"
+        className="hidden items-center gap-1.5 rounded-full border border-cyan-300/30 bg-cyan-300/[0.1] px-3 py-1.5 text-xs font-medium text-cyan-100 transition hover:border-cyan-300/50 hover:bg-cyan-300/[0.18] md:inline-flex"
+      >
+        <NotebookPen className="h-3.5 w-3.5" aria-hidden="true" />
+        第6章串口讲义
+      </Link>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button

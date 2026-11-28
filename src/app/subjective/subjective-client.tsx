@@ -16,6 +16,7 @@ import {
   ListFilter,
   Loader2,
   PenLine,
+  Printer,
   RotateCcw,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -59,8 +60,15 @@ export function SubjectiveClient() {
   const [questions, setQuestions] = useState<PublicSubjectiveQuestion[]>([]);
   const [progress, setProgress] = useState<ProgressMap>({});
   const [selectedId, setSelectedId] = useState(1);
-  const initialFilter = useSearchParams()?.get('filter');
-  const [chapterFilter, setChapterFilter] = useState<number | 'all' | 'review'>(initialFilter === 'review' ? 'review' : 'all');
+  const searchParams = useSearchParams();
+  const initialFilter = searchParams?.get('filter');
+  const initialChapterParam = Number(searchParams?.get('chapter'));
+  const initialChapterFilter: number | 'all' | 'review' = initialFilter === 'review'
+    ? 'review'
+    : Number.isInteger(initialChapterParam) && initialChapterParam > 0
+      ? initialChapterParam
+      : 'all';
+  const [chapterFilter, setChapterFilter] = useState<number | 'all' | 'review'>(initialChapterFilter);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [revealed, setRevealed] = useState<Record<number, Revealed>>({});
   const [loading, setLoading] = useState(true);
@@ -82,7 +90,10 @@ export function SubjectiveClient() {
         const payload = (await response.json()) as { data: PublicSubjectiveQuestion[] };
         if (cancelled) return;
         setQuestions(payload.data);
-        setSelectedId(payload.data[0]?.id ?? 1);
+        const firstMatch = typeof initialChapterFilter === 'number'
+          ? payload.data.find((q) => q.chapter === initialChapterFilter)
+          : undefined;
+        setSelectedId(firstMatch?.id ?? payload.data[0]?.id ?? 1);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : '题库加载失败');
       } finally {
@@ -203,11 +214,36 @@ export function SubjectiveClient() {
     <div className="mx-auto w-full max-w-7xl px-2 py-6 sm:px-4">
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-cyan-300/70">3084 · 主观题训练</p>
+          <p className="text-xs uppercase tracking-[0.26em] text-cyan-300/80">0872 / 3084 · 主观题与编程特训</p>
           <h1 className="mt-1 text-2xl font-semibold text-slate-50">大题特训：先动笔，再对照评分细则</h1>
-          <p className="mt-1 text-sm text-slate-400">简答、指令编写、完整汇编编程与综合设计共 {stats.total} 题。翻牌后自评，草稿随自评一并保存。</p>
+          <p className="mt-1 text-sm text-slate-400">简答、指令编写、代码排错、完整汇编编程与综合设计共 {stats.total} 题（已新增第 6 章串口双机排错与中断回显编程）。</p>
         </div>
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 text-sm print:hidden">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-300/[0.1] px-3 py-1 text-xs font-medium text-emerald-100 transition hover:bg-emerald-300/[0.18]"
+          >
+            <Printer className="h-3.5 w-3.5" aria-hidden /> 打印纸质练习（{filteredQuestions.length}题）
+          </button>
+          <Link
+            href="/lesson-notes?note=da-ad-programs-stepper"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-300/[0.12] px-3 py-1 text-xs font-medium text-amber-100 transition hover:bg-amber-300/[0.2]"
+          >
+            <BookOpen className="h-3.5 w-3.5" aria-hidden /> 第8章5段程序单步台
+          </Link>
+          <Link
+            href="/lesson-notes?note=u8-exam-pack"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-rose-300/35 bg-rose-300/[0.12] px-3 py-1 text-xs font-medium text-rose-100 transition hover:bg-rose-300/[0.2]"
+          >
+            <FileText className="h-3.5 w-3.5" aria-hidden /> 第8章2道压轴大题与速查卡
+          </Link>
+          <Link
+            href="/lesson-notes?note=u6-cheatsheet"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-cyan-300/30 bg-cyan-300/[0.1] px-3 py-1 text-xs font-medium text-cyan-100 transition hover:bg-cyan-300/[0.18]"
+          >
+            <BookOpen className="h-3.5 w-3.5" aria-hidden /> 第6章一页通速查
+          </Link>
           <span className="rounded-full border border-emerald-300/25 bg-emerald-300/10 px-3 py-1 text-emerald-200">会做 {stats.got}</span>
           <span className="rounded-full border border-amber-300/25 bg-amber-300/10 px-3 py-1 text-amber-200">待巩固 {stats.review}</span>
           <span className="rounded-full border border-white/[0.12] bg-white/[0.04] px-3 py-1 text-slate-300">共 {stats.total} 题</span>
@@ -228,13 +264,30 @@ export function SubjectiveClient() {
         <Button type="button" aria-pressed={chapterFilter === 'all'} onClick={() => setChapterFilter('all')} className="min-h-9 border border-white/[0.12] bg-white/[0.04] px-3 text-xs text-slate-200 hover:bg-white/[0.08]">全部（{questions.length}）</Button>
         <Button type="button" aria-pressed={chapterFilter === 'review'} onClick={() => setChapterFilter('review')} className="min-h-9 border border-amber-300/25 bg-amber-300/[0.07] px-3 text-xs text-amber-200 hover:bg-amber-300/[0.12]">待巩固（{stats.review}）</Button>
         {chapters.map((chapter) => (
-          <Button key={chapter} type="button" aria-pressed={chapterFilter === chapter} onClick={() => setChapterFilter(chapter)} className="min-h-9 border border-white/[0.12] bg-white/[0.04] px-3 text-xs text-slate-200 hover:bg-white/[0.08]">
-            第{chapter}章 {CHAPTER_NAMES[chapter] ?? ''}
+          <Button
+            key={chapter}
+            type="button"
+            aria-pressed={chapterFilter === chapter}
+            onClick={() => {
+              setChapterFilter(chapter);
+              const first = questions.find((q) => q.chapter === chapter);
+              if (first) setSelectedId(first.id);
+            }}
+            className={cn(
+              'min-h-9 border px-3 text-xs transition',
+              chapterFilter === chapter
+                ? 'border-cyan-300/50 bg-cyan-300/15 text-cyan-100 hover:bg-cyan-300/20'
+                : chapter === 6
+                  ? 'border-amber-300/35 bg-amber-300/[0.08] text-amber-100 hover:bg-amber-300/[0.14]'
+                  : 'border-white/[0.12] bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]',
+            )}
+          >
+            第{chapter}章 {CHAPTER_NAMES[chapter] ?? ''}{chapter === 6 ? ' ★' : ''}
           </Button>
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] print:hidden">
         <aside className="max-h-[70vh] overflow-y-auto rounded-md border border-white/[0.08] bg-[#0c1117] p-2">
           {filteredQuestions.length === 0 && <p className="p-4 text-center text-sm text-slate-500">该筛选下暂无题目。</p>}
           {filteredQuestions.map((item) => {
@@ -345,6 +398,27 @@ export function SubjectiveClient() {
           )}
         </section>
       </div>
+
+      {/* 纸质打印专用视图（Ctrl+P / 点击“打印纸质练习”时自动生效，不含参考答案） */}
+      <section className="hidden print:block text-black">
+        <div className="mb-4 border-b-2 border-black pb-2">
+          <h2 className="text-xl font-bold">芯智育才 · 大题特训纸质练习卷（共 {filteredQuestions.length} 题）</h2>
+          <p className="mt-1 text-xs">班级：____________　学号：________________　姓名：____________　日期：____________</p>
+        </div>
+        <div className="space-y-5">
+          {filteredQuestions.map((item, idx) => (
+            <article key={`print-${item.id}`} className="break-inside-avoid border-b border-slate-300 pb-4">
+              <div className="text-sm font-bold">
+                {idx + 1}. [{item.origId} · 第{item.chapter}章 · {item.type} · {item.points}分] {item.title}
+              </div>
+              <pre className="mt-1.5 whitespace-pre-wrap font-mono text-xs leading-5">{item.questionText}</pre>
+              <div className="mt-3 h-28 rounded border border-dashed border-slate-400 p-2 text-[10px] text-slate-500">
+                【手写作答区】
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

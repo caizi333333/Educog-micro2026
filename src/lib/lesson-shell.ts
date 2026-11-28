@@ -27,6 +27,8 @@ export function lessonEntryTarget(unitId: number, noteFile: string): LessonEntry
   if (unitId === 3) return { file: 'u3-overview', hash: '' };
   if (unitId === 4) return { file: 'u4-classroom', hash: '' };
   if (unitId === 5) return { file: 'u5-overview', hash: '' };
+  if (unitId === 6) return { file: 'u6-overview', hash: '' };
+  if (unitId === 8) return { file: 'u8-cheatsheet', hash: '' };
   return { file: noteFile, hash: '' };
 }
 
@@ -133,6 +135,7 @@ const CHAPTER_HUB: Readonly<Record<number, string>> = {
   3: 'u3-overview',
   4: 'u4-classroom',
   5: 'u5-overview',
+  6: 'u6-overview',
 };
 
 interface LessonBand {
@@ -305,10 +308,28 @@ function chapterCrumb(unitId: number, unitName: string, here: boolean): LessonPl
   return { id, label, file: hub, hash: '' };
 }
 
+const U6_OVERVIEW_BANDS: readonly LessonBand[] = [
+  {
+    id: 'u6-lesson-a',
+    label: '第 1 次课 · 帧格式与寄存器',
+    file: 'u6-overview',
+    hash: '#uart-frame',
+    sections: ['uart-frame', 'uart-scon'],
+  },
+  {
+    id: 'u6-lesson-b',
+    label: '第 2 次课 · 波特率与工程排错',
+    file: 'u6-overview',
+    hash: '#uart-baud',
+    sections: ['uart-baud', 'uart-multi', 'uart-debug'],
+  },
+];
+
 function bandsFor(unitId: number): readonly LessonBand[] {
   if (unitId === 3) return U3_BANDS;
   if (unitId === 4) return U4_BANDS;
   if (unitId === 5) return U5_OVERVIEW_BANDS;
+  if (unitId === 6) return U6_OVERVIEW_BANDS;
   return [];
 }
 

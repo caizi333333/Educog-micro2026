@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3084 第8章 模拟量输入/输出通道的接口技术 · 核心考点与口地址速查一页通</title>
+<style>
+@page{size:A4;margin:7mm}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#0b1120;color:#e2e8f0;
+  font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+  font-size:14px;line-height:1.54;padding:16px 14px 42px;
+}
+html[data-theme="light"] body{background:#f8fafc;color:#0f172a}
+.wrap{max-width:1080px;margin:0 auto}
+.bar{
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;
+  background:#111c32;border:1px solid #263859;border-radius:10px;padding:11px 15px;margin-bottom:11px;
+}
+html[data-theme="light"] .bar{background:#ffffff;border-color:#cbd5e1;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+.eyebrow{font-family:Consolas,Menlo,monospace;font-size:11.5px;color:#38bdf8;font-weight:700}
+html[data-theme="light"] .eyebrow{color:#0369a1}
+h1{font-size:20px;margin-top:3px;color:#f8fafc}
+html[data-theme="light"] h1{color:#0f294a}
+.btn{
+  cursor:pointer;border:1px solid #38bdf8;background:#0c2b47;color:#e0f2fe;
+  border-radius:7px;padding:6px 13px;font-size:12.5px;font-weight:700;
+}
+html[data-theme="light"] .btn{background:#eff6ff;color:#1e40af;border-color:#93c5fd}
+.sec{
+  background:#111c32;border:1px solid #263859;border-radius:10px;padding:11px 14px;margin-bottom:10px;
+  page-break-inside:avoid;
+}
+html[data-theme="light"] .sec{background:#ffffff;border-color:#cbd5e1;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+h2{font-size:15.2px;color:#38bdf8;border-left:4px solid #38bdf8;padding-left:8px;margin-bottom:7px}
+html[data-theme="light"] h2{color:#0f294a;border-left-color:#1e4e79}
+.grid2{display:flex;flex-wrap:wrap;gap:11px}
+.col{flex:1 1 320px;min-width:0}
+table{width:100%;border-collapse:collapse;font-size:12.8px;margin:4px 0}
+th,td{border:1px solid #334155;padding:5px 7px;text-align:left;vertical-align:top}
+th{background:#1e293b;color:#7dd3fc;font-weight:700}
+html[data-theme="light"] th,html[data-theme="light"] td{border-color:#cbd5e1}
+html[data-theme="light"] th{background:#eff6ff;color:#0f294a}
+.mono,code{font-family:Consolas,Menlo,monospace}
+code{background:#1e293b;color:#fbbf24;padding:1px 5px;border-radius:4px;font-size:12.3px}
+html[data-theme="light"] code{background:#f1f5f9;color:#b45309}
+pre{
+  background:#020617;color:#e2e8f0;border:1px solid #334155;border-radius:8px;
+  padding:8px 10px;font:11.8px/1.46 Consolas,Menlo,monospace;overflow-x:auto;white-space:pre;
+}
+html[data-theme="light"] pre{background:#f8fafc;color:#0f172a;border-color:#cbd5e1}
+.warn{
+  background:#3b0d17;border:1px solid #f43f5e;border-radius:8px;padding:7px 10px;margin:5px 0;color:#ffe4e6;font-size:12.8px;
+}
+html[data-theme="light"] .warn{background:#fef2f2;border-color:#ef4444;color:#991b1b}
+.ok{
+  background:#063226;border:1px solid #10b981;border-radius:8px;padding:7px 10px;margin:5px 0;color:#d1fae5;font-size:12.8px;
+}
+html[data-theme="light"] .ok{background:#ecfdf5;border-color:#10b981;color:#065f46}
+ul{padding-left:18px}
+li{margin-bottom:3px}
+@media print{
+  body{background:#fff!important;color:#111!important;font-size:7.6pt;line-height:1.28;padding:0}
+  .no-print{display:none!important}
+  .bar{padding:4px 8px!important;margin-bottom:4px!important;border-color:#94a3b8!important;box-shadow:none!important}
+  h1{font-size:11.5pt!important;margin-top:1px!important}
+  .eyebrow{font-size:7pt!important}
+  .sec{background:#fff!important;border:1px solid #94a3b8!important;padding:4px 7px;margin-bottom:4px;box-shadow:none!important}
+  h2{color:#0f294a!important;border-left-color:#0f294a!important;font-size:9pt;margin-bottom:3px}
+  th{background:#f1f5f9!important;color:#0f294a!important}
+  td,th{border-color:#64748b!important;font-size:7.3pt;padding:1.8px 4px}
+  code{font-size:7.1pt!important;padding:0 3px!important}
+  pre{background:#f8fafc!important;color:#111!important;border-color:#94a3b8!important;font-size:6.8pt;line-height:1.24;padding:3px 5px}
+  .warn,.ok{font-size:7.3pt!important;padding:3px 6px!important;margin:2.5px 0!important}
+  .warn{background:#fff1f2!important;color:#991b1b!important;border-color:#dc2626!important}
+  .ok{background:#ecfdf5!important;color:#065f46!important;border-color:#059669!important}
+  .grid2{gap:6px!important;flex-wrap:nowrap!important}
+  .col{flex:1 1 200px!important}
+  ul{padding-left:14px!important}
+  li{margin-bottom:1px!important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div>
+      <div class="eyebrow">3084《微控制器原理及应用技术》· 80C51 · 第8章 模拟量接口（对齐 57 页 16:9 精讲课件 · 零动态依赖静态讲义）</div>
+      <h1>第 8 章　模拟量输入/输出通道接口（CD4051 · DAC0832 · ADC0809）核心考点一页通</h1>
+    </div>
+    <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" type="button" onclick="toggleTheme()">白纸打印 / 深色护眼</button>
+      <button class="btn" type="button" onclick="window.print()">打印 A4 / 导出 PDF</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>一、破除全章头号心魔：16 位口地址 10 秒破译表（统一走 MOVX 外部总线）</h2>
+    <div class="ok"><b>十秒拼地址口诀</b>：高 8 位看 <code>P2.7～P2.0</code>（芯片低有效 <code>/CS</code> 接哪根脚就令哪位 <code>=0</code>，没接线的无关位全填 <code>1</code>）；低 8 位看 <code>74LS373</code>（无多通道芯片全填 <code>1=FFH</code>；8 通道 ADC 低 3 位填 <code>000～111</code> 对应 <code>F8H～FFH</code>；字母开头立即数前补 <code>0</code>）。</div>
+    <table>
+      <tr><th style="width:24%">典型电路场景</th><th style="width:36%">16 位地址二进制拆分（高 8 位 P2 ｜ 低 8 位 373）</th><th style="width:18%">十六进制口地址</th><th>汇编书写与关键提醒</th></tr>
+      <tr><td><b>单缓冲 DAC0832</b>（图8-12）</td><td class="mono"><b>0</b>111 1111 ｜ 1111 1111（<code>/CS</code> 与 <code>/XFER</code> 接 P2.7）</td><td><code>7FFFH</code></td><td><code>MOV DPTR,#7FFFH</code>，一次 <code>MOVX @DPTR,A</code> 立转</td></tr>
+      <tr><td><b>双缓冲 DAC 预装</b>（图8-13）</td><td class="mono">1# P2.5=0：11<b>0</b>1 1111… ／ 2# P2.6=0：1<b>0</b>11 1111…</td><td><code>0DFFFH</code> / <code>0BFFFH</code></td><td>先分装第1道闸，最后写 <code>7FFFH</code>(P2.7=0) 两路同步刷新</td></tr>
+      <tr><td><b>双缓冲改高字节</b>（0FDFF→0FEFF）</td><td class="mono">高字节 <code>FDH → FEH</code>，低字节必须保持 <code>FFH</code></td><td><code>INC DPH</code></td><td><b>严禁写 <code>INC DPTR</code></b>（<code>0FDFFH+1</code> 会进位变 <code>0FE00H</code>！）</td></tr>
+      <tr><td><b>ADC0809 八通道</b>（图8-17）</td><td class="mono"><b>0</b>111 1111 ｜ 1111 1<b>CBA</b>（P2.7=0 片选，低3位选路）</td><td><code>7FF8H ～ 7FFFH</code></td><td><code>IN0=7FF8H</code>，<code>IN3=7FFBH</code>，<code>IN7=7FFFH</code>（切通道用 <code>INC DPTR</code>）</td></tr>
+    </table>
+  </div>
+
+  <div class="grid2">
+    <div class="sec col">
+      <h2>二、8.1 多路开关（CD4051）与采样-保持器（LF198）</h2>
+      <ul>
+        <li><b>CD4051（双向 8 选 1）</b>：<code>C(高)B A(低)</code> 选 <code>0#～7#</code>；<b><code>INH=0</code> 允许导通，<code>INH=1</code> 全断呈高阻态</b>（多片 <code>OUT</code> 可直接并联不短路）。</li>
+        <li><b>期末 10 分画图大题（4 片 CD4051 + 74LS139 扩 32 路）</b>：
+          ① 低 3 位 <code>A2A1A0</code> 全并联接 4 片 <code>CBA</code>；
+          ② 高 2 位 <code>A4A3</code> 进 74LS139 译码，<b>低有效输出 <code>/Y0～/Y3</code> 直接一对一连 4 片 <code>INH</code>（严禁加非门！）</b>；
+          ③ 4 片 <code>OUT</code> 并接为总输出。（例：<code>10110B</code> → <code>Y2</code> 选 3# 片 6# 路 = <code>IN22</code>）。</li>
+        <li><b>采样-保持器 S/H（LF198）</b>：解决 A/D 百微秒转换期内快变信号引起的孔径误差；逻辑端 <code>=1</code> 采样跟随，<code>=0</code> 靠低漏电聚苯乙烯电容 <code>CH</code> 保持。</li>
+      </ul>
+    </div>
+
+    <div class="sec col">
+      <h2>三、8.2 数模转换 DAC0832 公式与极性铁律</h2>
+      <ul>
+        <li><b>本质特征</b>：8 位 <code>R-2R</code> <b>电流输出型</b>芯片（无内置运放！须外接反相运放并利用片内 9 脚反馈电阻 <code>Rfb</code> 变电压；<code>AGND</code> 与 <code>DGND</code> 独立引出）。</li>
+        <li><b>单极性输出（一级运放）</b>：<code>VOUT1 = −VREF × (D / 256)</code>（<b>正负相反、分母必为 256！</b>）。当 <code>VREF=−5V</code> 时：<code>00H→0V</code>，<code>40H→+1.25V</code>，<code>80H→+2.50V</code>，<code>FFH→+4.98V</code>（差 1 LSB）。</li>
+        <li><b>双极性输出（两级运放）</b>：<code>VOUT2 = VREF × (D − 128) / 128</code>（偏移二进制码：<code>00H → −VREF</code>，<b><code>80H(128) → 0V</code></b>，步长翻倍）。</li>
+        <li><b>直通方式禁区</b>：80C51 的 <code>P0</code> 口地址/数据分时复用，<b>绝不能将直通方式的 DAC0832 直接挂 P0 口</b>。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>四、8.3 模数转换 ADC0809 参数、量化区间与黄金汇编双模板</h2>
+    <table>
+      <tr><th style="width:20%">核心维度</th><th style="width:34%">ADC0809 硬核参数</th><th>工程计算与硬件配合要点</th></tr>
+      <tr><td><b>内部四合一与供电</b></td><td>8路开关 + 地址锁存 + 8位SAR + 三态门</td><td><b>无内部 S/H、无内部时钟</b>（12MHz 时常将 ALE 2MHz 四分频得 500kHz 喂 CLK）；<b>单 +5V 供电严禁负压！</b></td></tr>
+      <tr><td><b>量化阶距与区间</b></td><td><code>q = (VREF+ − VREF−) / 256</code></td><td>取 <code>VREF+=5.12V</code> 时 <b><code>1 LSB = 20mV</code></b>；读码 <code>N</code> 对应连续电压区间 <code>[(N−0.5)q , (N+0.5)q)</code>（如 <code>64H=100 → 2.00V, [1.99V, 2.01V)</code>）。</td></tr>
+      <tr><td><b>EOC 两种等待写法</b></td><td><code>EOC=0</code> 正在忙，<code>EOC=1</code> 转换完</td><td><b>① 直连 P1.7</b>：<code>JB P1.7,$</code>（先等变低）+ <code>JNB P1.7,$</code>（再等变高）；<b>② 经反相器接 P3.3(/INT1)</b>：忙时为1，只需一句 <code>JB P3.3,$</code>（完时跳0兼触发下降沿中断！）。</td></tr>
+    </table>
+    <div class="grid2" style="margin-top:6px">
+      <div class="col">
+        <pre>; 【模板A】图8-17 查询采8通道存30H～37H + 三角波
+        MOV  R1,#30H       ; 片内RAM首址
+        MOV  DPTR,#7FF8H   ; 指向IN0(P2.7+/WR启动)
+        MOV  R7,#08H
+LOOP:   MOVX @DPTR,A       ; ① 假写启动(锁通道+START)
+WAIT:   JB   P3.3,WAIT     ; ② 等EOC反相后变0(完工)
+        MOVX A,@DPTR       ; ③ 或非门开OE，读入A
+        MOV  @R1,A
+        INC  DPTR          ; 下一通道(7FF8H→7FFFH)
+        INC  R1
+        DJNZ R7,LOOP       ; ★三角波JNZ必跳UP1勿跳清零!</pre>
+      </div>
+      <div class="col">
+        <pre>; 【模板B】课本例8-2 外中断1(0013H)采IN0踩分骨架
+        ORG  0000H         /  AJMP MAIN
+        ORG  0013H         /  AJMP PINT1   ; ★入口0013H!
+MAIN:   MOV  R1,#30H       /  SETB IT1     ; 下降沿触发
+        SETB EX1           /  SETB EA      ; 开分闸总闸
+        MOV  DPTR,#7FF8H   /  MOVX @DPTR,A ; ★首次点火!
+        SJMP $
+PINT1:  PUSH PSW           /  PUSH ACC     ; ① 保护现场
+        MOV  DPTR,#7FF8H   /  MOVX A,@DPTR ; ② 读转换值
+        MOV  @R1,A         /  INC  R1
+        MOVX @DPTR,A       ; ③ 接力启动下一次转换!
+        POP  ACC           /  POP  PSW     ; ④ 镜像恢复
+        RETI                               ; ⑤ 必写RETI!</pre>
+      </div>
+    </div>
+    <div class="warn"><b>考场六大秒拒红线</b>：① 世上无 <code>MOVX @DPTR,#80H</code>（立即数必先进 <code>A</code>）；② 32 路扩展 74LS139 接 <code>CD4051</code> 的 <code>INH</code> <b>直连不加非门</b>；③ DAC 单极性别漏<b>负号</b>且分母是 <b>256</b>；④ 双缓冲改高字节写 <code>INC DPH</code> 勿写 <code>INC DPTR</code>；⑤ 中断方式主程序别漏<b>首次 <code>MOVX</code> 启动</b>且末尾必写 <b><code>RETI</code></b>；⑥ ADC0809 单 +5V 供电严禁直接输入负电压！</div>
+  </div>
+</div>
+<script>
+function toggleTheme(){
+  var h=document.documentElement;
+  h.setAttribute('data-theme', h.getAttribute('data-theme')==='light'?'dark':'light');
+}
+</script>
+</body>
+</html>

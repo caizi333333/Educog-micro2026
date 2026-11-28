@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第6章 80C51单片机的串行口 · 核心考点一页通（静态速查与打印版）</title>
+<style>
+@page{size:A4;margin:10mm}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#0b1120;color:#e2e8f0;
+  font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+  font-size:14.5px;line-height:1.58;padding:18px 16px 48px;
+}
+html[data-theme="light"] body{background:#f8fafc;color:#0f172a}
+.wrap{max-width:1080px;margin:0 auto}
+.bar{
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;
+  background:#111c32;border:1px solid #263859;border-radius:10px;padding:12px 16px;margin-bottom:12px;
+}
+html[data-theme="light"] .bar{background:#ffffff;border-color:#cbd5e1;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+.eyebrow{font-family:Consolas,Menlo,monospace;font-size:12px;color:#38bdf8;font-weight:700}
+html[data-theme="light"] .eyebrow{color:#0369a1}
+h1{font-size:21px;margin-top:3px;color:#f8fafc}
+html[data-theme="light"] h1{color:#0f294a}
+.btn{
+  cursor:pointer;border:1px solid #38bdf8;background:#0c2b47;color:#e0f2fe;
+  border-radius:7px;padding:7px 14px;font-size:13px;font-weight:700;
+}
+html[data-theme="light"] .btn{background:#eff6ff;color:#1e40af;border-color:#93c5fd}
+.sec{
+  background:#111c32;border:1px solid #263859;border-radius:10px;padding:13px 15px;margin-bottom:11px;
+  page-break-inside:avoid;
+}
+html[data-theme="light"] .sec{background:#ffffff;border-color:#cbd5e1;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+h2{font-size:16px;color:#38bdf8;border-left:4px solid #38bdf8;padding-left:9px;margin-bottom:8px}
+html[data-theme="light"] h2{color:#0f294a;border-left-color:#1e4e79}
+.grid2{display:flex;flex-wrap:wrap;gap:12px}
+.col{flex:1 1 320px;min-width:0}
+table{width:100%;border-collapse:collapse;font-size:13.2px;margin:5px 0}
+th,td{border:1px solid #334155;padding:5.5px 8px;text-align:left;vertical-align:top}
+th{background:#1e293b;color:#7dd3fc;font-weight:700}
+html[data-theme="light"] th,html[data-theme="light"] td{border-color:#cbd5e1}
+html[data-theme="light"] th{background:#eff6ff;color:#0f294a}
+.mono,code{font-family:Consolas,Menlo,monospace}
+code{background:#1e293b;color:#fbbf24;padding:1px 5px;border-radius:4px;font-size:12.8px}
+html[data-theme="light"] code{background:#f1f5f9;color:#b45309}
+pre{
+  background:#020617;color:#e2e8f0;border:1px solid #334155;border-radius:8px;
+  padding:9px 11px;font:12.2px/1.48 Consolas,Menlo,monospace;overflow-x:auto;white-space:pre;
+}
+html[data-theme="light"] pre{background:#f8fafc;color:#0f172a;border-color:#cbd5e1}
+.warn{
+  background:#3b0d17;border:1px solid #f43f5e;border-radius:8px;padding:8px 11px;margin:6px 0;color:#ffe4e6;font-size:13.2px;
+}
+html[data-theme="light"] .warn{background:#fef2f2;border-color:#ef4444;color:#991b1b}
+.ok{
+  background:#063226;border:1px solid #10b981;border-radius:8px;padding:8px 11px;margin:6px 0;color:#d1fae5;font-size:13.2px;
+}
+html[data-theme="light"] .ok{background:#ecfdf5;border-color:#10b981;color:#065f46}
+ul{padding-left:18px}
+li{margin-bottom:3.5px}
+@media print{
+  body{background:#fff!important;color:#111!important;font-size:9.5pt;padding:0}
+  .no-print{display:none!important}
+  .sec{background:#fff!important;border:1px solid #94a3b8!important;padding:8px 10px;margin-bottom:7px;box-shadow:none!important}
+  h2{color:#0f294a!important;border-left-color:#0f294a!important;font-size:11pt}
+  th{background:#f1f5f9!important;color:#0f294a!important}
+  td,th{border-color:#64748b!important;font-size:8.8pt;padding:3.5px 6px}
+  pre{background:#f8fafc!important;color:#111!important;border-color:#94a3b8!important;font-size:8.2pt;padding:6px 8px}
+  .warn{background:#fff1f2!important;color:#991b1b!important;border-color:#dc2626!important}
+  .ok{background:#ecfdf5!important;color:#065f46!important;border-color:#059669!important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div>
+      <div class="eyebrow">0872《微控制器应用技术》· 80C51 · 第6章 串行通信（对齐 60 页 16:9 精讲课件 · 零动态依赖静态讲义）</div>
+      <h1>第 6 章　80C51 单片机的串行口 · 核心考点、硬件电路与汇编模板一页通</h1>
+    </div>
+    <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" type="button" onclick="toggleTheme()">白纸打印 / 深色护眼</button>
+      <button class="btn" type="button" onclick="window.print()">打印 A4 / 导出 PDF</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>1. 异步帧格式与示波器波形反推（低位 D0 在前铁律 · S06–S09）</h2>
+    <p>方式 1 为 <b>10 位异步帧</b> = <code>1 起始位(0)</code> + <code>8 数据位(D0→D7 低位先发)</code> + <code>1 停止位(1)</code>；空闲态恒为高电平 <code>1</code>。读波形三步：<b>①掐头(0)去尾(1) → ②按时间标 D0～D7 → ③倒序排回 D7～D0 拼十六进制</b>。</p>
+    <table>
+      <thead><tr><th>空闲</th><th>起始位</th><th>D0</th><th>D1</th><th>D2</th><th>D3</th><th>D4</th><th>D5</th><th>D6</th><th>D7</th><th>停止位</th><th>结论（以波形反推 '6'=36H 为例）</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">1</td><td class="mono"><b>0</b></td><td class="mono">0</td><td class="mono"><b>1</b></td><td class="mono"><b>1</b></td><td class="mono">0</td><td class="mono"><b>1</b></td><td class="mono"><b>1</b></td><td class="mono">0</td><td class="mono">0</td><td class="mono"><b>1</b></td><td>D0→D7 为 <code>01101100</code>，倒排 D7→D0 = <code>0011 0110B = 36H</code>；9600bit/s 吞吐率 = <b>9600 ÷ 10 = 960 B/s</b>（切忌 ÷8！）</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="sec">
+    <h2>2. 物理层标准接口与电平转换电路对比（RS-232 / RS-485 / USB转TTL · S10–S16）</h2>
+    <table>
+      <thead><tr><th>接口标准</th><th>典型芯片</th><th>线制与双工</th><th>电平定义（注意正负逻辑）</th><th>最大距离 / 节点</th><th>80C51 硬件连接要点</th></tr></thead>
+      <tbody>
+        <tr><td><b>RS-232C</b></td><td class="mono">MAX232</td><td>单端 3 线 · 全双工</td><td>负逻辑：<code>1</code>=−15～−3V，<code>0</code>=+3～+15V</td><td>15～30 m / 1对1</td><td>外接 4 只 1μF 电荷泵电容；DB9 <b>②RXD、③TXD 交叉</b>，⑤GND 共地（严禁直连 TTL！）</td></tr>
+        <tr><td><b>RS-485 ★</b></td><td class="mono">MAX485</td><td>一对双绞线 · <b>半双工</b></td><td>差分：<code>A−B</code> 为 +(1.5～6V)=<code>0</code>，−(1.5～6V)=<code>1</code></td><td><b>1200 m / 32 节点</b></td><td><code>RXD→RO</code>，<code>TXD→DI</code>，<b><code>P1.0</code> 并接 <code>/RE</code> 与 <code>DE</code> 控方向（0收1发）</b>；总线首尾并 <b>120 Ω</b> 终端电阻</td></tr>
+        <tr><td><b>USB 转 TTL</b></td><td class="mono">CH340G</td><td>TXD/RXD/GND · 全双工</td><td>0～5V / 3.3V TTL 正逻辑</td><td>板载 / 短距实验线</td><td>电脑生成虚拟 COM 口，80C51 侧寄存器 <code>SCON</code> 与波特率代码与传统串口完全一致</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="sec">
+    <h2>3. 三大核心寄存器：SBUF(99H) · SCON(98H) · PCON(87H 必考红线 · S19–S25)</h2>
+    <div class="grid2">
+      <div class="col">
+        <ul>
+          <li><b>SBUF（99H）</b>：发送缓冲（只写）与接收缓冲（只读）<b>逻辑同址、物理独立</b>，支持全双工；接收端具备移位器+SBUF双缓冲。</li>
+          <li><b>SCON（98H，可位寻址）</b>：<code>SM0 | SM1 | SM2 | REN | TB8 | RB8 | TI | RI</code></li>
+          <li><b>5 个秒杀控制字</b>：<code>00H</code>(方式0出) · <code>10H</code>(方式0入) · <code>40H</code>(方式1仅发) · <b><code>50H</code>(方式1收发★)</b> · <code>D0H</code>(方式3主) · <b><code>F0H</code>(多机从机待命★)</b>。</li>
+          <li><b>TI / RI 铁律</b>：经或门共用 <code>0023H</code> 向量，硬件置 1、<b>绝不自动清零</b>，漏写 <code>CLR TI</code> / <code>CLR RI</code> 必死循环重入中断！</li>
+        </ul>
+      </div>
+      <div class="col">
+        <div class="warn">
+          <b>⚠ 考前头号红线：PCON 字节地址为 87H（末位非 0/8，不可位寻址！）</b><br>
+          地址 <code>87H</code> 末尾非 0/8 → <b>不可位寻址</b>！写 <code>SETB SMOD</code> 或 <code>SETB PCON.7</code> 直接判语法错（0分）。<br>
+          唯一合法写法：SMOD=1 倍增写 <code>MOV PCON, #80H</code>（或 <code>ORL PCON, #80H</code>）；SMOD=0 写 <code>MOV PCON, #00H</code>。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>4. 四种工作方式横向对比与波特率初值精算（S28–S37）</h2>
+    <table>
+      <thead><tr><th>方式</th><th>SM0 SM1</th><th>帧长与结构</th><th>引脚功能</th><th>波特率公式</th><th>核心工程用途</th></tr></thead>
+      <tbody>
+        <tr><td><b>方式 0</b></td><td class="mono">0 0</td><td>8 位同步移位（无起停位）</td><td><b>RXD 数据 / TXD 移位时钟</b></td><td class="mono">f_osc / 12（固定）</td><td>接 CD4014(入) / 74LS164(出) 扩并口</td></tr>
+        <tr><td><b>方式 1 ★</b></td><td class="mono">0 1</td><td>10 位异步（1起+8数+1停）</td><td>TXD 发送 / RXD 接收</td><td class="mono">(2^SMOD / 32) × T1溢出率</td><td>双机通信、PC 上位机通信主力</td></tr>
+        <tr><td><b>方式 2</b></td><td class="mono">1 0</td><td>11 位异步（1起+8数+TB8+1停）</td><td>TXD 发送 / RXD 接收</td><td class="mono">(2^SMOD / 64) × f_osc</td><td>高速固定波特率多机通信 / 8位偶校验</td></tr>
+        <tr><td><b>方式 3 ★</b></td><td class="mono">1 1</td><td>11 位异步（1起+8数+TB8+1停）</td><td>TXD 发送 / RXD 接收</td><td class="mono">(2^SMOD / 32) × T1溢出率</td><td>可变波特率主从多机通信 / 8位偶校验</td></tr>
+      </tbody>
+    </table>
+    <div class="ok">
+      <b>T1 方式 2 自动重装初值倒推式（必写 <code>CLR ET1</code> 禁 T1 中断）：</b>
+      <code>TH1 = TL1 = 256 − (2^SMOD × f_osc) / (384 × Baud)</code>
+      　｜　<b>11.0592 MHz 黄金初值（SMOD=0，0%误差）</b>：<code>9600→FDH</code> · <code>4800→FAH</code> · <b><code>2400→F4H</code></b> · <code>1200→E8H</code>（<code>19200</code> 置 <code>SMOD=1, FDH</code>）<br>
+      　｜　<b>12 MHz 排障结论</b>：直跑 9600 得 <code>10417 bit/s</code>（误差 <b>+8.51% 必乱码</b>）；补救降速至 <b>4800 bit/s（<code>SMOD=1, TH1=0F3H</code>，误差 +0.16% 合格）</b>。
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>5. 必背黄金汇编模板（初始化六步 + 0023H 中断回显 + 奇偶校验双法 · S47–S53）</h2>
+    <div class="grid2">
+      <div class="col">
+<pre>; ① 11.0592MHz 方式1 9600bit/s 六步初始化
+INIT_UART:
+    MOV  TMOD, #20H   ; 1. T1 定时方式 2(自动重装)
+    MOV  TH1,  #0FDH  ; 2. 9600初值(2400改#0F4H)
+    MOV  TL1,  #0FDH
+    MOV  PCON, #00H   ; 3. 87H整字节写(倍增改#80H)
+    MOV  SCON, #50H   ; 4. 方式 1, REN=1 允许接收
+    CLR  ET1          ; 5. ★禁 T1 中断防跑飞001BH!
+    SETB TR1          ; 6. 启动 T1(中断法再开ES/EA)
+    RET
+
+; 附：奇偶校验两种考法对比（均借 PSW.0 的 P 标志）
+; [例6-3] 方式1 传7位ASCII借D7：MOV C,P → MOV ACC.7,C → MOV SBUF,A
+; [例6-4] 方式2/3 传8位整字节：MOV C,P → MOV TB8,C  → MOV SBUF,A</pre>
+      </div>
+      <div class="col">
+<pre>; ② 0023H 串行中断接收回显完整踩分模板
+        ORG   0023H        ; 串口唯一入口(001BH是T1!)
+        LJMP  UART_ISR
+UART_ISR:
+        PUSH  ACC          ; ① 保护现场
+        PUSH  PSW
+        JNB   RI, CHK_TI   ; ② 分流判 RI
+        CLR   RI           ; ★软件清 RI
+        MOV   A, SBUF      ; 读入接收字节
+        MOV   P1, A        ; 送 P1 口 LED 显示
+        MOV   SBUF, A      ; 写回 SBUF 启动后台回显
+        SJMP  EXIT         ; 待回显发完再进CHK_TI清TI
+CHK_TI: CLR   TI           ; ③ 回显发完中断：软件清 TI
+EXIT:   POP   PSW          ; ④ 逆序恢复现场
+        POP   ACC
+        RETI               ; ⑤ 中断返回(严禁写 RET!)</pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>6. 主从多机通信（SM2 × RB8 四拍点名）&amp; 双机 B 机接收排错要点（S45–S51）</h2>
+    <div class="grid2">
+      <div class="col">
+        <table>
+          <thead><tr><th>从机 SM2</th><th>来帧 RB8</th><th>置 RI=1?</th><th>硬件筛选行为</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">1（监听）</td><td class="mono">1（地址帧）</td><td><b>✓ 是</b></td><td>全员进中断比对地址；中标从机执行 <code>CLR SM2</code></td></tr>
+            <tr><td class="mono"><b>1（未中）</b></td><td class="mono"><b>0（数据帧）</b></td><td><b>✗ 否</b></td><td><b>硬件直接丢弃，不装 SBUF、不打扰 CPU</b></td></tr>
+            <tr><td class="mono">0（选中）</td><td class="mono">0（数据帧）</td><td><b>✓ 是</b></td><td>正常收数据块，传毕执行 <code>SETB SM2</code> 恢复监听</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="col">
+        <div class="warn" style="margin:0">
+          <b>双机通信 B 机接收程序 3 处教材/旧稿暗坑订正：</b><br>
+          ① <code>INC RO</code>（字母 O 报语法错）→ 改为数字零 <b><code>INC R0</code></b>；<br>
+          ② 校验错 <code>SJMP BLOOP2</code> 漏重置 <code>R0/R7/R6</code>（<code>R7=00H</code> 再执行 <code>DJNZ</code> 会回绕 256 次冲毁栈区）→ 跳至首行 <b><code>BLOOP_RST</code></b> 重置初值；<br>
+          ③ <code>END1: MOV SBUF,#00H</code> 后直接 <code>RET</code> → 补齐 <b><code>JNB TI,$ / CLR TI</code></b>。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  try{
+    var t=localStorage.getItem("mcu-ui-theme");
+    if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}
+  }catch(e){}
+})();
+function toggleTheme(){
+  var cur=document.documentElement.getAttribute("data-theme");
+  var next=cur==="light"?"dark":"light";
+  document.documentElement.setAttribute("data-theme",next);
+  try{localStorage.setItem("mcu-ui-theme",next);}catch(e){}
+}
+</script>
+</body>
+</html>
