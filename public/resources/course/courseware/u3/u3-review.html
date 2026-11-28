@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第 3 章 指令系统｜全复习：符号·所以然·精巧</title>
+<script>(function(){try{var t=localStorage.getItem("mcu-ui-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<style>
+:root{
+  --bg:hsl(220 18% 7%);--fg:hsl(190 32% 94%);--card:hsl(220 15% 11%);
+  --muted:hsl(195 13% 62%);--primary:hsl(184 82% 48%);--accent:hsl(42 92% 58%);
+  --border:hsl(205 16% 18%);--amber200:#fde68a;--amber300:#fbbf24;--slate100:#f1f5f9;
+  --slate300:#cbd5e1;--slate400:#94a3b8;--fm:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --fs:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;--link:#fbbf24;--link-b:rgba(251,191,36,.45);
+}
+html[data-theme="light"]{
+  --bg:#f8fafc;--fg:#0f172a;--card:#fff;--muted:#64748b;--primary:#0e7490;--accent:#b45309;
+  --border:#e2e8f0;--amber200:#b45309;--amber300:#d97706;--slate100:#0f172a;--slate300:#334155;--slate400:#64748b;
+  --link:#b45309;--link-b:rgba(180,83,9,.45);
+}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.55 var(--fs)}
+body.z1{zoom:1.15}body.z2{zoom:1.3}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 18px 64px}
+.top{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.top .grow{flex:1 1 480px}
+.eyebrow{font-size:13px;color:var(--muted)}.eyebrow b{color:var(--amber300)}
+h1{font-size:1.55em;margin:4px 0 0;font-weight:800;color:#fff}
+html[data-theme="light"] h1{color:var(--fg)}
+.lead{font-size:16.5px;line-height:1.7;color:var(--slate300);margin:8px 0 14px}.lead b{color:var(--amber200)}
+.zoom{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+.btn{cursor:pointer;min-height:34px;padding:4px 11px;border-radius:6px;border:1px solid rgba(255,255,255,.12);
+  background:rgba(255,255,255,.04);color:var(--slate100);font:500 14px var(--fs)}
+html[data-theme="light"] .btn{border-color:var(--border);background:#fff;color:var(--fg)}
+.btn:hover{background:rgba(255,255,255,.09)}.btn.on{background:hsl(42 92% 58%/.9);color:#141006;border-color:transparent}
+.btn.sm{min-height:30px;padding:2px 9px;font-size:13px}
+a{color:var(--link);text-decoration:none;border-bottom:1px solid var(--link-b)}
+a:hover{border-bottom-width:2px}
+.rv-nav3{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px;position:sticky;top:0;z-index:30;
+  padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,.08);background:rgba(7,10,13,.88);backdrop-filter:blur(8px)}
+html[data-theme="light"] .rv-nav3{background:rgba(248,250,252,.94);border-color:var(--border)}
+.rv-nav3 a{flex:1;min-width:140px;text-align:center;padding:10px 8px;border-radius:8px;font:700 14px var(--fs);
+  color:var(--amber200);border:1px solid hsl(42 92% 58%/.35);background:hsl(42 92% 58%/.08);border-bottom:none}
+.rv-nav3 a:hover{background:hsl(42 92% 58%/.18)}
+.rv-sec{margin:22px 0 28px;scroll-margin-top:64px}
+.rv-sec h3{font-size:1.25em;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.rv-sec h3 .tag{display:inline-block;min-width:26px;text-align:center;font:800 13px/26px var(--fm);
+  color:#141006;background:var(--amber300);border-radius:6px}
+.sub{font-size:14.5px;color:var(--muted);margin:0 0 12px;line-height:1.65}.sub b{color:var(--amber200)}
+.rv-sym-tools{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.rv-sym-tools button{cursor:pointer;min-height:30px;padding:3px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.04);color:var(--slate300);font:600 13px var(--fs)}
+html[data-theme="light"] .rv-sym-tools button{border-color:var(--border);background:#fff;color:var(--fg)}
+.rv-sym-tools button.on{background:hsl(42 92% 58%/.9);color:#141006;border-color:transparent}
+.rv-sym-table{width:100%;border-collapse:collapse}
+.rv-sym-table thead{display:none}
+.rv-sym-row{display:grid;grid-template-columns:110px 1.1fr .7fr 1.4fr;gap:8px;padding:10px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.08);border-radius:8px;margin:4px 0;background:rgba(255,255,255,.025);align-items:start}
+html[data-theme="light"] .rv-sym-row{border-color:var(--border);background:var(--card)}
+.rv-sym-row:hover{background:hsl(42 92% 58%/.07)}
+.rv-sym-row.open{background:hsl(42 92% 58%/.1);border-color:hsl(42 92% 58%/.4)}
+.rv-sym-row .abbr{font:800 14px var(--fm);color:var(--amber300)}
+.rv-sym-row>span{font-size:13.5px;color:var(--slate300);line-height:1.45}
+.rv-sym-more{display:none;padding:0 10px 10px;color:var(--slate300);line-height:1.65;font-size:13.5px}
+.rv-sym-row.open+.rv-sym-more{display:block}
+.rv-sym-more .mix{display:block;margin-top:4px;padding:7px 9px;border-radius:7px;background:hsl(42 92% 58%/.08);
+  border:1px dashed hsl(42 92% 58%/.4);color:var(--amber200)}
+.rv-sym-more b{color:var(--amber200)}
+.rv-path{margin-top:10px;padding:10px 12px;border-radius:8px;background:hsl(42 92% 58%/.08);
+  border:1px solid hsl(42 92% 58%/.3);font-size:14px;color:var(--slate300);line-height:1.7}
+.rv-why{display:grid;gap:8px}
+.rv-why details{border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(0,0,0,.18);overflow:hidden}
+html[data-theme="light"] .rv-why details{background:var(--card);border-color:var(--border)}
+.rv-why summary{list-style:none;cursor:pointer;padding:11px 13px;font-weight:700;font-size:14.5px;color:var(--amber200);line-height:1.45}
+.rv-why summary::-webkit-details-marker{display:none}
+.rv-why summary .nq{display:inline-block;min-width:22px;margin-right:6px;font:700 12px var(--fm);color:#141006;
+  background:var(--amber300);border-radius:5px;text-align:center;padding:1px 5px}
+.rv-why details[open]>summary{border-bottom:1px solid rgba(255,255,255,.08);background:hsl(42 92% 58%/.08)}
+.rv-why .ans{padding:10px 13px 12px;font-size:14px;color:var(--slate300);line-height:1.7}
+.rv-why .ans .tech{margin:0 0 6px}
+.rv-why .ans .trade{margin:0 0 8px;padding:7px 9px;border-radius:7px;background:rgba(255,255,255,.04);
+  border-left:3px solid var(--amber300);color:var(--slate300)}
+.rv-why .ans .trade b{color:var(--amber200)}
+.rv-why .ans .jump{display:inline-flex;gap:6px;flex-wrap:wrap}
+.rv-why .ans .jump a,.lab-card .jump a{display:inline-block;padding:3px 9px;border-radius:6px;border:1px solid hsl(42 92% 58%/.45);
+  background:hsl(42 92% 58%/.12);color:var(--amber200);font:600 12.5px var(--fs);border-bottom:none;text-decoration:none}
+.rv-sz-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+@media(max-width:900px){.rv-sz-grid{grid-template-columns:1fr}.rv-sym-row{grid-template-columns:1fr 1fr}.rv-sym-row>span:nth-child(3),.rv-sym-row>span:nth-child(4){grid-column:1/-1}}
+.rv-sz-step{border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.22);padding:12px 11px;opacity:.55;transition:.2s}
+html[data-theme="light"] .rv-sz-step{background:var(--card);border-color:var(--border)}
+.rv-sz-step.on{opacity:1;border-color:hsl(42 92% 58%/.55);background:hsl(42 92% 58%/.14);box-shadow:0 0 0 1px rgba(251,191,36,.12)}
+.rv-sz-step .sn{display:block;font:700 12px var(--fm);color:var(--slate400);margin-bottom:4px}
+.rv-sz-step.on .sn{color:var(--amber300)}
+.rv-sz-step .st{display:block;font:700 15px var(--fs);color:var(--slate300);margin-bottom:6px}
+.rv-sz-step.on .st{color:var(--amber200)}
+.rv-sz-step .sd{font-size:13px;color:var(--slate400);line-height:1.55}
+.rv-sz-step.on .sd{color:var(--slate300)}
+.rv-sz-cap{margin-top:8px;padding:10px 12px;border-radius:8px;background:hsl(42 92% 58%/.1);
+  border:1px solid hsl(42 92% 58%/.35);color:var(--amber200);font-weight:600;font-size:14.5px;line-height:1.65;min-height:48px}
+.rv-sz-embed{margin-top:12px;padding:11px 12px;border-radius:9px;border:1px dashed hsl(42 92% 58%/.45);
+  background:rgba(0,0,0,.15);font-size:14px;color:var(--slate300);line-height:1.7}
+html[data-theme="light"] .rv-sz-embed{background:rgba(180,83,9,.04)}
+.rv-sz-embed b{color:var(--amber200)}.rv-sz-embed li{margin:4px 0 0 1.1em}
+.rv-hr{margin:18px 0 12px;border:0;border-top:1px dashed rgba(251,191,36,.35)}
+.fold details{border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(0,0,0,.15);margin:8px 0;overflow:hidden}
+html[data-theme="light"] .fold details{background:var(--card);border-color:var(--border)}
+.fold summary{list-style:none;cursor:pointer;padding:12px 14px;font-weight:700;font-size:15px;color:var(--amber200)}
+.fold summary::-webkit-details-marker{display:none}
+.fold details[open]>summary{border-bottom:1px solid rgba(255,255,255,.08);background:hsl(42 92% 58%/.08)}
+.fold .body{padding:12px 14px 14px;font-size:14.5px;color:var(--slate300);line-height:1.7}
+.fold ul{margin:6px 0;padding-left:1.2em}.fold li{margin:4px 0}
+.fold code,.mono{font-family:var(--fm);color:var(--amber300)}
+.lab-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:8px}
+.lab-card{border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(0,0,0,.18);padding:0;overflow:hidden}
+html[data-theme="light"] .lab-card{background:var(--card);border-color:var(--border)}
+.lab-card>summary{list-style:none;cursor:pointer;padding:11px 12px;font:700 14px var(--fs);color:var(--amber200)}
+.lab-card>summary::-webkit-details-marker{display:none}
+.lab-card[open]>summary{border-bottom:1px solid rgba(255,255,255,.08);background:hsl(42 92% 58%/.08)}
+.lab-card .body{padding:10px 12px 12px;font-size:13.5px;color:var(--slate300);line-height:1.65}
+.lab-card .when{font-size:12.5px;color:var(--slate400);margin-top:4px}
+.quiz{display:grid;gap:10px;margin-top:8px}
+.qcard{border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(0,0,0,.18);padding:12px 14px}
+html[data-theme="light"] .qcard{background:var(--card);border-color:var(--border)}
+.qcard .qn{font-weight:700;font-size:15px;color:var(--slate100);margin-bottom:8px}.qcard .qn em{font-style:normal;color:var(--amber300)}
+.qcard .opts{display:grid;gap:6px}
+.qcard .ob{text-align:left;cursor:pointer;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.04);color:var(--slate100);font:600 14px var(--fs)}
+html[data-theme="light"] .qcard .ob{border-color:var(--border);background:#fff;color:var(--fg)}
+.qcard .ob:hover{background:rgba(255,255,255,.08)}
+.qcard .ob.ok{border-color:hsl(150 60% 45%);background:hsl(150 60% 40%/.18)}
+.qcard .ob.no{border-color:hsl(350 70% 55%);background:hsl(350 70% 50%/.12)}
+.qcard .fb{margin-top:8px;font-size:14px;line-height:1.6;color:var(--slate300);min-height:1.2em}.qcard .fb b{color:var(--amber200)}
+.score{margin-top:12px;padding:10px 12px;border-radius:8px;background:hsl(42 92% 58%/.1);border:1px solid hsl(42 92% 58%/.35);
+  color:var(--amber200);font-weight:700}
+.foot{margin-top:28px;padding-top:14px;border-top:1px solid var(--border);font-size:13.5px;color:var(--muted);line-height:1.7}
+.chip{display:inline-block;font:600 11px var(--fm);padding:1px 6px;border-radius:4px;border:1px solid hsl(42 92% 58%/.4);
+  color:var(--amber300);margin-left:6px;vertical-align:1px}
+
+.kd-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0 6px}
+@media(max-width:980px){.kd-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.kd-grid{grid-template-columns:1fr}}
+.kd-card{border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(0,0,0,.2);overflow:hidden;min-height:0}
+html[data-theme="light"] .kd-card{background:var(--card);border-color:var(--border)}
+.kd-card>summary{list-style:none;cursor:pointer;padding:14px 12px 12px;line-height:1.35}
+.kd-card>summary::-webkit-details-marker{display:none}
+.kd-card .kd-lab{display:inline-block;font:800 12px/1 var(--fm);letter-spacing:.04em;padding:3px 8px;border-radius:5px;margin-bottom:8px}
+.kd-card .kd-title{display:block;font:800 1.35em/1.25 var(--fs);color:#fff;margin:2px 0 4px}
+html[data-theme="light"] .kd-card .kd-title{color:var(--fg)}
+.kd-card .kd-hint{display:block;font-size:12.5px;color:var(--slate400)}
+.kd-card[open]>summary{border-bottom:1px solid rgba(255,255,255,.08);background:hsl(42 92% 58%/.1)}
+.kd-card .kd-body{padding:10px 12px 14px;font-size:15px;color:var(--slate300);line-height:1.7}
+.kd-card .kd-body ul{margin:4px 0 0;padding-left:1.15em}
+.kd-card .kd-body li{margin:5px 0}
+.kd-card .kd-body b{color:var(--amber200)}
+.kd-card .kd-body code{font-family:var(--fm);color:var(--amber300)}
+.kd-card .kd-why{margin-top:8px;padding:8px 9px;border-radius:8px;background:hsl(42 92% 58%/.1);
+  border-left:3px solid var(--amber300);font-size:13.5px;color:var(--amber200);line-height:1.6}
+.kd-imp .kd-lab{background:hsl(184 70% 42%);color:#041018}
+.kd-hard .kd-lab{background:hsl(350 70% 52%);color:#fff}
+.kd-exam .kd-lab{background:hsl(42 92% 58%);color:#141006}
+.kd-ess .kd-lab{background:hsl(270 55% 52%);color:#fff}
+.kd-proj{font-size:1.05em}
+</style></head><body>
+<div class="wrap">
+<div class="top">
+  <div class="grow">
+    <div class="eyebrow">微控制器应用技术 · <b>第 3 章 指令系统 · 全复习</b> · 口径 80C51 · 配合 10/27 实验一</div>
+    <h1>第3章总复习——符号会认、所以然讲清、有限资源怎么设计精巧</h1>
+  </div>
+  <div class="zoom">字号
+    <button class="btn sm on" data-z="0">标准</button>
+    <button class="btn sm" data-z="1">大</button>
+    <button class="btn sm" data-z="2">投影</button>
+    <button class="btn sm" id="themeBtn" title="浅色/暗色">主题</button>
+  </div>
+</div>
+<p class="lead"><b>明天实验一不讲新指令</b>——把第3章已讲的，在 Keil 里跑一遍。本页先总复习：开场可投 <a href="#rev-kd">#rev-kd</a>（重点/难点/考点/精华四卡）→ 对照台认符号 → 所以然讲清为什么 → 有限资源精巧。动手入口保留：<a href="#rev-lab">#rev-lab</a> · <a href="#rev-quiz">#rev-quiz</a> · <a href="u3-overview.html">课堂出题台</a>。</p>
+
+<nav class="rv-nav3" id="revTopNav" aria-label="全复习导航">
+  <a href="#rev-kd" style="flex:1.15;background:hsl(42 92% 58%/.2);border-color:hsl(42 92% 58%/.7)">考点梳理 · 重点难点</a>
+  <a href="#rev-sym">A · 概念符号对照</a>
+  <a href="#rev-why">B · 所以然</a>
+  <a href="#rev-sz">C · 精巧与思政</a>
+  <a href="#rev-must">D · 必会/易错</a>
+  <a href="#rev-lab">E · 实验对照台</a>
+  <a href="#rev-quiz">F · 迷你测</a>
+  <a href="u3-overview.html" style="flex:1.2;background:hsl(42 92% 58%/.22);border-color:hsl(42 92% 58%/.65)">课堂出题台 →</a>
+</nav>
+
+
+<!-- ===================== 考点梳理 KD ===================== -->
+<section class="rv-sec" id="rev-kd">
+  <h3><span class="tag">KD</span>整章考点梳理 · 重点 / 难点 / 考点 / 次重点精华</h3>
+  <p class="sub">投影大字四卡：先看标签，再点开一句所以然。口径 <b>80C51</b>。与下方必会/易错互补——重点≈必会摘要，难点≈易错摘要，考点单独短列表，精华指精巧设计。</p>
+  <div class="kd-grid kd-proj">
+    <details class="kd-card kd-imp" open>
+      <summary>
+        <span class="kd-lab">重点</span>
+        <span class="kd-title">五类骨架 + 标志/堆栈/位</span>
+        <span class="kd-hint">点开看条目 · 上课主线</span>
+      </summary>
+      <div class="kd-body">
+        <ul>
+          <li><b>七种寻址怎么认</b>：<code>#</code> / direct / Rn / @Ri / rel / bit / @A+DPTR·@A+PC</li>
+          <li><b>五类指令各干什么</b>：传送 · 算术 · 逻辑 · 转移 · 位操作</li>
+          <li><b>PSW 四标志</b>（尤其 <b>CY</b>）：CY / AC / OV / P</li>
+          <li><b>堆栈与子程序</b>：PUSH/POP · LCALL/RET · SP 先挪</li>
+          <li><b>位操作</b>：C 是位累加器；位区 <code>20H–2FH</code></li>
+        </ul>
+        <div class="kd-why">所以然：先认「符号→类别→标志」再进细节——实验一单步时这张骨架不散。</div>
+      </div>
+    </details>
+    <details class="kd-card kd-hard">
+      <summary>
+        <span class="kd-lab">难点</span>
+        <span class="kd-title">易混边界六条</span>
+        <span class="kd-hint">判断题重灾区</span>
+      </summary>
+      <div class="kd-body">
+        <ul>
+          <li><b>CY≠OV</b>：无符号超界 vs 有符号超界</li>
+          <li><b>INC/DEC 不动 CY</b>（故意设计）</li>
+          <li><b>PUSH ACC</b>，不能写 <code>PUSH A</code></li>
+          <li><b>@Ri 仅 R0/R1</b>（没有 @R2）</li>
+          <li><b>Rn 互送须经 A</b>（编码只留一个 Rn 槽）</li>
+          <li><b>位↔位必须经 C</b></li>
+        </ul>
+        <div class="kd-why">所以然：这些不是“记口诀”，是编码宽度与标志语义的硬边界。</div>
+      </div>
+    </details>
+    <details class="kd-card kd-exam">
+      <summary>
+        <span class="kd-lab">考点</span>
+        <span class="kd-title">易出判断/填空/写指令</span>
+        <span class="kd-hint">可直接当投影提纲</span>
+      </summary>
+      <div class="kd-body">
+        <ul>
+          <li>寻址方式判别</li>
+          <li>MOV 合法性（含 <code>MOV R0,R1</code>、<code>@R2</code>）</li>
+          <li>PUSH/POP 对象（ACC / direct）</li>
+          <li>标志位题目（CY/OV/INC）</li>
+          <li>位地址换算（20H–2FH ↔ bit）</li>
+          <li>经 C 传位；<b>RLC 只对 A</b></li>
+        </ul>
+        <div class="kd-why">所以然：考的是“能不能写对 / 判对”，不是背长文——链动手测 <a href="#rev-quiz">#rev-quiz</a>。</div>
+      </div>
+    </details>
+    <details class="kd-card kd-ess">
+      <summary>
+        <span class="kd-lab">次重点·精华</span>
+        <span class="kd-title">有限资源怎么精巧</span>
+        <span class="kd-hint">嵌技术 · 不另喊口号</span>
+      </summary>
+      <div class="kd-body">
+        <ul>
+          <li><b>@Ri 只留两个</b>——编码省位</li>
+          <li><b>查表代乘法</b>——用 ROM 换时间</li>
+          <li><b>掩码改几位</b>——不动整字节</li>
+          <li><b>堆栈复用断点</b>——同一结构服务子程序</li>
+          <li><b>一位一位用 C 搭门</b>——位累加器</li>
+        </ul>
+        <div class="kd-why">工程师边界：先认符号再问所以然（出处：课后复盘 10/16「有限资源下最好的选择」——未编新口号）。链 <a href="#rev-sz">#rev-sz</a>。</div>
+      </div>
+    </details>
+  </div>
+</section>
+
+<!-- ===================== A ===================== -->
+<section class="rv-sec" id="rev-sym">
+  <h3><span class="tag">A</span>概念·符号 · 速记对照</h3>
+  <p class="sub">怎么记：<b>缩写拆开</b> → 中文 → 一句话。点行展开「易混」。链到总览各小节（总览内嵌时点链可换节）。</p>
+  <div class="rv-sym-tools" id="rvSymFilter">
+    <button type="button" data-f="all" class="on">全部</button>
+    <button type="button" data-f="reg">寄存器/寻址</button>
+    <button type="button" data-f="mov">传送/堆栈</button>
+    <button type="button" data-f="arith">算术/逻辑</button>
+    <button type="button" data-f="jump">转移/子程序</button>
+    <button type="button" data-f="bit">位/伪指令</button>
+    <button type="button" id="rvSymExpand">展开全部</button>
+    <button type="button" id="rvSymCollapse">收起</button>
+  </div>
+  <table class="rv-sym-table" aria-label="符号速记对照台"><thead><tr><th>符号</th><th>英文</th><th>中文</th><th>理解</th></tr></thead>
+  <tbody id="rvSymBody">
+<tr data-g="reg"><td colspan="4">
+<div class="rv-sym-row" data-k="ACC/A"><span class="abbr">ACC/A</span><span>ACCumulator</span><span>累加器</span><span>最忙的中转站；多数运算落在 A</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>A 是 ACC 的简写；多数指令写 A　·　链：<a href="u3-mov-design.html">MOV</a><span class="mix">易混：PUSH 必须写 ACC（direct），不能写 A</span></div>
+</td></tr>
+<tr data-g="reg"><td colspan="4">
+<div class="rv-sym-row" data-k="B"><span class="abbr">B</span><span>B register</span><span>B 寄存器</span><span>MUL/DIV 固定搭档；平时也当通用</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>B＝第二操作数/结果高字节　·　链：<a href="u3-arith-design.html">算术</a><span class="mix">易混：不是「随便用的第二个 A」；MUL/DIV 会改它</span></div>
+</td></tr>
+<tr data-g="reg"><td colspan="4">
+<div class="rv-sym-row" data-k="PSW"><span class="abbr">PSW</span><span>Program Status Word</span><span>程序状态字</span><span>CY/AC/OV/P 等标志住这里</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>Status＝状态　·　链：<a href="u3-arith-design.html">CY·OV</a><span class="mix">易混：CY≠OV；P 是偶校验</span></div>
+</td></tr>
+<tr data-g="reg"><td colspan="4">
+<div class="rv-sym-row" data-k="CY"><span class="abbr">CY</span><span>CarrY</span><span>进位标志</span><span>无符号超界（过 255 / 借位）</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>Carry＝进位　·　链：<a href="u3-arith-design.html">两种读法</a><span class="mix">易混：别把 OV 当 CY 的别名</span></div>
+</td></tr>
+<tr data-g="reg"><td colspan="4">
+<div class="rv-sym-row" data-k="AC"><span class="abbr">AC</span><span>Auxiliary Carry</span><span>辅助进位</span><span>低 4 位进位，给 DA 用</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>Auxiliary＝辅助　·　链：<a href="u3-arith-design.html">算术</a><span class="mix">易混：不是「又一个 CY」</span></div>
+</td></tr>
+<tr data-g="reg"><td colspan="4">
+<div class="rv-sym-row" data-k="OV"><span class="abbr">OV</span><span>OVerflow</span><span>溢出标志</span><span>有符号超界（−128～+127）</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>Overflow　·　链：<a href="u3-arith-design.html">CY·OV</a><span class="mix">易混：MUL/DIV 里 OV 另作他用</span></div>
+</td></tr>
+<tr data-g="reg"><td colspan="4">
+<div class="rv-sym-row" data-k="P"><span class="abbr">P</span><span>Parity</span><span>奇偶标志</span><span>A 中 1 的个数的偶校验</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>Parity　·　链：—<span class="mix">易混：不是进位</span></div>
+</td></tr>
+<tr data-g="reg"><td colspan="4">
+<div class="rv-sym-row" data-k="SP"><span class="abbr">SP</span><span>Stack Pointer</span><span>堆栈指针</span><span>指向栈顶；PUSH 先+1 再存</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>Stack Pointer　·　链：<a href="u3-stack-push-pop.html">堆栈</a><span class="mix">易混：复位后常在 07H，要先挪到 30H 以上</span></div>
+</td></tr>
+<tr data-g="reg"><td colspan="4">
+<div class="rv-sym-row" data-k="PC"><span class="abbr">PC</span><span>Program Counter</span><span>程序计数器</span><span>下一条从哪取；跳转改的是它</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>Program Counter　·　链：<a href="u3-jump-design.html">转移</a><span class="mix">易混：断点＝返回时要回去的 PC</span></div>
+</td></tr>
+<tr data-g="reg"><td colspan="4">
+<div class="rv-sym-row" data-k="DPTR"><span class="abbr">DPTR</span><span>Data PoinTeR</span><span>数据指针</span><span>16 位；MOVX/MOVC 常用</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>Data Pointer　·　链：<a href="u3-movx-movc.html">MOVX/MOVC</a><span class="mix">易混：DPH+DPL；别和 PC 混</span></div>
+</td></tr>
+<tr data-g="reg"><td colspan="4">
+<div class="rv-sym-row" data-k="Rn"><span class="abbr">Rn</span><span>Register n</span><span>工作寄存器 R0–R7</span><span>当前寄存器组里的 8 个快格</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>n＝0…7　·　链：<a href="u3-addressing-design.html">寻址</a><span class="mix">易混：不能 MOV R1,R2——操作码只留一个 Rn 槽</span></div>
+</td></tr>
+<tr data-g="reg"><td colspan="4">
+<div class="rv-sym-row" data-k="@Ri"><span class="abbr">@Ri</span><span>indirect via Ri</span><span>寄存器间接</span><span>Ri 里是地址；只有 R0/R1</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>@＝「去取」　·　链：<a href="u3-addressing-design.html">寻址</a><span class="mix">易混：不是 @R2…R7</span></div>
+</td></tr>
+<tr data-g="reg"><td colspan="4">
+<div class="rv-sym-row" data-k="#data"><span class="abbr">#data</span><span>immediate data</span><span>立即数</span><span>指令里直接带着的数；只能做源</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>#＝数本身　·　链：<a href="u3-addressing-design.html">寻址</a><span class="mix">易混：不能当目的（不是地址）</span></div>
+</td></tr>
+<tr data-g="reg"><td colspan="4">
+<div class="rv-sym-row" data-k="direct"><span class="abbr">direct</span><span>direct address</span><span>直接地址</span><span>内部 RAM / SFR 的地址字节</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>direct＝直接给地址　·　链：<a href="u3-stack-push-pop.html">堆栈</a><span class="mix">易混：PUSH 的操作数是 direct，所以写 ACC</span></div>
+</td></tr>
+<tr data-g="mov"><td colspan="4">
+<div class="rv-sym-row" data-k="MOVC"><span class="abbr">MOVC</span><span>MOV Code</span><span>程序存储器传送</span><span>从代码区查表进 A</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>C＝Code　·　链：<a href="u3-movx-movc.html">MOVX/MOVC</a><span class="mix">易混：MOVC≠MOVX</span></div>
+</td></tr>
+<tr data-g="mov"><td colspan="4">
+<div class="rv-sym-row" data-k="MOVX"><span class="abbr">MOVX</span><span>MOV eXternal</span><span>外部数据传送</span><span>片外 RAM；经 A 进出</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>X＝eXternal　·　链：<a href="u3-movx-movc.html">MOVX/MOVC</a><span class="mix">易混：片外到片外也要经 A</span></div>
+</td></tr>
+<tr data-g="mov"><td colspan="4">
+<div class="rv-sym-row" data-k="PUSH/POP"><span class="abbr">PUSH/POP</span><span>PUSH / POP</span><span>压栈 / 出栈</span><span>临时存数；断点与现场</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>Push 推进 / Pop 弹出　·　链：<a href="u3-stack-push-pop.html">堆栈</a><span class="mix">易混：PUSH ACC 对，PUSH A 错</span></div>
+</td></tr>
+<tr data-g="mov"><td colspan="4">
+<div class="rv-sym-row" data-k="XCH/SWAP"><span class="abbr">XCH/SWAP</span><span>eXCHange / SWAP</span><span>交换 / 半字节交换</span><span>XCH 整字节换；SWAP 高低半字节</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>Swap＝对调　·　链：<a href="u3-xch.html">交换</a><span class="mix">易混：SWAP 只动 A 自己</span></div>
+</td></tr>
+<tr data-g="arith"><td colspan="4">
+<div class="rv-sym-row" data-k="ADD/ADDC"><span class="abbr">ADD/ADDC</span><span>ADD / ADD with Carry</span><span>加 / 带进位加</span><span>ADDC 把旧 CY 加进来</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>C＝Carry　·　链：<a href="u3-arith-design.html">算术</a><span class="mix">易混：多字节加法用 ADDC</span></div>
+</td></tr>
+<tr data-g="arith"><td colspan="4">
+<div class="rv-sym-row" data-k="SUBB"><span class="abbr">SUBB</span><span>SUBtract with Borrow</span><span>带借位减</span><span>总带借位；先 CLR C 再减</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>Borrow 走 CY　·　链：<a href="u3-arith-design.html">算术</a><span class="mix">易混：没有「不带借位」的 SUB</span></div>
+</td></tr>
+<tr data-g="arith"><td colspan="4">
+<div class="rv-sym-row" data-k="ANL/ORL/XRL"><span class="abbr">ANL/ORL/XRL</span><span>ANd / OR / XOR Logic</span><span>与 / 或 / 异或</span><span>掩码：留位写1、清位写0（ANL）</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>Logic　·　链：<a href="u3-logic-design.html">逻辑</a><span class="mix">易混：位操作还有 ANL C,bit</span></div>
+</td></tr>
+<tr data-g="arith"><td colspan="4">
+<div class="rv-sym-row" data-k="RL/RLC"><span class="abbr">RL/RLC</span><span>Rotate Left (/Carry)</span><span>循环左移（经 CY）</span><span>RLC 经 CY；INC 不动 CY</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>Carry 进圈　·　链：<a href="u3-logic-design.html">逻辑</a><span class="mix">易混：RL 不进 CY；RLC 进</span></div>
+</td></tr>
+<tr data-g="jump"><td colspan="4">
+<div class="rv-sym-row" data-k="SJMP/AJMP/LJMP"><span class="abbr">SJMP/AJMP/LJMP</span><span>Short/Absolute/Long JuMP</span><span>短/绝对/长跳</span><span>SJMP 相对 ±128；LJMP 64K</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>rel / 11 位 / 16 位　·　链：<a href="u3-jump-design.html">转移</a><span class="mix">易混：SJMP 范围有限</span></div>
+</td></tr>
+<tr data-g="jump"><td colspan="4">
+<div class="rv-sym-row" data-k="DJNZ"><span class="abbr">DJNZ</span><span>Decrement and Jump if Not Zero</span><span>减一非零跳</span><span>循环计数好用</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>Dec + Jump　·　链：<a href="u3-jump-design.html">转移</a><span class="mix">易混：先减再判</span></div>
+</td></tr>
+<tr data-g="jump"><td colspan="4">
+<div class="rv-sym-row" data-k="LCALL/ACALL/RET"><span class="abbr">LCALL/ACALL/RET</span><span>Long/Abs CALL / RETurn</span><span>长/绝对调用 / 返回</span><span>断点压栈；RET 弹回</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>Call / Return　·　链：<a href="u3-sub-design.html">子程序</a><span class="mix">易混：中断返回是 RETI（第5章）</span></div>
+</td></tr>
+<tr data-g="bit"><td colspan="4">
+<div class="rv-sym-row" data-k="C"><span class="abbr">C</span><span>Carry bit accumulator</span><span>位累加器</span><span>位操作的「A」</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>就是 CY 这一位　·　链：<a href="u3-bit-design.html">位操作</a><span class="mix">易混：C 与字节累加器 A 分工不同</span></div>
+</td></tr>
+<tr data-g="bit"><td colspan="4">
+<div class="rv-sym-row" data-k="ORG"><span class="abbr">ORG</span><span>ORiGin</span><span>起始地址</span><span>告诉汇编器从哪放起</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>伪指令 · 明天当场补　·　链：实验一<span class="mix">易混：不变成机器码</span></div>
+</td></tr>
+<tr data-g="bit"><td colspan="4">
+<div class="rv-sym-row" data-k="DB"><span class="abbr">DB</span><span>Define Byte</span><span>定义字节</span><span>把表数据放进程序存储器</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>伪指令 · 明天当场补　·　链：实验一<span class="mix">易混：DB 是数据，不是执行指令</span></div>
+</td></tr>
+<tr data-g="bit"><td colspan="4">
+<div class="rv-sym-row" data-k="EQU"><span class="abbr">EQU</span><span>EQUate</span><span>等价赋值</span><span>给常数起名</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>伪指令 · 明天当场补　·　链：实验一<span class="mix">易混：不占存储</span></div>
+</td></tr>
+<tr data-g="bit"><td colspan="4">
+<div class="rv-sym-row" data-k="END"><span class="abbr">END</span><span>END</span><span>汇编结束</span><span>后面汇编器不管</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>伪指令 · 明天当场补　·　链：实验一<span class="mix">易混：不是停机指令</span></div>
+</td></tr>
+<tr data-g="bit"><td colspan="4">
+<div class="rv-sym-row" data-k="$"><span class="abbr">$</span><span>current address</span><span>本条地址</span><span>SJMP $＝原地打转</span></div>
+<div class="rv-sym-more"><b>怎么记：</b>伪指令/表达式 · 明天当场补　·　链：实验一<span class="mix">易混：单步看到这里可对结果</span></div>
+</td></tr>
+  </tbody></table>
+  <div class="rv-path">记忆路径：本台（拆开+易混）→ 总览对应小节 → 明天实验对照台。上课先认符号，再问所以然。</div>
+</section>
+
+<!-- ===================== B ===================== -->
+<section class="rv-sec" id="rev-why">
+  <h3><span class="tag">B</span>所以然 · 为什么这样设计</h3>
+  <p class="sub">每条：技术一句 + 设计取舍一句。点开即可讲。</p>
+  <div class="rv-why">
+    <details><summary><span class="nq">1</span>为何 @Ri 只有 R0/R1？</summary>
+      <div class="ans"><p class="tech">操作码里给「哪个寄存器当指针」留的比特有限；R0、R1 够用，就只编码两个。</p>
+      <div class="trade"><b>取舍：</b>牺牲灵活性（不能 @R2），换来指令更短、译码更简单——「指令简化的巧妙」。</div>
+      <div class="jump"><a href="u3-addressing-design.html">寻址</a></div></div></details>
+    <details><summary><span class="nq">2</span>为何 PUSH 要写 ACC，不能写 A？</summary>
+      <div class="ans"><p class="tech">PUSH/POP 的操作数格式是 <b>direct</b>（直接地址）。ACC 是累加器的 SFR 地址名；A 是多数指令里的助记简写，不是 direct。</p>
+      <div class="trade"><b>取舍：</b>汇编器认 ACC＝E0H；写 PUSH A 会报错——明天课前核对可试一次。</div>
+      <div class="jump"><a href="u3-stack-push-pop.html">堆栈</a></div></div></details>
+    <details><summary><span class="nq">3</span>为何 SP 先+1 再存 / POP 先取再−1？</summary>
+      <div class="ans"><p class="tech">栈向上长：先腾出新格再写入，避免覆盖旧栈顶；弹出则先读当前顶再把指针收回。</p>
+      <div class="trade"><b>取舍：</b>和「先存再加」比，先加再存更不易踩自己；复位 SP=07H，要先挪到 30H 以上，别踩工作寄存器和位寻址区。</div>
+      <div class="jump"><a href="u3-stack-push-pop.html">堆栈</a></div></div></details>
+    <details><summary><span class="nq">4</span>为何 CY 与 OV 不是一回事？</summary>
+      <div class="ans"><p class="tech">同一个加法器：<b>CY</b> 报无符号超界（过 0FFH / 借位）；<b>OV</b> 报有符号超界（−128～+127 之外）。程序员自己决定看哪个。</p>
+      <div class="trade"><b>取舍：</b>硬件只算一次，两个标志各管一种读法——不是两个名字说同一件事。（MUL/DIV 里 OV 另借作他用，要单独记。）</div>
+      <div class="jump"><a href="u3-arith-design.html">CY 与 OV</a> <a href="u3-arith-design.html">算术</a></div></div></details>
+    <details><summary><span class="nq">5</span>为何 INC/DEC 不动 CY？</summary>
+      <div class="ans"><p class="tech">INC/DEC 专为「挪指针、改计数」设计，故意不碰进位标志。</p>
+      <div class="trade"><b>取舍：</b>在 ADDC / RLC 循环里，你要保留 CY；若 INC 也改 CY，进位链就被冲掉。要进位用 ADD，不要用 INC「顺便」。</div>
+      <div class="jump"><a href="u3-arith-design.html">算术</a> <a href="u3-logic-design.html">逻辑/移位</a></div></div></details>
+    <details><summary><span class="nq">6</span>为何 MUL/DIV 固定用 A、B？</summary>
+      <div class="ans"><p class="tech">8×8→16 位、除法商和余数——结果天然要两个字节；固定 A、B，指令才能压成 1 字节。</p>
+      <div class="trade"><b>取舍：</b>省编码空间，代价是调用前要安排好 A/B，调用后它们会被改写。</div>
+      <div class="jump"><a href="u3-arith-design.html">算术</a></div></div></details>
+    <details><summary><span class="nq">7</span>为何断点放堆栈、子程序用 LCALL/RET？</summary>
+      <div class="ans"><p class="tech">LCALL 把返回地址（PC）压栈，RET 再弹回——嵌套几层也能找回家。</p>
+      <div class="trade"><b>取舍：</b>断点放堆栈，不占固定单元；代价是 SP 要管好，别溢出、别弹错序。</div>
+      <div class="jump"><a href="u3-sub-design.html">子程序</a> <a href="u3-stack-push-pop.html">堆栈</a></div></div></details>
+    <details><summary><span class="nq">8</span>为何相对转移算 rel、SJMP 范围有限？</summary>
+      <div class="ans"><p class="tech">rel 是相对「下一条指令地址」的有符号偏移；SJMP 一字节 rel，大约 −128～+127。</p>
+      <div class="trade"><b>取舍：</b>短跳省字节；远了就用 AJMP/LJMP。周五讲 rel 与明天 MOVC 里「从下一条算起」是同一道理。</div>
+      <div class="jump"><a href="u3-jump-design.html">转移</a></div></div></details>
+    <details><summary><span class="nq">9</span>为何查表（MOVC）常比现场算乘法更合适？</summary>
+      <div class="ans"><p class="tech">8 位机算乘法贵（周期多、还动 A/B）；平方表、口诀表事先放进程序存储器，MOVC 一查就到。</p>
+      <div class="trade"><b>取舍：</b>用一点 ROM 空间，换运行时间和简化——<b>有限资源下最好的选择</b>（出处见 10/16 课后复盘）。</div>
+      <div class="jump"><a href="u3-movx-movc.html">MOVX/MOVC</a></div></div></details>
+  </div>
+</section>
+
+<!-- ===================== C ===================== -->
+<section class="rv-sec" id="rev-sz">
+  <h3><span class="tag">C</span>有限资源精巧 + 课程思政</h3>
+  <p class="sub">三格步进：资源 → 招数 → 工程师边界。思政嵌在技术里，不另喊口号。</p>
+  <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+    <button class="btn sm" id="rvSzNext">下一步</button>
+    <button class="btn sm" id="rvSzAuto">自动</button>
+    <button class="btn sm" id="rvSzReset">复位</button>
+  </div>
+  <div class="rv-sz-grid" id="rvSzSteps">
+    <div class="rv-sz-step" data-step="0"><span class="sn">① 资源清单</span><span class="st">给你的不多</span>
+      <div class="sd">8 位数据通路 · 有限 Rn（还不能 Rn↔Rn 直传）· 内部 RAM 有分区 · 编码宽度紧</div></div>
+    <div class="rv-sz-step" data-step="1"><span class="sn">② 设计出来的招数</span><span class="st">有限组合干大事</span>
+      <div class="sd">查表代乘法 · 掩码改半字节 · 堆栈复用暂存 · 位寻址控一比特 · @Ri 只留 R0/R1</div></div>
+    <div class="rv-sz-step" data-step="2"><span class="sn">③ 工程师边界</span><span class="st">先预测再单步</span>
+      <div class="sd">写对助记符（PUSH ACC）· 别把伪指令当机器码 · 单步前先填预测表 · 透过灯/数看见 CPU 在搬数、改标志、改 PC</div></div>
+  </div>
+  <div class="rv-sz-cap" id="rvSzCap">点「下一步」：先看芯片给你哪些「少量组合」。</div>
+  <div class="rv-sz-embed">
+    <b>思政嵌技术（可追溯课后复盘，未编新口号）：</b>
+    <ul>
+      <li><b>有限资源下最好的选择</b>——Rn 不能互传要中转、查表因算乘法麻烦、指令简化的巧妙（出处：<code>课后复盘_0872_第3章_20261016.md</code>）。</li>
+      <li><b>透过「灯在闪 / 数在变」</b>看本质：CPU 在搬数、改标志、改 PC——实验一单步时就钉这句话。</li>
+      <li>细节定可靠性：SP 没挪、PUSH 写成 A、伪指令当指令——现场就对不上。</li>
+    </ul>
+  </div>
+</section>
+
+<hr class="rv-hr"><span class="rv-hr-lab" style="display:block;text-align:center;margin:-22px auto 10px;width:fit-content;padding:0 10px;background:var(--bg);color:var(--amber200);font:700 13px var(--fs)">必会要点 · 实验开场</span>
+
+<!-- ===================== D ===================== -->
+<section class="rv-sec fold" id="rev-must">
+  <h3><span class="tag">D</span>必会 / 易错短清单</h3>
+  <details open><summary>必会（实验会用到）</summary>
+    <div class="body"><ul>
+      <li>认七种寻址符号：<code>#</code> <code>direct</code> <code>Rn</code> <code>@Ri</code> <code>rel</code> <code>bit</code> <code>@A+DPTR/@A+PC</code></li>
+      <li><code>PUSH ACC</code> / <code>POP ACC</code>；SP 先挪再压；先+1 再存</li>
+      <li><code>MOVC A,@A+PC</code>：偏移从<strong>下一条</strong>算起；表用 <code>DB</code></li>
+      <li>掩码：ANL 留位写 1、清位写 0；ORL 置 1</li>
+      <li><code>LCALL</code>/<code>RET</code>：断点在堆栈；<code>SJMP $</code> 停住看结果</li>
+      <li>CY＝无符号超界，OV＝有符号超界（算术三句话之一）</li>
+    </ul></div></details>
+  <details open><summary>易错（含 10/20 未讲透）</summary>
+    <div class="body"><ul>
+      <li><b>PUSH A</b>——错；要 <b>PUSH ACC</b></li>
+      <li>把 CY 和 OV 当成同一件事的两个名字</li>
+      <li>以为 INC 会影响 CY（它故意不动）</li>
+      <li>MUL/DIV 后忘记 A、B 已被改写</li>
+      <li>伪指令 <code>ORG/DB/EQU/END/$</code> 当成机器码（明天当场补：它们不会变成执行的指令）</li>
+      <li>MOVC 偏移多数了一条指令，表就错一格</li>
+      <li>写 <code>MOV R1,R2</code>（编码放不下第二个 Rn）</li>
+    </ul></div></details>
+</section>
+
+<!-- ===================== E ===================== -->
+<section class="rv-sec" id="rev-lab">
+  <h3><span class="tag">E</span>实验一对照台<span class="chip">10/27 开场可投</span></h3>
+  <p class="sub">来自上课即用「实验一用到的第3章指令」。点开：一句所以然或易错。</p>
+  <div class="lab-grid">
+<details class="lab-card"><summary>MOVC A,@A+PC</summary>
+<div class="body"><div><b>实验：</b>例1 查表</div><div class="when">10/16 · V4 第56页</div>
+<p style="margin:8px 0 0">偏移从下一条算起；表用 DB 跟在子程序后。错一格多半是中间多敲了指令。</p></div></details>
+<details class="lab-card"><summary>ADD A,#data</summary>
+<div class="body"><div><b>实验：</b>例1 算偏移</div><div class="when">10/20 · 第75—78页</div>
+<p style="margin:8px 0 0">无符号加；看 CY。和 ADDC 不同——这里通常 CLR C 后简单加。</p></div></details>
+<details class="lab-card"><summary>PUSH / POP / MOV SP</summary>
+<div class="body"><div><b>实验：</b>例2 堆栈</div><div class="when">10/20 · 第57—62页</div>
+<p style="margin:8px 0 0">写 PUSH ACC 不写 PUSH A；先把 SP 挪到 30H 以上。先+1 再存。</p></div></details>
+<details class="lab-card"><summary>SWAP A</summary>
+<div class="body"><div><b>实验：</b>例3 追问</div><div class="when">10/20 · 第66页</div>
+<p style="margin:8px 0 0">只交换 A 的高低半字节；不动其它寄存器。</p></div></details>
+<details class="lab-card"><summary>ANL / ORL</summary>
+<div class="body"><div><b>实验：</b>例1、例3 掩码</div><div class="when">10/23 · 第98—100页</div>
+<p style="margin:8px 0 0">留的位写 1、清的位写 0（ANL）。别和位操作的 ANL C,bit 搅在一起。</p></div></details>
+<details class="lab-card"><summary>RL A</summary>
+<div class="body"><div><b>实验：</b>项目开发</div><div class="when">10/23 · 第92—97页</div>
+<p style="margin:8px 0 0">循环左移；要进 CY 用 RLC。流水灯移位常用。</p></div></details>
+<details class="lab-card"><summary>LJMP / SJMP</summary>
+<div class="body"><div><b>实验：</b>每段开头结尾</div><div class="when">10/23 · 第106—110页</div>
+<p style="margin:8px 0 0">SJMP $ 原地打转便于单步看结果；远跳用 LJMP。</p></div></details>
+<details class="lab-card"><summary>DJNZ</summary>
+<div class="body"><div><b>实验：</b>项目延时</div><div class="when">10/23 · 第114—115页</div>
+<p style="margin:8px 0 0">先减一，非零才跳——双重 DJNZ 是延时经典结构。</p></div></details>
+<details class="lab-card"><summary>LCALL / RET</summary>
+<div class="body"><div><b>实验：</b>例1、例4、项目</div><div class="when">10/23 · 第116—119页</div>
+<p style="margin:8px 0 0">断点压堆栈；RET 弹回。别和第5章 RETI 混。</p></div></details>
+<details class="lab-card"><summary>SETB C / CLR C / JNC</summary>
+<div class="body"><div><b>实验：</b>例4</div><div class="when">10/23 · 位操作</div>
+<p style="margin:8px 0 0">C 是位累加器；JNC＝CY=0 则跳。</p></div></details>
+
+  </div>
+</section>
+
+<!-- ===================== F ===================== -->
+<section class="rv-sec" id="rev-quiz">
+  <h3><span class="tag">F</span>迷你测 · 即时对错</h3>
+  <p class="sub">12 题：符号认读 + 所以然 + 位操作。点选项立即反馈。</p>
+  <p style="margin:10px 0 14px"><a class="btn amb" href="u3-overview.html" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid hsl(42 92% 58%/.55);background:hsl(42 92% 58%/.18);color:var(--amber200);font:700 15px var(--fs);text-decoration:none;border-bottom:none">课堂出题台 → 四拍投影测（20 题）</a></p>
+  <div class="quiz" id="quiz"></div>
+  <div class="score" id="score">尚未作答</div>
+</section>
+
+<div class="foot">
+  口径：80C51 · 本地交互 · <b>未部署网站、未动 R2</b>。<br>
+  总览入口：<code>u3-第3章总览_单文件.html#review</code> · 本页锚点
+  <a href="#rev-kd">#rev-kd</a> · <a href="#rev-sym">#rev-sym</a> · <a href="#rev-why">#rev-why</a> · <a href="#rev-sz">#rev-sz</a> ·
+  <a href="#rev-must">#rev-must</a> · <a href="#rev-lab">#rev-lab</a> · <a href="#rev-quiz">#rev-quiz</a><br>
+  思政口径出处：<code>01_标准/教案按讲/课后复盘_0872_第3章_20261016.md</code>；
+  10/20 未讲透点见同目录 <code>课后复盘_0872_第3章_20261020.md</code>。<br>
+  链接色琥珀 <code>#fbbf24</code>（浅色主题深琥珀 <code>#b45309</code>）。
+</div>
+</div>
+<script>
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s)};
+  var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+
+  // zoom + theme
+  $$('.zoom [data-z]').forEach(function(b){
+    b.onclick=function(){
+      $$('.zoom [data-z]').forEach(function(x){x.classList.toggle('on',x===b)});
+      document.body.classList.remove('z1','z2');
+      if(b.dataset.z==='1') document.body.classList.add('z1');
+      if(b.dataset.z==='2') document.body.classList.add('z2');
+    };
+  });
+  var tb=$('#themeBtn');
+  if(tb) tb.onclick=function(){
+    var cur=document.documentElement.getAttribute('data-theme');
+    var next=cur==='light'?'dark':'light';
+    document.documentElement.setAttribute('data-theme',next);
+    try{localStorage.setItem('mcu-ui-theme',next)}catch(e){}
+  };
+
+  // A: symbol rows
+  $$('#rvSymBody .rv-sym-row').forEach(function(row){
+    row.onclick=function(){ row.classList.toggle('open'); };
+  });
+  $$('#rvSymFilter button[data-f]').forEach(function(btn){
+    btn.onclick=function(){
+      $$('#rvSymFilter button[data-f]').forEach(function(x){x.classList.toggle('on',x===btn)});
+      var f=btn.getAttribute('data-f');
+      $$('#rvSymBody tr[data-g]').forEach(function(tr){
+        tr.style.display=(f==='all'||tr.getAttribute('data-g')===f)?'':'none';
+      });
+    };
+  });
+  var ex=$('#rvSymExpand'); if(ex) ex.onclick=function(){ $$('#rvSymBody .rv-sym-row').forEach(function(r){r.classList.add('open')}); };
+  var cl=$('#rvSymCollapse'); if(cl) cl.onclick=function(){ $$('#rvSymBody .rv-sym-row').forEach(function(r){r.classList.remove('open')}); };
+
+  // C: three-step
+  var caps=[
+    '① 资源清单：8 位、有限 Rn、内部 RAM 分区、编码宽度紧——芯片给你的「少量组合」。',
+    '② 设计出来的招数：查表、掩码、堆栈复用、位寻址、@Ri 只留 R0/R1——有限资源干大事。',
+    '③ 工程师边界：先预测再单步；写对 ACC；伪指令不是机器码；透过灯/数看见 CPU 在搬数、改标志、改 PC。'
+  ];
+  var step=-1, timer=null;
+  function paint(i){
+    step=i;
+    $$('#rvSzSteps .rv-sz-step').forEach(function(q){
+      q.classList.toggle('on', +q.getAttribute('data-step')===step);
+    });
+    var cap=$('#rvSzCap'); if(cap) cap.textContent=step<0?'点「下一步」：先看芯片给你哪些「少量组合」。':caps[step];
+  }
+  $$('#rvSzSteps .rv-sz-step').forEach(function(q){
+    q.style.cursor='pointer';
+    q.onclick=function(){ paint(+q.getAttribute('data-step')); };
+  });
+  var bn=$('#rvSzNext'); if(bn) bn.onclick=function(){ paint(step<0?0:((step+1)%3)); };
+  var br=$('#rvSzReset'); if(br) br.onclick=function(){ if(timer){clearInterval(timer);timer=null;} paint(-1); };
+  var ba=$('#rvSzAuto');
+  if(ba) ba.onclick=function(){
+    if(timer){clearInterval(timer);timer=null;ba.textContent='自动';return;}
+    paint(0); ba.textContent='停止';
+    timer=setInterval(function(){ if(step>=2){clearInterval(timer);timer=null;ba.textContent='自动';return;} paint(step+1); }, 1500);
+  };
+  paint(-1);
+
+  // F: quiz
+  var Q=[
+    {q:'PUSH 累加器，正确写法是？', opts:['PUSH A','PUSH ACC','PUSH R0','PUSH #A'], a:1, fb:'PUSH/POP 操作数是 direct，要写 ACC。'},
+    {q:'CY 与 OV 各管什么？', opts:['同一件事两个名字','CY 无符号超界，OV 有符号超界','都只在 MUL 里有用','OV 就是进位'], a:1, fb:'同一加法器，两种读法；程序员决定看哪个。'},
+    {q:'INC A 会不会影响 CY？', opts:['会，进位就置 1','不会，故意不动 CY','只影响 OV','只影响 AC'], a:1, fb:'INC/DEC 为挪指针设计，避免冲掉 ADDC/RLC 的进位链。'},
+    {q:'@Ri 可以用哪些寄存器？', opts:['R0–R7 都行','只有 R0、R1','只有 R7','只有 A'], a:1, fb:'编码只留两个指针槽——指令简化的巧妙。'},
+    {q:'ORG、DB 会不会变成单片机执行的机器码？', opts:['会，和 MOV 一样','不会，是写给汇编器的伪指令','只有 ORG 会','只有 DB 会'], a:1, fb:'明天当场补：反汇编窗口里 ORG 行没有机器码。'},
+    {q:'MOVC 用 @A+PC 时，偏移从哪算起？', opts:['从本条指令地址','从下一条指令地址','从 0000H','从 SP'], a:1, fb:'和相对转移一样：取完本条，PC 已指向下一条。'},
+    {q:'MUL AB 为什么固定用 A、B？', opts:['随便规定的','结果要两个字节，固定寄存器才能压成 1 字节指令','因为没有其它寄存器','为了影响 CY'], a:1, fb:'8×8→16 位，省编码空间。'},
+    {q:'SJMP 的转移范围大约是？', opts:['整个 64K','相对约 −128～+127','只能向前 256','只能向后 16'], a:1, fb:'一字节有符号 rel；远了换 AJMP/LJMP。'},
+    {q:'Rn 之间为何不能写 MOV R1,R2？', opts:['汇编器 bug','操作码只留一个 Rn 编号槽','R1 只读','必须经 DPTR'], a:1, fb:'有限资源下最好的选择：经 A 中转。'},
+    {q:'子程序返回用？', opts:['RETI','RET','SJMP $','POP PC 手写'], a:1, fb:'LCALL/ACALL 配对 RET；RETI 是中断返回（第5章）。'},
+    {q:'两位之间（如 F0 与 ACC.3）能否直接传送？', opts:['能，写 MOV F0,ACC.3','不能，必须经 C','只能经 A','只能经 R0'], a:1, fb:'位累加器是 C：MOV C,bit → MOV bit,C。'},
+    {q:'片内 RAM 位寻址区字节范围是？', opts:['00H–07H','10H–1FH','20H–2FH','30H–3FH'], a:2, fb:'20H–2FH 共 16 字节×8＝128 位；位址≈(字节−20H)×8＋位序。'}
+  ];
+  var box=$('#quiz'), done=0, ok=0;
+  function upd(){ $('#score').textContent='已答 '+done+' / '+Q.length+' · 正确 '+ok; }
+  Q.forEach(function(item,i){
+    var d=document.createElement('div'); d.className='qcard';
+    d.innerHTML='<div class="qn"><em>Q'+(i+1)+'.</em> '+item.q+'</div><div class="opts"></div><div class="fb"></div>';
+    var opts=$('.opts',d), fb=$('.fb',d), locked=false;
+    item.opts.forEach(function(t,j){
+      var b=document.createElement('button'); b.type='button'; b.className='ob'; b.textContent=t;
+      b.onclick=function(){
+        if(locked) return; locked=true; done++;
+        if(j===item.a){ b.classList.add('ok'); ok++; fb.innerHTML='<b>对。</b> '+item.fb; }
+        else {
+          b.classList.add('no');
+          opts.children[item.a].classList.add('ok');
+          fb.innerHTML='<b>不对。</b> '+item.fb;
+        }
+        upd();
+      };
+      opts.appendChild(b);
+    });
+    box.appendChild(d);
+  });
+  upd();
+
+  // hash scroll
+  function goHash(){
+    var h=location.hash;
+    if(h && h.length>1){
+      var e=document.getElementById(h.slice(1));
+      if(e) setTimeout(function(){ e.scrollIntoView({behavior:'smooth',block:'start'}); }, 60);
+    }
+  }
+  addEventListener('hashchange', goHash); goHash();
+})();
+</script>
+</body></html>

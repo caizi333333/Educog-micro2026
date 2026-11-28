@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>微控制器应用技术 · 让灯按时亮</title>
+<style>
+body{margin:0;background:#f7f3eb;color:#1a1a1a;font-family:"SimSun","Songti SC","STSong","NSimSun",serif;font-size:18px;line-height:1.55;}
+.wrap{width:94%;max-width:960px;margin:0 auto;padding:12px 10px 24px 10px;}
+h1{font-size:26px;margin:0 0 6px 0;border-bottom:2px solid #1a1a1a;padding-bottom:6px;}
+.sub{color:#5c5346;font-size:16px;margin:0 0 10px 0;}
+.goal{border:3px solid #8b5a00;background:#fffaf0;padding:10px 12px;margin:0 0 12px 0;}
+.goal b{color:#8b5a00;}
+.note{color:#5c5346;font-size:15px;border-left:3px solid #8b5a00;padding-left:8px;margin:8px 0;}
+.warn{color:#9b1c1c;}
+.ok{color:#1f6b3a;font-weight:bold;}
+.stage{width:100%;border-collapse:collapse;margin:0 0 10px 0;}
+.stage td{vertical-align:middle;padding:6px 8px;}
+.lamp-cell{width:180px;text-align:center;}
+.lamp{width:130px;height:130px;background:#2a2a2a;border:5px solid #1a1a1a;margin:0 auto;}
+.lamp-on{background:#c9a227;}
+.lamp-lab{font-size:14px;color:#5c5346;margin-top:6px;}
+.bar-out{border:2px solid #1a1a1a;height:28px;background:#ffffff;overflow:hidden;}
+.bar-in{width:0%;height:28px;background:#8b5a00;}
+.hex{font-family:Consolas,"Courier New",monospace;font-size:28px;letter-spacing:1px;}
+.beats{margin:8px 0;}
+.beat{display:inline-block;width:140px;border:2px solid #1a1a1a;background:#fffdf8;margin:0 8px 8px 0;padding:8px 6px;text-align:center;vertical-align:top;}
+.beat-on{background:#f3ead2;}
+.beat-bad{background:#fff3f0;border-color:#9b1c1c;}
+.beat-ok{background:#e7f3ea;border-color:#1f6b3a;}
+.panel{background:#fffdf8;border:1px solid #d9d0c0;padding:10px 12px;margin:8px 0;}
+button{font-family:inherit;font-size:16px;padding:7px 12px;border:2px solid #1a1a1a;background:#fffdf8;color:#1a1a1a;cursor:pointer;margin:0 6px 6px 0;}
+button.primary{background:#1a1a1a;color:#f7f3eb;}
+button:disabled{color:#888;border-color:#aaa;background:#eee;cursor:default;}
+input{font-family:Consolas,"Courier New",monospace;font-size:16px;padding:4px 6px;border:1px solid #b7aa94;background:#fff;width:70px;}
+select#mode{font-family:Consolas,"Courier New",monospace;font-size:16px;padding:4px 6px;border:1px solid #b7aa94;background:#fff;width:300px;}
+.fb{min-height:3em;font-size:18px;margin:8px 0;padding:8px;}
+.fb-ok{background:#e7f3ea;border:2px solid #1f6b3a;}
+.fb-bad{background:#fff3f0;border:2px solid #9b1c1c;}
+.fb-wait{background:#fffaf0;border:2px solid #8b5a00;}
+#more{display:none;margin-top:8px;}
+#need-js{padding:12px 10px;}
+#app{display:none;}
+.tag{display:inline-block;border:1px solid #1a1a1a;background:#e8dfd0;font-size:13px;padding:1px 6px;margin-left:6px;}
+footer{margin-top:12px;border-top:1px solid #d9d0c0;padding-top:8px;color:#5c5346;font-size:13px;}
+a{color:#6b4500;}
+#pause-note{display:none;border:2px solid #8b5a00;background:#fffaf0;padding:6px 8px;margin:6px 0;font-size:16px;}
+
+</style>
+</head>
+<body>
+<div id="need-js">
+  <div class="wrap">
+    <h1>让灯按时亮</h1>
+    <p class="sub">微控制器应用技术 · 定时与重装　<span class="tag">80C51 12T 12 MHz</span></p>
+    <p class="warn">本页脚本不可用，不能走动。请打开同目录《定时器_计数与重装讲解.html》查看对照说明。</p>
+    <div class="goal">目标：让<strong>教学指示灯</strong>每 200 μs 改变一次状态，连续 3 次间隔相同。</div>
+    <p>灯只是课堂上的观察信号，不是硬件自动去翻转 P1 口，也没有仿真中断和 I/O 指令。</p>
+    <p>方式 1 溢出后若不重装，下一次会拉得很长；方式 2 溢出时会把 TH 里保存的初值装回 TL，TH 保持不变。</p>
+  </div>
+</div>
+
+<div id="app">
+  <div class="wrap">
+    <h1>让灯按时亮</h1>
+    <p class="sub">微控制器应用技术 · 定时与重装　<span class="tag">不是考试</span><span class="tag">80C51 12T 12 MHz</span></p>
+    <div class="goal">目标：让<strong>教学指示灯</strong>每 <b>200 μs</b> 改变一次状态，连续 <b>3 次</b>间隔相同。灯是观察信号，不是单片机自动翻 P1 口；未仿真中断和 I/O 指令。</div>
+
+    <table class="stage">
+      <tr>
+        <td class="lamp-cell">
+          <div id="lamp" class="lamp"></div>
+          <div class="lamp-lab">教学指示灯：<span id="lamp-state">暗</span></div>
+        </td>
+        <td>
+          <div>本段进度</div>
+          <div class="bar-out"><div id="bar" class="bar-in"></div></div>
+          <p>TH <span id="th-now" class="hex">—</span>　TL <span id="tl-now" class="hex">—</span></p>
+          <p>本次还剩 <span id="until-now">—</span>　上一次间隔 <span id="last-now">—</span>　溢出 <span id="ov-now">0</span> 次　TF <span id="tf-now">0</span></p>
+        </td>
+      </tr>
+    </table>
+
+    <div class="beats">
+      <div id="beat0" class="beat">第1次：—</div>
+      <div id="beat1" class="beat">第2次：—</div>
+      <div id="beat2" class="beat">第3次：—</div>
+    </div>
+
+    <div id="pause-note">教学暂停：硬件本应继续计数；此处暂停供观察。</div>
+    <div id="skip-msg" class="note" style="display:none;"></div>
+    <div id="fb" class="fb fb-wait">先选方式、填 TH 和 TL，再点启动。</div>
+
+    <div class="panel">
+      <div>
+        方式
+        <select id="mode">
+          <option value="1" selected="selected">方式1：16位，溢出后须软件重装</option>
+          <option value="2">方式2：8位自动重装，TL计数，TH保存初值</option>
+          <option value="0">方式0：13位，低5位进位到TH</option>
+        </select>
+        TH <input id="th" type="text" value="" />
+        TL <input id="tl" type="text" value="" />
+        <button type="button" id="btn-suggest">建议初值</button>
+      </div>
+      <div>
+        <button type="button" class="primary" id="btn-start">启动</button>
+        <button type="button" id="btn-pause">暂停</button>
+        <button type="button" id="btn-step">一步</button>
+        <button type="button" id="btn-next">继续下一次</button>
+        <button type="button" id="btn-reload">软件重装</button>
+        <button type="button" id="btn-retry">再试一次</button>
+      </div>
+      <p class="note">软件重装会立刻写入 TH、TL，忽略指令时间，不是硬件自动重装开关。方式 2 在溢出时由硬件把 TH 装回 TL，TH 保持。</p>
+      <div>
+        <label><input type="checkbox" id="chk-step" /> 逐步演示（动画吃力时用，计数规则相同）</label>
+        <button type="button" id="btn-more">更多（方式 0、清 TF）</button>
+      </div>
+    </div>
+
+    <div id="more" class="panel">
+      <p>清 TF 只清溢出标志，不改变计数，也不是重装。</p>
+      <button type="button" id="btn-clrtf">清 TF</button>
+      <p class="note">方式 0 的容量是 8192。本页按点击或定时脉冲推进模拟拍，12 MHz 下每拍 1 μs。没有仿真外部脉冲计数。</p>
+    </div>
+
+    <footer>
+      离线单文件，传统脚本。备用说明见同目录《定时器_计数与重装讲解.html》。教室浏览器未逐台实测，脚本若走不动请用那份静态页。
+    </footer>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var TARGET_US = 200;
+  var FOSC = 12;
+  var TCY = 1;
+  var CAP = { 0: 8192, 1: 65536, 2: 256 };
+  var BITS = { 0: 13, 1: 16, 2: 8 };
+  var FF_LIMIT = 4000;
+  var animId = null;
+  var ticksPerPulse = 8;
+  var pulseMs = 50;
+  var stepOnly = false;
+  var waiting = false;
+  var lampOn = false;
+  var intervals = [];
+  var loaded = false;
+  var lastSkip = null;
+  var timer = null;
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function setText(el, s) {
+    if (!el) return;
+    s = String(s);
+    if (typeof el.textContent !== "undefined") el.textContent = s;
+    else el.innerText = s;
+  }
+
+  function getText(el) {
+    if (!el) return "";
+    if (typeof el.textContent !== "undefined" && el.textContent !== null) return el.textContent;
+    return el.innerText || "";
+  }
+
+  function show(el, on) {
+    if (!el) return;
+    el.style.display = on ? "block" : "none";
+  }
+
+  function setPauseNote(kind) {
+    var el = $("pause-note");
+    if (!el) return;
+    if (!kind) {
+      show(el, false);
+      return;
+    }
+    if (kind === "teach") {
+      setText(el, "教学暂停：硬件本应继续计数；此处暂停供观察。");
+    } else {
+      setText(el, "已由你暂停：硬件本应继续计数；此处暂停供观察。");
+    }
+    show(el, true);
+  }
+
+  function hexByte(n) {
+    var s = n.toString(16).toUpperCase();
+    if (s.length < 2) s = "0" + s;
+    return s + "H";
+  }
+
+  function parseHexByte(raw) {
+    var s = String(raw || "").replace(/^\s+|\s+$/g, "");
+    if (!s) return { ok: false, error: "请填写十六进制字节，例如 38 或 38H。" };
+    if (/^0x/i.test(s)) s = s.slice(2);
+    else if (/h$/i.test(s)) s = s.slice(0, -1);
+    s = s.replace(/^\s+|\s+$/g, "");
+    if (!/^[0-9A-Fa-f]{1,2}$/.test(s)) return { ok: false, error: "TH、TL 必须是 00H–FFH。" };
+    return { ok: true, value: parseInt(s, 16) };
+  }
+
+  function countVal(mode, TH, TL) {
+    if (mode === 0) return ((TH & 0xff) << 5) | (TL & 0x1f);
+    if (mode === 1) return ((TH & 0xff) << 8) | (TL & 0xff);
+    return TL & 0xff;
+  }
+
+  function untilOverflow(mode, TH, TL) {
+    return CAP[mode] - countVal(mode, TH, TL);
+  }
+
+  function createTimer(mode) {
+    var st = {
+      mode: mode,
+      TH: 0,
+      TL: 0,
+      TR: 0,
+      TF: 0,
+      ticksRun: 0,
+      periodTicks: 0,
+      lastPeriodUs: null,
+      overflowCount: 0
+    };
+
+    function snap() {
+      var u = untilOverflow(st.mode, st.TH, st.TL);
+      return {
+        mode: st.mode,
+        TH: st.TH,
+        TL: st.TL,
+        TR: st.TR,
+        TF: st.TF,
+        thHex: hexByte(st.TH),
+        tlHex: hexByte(st.TL),
+        count: countVal(st.mode, st.TH, st.TL),
+        capacity: CAP[st.mode],
+        ticksRun: st.ticksRun,
+        periodTicks: st.periodTicks,
+        lastPeriodUs: st.lastPeriodUs,
+        overflowCount: st.overflowCount,
+        ticksUntilOverflow: u,
+        usUntilOverflow: u * TCY
+      };
+    }
+
+    function incOne() {
+      var overflow = false;
+      var mode = st.mode;
+      if (mode === 0) {
+        var unused = st.TL & 0xe0;
+        var v = ((st.TH & 0xff) << 5) | (st.TL & 0x1f);
+        v += 1;
+        if (v >= 8192) {
+          v = 0;
+          overflow = true;
+        }
+        st.TH = (v >> 5) & 0xff;
+        st.TL = unused | (v & 0x1f);
+      } else if (mode === 1) {
+        var w = ((st.TH & 0xff) << 8) | (st.TL & 0xff);
+        w += 1;
+        if (w >= 65536) {
+          w = 0;
+          overflow = true;
+        }
+        st.TH = (w >> 8) & 0xff;
+        st.TL = w & 0xff;
+      } else {
+        var tl = st.TL + 1;
+        if (tl >= 256) {
+          st.TL = st.TH;
+          overflow = true;
+        } else {
+          st.TL = tl;
+        }
+      }
+      st.ticksRun += 1;
+      st.periodTicks += 1;
+      if (overflow) {
+        st.TF = 1;
+        st.overflowCount += 1;
+        st.lastPeriodUs = st.periodTicks * TCY;
+        st.periodTicks = 0;
+      }
+      return overflow;
+    }
+
+    function applyNoOverflow(k) {
+      if (k <= 0) return;
+      var mode = st.mode;
+      if (mode === 0) {
+        var unused = st.TL & 0xe0;
+        var v = ((st.TH & 0xff) << 5) | (st.TL & 0x1f);
+        var nv = v + k;
+        st.TH = (nv >> 5) & 0xff;
+        st.TL = unused | (nv & 0x1f);
+      } else if (mode === 1) {
+        var w = ((st.TH & 0xff) << 8) | (st.TL & 0xff);
+        var nw = w + k;
+        st.TH = (nw >> 8) & 0xff;
+        st.TL = nw & 0xff;
+      } else {
+        st.TL = (st.TL + k) & 0xff;
+      }
+      st.ticksRun += k;
+      st.periodTicks += k;
+    }
+
+    function runTicks(n) {
+      if (st.TR !== 1) return { ok: true, stopped: true, advanced: 0, overflows: 0, snapshot: snap() };
+      var left = n;
+      var overflows = 0;
+      while (left > 0) {
+        var u = untilOverflow(st.mode, st.TH, st.TL);
+        if (left < u) {
+          applyNoOverflow(left);
+          left = 0;
+        } else {
+          applyNoOverflow(u - 1);
+          incOne();
+          overflows += 1;
+          left -= u;
+        }
+      }
+      return { ok: true, stopped: false, advanced: n, overflows: overflows, snapshot: snap() };
+    }
+
+    return {
+      snap: snap,
+      load: function (TH, TL) {
+        st.TH = TH;
+        st.TL = TL;
+        st.periodTicks = 0;
+        st.lastPeriodUs = null;
+        st.overflowCount = 0;
+        st.ticksRun = 0;
+        st.TF = 0;
+      },
+      softwareReload: function (TH, TL) {
+        st.TH = TH;
+        st.TL = TL;
+        st.periodTicks = 0;
+      },
+      setTR: function (v) { st.TR = v ? 1 : 0; },
+      clrTF: function () { st.TF = 0; },
+      runTicks: runTicks,
+      step: function () { return runTicks(1); }
+    };
+  }
+
+  function computeInitial(mode, tUs) {
+    var cap = CAP[mode];
+    var N = tUs / TCY;
+    if (N !== Math.floor(N)) return { ok: false, error: "时长必须是机器周期的整数倍。" };
+    if (N > cap) return { ok: false, error: "一次溢出最多 " + cap + " μs，不能靠一次溢出完成。" };
+    if (N <= 0) return { ok: false, error: "时长必须大于 0。" };
+    var X = cap - N;
+    var TH, TL;
+    if (mode === 0) {
+      TH = Math.floor(X / 32);
+      TL = X % 32;
+    } else if (mode === 1) {
+      TH = Math.floor(X / 256);
+      TL = X % 256;
+    } else {
+      TH = X;
+      TL = X;
+    }
+    return { ok: true, TH: TH, TL: TL, X: X, N: N, capacity: cap, thHex: hexByte(TH), tlHex: hexByte(TL) };
+  }
+
+  function currentMode() {
+    var el = $("mode");
+    return el ? parseInt(el.value, 10) : 1;
+  }
+
+  function stopAnim() {
+    if (animId !== null) {
+      clearInterval(animId);
+      animId = null;
+    }
+  }
+
+  function readRegs() {
+    var th = parseHexByte($("th").value);
+    var tl = parseHexByte($("tl").value);
+    if (!th.ok) return th;
+    if (!tl.ok) return tl;
+    return { ok: true, TH: th.value, TL: tl.value };
+  }
+
+  function updateBeats() {
+    var i, el, v, cls;
+    for (i = 0; i < 3; i++) {
+      el = $("beat" + i);
+      if (!el) continue;
+      if (i >= intervals.length) {
+        setText(el, "第" + (i + 1) + "次：—");
+        el.className = "beat";
+      } else {
+        v = intervals[i];
+        cls = "beat beat-on";
+        if (v === TARGET_US) cls = "beat beat-ok";
+        else cls = "beat beat-bad";
+        setText(el, "第" + (i + 1) + "次：" + v + " μs");
+        el.className = cls;
+      }
+    }
+  }
+
+  function setLamp(on) {
+    var el = $("lamp");
+    if (!el) return;
+    el.className = on ? "lamp lamp-on" : "lamp";
+    setText($("lamp-state"), on ? "亮" : "暗");
+  }
+
+  function setBar(pct) {
+    var el = $("bar");
+    if (!el) return;
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    el.style.width = String(Math.floor(pct)) + "%";
+  }
+
+  function feedback(text, kind) {
+    var el = $("fb");
+    if (!el) return;
+    setText(el, text);
+    el.className = "fb" + (kind ? " fb-" + kind : "");
+  }
+
+  function render() {
+    if (!timer) return;
+    var s = timer.snap();
+    setText($("th-now"), s.thHex);
+    setText($("tl-now"), s.tlHex);
+    setText($("tf-now"), s.TF ? "1" : "0");
+    setText($("ov-now"), String(s.overflowCount));
+    if (s.lastPeriodUs !== null) setText($("last-now"), s.lastPeriodUs + " μs");
+    var span = s.periodTicks + s.ticksUntilOverflow;
+    var pct = span > 0 ? (s.periodTicks * 100) / span : 0;
+    setBar(pct);
+    setText($("until-now"), s.usUntilOverflow + " μs");
+    var skip = $("skip-msg");
+    if (lastSkip) {
+      show(skip, true);
+      setText(skip, "刚才快进跳过了 " + lastSkip.ticks + " 拍，合 " + lastSkip.us + " μs。这是一次跳过，不是把计数变慢装成一样快。");
+    } else {
+      show(skip, false);
+    }
+  }
+
+  function judgeText() {
+    if (intervals.length === 0) return "";
+    var n = intervals.length;
+    var last = intervals[n - 1];
+    var msg = "第 " + n + " 次间隔是 " + last + " μs。";
+    if (n >= 2 && intervals[1] !== intervals[0] && intervals[1] > TARGET_US) {
+      msg += "第二次拉长到 " + intervals[1] + " μs。方式 1 或 0 溢出后若不软件重装，会从 0 计到满量程。";
+      return { text: msg, kind: "bad", done: n >= 3 };
+    }
+    if (n < 3) {
+      if (last < TARGET_US) msg += "比 " + TARGET_US + " μs 更快。";
+      else if (last > TARGET_US) msg += "比 " + TARGET_US + " μs 更慢。";
+      else msg += "这一次是对的，还要再看连续三次是否相同。";
+      return { text: msg, kind: last === TARGET_US ? "wait" : "bad", done: false };
+    }
+    if (intervals[0] === TARGET_US && intervals[1] === TARGET_US && intervals[2] === TARGET_US) {
+      return { text: "三次间隔都是 " + TARGET_US + " μs，教学指示灯按时翻转。可以再试一次，或换一种方式对比。", kind: "ok", done: true };
+    }
+    if (intervals[0] === intervals[1] && intervals[1] === intervals[2]) {
+      if (intervals[0] < TARGET_US) return { text: "三次间隔都是 " + intervals[0] + " μs，比目标更快。可改初值再试。", kind: "bad", done: true };
+      return { text: "三次间隔都是 " + intervals[0] + " μs，比目标更慢。可改初值再试。", kind: "bad", done: true };
+    }
+    return { text: msg + "三次间隔还不一致。可软件重装后再试，或换方式 2 看自动重装。", kind: "bad", done: true };
+  }
+
+  function afterOverflow() {
+    stopAnim();
+    waiting = true;
+    setPauseNote("teach");
+    lampOn = !lampOn;
+    setLamp(lampOn);
+    var s = timer.snap();
+    intervals.push(s.lastPeriodUs);
+    updateBeats();
+    render();
+    var j = judgeText();
+    if (j) feedback(j.text, j.kind);
+    if (j && j.done) {
+      setText($("btn-next"), "已看满三次，可再试");
+      $("btn-next").disabled = true;
+      return;
+    }
+    $("btn-next").disabled = false;
+    if (s.ticksUntilOverflow > FF_LIMIT) {
+      setText($("btn-next"), "继续看下一次（快进）");
+      feedback(
+        (j ? j.text + " " : "") +
+          "若现在不软件重装，下一次要从当前值计到满，约 " +
+          s.usUntilOverflow +
+          " μs。点快进会一次跳过 " +
+          s.ticksUntilOverflow +
+          " 拍（" +
+          s.usUntilOverflow +
+          " μs），不是把计数变慢装成一样快。也可以先点「软件重装」。",
+        "wait"
+      );
+    } else {
+      setText($("btn-next"), "继续下一次");
+    }
+  }
+
+  function advance(n) {
+    if (!timer || waiting) return;
+    var r = timer.runTicks(n);
+    render();
+    if (r.overflows > 0) afterOverflow();
+  }
+
+  function startAnim() {
+    stopAnim();
+    if (stepOnly) return;
+    animId = setInterval(function () {
+      advance(ticksPerPulse);
+    }, pulseMs);
+  }
+
+  function doLoadAndStart() {
+    var regs = readRegs();
+    if (!regs.ok) {
+      feedback(regs.error, "bad");
+      return false;
+    }
+    timer = createTimer(currentMode());
+    timer.load(regs.TH, regs.TL);
+    timer.setTR(1);
+    loaded = true;
+    waiting = false;
+    lampOn = false;
+    intervals = [];
+    lastSkip = null;
+    setLamp(false);
+    updateBeats();
+    $("btn-next").disabled = true;
+    setText($("btn-next"), "继续下一次");
+    setPauseNote(null);
+    render();
+    return true;
+  }
+
+  function onStart() {
+    lastSkip = null;
+    setPauseNote(null);
+    if (!doLoadAndStart()) return;
+    feedback("已启动。计数在走，溢出时教学指示灯会翻转。本页按模拟拍计时，不把墙上的钟当作硬件时间。", "wait");
+    if (stepOnly) {
+      feedback("已打开逐步演示，请点「一步」。", "wait");
+      return;
+    }
+    startAnim();
+  }
+
+  function onPause() {
+    stopAnim();
+    setPauseNote("user");
+    feedback("已由你暂停。可点「一步」核对，或再点启动继续。", "wait");
+  }
+
+  function onStep() {
+    if (!timer || !loaded) {
+      if (!doLoadAndStart()) return;
+      waiting = false;
+    }
+    if (waiting) {
+      feedback("这一次已经溢出，请先「软件重装」或点「继续」。", "wait");
+      return;
+    }
+    timer.setTR(1);
+    advance(1);
+  }
+
+  function onNext() {
+    if (!timer || !loaded) {
+      feedback("请先启动。", "bad");
+      return;
+    }
+    if (!waiting) {
+      feedback("这一段还没溢出，请等指示灯翻转，或再走几步。", "wait");
+      return;
+    }
+    if (intervals.length >= 3) return;
+    lastSkip = null;
+    var s = timer.snap();
+    waiting = false;
+    setPauseNote(null);
+    timer.setTR(1);
+    if (s.ticksUntilOverflow > FF_LIMIT) {
+      lastSkip = { ticks: s.ticksUntilOverflow, us: s.usUntilOverflow };
+      advance(s.ticksUntilOverflow);
+    } else if (stepOnly) {
+      render();
+      feedback("逐步演示已打开，请用「一步」走完这一段。", "wait");
+    } else {
+      startAnim();
+    }
+  }
+
+  function onReload() {
+    var regs = readRegs();
+    if (!regs.ok) {
+      feedback(regs.error, "bad");
+      return;
+    }
+    if (!timer || !loaded) {
+      feedback("请先启动，再在溢出后用软件重装。", "wait");
+      return;
+    }
+    timer.softwareReload(regs.TH, regs.TL);
+    timer.setTR(1);
+    render();
+    feedback("已软件重装，立刻写入 " + hexByte(regs.TH) + "、" + hexByte(regs.TL) + "。这是计数模型，忽略指令时间，不是硬件自动重装。下一段将按新初值走。", "wait");
+  }
+
+  function onSuggest() {
+    var r = computeInitial(currentMode(), TARGET_US);
+    if (!r.ok) {
+      feedback(r.error, "bad");
+      return;
+    }
+    $("th").value = r.thHex;
+    $("tl").value = r.tlHex;
+    feedback("这是 " + TARGET_US + " μs 的建议初值（" + r.thHex + "、" + r.tlHex + "），还没有算成功。请自己点启动，看三次间隔是否相同。", "wait");
+  }
+
+  function onRetry() {
+    stopAnim();
+    waiting = false;
+    loaded = false;
+    lampOn = false;
+    intervals = [];
+    lastSkip = null;
+    timer = null;
+    setLamp(false);
+    setBar(0);
+    updateBeats();
+    $("btn-next").disabled = true;
+    setText($("btn-next"), "继续下一次");
+    setText($("th-now"), "—");
+    setText($("tl-now"), "—");
+    setText($("tf-now"), "0");
+    setText($("ov-now"), "0");
+    setText($("last-now"), "—");
+    setText($("until-now"), "—");
+    show($("skip-msg"), false);
+    setPauseNote(null);
+    feedback("已清空这一轮。改好初值后再启动。", "wait");
+  }
+
+  function onClrTf() {
+    if (!timer) return;
+    var s = timer.snap();
+    timer.clrTF();
+    render();
+    feedback("已清 TF。TH、TL 仍是 " + hexByte(s.TH) + "、" + hexByte(s.TL) + "，计数没变。清 TF 不是重装。", "wait");
+  }
+
+  function onMore() {
+    var box = $("more");
+    if (!box) return;
+    var on = box.style.display === "block";
+    show(box, !on);
+    setText($("btn-more"), on ? "更多（方式 0、清 TF）" : "收起更多");
+  }
+
+  function onStepMode() {
+    stepOnly = $("chk-step") ? $("chk-step").checked : false;
+    if (stepOnly) stopAnim();
+  }
+
+  function bind(id, fn) {
+    var el = $(id);
+    if (el) el.onclick = fn;
+  }
+
+  function boot() {
+    show($("need-js"), false);
+    show($("app"), true);
+    timer = createTimer(1);
+    updateBeats();
+    setLamp(false);
+    bind("btn-start", onStart);
+    bind("btn-pause", onPause);
+    bind("btn-step", onStep);
+    bind("btn-next", onNext);
+    bind("btn-reload", onReload);
+    bind("btn-suggest", onSuggest);
+    bind("btn-retry", onRetry);
+    bind("btn-clrtf", onClrTf);
+    bind("btn-more", onMore);
+    if ($("chk-step")) $("chk-step").onclick = onStepMode;
+    $("btn-next").disabled = true;
+    feedback("先选方式、填 TH 和 TL，再点启动。建议初值不会自动算成功。", "wait");
+  }
+
+  boot();
+})();
+
+</script>
+</body>
+</html>

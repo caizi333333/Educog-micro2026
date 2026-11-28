@@ -299,7 +299,7 @@ function readableSection(sectionId: string): string {
 }
 
 function chapterCrumb(unitId: number, unitName: string, here: boolean): LessonPlaceCrumb {
-  const label = `第 ${unitId} 章 · ${unitName}`;
+  const label = unitId === 11 ? `实验专区 · ${unitName}` : `第 ${unitId} 章 · ${unitName}`;
   const id = `chapter-${unitId}`;
   if (here) return { id, label };
   if (unitId === 2) return { id, label, file: 'u2-cpu-structure', hash: '#u2-lesson-a' };

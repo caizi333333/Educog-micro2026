@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实验二 · 流水灯 · 课堂指导书</title>
+<script>(function(){try{var t=localStorage.getItem("mcu-ui-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);else document.documentElement.setAttribute("data-theme","light");}catch(e){document.documentElement.setAttribute("data-theme","light");}})();</script>
+<style>
+:root{
+  --bg-deep:#070a0d;--muted-fg:hsl(195 13% 62%);
+  --slate100:#f1f5f9;--slate300:#cbd5e1;--slate400:#94a3b8;
+  --cyan100:#cffafe;--cyan300:#67e8f9;--emerald300:#6ee7b7;
+  --amber200:#fde68a;--amber300:#fcd34d;--rose300:#fda4af;
+  --link:#fbbf24;
+  --fs:Inter,"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Source Han Sans SC",sans-serif;
+  --fm:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;
+  --card:rgba(255,255,255,.03);--kp-border:rgba(255,255,255,.12);--kp-surface:rgba(0,0,0,.28);
+}
+html[data-theme="light"]{
+  --bg-deep:#f4f7fb;--muted-fg:#64748b;
+  --slate100:#0f172a;--slate300:#334155;--slate400:#64748b;
+  --cyan100:#0e7490;--cyan300:#0891b2;--emerald300:#059669;
+  --amber200:#b45309;--amber300:#d97706;--rose300:#e11d48;
+  --card:#ffffff;--kp-border:#dbe3ee;--kp-surface:#f1f5f9;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg-deep);background-image:radial-gradient(circle at 14% 10%,rgba(22,209,223,.10),transparent 28rem),radial-gradient(circle at 88% 18%,rgba(246,187,49,.08),transparent 26rem);background-attachment:fixed;color:var(--slate100);font-family:var(--fs);font-size:20px;line-height:1.55;-webkit-font-smoothing:antialiased}
+html[data-theme="light"] body{background-image:radial-gradient(circle at 14% 10%,rgba(8,145,178,.08),transparent 28rem),radial-gradient(circle at 88% 18%,rgba(217,119,6,.07),transparent 26rem)}
+body.z1{zoom:1.12}body.z2{zoom:1.28}
+a{color:var(--link);text-decoration:none;border-bottom:1px dashed rgba(251,191,36,.45)}
+a:hover{border-bottom-color:var(--link)}
+.wrap{max-width:1360px;margin:0 auto;padding:18px 20px 56px}
+.banner{background:rgba(252,211,77,.08);border:1px solid rgba(252,211,77,.22);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14px;color:var(--amber200);line-height:1.55}
+.banner b{color:var(--amber300)}
+.eyebrow{font-family:var(--fm);font-size:13px;letter-spacing:.12em;color:var(--muted-fg);margin-bottom:6px}
+.eyebrow b{color:var(--cyan300)}
+h1{font-size:30px;font-weight:600;background-image:linear-gradient(135deg,#4fe3ee,#51d69d 48%,#f8c859);-webkit-background-clip:text;background-clip:text;color:transparent}
+.top{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:4px}
+.top .grow{flex:1 1 520px}
+.zoom{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted-fg)}
+.btn{cursor:pointer;min-height:42px;padding:6px 16px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--slate100);font:600 16px var(--fs);transition:.15s;white-space:nowrap;user-select:none}
+.btn:hover{background:rgba(255,255,255,.1)}.btn:disabled{opacity:.4;cursor:default}
+.btn.pri{background:hsl(184 82% 48% / .18);border-color:hsl(184 82% 48% / .55);color:var(--cyan100)}
+.btn.amb{background:hsl(42 92% 58% / .16);border-color:hsl(42 92% 58% / .55);color:var(--amber200)}
+.btn.on,.btn[aria-pressed=true]{background:hsl(42 92% 58% / .9);color:#141006;border-color:transparent}
+.btn.sm{min-height:34px;padding:3px 12px;font-size:14px}
+.tabs{display:flex;gap:6px;margin:16px 0 14px;border:1px solid rgba(255,255,255,.08);border-radius:9px;padding:5px;position:sticky;top:0;z-index:20;background-color:rgba(7,10,13,.92);backdrop-filter:blur(8px);flex-wrap:wrap}
+.tab{flex:1;min-width:110px;min-height:56px;border-radius:6px;cursor:pointer;border:1px solid transparent;background:rgba(255,255,255,.03);color:var(--slate300);font:600 15px var(--fs);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;padding:6px 4px}
+.tab small{font-weight:400;font-size:12px;opacity:.75;margin-top:2px}
+.tab:hover{background:rgba(255,255,255,.07)}
+.tab[aria-selected=true]{background:hsl(184 82% 48% / .16);border-color:hsl(184 82% 48% / .5);color:var(--cyan100)}
+.pane{display:none}.pane.on{display:block;animation:fade .28s ease-out both}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card{border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(255,255,255,.03);padding:14px 18px;margin-bottom:12px}
+.h2{font-size:22px;font-weight:700;margin-bottom:8px}
+.key{font-size:22px;color:var(--amber200);font-weight:600;margin-bottom:10px}
+.sub{font-size:15px;color:var(--muted-fg)}
+.mono{font-family:var(--fm)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.grow{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+@media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+.note{font-size:17px;color:var(--slate300);line-height:1.7}
+.note b{color:var(--cyan100)}
+.ok{color:var(--emerald300)}.bad{color:var(--rose300)}.gold{color:var(--amber300)}
+.tag{display:inline-block;font:700 12px var(--fm);padding:2px 8px;border-radius:999px;margin-right:6px;vertical-align:middle}
+.tag.warn{background:rgba(251,191,36,.18);color:var(--amber200);border:1px solid rgba(251,191,36,.35)}
+.tag.ok{background:rgba(110,231,183,.12);color:var(--emerald300);border:1px solid rgba(110,231,183,.3)}
+.tag.muted{background:rgba(255,255,255,.06);color:var(--slate400);border:1px solid rgba(255,255,255,.1)}
+.tag.bad{background:rgba(253,164,175,.12);color:var(--rose300);border:1px solid rgba(253,164,175,.3)}
+table{width:100%;border-collapse:collapse;font-size:16px;margin:8px 0}
+th,td{border:1px solid rgba(255,255,255,.1);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:rgba(0,0,0,.25);color:var(--cyan100);font-weight:600}
+td.mono,th.mono{font-family:var(--fm);font-size:15px}
+code,pre{font-family:var(--fm)}
+code{font-size:.92em;background:rgba(255,255,255,.06);padding:1px 6px;border-radius:4px;color:var(--amber200)}
+pre.code{background:#0b0f14;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:12px 14px;overflow:auto;font-size:16px;line-height:1.55;color:var(--slate300);max-height:420px;white-space:pre}
+.path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.path .box{background:rgba(103,232,249,.08);border:1px solid rgba(103,232,249,.3);border-radius:8px;padding:10px 12px;font:600 14px var(--fm);color:var(--cyan100);text-align:center;min-width:90px}
+.path .arr{color:var(--amber300);font:700 18px var(--fm)}
+.step{display:flex;gap:12px;margin:10px 0;align-items:flex-start}
+.step .n{flex:0 0 36px;height:36px;border-radius:50%;background:hsl(184 82% 48% / .2);border:1px solid hsl(184 82% 48% / .5);color:var(--cyan100);font:700 16px var(--fm);display:flex;align-items:center;justify-content:center}
+.step .b{flex:1}
+.leds{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin:10px 0 4px;padding:14px 10px 10px;border-radius:10px;background:#0b0f14;border:1px solid rgba(255,255,255,.08)}
+.ledw{text-align:center}
+.led{width:48px;height:48px;border-radius:50%;margin:0 auto 4px;background:#2a1515;border:2px solid #3f2626;transition:background .08s,box-shadow .08s}
+.led.on{background:#ff3b3b;border-color:#ffc9c9;box-shadow:0 0 20px #ff3b3b}
+.lb{font:600 13px var(--fm);color:var(--slate300)}.lb2{font:11px var(--fm);color:var(--muted-fg)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.chips span{font:600 13px var(--fm);padding:2px 7px;border-radius:5px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:var(--slate300)}
+.chips span.cur{background:hsl(42 92% 58% / .9);color:#141006;border-color:transparent}
+.chips span.dbl{outline:2px solid var(--rose300)}
+.foot{margin-top:18px;font-size:13px;color:var(--muted-fg);line-height:1.6;border-top:1px solid rgba(255,255,255,.08);padding-top:12px}
+.chk{border:1px dashed rgba(251,191,36,.4);background:rgba(251,191,36,.06);border-radius:10px;padding:12px 14px;margin:10px 0}
+.chk h3{font-size:17px;color:var(--amber300);margin-bottom:6px}
+ul.clean{margin:6px 0 6px 1.2em;color:var(--slate300)}
+ul.clean li{margin:4px 0}
+.eq{font:700 28px var(--fm);color:var(--amber300);letter-spacing:.04em}
+.regs{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0}
+.regs .r span{font-size:12px;color:var(--muted-fg);display:block}
+.regs .r b{font:700 26px var(--fm);color:var(--cyan100)}
+
+.fig{margin:10px 0 14px}
+.fig img{display:block;width:100%;max-width:100%;height:auto;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:#fff;cursor:zoom-in}
+.fig.fig-sm img{max-width:520px;margin:0 auto}
+.fig.fig-mid img{max-width:900px;margin:0 auto}
+/* 投影可读主图：不强制 width:100% 压扁；可横向滚动看清脚丝 */
+.fig-hero{margin:10px 0 14px;overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);padding:10px;min-height:280px}
+html[data-theme="light"] .fig-hero{background:#fff;border-color:var(--kp-border)}
+.fig-hero img{display:block;width:auto;max-width:none;height:auto;min-height:320px;border-radius:6px;border:0;background:#fff;cursor:zoom-in;margin:0 auto}
+.fig-hero.fig-hero-wide img{min-height:220px;max-height:520px}
+.fig-hero.fig-hero-mcu img{min-height:420px}
+.figcap{font-size:15px;color:var(--slate300);line-height:1.55;margin-top:8px}
+.figcap .src{color:var(--muted-fg);font-size:13px}
+.figgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:900px){.figgrid{grid-template-columns:1fr}}
+/* 整板对照：默认折叠，不作首屏满宽蚂蚁缩略 */
+details.board-ref{border:1px dashed rgba(251,191,36,.35);border-radius:10px;padding:10px 14px;margin:10px 0 14px;background:rgba(251,191,36,.05)}
+html[data-theme="light"] details.board-ref{background:rgba(217,119,6,.05);border-color:rgba(217,119,6,.35)}
+details.board-ref>summary{cursor:pointer;font:600 17px var(--fs);color:var(--amber200);list-style:none;user-select:none}
+details.board-ref>summary::-webkit-details-marker{display:none}
+details.board-ref>summary::before{content:"▸ ";color:var(--amber300)}
+details.board-ref[open]>summary::before{content:"▾ "}
+details.board-ref .fig{margin-top:10px}
+details.board-ref .fig img{width:100%;max-width:100%;opacity:.95}
+.board-open-hint{font-size:15px;color:var(--muted-fg);margin:6px 0 0}
+.kp-theme-toggle{position:fixed;top:12px;right:12px;z-index:9999;min-height:36px;padding:6px 12px;font-size:12px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+html[data-theme="light"] .btn{border-color:var(--kp-border);background:var(--kp-surface);color:var(--slate100)}
+html[data-theme="light"] .btn.amb{background:rgba(217,119,6,.12);border-color:rgba(217,119,6,.4);color:var(--amber200)}
+html[data-theme="light"] .btn.on,html[data-theme="light"] .btn[aria-pressed=true]{background:hsl(42 92% 58% / .9);color:#141006;border-color:transparent}
+html[data-theme="light"] a{color:#fbbf24;border-bottom-color:rgba(251,191,36,.55)}
+html[data-theme="light"] .card{background:var(--card);border-color:var(--kp-border)}
+html[data-theme="light"] .tabs{background-color:rgba(244,247,251,.94);border-color:var(--kp-border)}
+html[data-theme="light"] .tab{background:rgba(15,23,42,.03);color:var(--slate300)}
+html[data-theme="light"] .tab[aria-selected=true]{background:rgba(8,145,178,.12);border-color:rgba(8,145,178,.4);color:var(--cyan100)}
+html[data-theme="light"] pre.code{background:#f8fafc;border-color:var(--kp-border);color:var(--slate300)}
+html[data-theme="light"] th{background:rgba(15,23,42,.04);color:var(--cyan100)}
+html[data-theme="light"] .banner{background:rgba(217,119,6,.08);border-color:rgba(217,119,6,.28)}
+html[data-theme="light"] h1{background-image:linear-gradient(135deg,#0e7490,#059669 48%,#d97706)}
+html[data-theme="light"] .leds,html[data-theme="light"] .seg{background:#e2e8f0;border-color:var(--kp-border)}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:flex-start;justify-content:center;z-index:100;padding:24px;cursor:zoom-out;overflow:auto}
+.lightbox.on{display:flex}
+.lightbox .lb-hint{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:101;font:600 13px var(--fs);color:var(--amber200);background:rgba(0,0,0,.7);padding:6px 12px;border-radius:8px;pointer-events:none}
+.lightbox img{max-width:none;max-height:none;width:auto;height:auto;border-radius:6px;box-shadow:0 0 40px rgba(0,0,0,.6);background:#fff;cursor:default}
+
+</style>
+</head>
+<body class="z1">
+<button type="button" class="btn sm kp-theme-toggle" id="themeBtn" aria-label="切换浅/深色">深色</button>
+<div class="wrap">
+<div class="banner"><b>须与同目录 <code>lab23-assets/</code> 一起打开</b>（相对路径引用高清图，不再内嵌 base64）· 课堂<strong>实验指导书</strong>（投影用）· 板型 <b>HC6800-EM3 V2.2</b> · 芯片口径 <b>80C51</b>（Keil 选 AT89C51）· 晶振按 <b>12 MHz</b> · 接线 Tab 主序＝JP 裁切→灯路→实物；整板折叠对照（点图看原像素）· 默认字号偏课堂 · 可切浅色投影· 本地备课，<b>未上站</b> · 极性／位序空栏＝<span class="tag warn">待上机核对</span></div>
+
+<div class="top">
+  <div class="grow">
+    <div class="eyebrow">微控制器原理及应用技术 · <b>实验二 · 流水灯</b> · 完整过程含接线</div>
+    <h1>实验二：流水灯课堂指导书</h1>
+  </div>
+  <div class="zoom">字号
+    <button class="btn sm" data-z="0">标准</button>
+    <button class="btn sm" data-z="1" aria-pressed="true">大 · 默认</button>
+    <button class="btn sm" data-z="2">特大</button>
+  </div>
+</div>
+
+<div class="tabs" role="tablist" id="tabs">
+  <button class="tab" role="tab" data-p="1" aria-selected="true">① 目标现象<small>板上要看到什么</small></button>
+  <button class="tab" role="tab" data-p="2">② 电路与接线<small>真图 · 可放大</small></button>
+  <button class="tab" role="tab" data-p="3">③ 代码写作逻辑<small>自然语言→EQU→RR</small></button>
+  <button class="tab" role="tab" data-p="4">④ 逐步跑／预测<small>轻量 8 灯模拟</small></button>
+  <button class="tab" role="tab" data-p="5">⑤ 验收与易错<small>报告 · 改一处</small></button>
+</div>
+
+<!-- ① -->
+<section class="pane on" id="p1">
+  <div class="key">大纲：8 个 LED 按规律轮流显示；项目一＝右移一圈 → 左移一圈，做两遍 → 全灭一拍 → 全亮/全灭闪 5 次 → 循环。</div>
+  <div class="card">
+    <div class="h2">板上要看到什么</div>
+    <div class="note">
+      <span class="tag ok">证据 · 指导 §四 + 仿真记录</span>
+      仿真已见的 <b>P2 送数</b>序列（每步约 <b>251.5 ms</b>）：
+    </div>
+    <div class="chips" id="seqChips"></div>
+    <div class="note" style="margin-top:8px">拐点：右移末 <code>01</code> 与左移首 <code>01</code> 相同 → 同一盏<strong>连亮两拍</strong>（不是接线坏了）。全亮比单亮<strong>暗一些</strong>＝共用 470 Ω，非程序错。</div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="h2">时间从哪来</div>
+      <div class="note">三层 <code>DJNZ</code> 软件延时 <code>DELAY</code>（R5=2, R6=R7=250）≈251.5 ms。延时期间 CPU 空转，不能干别的——为实验三定时器埋伏笔。</div>
+    </div>
+    <div class="card">
+      <div class="h2">真板观感</div>
+      <div class="note"><span class="tag warn">待上机核对</span> 左右方向／极性：指导与接线说明、操作单 H 表均为空栏——<b>本仓库未见已填实测</b>。仿真有、真板「未在实验箱上运行过」（仿真记录末句）。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ② -->
+<section class="pane" id="p2">
+  <div class="key">接线 Tab 主视觉顺序：先<strong>能看清的裁切／灯路／实物</strong>，整板原理图改为折叠「对照 · 点开原像素」。口语不变：杜邦线／排线把 JP10 或 JP11 接到 J12。2026 课堂默认口与极性另标证据／待核。预览已放大可读，仍可点图 lightbox 看原像素。</div>
+
+  <div class="card">
+    <div class="h2">① 单片机排针 JP10／JP11（主 · 自 EM3 裁切）</div>
+    <div class="note"><span class="tag ok">高清主图 · 1264×943</span> 口语：「这张是单片机，jp10与jp11是排针」。禁止再用作业指导书 133×131 小图作主视觉。预览可横向滚动，勿再压成满栏蚂蚁字。</div>
+    <figure class="fig-hero fig-hero-mcu">
+      <img src="lab23-assets/mcu_JP10_JP11.png" alt="MCU 与 JP10、JP11（EM3 原理图裁切）" loading="lazy" width="1264" height="943">
+    </figure>
+    <figcaption class="figcap">CPU 区块与 JP10、JP11。点击放大至原像素。<span class="src">源：lab23-assets/mcu_JP10_JP11.png · 1264×943</span></figcaption>
+  </div>
+
+  <div class="card">
+    <div class="h2">② LED 灯路 · J12 · U13 · D11–D18（主 · EM3 指导书 p39）</div>
+    <div class="note"><span class="tag ok">高清主图 · 1779×526</span> 普中 EM3 指导书 p39 灯路；杜邦／排线将 jp10 与 j12 或 jp11 与 j12 连接。</div>
+    <figure class="fig-hero fig-hero-wide">
+      <img src="lab23-assets/led_电路_EM3指导书p39.png" alt="LED 电路：J12、U13、D11–D18（EM3 指导书 p39）" loading="lazy" width="1779" height="526">
+    </figure>
+    <figcaption class="figcap">J12 → U13 → 限流 → D11–D18。<span class="src">源：lab23-assets/led_电路_EM3指导书p39.png · 1779×526</span></figcaption>
+    <details class="board-ref" style="margin-top:12px">
+      <summary>灯路整页对照 · 点开原像素（2068×2924，默认折叠）</summary>
+      <p class="board-open-hint">整页作次要对照；课上先看上方灯路裁切。</p>
+      <figure class="fig">
+        <img src="lab23-assets/led_EM3指导书p39整页.jpg" alt="EM3 指导书 p39 整页" loading="lazy" width="2068" height="2924">
+        <figcaption class="figcap">可点开放大整页。<span class="src">源：lab23-assets/led_EM3指导书p39整页.jpg · 2068×2924</span></figcaption>
+      </figure>
+    </details>
+    <div class="note" style="margin-top:8px"><span class="tag muted">2026 课堂口径（证据与猜测分开）</span> V2.2 原理图把 LED 路径写作带 LE 的 8 位锁存器（J21 选 LE–VCC／LE–P1.0）；部分旧指导书配图丝印／符号写 74HC245。芯片型号<strong>以板上丝印为准</strong>，<span class="tag warn">待上机核对</span>。</div>
+  </div>
+
+  <div class="card">
+    <div class="h2">③ HC6800 流水灯例程实物接线（主）</div>
+    <div class="note"><span class="tag ok">高清主图 · 2200×1643</span> 光盘例程「3 LED流水灯」实物排线。板上可见排线连接 MCU 侧排针与 LED 侧 <b>J12</b>。</div>
+    <figure class="fig-hero">
+      <img src="lab23-assets/e2_流水灯实物接线.jpg" alt="HC6800 流水灯例程实物接线图" loading="lazy" width="2200" height="1643">
+    </figure>
+    <figcaption class="figcap">例程实物排线。照片所见排线插在 <b>JP10</b> 一侧与 <b>J12</b>——这是<strong>例程照片证据</strong>，不等于本课堂必须用 P0。<span class="src">源：lab23-assets/e2_流水灯实物接线.jpg · 2200×1643</span></figcaption>
+  </div>
+
+  <details class="board-ref">
+    <summary>④ 整板对照 · EM3 V2.2 官方原理图 · 点开原像素（3509×2480）</summary>
+    <p class="board-open-hint"><span class="tag muted">次要对照</span> 默认不把整板压进栏宽当地图；需要脚号总览时点开，或点图 lightbox 滚原像素。</p>
+    <figure class="fig">
+      <img src="lab23-assets/em3_原理图全图.jpg" alt="EM3 V2.2 官方原理图整页" loading="lazy" width="3509" height="2480">
+      <figcaption class="figcap">HC6800-EM3 V2.2 官方原理图整页。<span class="src">源：lab23-assets/em3_原理图全图.jpg · 3509×2480</span></figcaption>
+    </figure>
+  </details>
+
+  <div class="card">
+    <div class="h2">课前接线步骤（2026 课堂默认）</div>
+    <div class="step"><div class="n">1</div><div class="b note"><b>断电</b>。插拔排线、移跳帽一律先断电。</div></div>
+    <div class="step"><div class="n">2</div><div class="b note"><span class="tag ok">课堂默认</span> 8 芯排线：一头 <b>JP11（P2）</b>，一头 LED 模块 <b>J12</b>，1 脚对 1 脚 → 程序 <code>LEDP EQU 0A0H</code>。<br>
+    <span class="tag muted">指导书口语备选</span> JP10↔J12 亦可；此时程序改 <code>LEDP EQU 80H</code>（P0）。例程照片用的是 JP10——换口只改 EQU，不改流程。</div></div>
+    <div class="step"><div class="n">3</div><div class="b note">跳线 <b>J21</b>：课前清单建议帽在 <b>LE–VCC</b>（锁存透明）。复位后 P1 全 1，程序不动 P1.0 时 LE–P1.0 也能用。<span class="tag warn">待上机核对</span></div></div>
+    <div class="step"><div class="n">4</div><div class="b note">USB 下载线；确认串口可见后再上电。<span class="tag warn">待上机核对</span></div></div>
+  </div>
+
+  <div class="chk">
+    <h3>⚡ 极性／送 1 亮还是送 0 亮（必须上电定，勿凭资料猜）</h3>
+    <div class="note"><span class="tag ok">证据·资料互斥</span> V2.2 原理图推演＝口线送 1 → 灯正极高 → <b>送 1 亮</b>；随箱文字／部分旧程序＝送 0 亮。操作单极性栏若空＝<b>不能当已核实</b>。</div>
+    <div class="h2" style="margin-top:10px;font-size:18px">上电先跑四行（不要一上来就流水）</div>
+<pre class="code">        ORG   0000H
+        MOV   P2,#01H
+        SJMP  $
+        END</pre>
+    <table>
+      <tr><th>现象</th><th>结论</th><th>程序怎么办</th><th>接线</th></tr>
+      <tr><td>只亮一盏</td><td class="ok">送 1 亮（原理图口径）</td><td>LSD1 四常数不改</td><td>不动；记下该盏＝P2.0</td></tr>
+      <tr><td>亮七盏、灭一盏</td><td class="bad">送 0 亮</td><td>改四常数（见下）</td><td>不动</td></tr>
+      <tr><td>一盏不亮</td><td>口／下载／LE</td><td>确认下载；试 P0/P1</td><td>查 J21；换排针</td></tr>
+      <tr><td>全亮或全灭不变</td><td>锁存未放行</td><td>—</td><td>J21 → LE–VCC</td></tr>
+    </table>
+    <div class="note" style="margin-top:8px"><b>送 0 亮时只改头四常数</b>：</div>
+    <div class="eq">PAT_R=7FH · PAT_L=0FEH · ALL_OFF=0FFH · ALL_ON=00H</div>
+    <div class="note" style="margin-top:8px">第二步：把 <code>01H</code> 改成 <code>80H</code> 再下载——亮（或灭）的那盏应换到另一头。</div>
+  </div>
+
+  <div class="card">
+    <div class="h2">位序与共流（推演 · 待实物核）</div>
+    <div class="note">JP11→J12 时推演 <b>P2.0↔D11、P2.7↔D18</b>（JP11 1 脚=P2.7、8 脚=P2.0）。排线反插／板上左右会让「右移」观感颠倒——以上机所见为准。<br>
+    8 灯共用一只接地限流电阻 → 全亮比单亮暗，电路决定，非程序错。</div>
+  </div>
+
+  <div class="card">
+    <div class="h2">对照小节 · 旧作业指导书配图（次 · 勿当唯一清晰源）</div>
+    <div class="note"><span class="tag muted">对照 · 旧 docx</span> 下列分辨率来自 2025 作业指导书嵌入图，仅作口语对照；<b>主视觉请用上方高清裁切／实物</b>。</div>
+    <div class="figgrid">
+      <figure class="fig">
+        <img src="lab23-assets/作业指导书_整板全图.jpeg" alt="作业指导书整板全图（次）" loading="lazy" width="1290" height="774">
+        <figcaption class="figcap">整板。<span class="src">旧 docx · 1290×774</span></figcaption>
+      </figure>
+      <figure class="fig">
+        <img src="lab23-assets/作业指导书_LED_74HC245.png" alt="作业指导书 LED／74HC245（次）" loading="lazy" width="1144" height="339">
+        <figcaption class="figcap">LED／74HC245 写法。<span class="src">旧 docx · 1144×339</span></figcaption>
+      </figure>
+    </div>
+    <details class="board-ref" style="margin-top:10px">
+      <summary>普中-6 原理图对照 · 点开（非本课堂默认板型）</summary>
+      <figure class="fig">
+        <img src="lab23-assets/pz6_原理图全图.jpg" alt="普中-6 原理图全图（对照）" loading="lazy" width="3413" height="2363">
+        <figcaption class="figcap">普中-6 原理图对照。<span class="src">源：lab23-assets/pz6_原理图全图.jpg · 3413×2363</span></figcaption>
+      </figure>
+    </details>
+  </div>
+</section>
+
+
+<!-- ③ -->
+<section class="pane" id="p3">
+  <div class="key">自然语言 → EQU 常数 → 图案在 A 里 RR/RL → R2 两遍 → DELAY。换口／换极性只改头，不改流程。</div>
+
+  <div class="card">
+    <div class="h2">任务拆解表</div>
+    <table>
+      <tr><th>自然语言</th><th>代码落点</th></tr>
+      <tr><td>灯接在某口；极性用常数</td><td class="mono">LEDP / PAT_R / PAT_L / ALL_OFF / ALL_ON EQU</td></tr>
+      <tr><td>「1」在 8 位里走一格</td><td class="mono">MOV LEDP,A → RR A / RL A（无 RL P2，必须借 A）</td></tr>
+      <tr><td>一圈 8 步</td><td class="mono">MOV R4,#8 + DJNZ R4,…</td></tr>
+      <tr><td>右+左算一遍，做两遍</td><td class="mono">外层 R2=#2，标签 ROUND</td></tr>
+      <tr><td>肉眼节拍 ~0.25 s</td><td class="mono">DELAY：R5=2,R6=R7=250；主程序禁占 R5–R7</td></tr>
+      <tr><td>全灭一拍 + 闪 5 次</td><td class="mono">ALL_OFF；R3=#5 的 FLASH</td></tr>
+      <tr><td>空开中断区、给堆栈</td><td class="mono">ORG 0000→LJMP；ORG 0030H；MOV SP,#60H</td></tr>
+      <tr><td>不要跑飞进 DELAY</td><td class="mono">末尾 SJMP START，禁止落到 RET</td></tr>
+    </table>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="h2">为何移位循环，不写 8 句 MOV</div>
+      <div class="note">展开约 <b>48 B</b>／圈；移位+循环约 <b>12 B</b>，步数可扩。规律交给循环。</div>
+    </div>
+    <div class="card">
+      <div class="h2">为何 RR/RL，不用 RRC/RLC</div>
+      <div class="note">要的是 8 位图案自转，不要 CY 介入。RLC 是 9 位连 CY。</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="h2">代码 ↔ 接线对齐</div>
+    <table>
+      <tr><th>代码</th><th>硬件含义</th><th>改错会怎样</th></tr>
+      <tr><td class="mono">LEDP=0A0H</td><td>驱动 P2；须 JP11→J12</td><td>口与排针不一致 → 灯不动／错口</td></tr>
+      <tr><td class="mono">PAT_R=80H / PAT_L=01H</td><td>高电平口径「单灯亮」</td><td>实为送 0 亮仍用 80/01 → 七亮一灭「反相流水」</td></tr>
+      <tr><td class="mono">RR / RL</td><td>位移动方向；视觉左右待核</td><td>对调两段＝对调视觉方向</td></tr>
+      <tr><td class="mono">ALL_ON=0FFH</td><td>8 线全高；受 470 Ω 限流</td><td>极性反须四常数一起改</td></tr>
+      <tr><td>J21 未放行</td><td>—</td><td>程序再对，灯不变</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="h2">延时怎么算（12 MHz → 1 µs／机器周期）</div>
+<pre class="code">T = 1 + R5×[1 + R6×(1 + 2×R7 + 2) + 2] + 2
+R5=2, R6=R7=250 → T = 251509 周期 ≈ 251.5 ms
+估算：T ≈ 2×R5×R6×R7 µs = 250000 µs
+仿真：每步（送+延时+移位+DJNZ）251515 机器周期</pre>
+    <div class="note">初值写 0 ≠ 转 0 次：DJNZ 先减再判，0→FFH 转 256 次。</div>
+  </div>
+
+  <div class="card">
+    <div class="h2">LSD1.asm 骨架（与工程模板一致）</div>
+<pre class="code">LEDP    EQU   0A0H        ; P2；接 P0 改 80H
+PAT_R   EQU   80H
+PAT_L   EQU   01H
+ALL_OFF EQU   00H
+ALL_ON  EQU   0FFH
+
+        ORG   0000H
+        LJMP  MAIN
+        ORG   0030H
+MAIN:   MOV   SP,#60H
+START:  MOV   R2,#2
+ROUND:  MOV   A,#PAT_R
+        MOV   R4,#8
+RSTEP:  MOV   LEDP,A
+        LCALL DELAY
+        RR    A
+        DJNZ  R4,RSTEP
+        MOV   A,#PAT_L
+        MOV   R4,#8
+LSTEP:  MOV   LEDP,A
+        LCALL DELAY
+        RL    A
+        DJNZ  R4,LSTEP
+        DJNZ  R2,ROUND
+        MOV   LEDP,#ALL_OFF
+        LCALL DELAY
+        MOV   R3,#5
+FLASH:  MOV   LEDP,#ALL_ON
+        LCALL DELAY
+        MOV   LEDP,#ALL_OFF
+        LCALL DELAY
+        DJNZ  R3,FLASH
+        SJMP  START
+
+DELAY:  MOV   R5,#2
+DLY1:   MOV   R6,#250
+DLY2:   MOV   R7,#250
+DLY3:   DJNZ  R7,DLY3
+        DJNZ  R6,DLY2
+        DJNZ  R5,DLY1
+        RET
+        END</pre>
+  </div>
+</section>
+
+<!-- ④ -->
+<section class="pane" id="p4">
+  <div class="key">先预测，再跑。本页轻量模拟对齐仿真序列；真板极性／左右以上机为准。</div>
+  <div class="card">
+    <div class="row">
+      <button class="btn amb" id="simReset">复位</button>
+      <button class="btn pri" id="simStep">下一步</button>
+      <button class="btn" id="simRun">连续</button>
+      <button class="btn" id="simStop">停</button>
+      <span class="grow"></span>
+      <span class="sub mono" id="simInfo">—</span>
+    </div>
+    <div class="leds" id="simLeds"></div>
+    <div class="regs">
+      <div class="r"><span>P2</span><b id="simP2">—</b></div>
+      <div class="r"><span>阶段</span><b id="simPhase" style="font-size:18px;color:var(--amber300)">—</b></div>
+      <div class="r"><span>步号</span><b id="simIdx">0</b></div>
+    </div>
+    <div class="chips" id="simHist"></div>
+    <div class="note" style="margin-top:8px">提示：看到同一字节连出现两次＝拐点双拍。全亮时圆点仍亮但「更挤」——真实板上会更暗。</div>
+  </div>
+  <div class="card">
+    <div class="h2">预测表（报告用）</div>
+    <div class="note">下载前写出 P2 前 18 次送出值与每步约多少 ms；仿真序列见 ①。不一致处写原因。</div>
+  </div>
+</section>
+
+<!-- ⑤ -->
+<section class="pane" id="p5">
+  <div class="key">验收＝接线写清 + 预测对照 + 至少两处「改一处」+ 三问。</div>
+  <div class="card">
+    <div class="h2">上机步骤清单</div>
+    <ul class="clean">
+      <li>断电接线：JP11↔J12，J21＝LE–VCC</li>
+      <li>先四行 <code>MOV P2,#01H</code> 定极性／P2.0 哪一头</li>
+      <li>Keil：AT89C51 · 12 MHz · Create HEX · 工程 <code>LSD1.uvproj</code></li>
+      <li>仿真：Peripherals → Port 2，核对序列</li>
+      <li>下载运行：节拍≈0.25 s、拐点双拍、全亮偏暗</li>
+    </ul>
+  </div>
+  <div class="card">
+    <div class="h2">改一处再跑（每次只改一处）</div>
+    <table>
+      <tr><th>#</th><th>改法</th><th>先写预测</th></tr>
+      <tr><td>1</td><td>R5：2→4</td><td>约 503 ms／步；再自算约 100 ms</td></tr>
+      <tr><td>2</td><td>右移／左移两段对调</td><td>P2 序列变成什么？</td></tr>
+      <tr><td>3</td><td>去双拍：左移从 02H 走 7 步</td><td>两头是否还停两拍？</td></tr>
+      <tr><td>4</td><td>改四常数→送 0 亮写法</td><td>体会「只改常数」</td></tr>
+    </table>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="h2">易错（有直接证据）</div>
+      <ul class="clean">
+        <li>极性／口资料互斥（原理图 vs 随箱 vs 2025 P1+送0）</li>
+        <li>主／子程序抢 R5–R7 → 忽快忽慢</li>
+        <li>漏 <code>SJMP START</code> → 落到 DELAY 的 RET 跑飞</li>
+        <li>拐点双拍被当成 bug</li>
+        <li>全亮变暗被当成程序错</li>
+        <li>仿真有、真板无：操作单空栏≠已核实</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="h2">报告三问</div>
+      <ul class="clean">
+        <li>为什么不能写 <code>RL P2</code>？</li>
+        <li>延时 0.25 s 里 CPU 在做什么？还想检测按键怎么设计？（→ 第 5 章）</li>
+        <li>8 盏全亮为何比单亮暗？从原理图找。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="card">
+    <div class="note"><span class="tag muted">定位</span> 本页是<strong>完整课堂指导书</strong>（含接线与写作逻辑）。同目录 <code>u4-exp2-lsd1-sim.html</code> 仍可作移位演示辅页，二者不互相替代。</div>
+  </div>
+</section>
+
+<div class="foot">依据：课堂版指导 2026 · 接线说明 HC6800-EM3 · LSD1.asm · 2025 实验二指导书配图 · HC6800「3 LED流水灯/接线图.JPG」。芯片讲 80C51；空栏与「待上机核对」不作事实。本地备课交付，未部署芯智育才。本版投影可读：主图改裁切／实物优先，整板折叠；字号与默认 zoom 加大；未上站。</div>
+</div>
+
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="放大电路图（原图像素，可滚动）"><div class="lb-hint">原图像素 · 滚动查看 · 点击空白或 Esc 关闭</div><img alt=""></div>
+
+<script>
+(function(){
+  const tabs=[...document.querySelectorAll('.tab')];
+  const panes={};
+  for(let i=1;i<=5;i++) panes[i]=document.getElementById('p'+i);
+  function show(n){
+    tabs.forEach(t=>t.setAttribute('aria-selected', t.dataset.p===String(n)?'true':'false'));
+    Object.keys(panes).forEach(k=>panes[k].classList.toggle('on', Number(k)===n));
+  }
+  tabs.forEach(t=>t.addEventListener('click',()=>show(Number(t.dataset.p))));
+  document.querySelectorAll('.zoom .btn').forEach(b=>{
+    b.addEventListener('click',()=>{
+      document.querySelectorAll('.zoom .btn').forEach(x=>x.setAttribute('aria-pressed','false'));
+      b.setAttribute('aria-pressed','true');
+      document.body.classList.remove('z1','z2');
+      const z=b.dataset.z; if(z==='1') document.body.classList.add('z1'); if(z==='2') document.body.classList.add('z2');
+    });
+  });
+
+  // sequence chips for tab1
+  const SEQ=[
+    ...[0x80,0x40,0x20,0x10,0x08,0x04,0x02,0x01],
+    ...[0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80],
+    ...[0x80,0x40,0x20,0x10,0x08,0x04,0x02,0x01],
+    ...[0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80],
+    0x00,
+    ...[0xFF,0x00,0xFF,0x00,0xFF,0x00,0xFF,0x00,0xFF,0x00]
+  ];
+  const phases=[
+    ...'RRRRRRRRLLLLLLLLRRRRRRRRLLLLLLLL'.split(''),
+    'O',
+    ...'F'.repeat(10).split('')
+  ];
+  const seqBox=document.getElementById('seqChips');
+  SEQ.slice(0,18).forEach((v,i)=>{
+    const s=document.createElement('span');
+    s.textContent=v.toString(16).toUpperCase().padStart(2,'0');
+    if(i===7||i===8) s.classList.add('dbl');
+    seqBox.appendChild(s);
+  });
+  const more=document.createElement('span'); more.textContent='…第二遍…00…FF/00×5'; seqBox.appendChild(more);
+
+  // LED sim
+  const ledBox=document.getElementById('simLeds');
+  const leds=[];
+  for(let i=7;i>=0;i--){
+    const w=document.createElement('div'); w.className='ledw';
+    const d=document.createElement('div'); d.className='led';
+    const lb=document.createElement('div'); lb.className='lb'; lb.textContent='P2.'+i;
+    const lb2=document.createElement('div'); lb2.className='lb2'; lb2.textContent=i===7?'高位':'';
+    w.appendChild(d); w.appendChild(lb); w.appendChild(lb2);
+    ledBox.appendChild(w); leds.push(d);
+  }
+  // leds[0]=P2.7 ... leds[7]=P2.0 visually left to right high to low
+  let idx=0, timer=null, active=true; // assume active-high for sim (原理图口径); label clearly
+  function paint(v){
+    for(let i=0;i<8;i++){
+      const bit=(v>>(7-i))&1;
+      leds[i].classList.toggle('on', bit===1);
+    }
+    document.getElementById('simP2').textContent=v.toString(16).toUpperCase().padStart(2,'0')+'H';
+    const ph=phases[idx]||'?';
+    const map={R:'右移',L:'左移',O:'全灭',F:'闪烁'};
+    document.getElementById('simPhase').textContent=map[ph]||ph;
+    document.getElementById('simIdx').textContent=String(idx+1)+'/'+SEQ.length;
+    document.getElementById('simInfo').textContent='高电平点亮示意（原理图口径）· 真板极性待核';
+    const hist=document.getElementById('simHist'); hist.innerHTML='';
+    const from=Math.max(0,idx-11);
+    for(let i=from;i<=idx;i++){
+      const s=document.createElement('span');
+      s.textContent=SEQ[i].toString(16).toUpperCase().padStart(2,'0');
+      if(i===idx) s.classList.add('cur');
+      if(i>0 && SEQ[i]===SEQ[i-1]) s.classList.add('dbl');
+      hist.appendChild(s);
+    }
+  }
+  function step(){
+    if(idx>=SEQ.length){ idx=0; }
+    paint(SEQ[idx]);
+    idx++;
+    if(idx>=SEQ.length){ idx=0; }
+  }
+  function reset(){
+    if(timer){clearInterval(timer);timer=null;}
+    idx=0; paint(SEQ[0]); idx=1;
+  }
+  document.getElementById('simReset').onclick=reset;
+  document.getElementById('simStep').onclick=()=>{ if(timer){clearInterval(timer);timer=null;} step(); };
+  document.getElementById('simRun').onclick=()=>{ if(timer) return; timer=setInterval(step,280); };
+  document.getElementById('simStop').onclick=()=>{ if(timer){clearInterval(timer);timer=null;} };
+  reset();
+
+
+  // theme + default classroom zoom already on body.z1
+  (function(){
+    var btn=document.getElementById('themeBtn');
+    function sync(){
+      var cur=document.documentElement.getAttribute('data-theme')||'light';
+      if(btn) btn.textContent=cur==='light'?'深色':'浅色';
+    }
+    sync();
+    if(btn) btn.addEventListener('click',function(){
+      var cur=document.documentElement.getAttribute('data-theme')==='light'?'light':'dark';
+      var next=cur==='light'?'dark':'light';
+      document.documentElement.setAttribute('data-theme',next);
+      try{localStorage.setItem('mcu-ui-theme',next);}catch(e){}
+      sync();
+    });
+  })();
+
+  // lightbox: show original pixels (scrollable), not CSS-shrunk preview
+  const lb=document.getElementById('lightbox');
+  const lbImg=lb.querySelector('img');
+  document.querySelectorAll('.fig img, .fig-hero img').forEach(img=>{
+    img.addEventListener('click',(e)=>{
+      e.stopPropagation();
+      lbImg.src=img.currentSrc||img.src;
+      lbImg.alt=img.alt||'';
+      lb.classList.add('on');
+      lb.scrollTop=0; lb.scrollLeft=0;
+    });
+  });
+  lb.addEventListener('click',(e)=>{
+    if(e.target===lb || e.target.classList.contains('lb-hint')){
+      lb.classList.remove('on'); lbImg.removeAttribute('src');
+    }
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){ lb.classList.remove('on'); lbImg.removeAttribute('src'); }
+  });
+
+})();
+</script>
+</body>
+</html>

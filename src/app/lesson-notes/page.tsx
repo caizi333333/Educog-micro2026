@@ -30,7 +30,7 @@
 // 当前位置写成「章 › 课次 › 小节」。点上一层回到那一层；「回课次」仍回课次入口，不靠浏览器后退。
 // ---------------------------------------------------------------------------
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ExternalLink, NotebookPen, Share2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -58,6 +58,37 @@ import { cn } from '@/lib/utils';
 import { DragMatchPractice } from '@/components/practice/DragMatchPractice';
 import { ADDRESSING_MODE_BOARD, CPU_STRUCTURE_BOARD, EXTERNAL_BUS_BOARD, INSTRUCTION_TEAMS_BOARD, INTERRUPT_IE_ENABLE_BOARD, INTERRUPT_PRIORITY_BOARD, INTERRUPT_SOURCE_FLAG_BOARD, INTERRUPT_VECTOR_BOARD, MEMORY_REGION_BOARD, SERIAL_BAUD_TH1_BOARD, SERIAL_SCON_BITS_BOARD, TCON_CONTROL_BITS_BOARD, TIMER_TMOD_BOARD, type MatchBoard } from '@/lib/practice-match';
 
+type NoteKind = 'interactive' | 'video' | 'lab' | 'quiz' | 'cheatsheet';
+type CatalogFilter = 'all' | 'recommended' | NoteKind;
+
+const NOTE_KIND_META: Readonly<Record<NoteKind, { label: string; short: string; badgeClass: string }>> = {
+  interactive: {
+    label: '交互演示',
+    short: '⚡ 交互演示',
+    badgeClass: 'border-cyan-400/35 bg-cyan-400/12 text-cyan-200',
+  },
+  video: {
+    label: '讲解视频',
+    short: '🎬 讲解视频',
+    badgeClass: 'border-violet-400/35 bg-violet-400/15 text-violet-200',
+  },
+  lab: {
+    label: '实验仿真',
+    short: '🔬 实验仿真',
+    badgeClass: 'border-emerald-400/35 bg-emerald-400/15 text-emerald-200',
+  },
+  quiz: {
+    label: '随堂测验',
+    short: '📝 随堂测验',
+    badgeClass: 'border-rose-400/35 bg-rose-400/15 text-rose-200',
+  },
+  cheatsheet: {
+    label: '速查资料',
+    short: '📄 速查资料',
+    badgeClass: 'border-amber-300/35 bg-amber-300/14 text-amber-200',
+  },
+};
+
 type LessonNote = {
   /** 静态文件名（不含扩展名），同时用作 tab key */
   file: string;
@@ -68,12 +99,22 @@ type LessonNote = {
   pointId: string;
   /** 图谱按钮上显示的知识点名，缺省同 title */
   pointName?: string;
+  /** 资源类型：用于全课目录筛选与卡片徽章 */
+  kind: NoteKind;
+  /** 课堂主讲推荐 */
+  recommended?: boolean;
+  /** 口径标签（如 0872 / 3084） */
+  track?: string;
 };
 
 type LessonUnit = {
-  /** 单元号，同时是教材章号 */
+  /** 单元号，同时是教材章号（实验专区使用 11） */
   id: number;
   name: string;
+  /** 顶部单元条显示名，缺省为 `单元 ${id} · ${name}` */
+  chipLabel?: string;
+  /** 页脚教材说明，缺省为教材对应章 */
+  textbookLabel?: string;
   base: string;
   notes: readonly LessonNote[];
   /** 试运行横幅中间那句 */
@@ -82,51 +123,87 @@ type LessonUnit = {
   figures: string;
 };
 
+const U1_NOTES: readonly LessonNote[] = [
+  { file: 'u1-overview', title: '第 1 章交互总览', sub: '单片机定位对比 · 二/十/十六进制与位权点击 · 80C51 一口一题', pointId: '1.1', pointName: '单片机概述与数制', kind: 'interactive', recommended: true },
+] as const;
+
 const U2_NOTES: readonly LessonNote[] = [
-  { file: 'u2-cpu-structure', title: 'CPU 结构', sub: '运算器、控制器与那几个"记事本"', pointId: '2.1' },
-  { file: 'u2-memory', title: '存储器组织', sub: '地址会重号，靠指令区分', pointId: '2.2' },
-  { file: 'u2-io-port', title: 'I/O 接口', sub: '四张位结构图其实是同一张图', pointId: '2.3' },
-  { file: 'u2-clock-timing', title: '时钟与时序', sub: '四种周期是套娃，不是并列', pointId: '2.4' },
-  { file: 'u2-reset', title: '复位系统', sub: '一个高电平，把全机拨回原点', pointId: '2.5' },
-  { file: 'u2-bus', title: '总线结构', sub: 'P0 为什么要"分时"，P2 为什么不用', pointId: '2.6' },
+  { file: 'u2-cpu-structure', title: 'CPU 结构', sub: '运算器、控制器与那几个"记事本"', pointId: '2.1', kind: 'interactive', recommended: true },
+  { file: 'u2-memory', title: '存储器组织', sub: '地址会重号，靠指令区分', pointId: '2.2', kind: 'interactive' },
+  { file: 'u2-io-port', title: 'I/O 接口', sub: '四张位结构图其实是同一张图', pointId: '2.3', kind: 'interactive' },
+  { file: 'u2-clock-timing', title: '时钟与时序', sub: '四种周期是套娃，不是并列', pointId: '2.4', kind: 'interactive' },
+  { file: 'u2-reset', title: '复位系统', sub: '一个高电平，把全机拨回原点', pointId: '2.5', kind: 'interactive' },
+  { file: 'u2-bus', title: '总线结构', sub: 'P0 为什么要"分时"，P2 为什么不用', pointId: '2.6', kind: 'interactive', recommended: true },
 ] as const;
 
 const U3_NOTES: readonly LessonNote[] = [
-  { file: 'u3-video', title: '讲解视频', sub: '寻址收官：变址·相对·位，11 分 49 秒', pointId: '3.1', pointName: '寻址方式' },
-  { file: 'u3-overview', title: '第 3 章交互总览', sub: '先选第 1–4 次课，再进原子页；#addressing 等旧锚点仍打开原来那一节', pointId: '3', pointName: '指令系统' },
+  { file: 'u3-video', title: '讲解视频', sub: '寻址收官：变址·相对·位，11 分 49 秒', pointId: '3.1', pointName: '寻址方式', kind: 'video', recommended: true },
+  { file: 'u3-overview', title: '第 3 章交互总览', sub: '先选第 1–4 次课，再进原子页；#addressing 等旧锚点仍打开原来那一节', pointId: '3', pointName: '指令系统', kind: 'interactive', recommended: true },
+  { file: 'u3-review', title: '第 3 章全复习速通', sub: '寻址符号 · 指令设计所以然 · 高频精巧写法一页串讲', pointId: '3', pointName: '指令系统总复习', kind: 'cheatsheet' },
   // 原子页仍在 u3/ 目录。总览只做四次课入口，链过去，不再把全文嵌进 DATA。
   // 旧 ?note=u3-jump 等别名仍打开总览对应锚点（见 NOTE_ALIAS），总览再进原子页。#lesson-a 留给第 5 章，第 3 章课次用 #u3-lesson-a。
 ] as const;
 
 const U4_NOTES: readonly LessonNote[] = [
-  { file: 'u4-video', title: '讲解视频', sub: '第一讲精讲版：伪指令到查表，约 25 分钟', pointId: '3.5', pointName: '控制转移（前置）' },
-  { file: 'u4-classroom', title: '课堂互动台', sub: '先选回炉、两次课或自测；#p-rev / #p-run / #p-quiz 仍打开原屏', pointId: '3.5', pointName: '控制转移（前置）' },
+  { file: 'u4-video', title: '讲解视频', sub: '第一讲精讲版：伪指令到查表，约 25 分钟', pointId: '3.5', pointName: '控制转移（前置）', kind: 'video', recommended: true },
+  { file: 'u4-classroom', title: '课堂互动台', sub: '先选回炉、两次课或自测；#p-rev / #p-run / #p-quiz 仍打开原屏', pointId: '3.5', pointName: '控制转移（前置）', kind: 'interactive', recommended: true },
+  { file: 'u4-structures', title: '第 2 次课 · 4.3 基本程序结构', sub: '分支判断、JMP @A+DPTR 散转、DJNZ 循环与子程序专题步进演练', pointId: '3.5', pointName: '4.3 程序结构', kind: 'interactive' },
 ] as const;
 
 const U5_NOTES: readonly LessonNote[] = [
-  { file: 'u5-overview', title: '第 5 章交互总览', sub: '先选中断或定时，再进第 1–3 次课；⑭装值见课堂页 #hex-split', pointId: '5', pointName: '中断系统' },
-  { file: 'u5-knowledge', title: '知识导览', sub: '三次课入口与媒资；#int-2 等深链仍回总览', pointId: '5', pointName: '中断系统' },
-  { file: 'u5-lesson-3', title: '第 3 次课 · 定时与收口', sub: '⑭装值起；÷256 拆字节在 #hex-split', pointId: '6.3', pointName: '定时器应用' },
+  { file: 'u5-overview', title: '第 5 章交互总览', sub: '先选中断或定时，再进第 1–3 次课；⑭装值见课堂页 #hex-split', pointId: '5', pointName: '中断系统', kind: 'interactive', recommended: true },
+  { file: 'u5-knowledge', title: '知识导览', sub: '三次课入口与媒资；#int-2 等深链仍回总览', pointId: '5', pointName: '中断系统', kind: 'cheatsheet' },
+  { file: 'u5-lesson-3', title: '第 3 次课 · 定时与收口', sub: '⑭装值起；÷256 拆字节在 #hex-split', pointId: '6.3', pointName: '定时器应用', kind: 'interactive', recommended: true },
+  { file: 'u5-timer-reload', title: '定时器计数与重装互动台', sub: '实时观测 TH/TL 加 1 溢出、方式 1 十六位初值与方式 2 自动重装', pointId: '6.2', pointName: '定时器工作方式', kind: 'interactive' },
 ] as const;
 
 const U6_NOTES: readonly LessonNote[] = [
-  { file: 'u6-cheatsheet', title: '核心考点一页通（静态打印）', sub: '零动态依赖！旧浏览器/手机/考前冲刺一键看全公式、模板、多机4拍与避坑', pointId: '7', pointName: '串行通信' },
-  { file: 'u6-overview', title: '第 6 章串口交互台', sub: '帧动画（低位在前）· SCON/PCON(87H) · 波特率精算 · 多机点名 · B机找茬', pointId: '7', pointName: '串行通信' },
-  { file: 'u6-quiz', title: '随堂 15 题自诊', sub: '10 单选 + 5 填空实时判分与薄弱点诊断（与纸质综合卷同源）', pointId: '7.2', pointName: '89C51串口' },
+  { file: 'u6-cheatsheet', title: '核心考点一页通（静态打印）', sub: '零动态依赖！旧浏览器/手机/考前冲刺一键看全公式、模板、多机4拍与避坑', pointId: '7', pointName: '串行通信', kind: 'cheatsheet' },
+  { file: 'u6-overview', title: '第 6 章串口交互台', sub: '帧动画（低位在前）· SCON/PCON(87H) · 波特率精算 · 多机点名 · B机找茬', pointId: '7', pointName: '串行通信', kind: 'interactive', recommended: true },
+  { file: 'u6-lab', title: '串行通信工程应用实验室', sub: '双机收发握手、11.0592MHz 波特率误差对比与典型工程调试沙盒', pointId: '7.3', pointName: '串口工程应用', kind: 'lab' },
+  { file: 'u6-quiz', title: '随堂 15 题自诊', sub: '10 单选 + 5 填空实时判分与薄弱点诊断（与纸质综合卷同源）', pointId: '7.2', pointName: '89C51串口', kind: 'quiz' },
+] as const;
+
+const U7_NOTES: readonly LessonNote[] = [
+  { file: 'u7-overview', title: '第 7 章并行扩展总览', sub: '三总线复用、74LS373 地址锁存、74LS138 译码片选与一口一题', pointId: '2.6', pointName: '并行扩展与三总线', kind: 'interactive', recommended: true, track: '0872 第 8 章' },
 ] as const;
 
 const U8_NOTES: readonly LessonNote[] = [
-  { file: 'da-ad-programs-stepper', title: '5 段程序单步演示台', sub: 'DAC单/双缓冲 · 例8-1三角↔锯齿波 · ADC 8路查询 · 例8-2中断（含原课件Bug对比）', pointId: '8.3', pointName: 'D/A与A/D程序' },
-  { file: 'u8-3d-workbench', title: '3D 交互演示与试教台', sub: 'CD4051 64路扩展 · LF198 定格 · DAC双曲线实时拖 · ADC 8步天平 · 图8-17联动', pointId: '8', pointName: 'A/D与D/A转换' },
-  { file: 'u8-quiz-part1', title: '上节随堂测 10 题（多路开关）', sub: 'A1 互动判分：CD4051双向/INH、64路扩展、IN27拆解、MT8816与LF198（附纸质卷）', pointId: '8', pointName: '多路开关与S/H' },
-  { file: 'u8-quiz-part2', title: '下节随堂测 10 题（D/A 与 A/D）', sub: 'A2 互动判分：DAC单双极性、双缓冲同步、5.12V量化与74LS04反相器（附纸质卷）', pointId: '8.3', pointName: 'DAC0832与ADC0809' },
-  { file: 'u8-exam-pack', title: '压轴大题与速查资料包', sub: '精选2道期末大题、5段程序一页速查卡、A3全课导图与实验一二上机单 PDF 一站下载', pointId: '8', pointName: '期末压轴资料' },
-  { file: 'u8-cheatsheet', title: '核心考点一页通（静态打印）', sub: '10秒口地址破译 · CD4051 32路直连INH · DAC公式与INC DPH · ADC双模板', pointId: '8', pointName: 'A/D与D/A转换' },
-  { file: 'u8-overview', title: '三芯真DIP引脚交互台', sub: '三芯真DIP引脚透视 · 口地址拼图 · R-2R与双道船闸 · 图8-17慢动作与计算器', pointId: '8', pointName: 'A/D与D/A转换' },
-  { file: 'u8-quiz', title: '综合 10 题小测（3084）', sub: '覆盖口地址反推、32路扩展、DAC单双极性、INC DPH与ADC查询闭环判分', pointId: '8', pointName: 'A/D与D/A转换' },
+  { file: 'u8-da-ad-stepper', title: '5 段程序单步演示台', sub: 'DAC单/双缓冲 · 例8-1三角↔锯齿波 · ADC 8路查询 · 例8-2中断（含原课件Bug对比）', pointId: '8.3', pointName: 'D/A与A/D程序', kind: 'interactive', recommended: true },
+  { file: 'u8-3d-workbench', title: '3D 交互演示与试教台', sub: 'CD4051 64路扩展 · LF198 定格 · DAC双曲线实时拖 · ADC 8步天平 · 图8-17联动', pointId: '8', pointName: 'A/D与D/A转换', kind: 'interactive', recommended: true },
+  { file: 'u8-quiz-part1', title: '上节随堂测 10 题（多路开关）', sub: 'A1 互动判分：CD4051双向/INH、64路扩展、IN27拆解、MT8816与LF198（附纸质卷）', pointId: '8', pointName: '多路开关与S/H', kind: 'quiz' },
+  { file: 'u8-quiz-part2', title: '下节随堂测 10 题（D/A 与 A/D）', sub: 'A2 互动判分：DAC单双极性、双缓冲同步、5.12V量化与74LS04反相器（附纸质卷）', pointId: '8.3', pointName: 'DAC0832与ADC0809', kind: 'quiz' },
+  { file: 'u8-exam-pack', title: '压轴大题与速查资料包', sub: '精选2道期末大题、5段程序一页速查卡、A3全课导图与实验一二上机单 PDF 一站下载', pointId: '8', pointName: '期末压轴资料', kind: 'cheatsheet', recommended: true },
+  { file: 'u8-cheatsheet', title: '核心考点一页通（静态打印）', sub: '10秒口地址破译 · CD4051 32路直连INH · DAC公式与INC DPH · ADC双模板', pointId: '8', pointName: 'A/D与D/A转换', kind: 'cheatsheet' },
+  { file: 'u8-overview', title: '三芯真DIP引脚交互台', sub: '三芯真DIP引脚透视 · 口地址拼图 · R-2R与双道船闸 · 图8-17慢动作与计算器', pointId: '8', pointName: 'A/D与D/A转换', kind: 'interactive' },
+  { file: 'u8-quiz', title: '综合 10 题小测（3084）', sub: '覆盖口地址反推、32路扩展、DAC单双极性、INC DPH与ADC查询闭环判分', pointId: '8', pointName: 'A/D与D/A转换', kind: 'quiz', track: '3084' },
+] as const;
+
+const U9_NOTES: readonly LessonNote[] = [
+  { file: 'u9-overview', title: '第 9 章人机接口总览', sub: '矩阵键盘行列扫描、LED/数码管动态消影与一口一题', pointId: '8', pointName: '人机交互接口', kind: 'interactive', recommended: true, track: '0872 删减 / 3084' },
+] as const;
+
+const LABS_NOTES: readonly LessonNote[] = [
+  { file: 'labs-exp2-lsd1', title: '实验二 · 流水灯 LSD1 仿真器', sub: '在线演练 RL/RR 移位、低电平点亮极性与软件延时节拍', pointId: '2.3', pointName: '实验二流水灯', kind: 'lab', recommended: true },
+  { file: 'labs-exp2-guide', title: '实验二 · 流水灯课堂实操指导', sub: 'EM3 / 普中-6 实物接线图、JP10/JP11 跳线核对与上机排错单', pointId: '2.3', pointName: '实验二接线指导', kind: 'lab', recommended: true },
+  { file: 'labs-exp3-guide', title: '实验三 · 定时器方波课堂指导', sub: 'B1E0H 定时初值核对、实物接线图与示波器测频要点', pointId: '6.2', pointName: '实验三定时器', kind: 'lab', recommended: true },
+  { file: 'labs-exp8-motor', title: '实验八 · 电机控制仿真台', sub: 'Keil 风格四相八拍步进拍序与 PWM 调速教学仿真', pointId: '9', pointName: '实验八电机控制', kind: 'lab', track: '3084' },
 ] as const;
 
 const LESSON_UNITS: readonly LessonUnit[] = [
+  {
+    id: 1,
+    name: '绪论与数制',
+    base: '/resources/course/courseware/u1',
+    notes: U1_NOTES,
+    bannerMid: (
+      <>
+        建立芯片全景与进制直觉：<b className="font-semibold text-amber-100">单片机定位 · 二/十六进制位权 · 一口一题</b>
+      </>
+    ),
+    intro: '第 1 章从“为什么工业控制用单片机而不用通用 PC”切入，配套交互式数制转换与位权点击演示，帮零基础同学快速建立 8 位机字节、十六进制（H 后缀）和 BCD 码直觉。',
+    figures: '第 1 章绪论：二进制/十六进制换算、BCD 码与 80C51 家族谱系',
+  },
   {
     id: 2,
     name: '硬件结构',
@@ -147,10 +224,10 @@ const LESSON_UNITS: readonly LessonUnit[] = [
     notes: U3_NOTES,
     bannerMid: (
       <>
-        先选课次再进小节：<b className="font-semibold text-amber-100">数在哪 · 怎么搬 · 怎么算 · 怎么跳</b>
+        先选课次再进小节：<b className="font-semibold text-amber-100">数在哪 · 怎么搬 · 怎么算 · 怎么跳 · 全复习速通</b>
       </>
     ),
-    intro: '指令系统难在“看不见”：数从哪取、往哪去、为什么要这样设计。第 3 章总览先出四次课，再进原来的原子页，不再把各节全文嵌在总览里。旧链接 ?note=u3-jump、#addressing 仍打开原来的那一节。每节先抛一个设计难题，你选了方案再看后果和 80C51 的做法，最后动手练、当场小测。',
+    intro: '指令系统难在“看不见”：数从哪取、往哪去、为什么要这样设计。第 3 章总览先出四次课，再进原来的原子页，并新增「第 3 章全复习速通」一页串讲 111 条指令的核心逻辑。旧链接 ?note=u3-jump、#addressing 仍打开原来的那一节。',
     figures: '表 3-2~3-6 / 3-13 / 3-14，例 3-1~3-26',
   },
   {
@@ -160,10 +237,10 @@ const LESSON_UNITS: readonly LessonUnit[] = [
     notes: U4_NOTES,
     bannerMid: (
       <>
-        先选互动再进小节：<b className="font-semibold text-amber-100">回炉 · 顺序查表 · 分支散转 · 循环子程序 · 自测</b>
+        先选互动再进小节：<b className="font-semibold text-amber-100">讲解视频 · 课堂互动台 · 4.3 基本程序结构专练</b>
       </>
     ),
-    intro: '第 4 章配套讲解视频与课堂互动台。互动台先选一种练法：回炉（判对错、七种寻址、111 条）、第 1 次课（顺序与查表）、第 2 次课的分支散转、第 2 次课的循环与子程序、当堂自测。每次只打开这一屏。旧链接 #p-rev、#p-run、#p-quiz 仍分别落到判对错、例 4-7、自测。回炉的 111 条全景（#s-map）上方可以练一练：把指令五大类对上代表助记符和功能。',
+    intro: '第 4 章配套讲解视频、课堂互动台与 4.3 程序结构专题页。互动台先选一种练法：回炉（判对错、七种寻址、111 条）、第 1 次课（顺序与查表）、第 2 次课的分支散转、第 2 次课的循环与子程序、当堂自测。旧链接 #p-rev、#p-run、#p-quiz 仍分别落到判对错、例 4-7、自测。',
     figures: '例 4-1~4-16，伪指令 ORG / DB / DW / EQU / DATA / BIT',
   },
   {
@@ -173,10 +250,10 @@ const LESSON_UNITS: readonly LessonUnit[] = [
     notes: U5_NOTES,
     bannerMid: (
       <>
-        先选课次再进小节：<b className="font-semibold text-amber-100">第 1 次课入门 · 第 2 次课案例 · 第 3 次课收口</b>
+        先选课次再进小节：<b className="font-semibold text-amber-100">第 1 次课入门 · 第 2 次课案例 · 第 3 次课收口 · 定时器重装互动</b>
       </>
     ),
-    intro: '第 5 章先选门：中断或定时。中断按三次课打开——第 1 次课入门（①–⑧）、第 2 次课案例（⑨–⑬）、第 3 次课装值与收口（⑭起）。课堂互动台再分成三页，每页小节不超过八个。旧链接 #int-2 仍打开总览里的那一节；?unit=5#hex-split 打开第 3 次课里的 ÷256 拆字节，#p2 仍打开查询与中断。第 1 次课②上方可以练一练：把 5 个中断源对上入口地址。第 1 次课③上方可以练一练：把 5 个中断源对上请求标志。第 1 次课⑤上方可以练一练：把 IE 的 5 个分开关对上中断源。定时器动手练③也可以练一练：把 TMOD 的方式和 GATE、C/T 对上。',
+    intro: '第 5 章先选门：中断或定时。中断按三次课打开——第 1 次课入门（①–⑧）、第 2 次课案例（⑨–⑬）、第 3 次课装值与收口（⑭起），新增独立「定时器计数与重装互动台」。旧链接 #int-2 仍打开总览里的那一节；?unit=5#hex-split 打开第 3 次课里的 ÷256 拆字节。',
     figures: '课件第5章例5-1~5-9（无5-7）；向量 0003H/000BH/0013H/001BH/0023H',
   },
   {
@@ -186,11 +263,24 @@ const LESSON_UNITS: readonly LessonUnit[] = [
     notes: U6_NOTES,
     bannerMid: (
       <>
-        五大互动模块同步升级：<b className="font-semibold text-amber-100">异步帧 · SCON/PCON(87H) · 波特率误差 · 多机点名 · B机排错</b>
+        五大互动模块 + 工程实验室：<b className="font-semibold text-amber-100">异步帧 · SCON/PCON(87H) · 波特率误差 · 多机点名 · 工程实验室</b>
       </>
     ),
-    intro: '第 6 章（0872 大纲对应第 7 章 / 平台知识树单元 7）聚焦 80C51 串行通信：先在交互台逐位看清“低位 D0 在前”的 10/11 位异步帧，再动手拼 SCON（98H）并牢记 PCON=87H 不可位寻址，接着用波特率精算器对比 11.0592MHz（0% 误差）与 12MHz（+8.51% 乱码），最后演练多机 SM2×RB8 四步点名与 B 机接收程序 3 处勘误。上方还可展开练一练，完成「SCON/PCON 核心位」与「11.0592MHz 波特率初值」两套连连看！',
+    intro: '第 6 章（0872 大纲对应第 7 章 / 平台知识树单元 7）聚焦 80C51 串行通信：先在交互台逐位看清“低位 D0 在前”的 10/11 位异步帧，再动手拼 SCON（98H）并牢记 PCON=87H 不可位寻址，现已新增「串行通信工程应用实验室」用于双机握手与排错演练。',
     figures: 'SCON(98H) / SBUF(99H) / PCON(87H)；FDH(9600)·FAH(4800)·F4H(2400)·E8H(1200)',
+  },
+  {
+    id: 7,
+    name: '并行口与系统扩展',
+    base: '/resources/course/courseware/u7',
+    notes: U7_NOTES,
+    bannerMid: (
+      <>
+        0872 智工核心重点：<b className="font-semibold text-amber-100">三总线复用 · 74LS373 地址锁存 · 74LS138 译码片选</b>
+      </>
+    ),
+    intro: '第 7 章（0872 大纲对应第 8 章并行扩展；已修正本地历史命名错位）系统打通片外扩展三总线：P0 分时复用为何必须配 74LS373 + ALE 锁存低 8 位地址，P2 高位如何通过 74LS138/线选法译码出互不撞号的片选口地址，为第 8 章 ADC/DAC 口地址破译铺平道路。',
+    figures: 'P0/P2/ALE/PSEN/RD/WR；74LS373 锁存器 · 74LS138 译码器 · 地址范围推算',
   },
   {
     id: 8,
@@ -202,12 +292,41 @@ const LESSON_UNITS: readonly LessonUnit[] = [
         零模电恐惧直通期末：<b className="font-semibold text-amber-100">5 段程序单步台 · 3D 交互台 · 上/下节各 10 题测 · 2 道压轴大题包</b>
       </>
     ),
-    intro: '第 8 章（0872 智工与 3084 机电共用重讲升级版）以“黑盒化 + 单步演示”彻底打通多路开关（CD4051 64路/MT8816）、采样保持（LF198）、D/A（DAC0832 单/双缓冲与三角/锯齿波）及 A/D（ADC0809 8路查询与例 8-2 中断接力）。内含 5 段例题程序单步可视化演示台、3D 交互台、A1/A2 分节 20 题在线随堂测及可打印压轴大题速查包。',
+    intro: '第 8 章（0872 智工与 3084 机电共用重讲升级版）以“黑盒化 + 单步演示”彻底打通多路开关（CD4051 64路/MT8816）、采样保持（LF198）、D/A（DAC0832 单/双缓冲与三角/锯齿波）及 A/D（ADC0809 8路查询与例 8-2 中断接力）。下方所有 8 个页签已按角色清晰标明，免横向拖动。',
     figures: '图 8-1 / 8-4 / 8-7 / 8-10~8-13 / 8-16 / 8-17；7FFFH · 0DFFFH · 0BFFFH · 7FF8H~7FFFH',
+  },
+  {
+    id: 9,
+    name: '人机交互接口',
+    base: '/resources/course/courseware/u9',
+    notes: U9_NOTES,
+    bannerMid: (
+      <>
+        输入与显示闭环：<b className="font-semibold text-amber-100">矩阵键盘行列扫描 · LED/数码管动态消影 · 一口一题</b>
+      </>
+    ),
+    intro: '第 9 章聚焦人机交互接口（0872 按删减口径主讲键盘与 LED，3084 覆盖数码管动态扫描与完整接口），通过交互示意拆解行列翻转/逐行扫描去抖与动态显示余晖原理。',
+    figures: '独立按键消抖 · 4×4 矩阵键盘扫描 · 共阴/共阳数码管段码与动态消影',
+  },
+  {
+    id: 11,
+    name: '实验 1–8 仿真与指导',
+    chipLabel: '实验专区 · 实验 1–8',
+    textbookLabel: '配套实验一～实验八 · EM3 / 普中-6 80C51 教学实验台',
+    base: '/resources/course/courseware/labs',
+    notes: LABS_NOTES,
+    bannerMid: (
+      <>
+        理论直通实验台：<b className="font-semibold text-amber-100">实验二流水灯仿真与接线 · 实验三定时器方波 · 实验八电机控制</b>
+      </>
+    ),
+    intro: '将散落在备课文件夹里的实验交互网页统一收拢到此专区：课前可用 LSD1 仿真器与电机仿真台预演程序效果，上机时对照带高清实物图的课堂指导书核对跳线与波形。',
+    figures: 'EM3 / 普中-6 实物接线图 · JP10/JP11 跳线 · B1E0H 定时初值 · 步进拍序',
   },
 ] as const;
 
-const DEFAULT_UNIT = LESSON_UNITS[0]!;
+const DEFAULT_UNIT = LESSON_UNITS.find((unit) => unit.id === 2) ?? LESSON_UNITS[0]!;
+const TOTAL_NOTES_COUNT = LESSON_UNITS.reduce((sum, unit) => sum + unit.notes.length, 0);
 
 /**
  * Chapter 2 entry. Three lessons stay on screen; only the open lesson's two pages are tabs.
@@ -362,6 +481,11 @@ function findNote(file: string): { unit: LessonUnit; note: LessonNote } | undefi
   return undefined;
 }
 
+// 历史文件名别名（如早期第 8 章程序演示台旧链接 ?note=da-ad-programs-stepper）
+const FILE_ALIAS: Readonly<Record<string, string>> = {
+  'da-ad-programs-stepper': 'u8-da-ad-stepper',
+};
+
 // 第 3 章原单页已并入总览：旧链接（?note=u3-classroom、页内跳转）改开总览对应一节
 const NOTE_ALIAS: Readonly<Record<string, string>> = {
   // 整合后：七种寻址、课堂互动台、机器周期并入“寻址方式与机器周期”；29 条总表并入 MOV（原页在总览“备用资料”）
@@ -422,6 +546,10 @@ export default function LessonNotesPage(): React.JSX.Element {
   const [frameReady, setFrameReady] = useState<Readonly<Record<string, boolean>>>({});
   // Collapsed until the student opens 练一练. Deep links do not expand it.
   const [practiceOpen, setPracticeOpen] = useState(false);
+  // 全课目录总览抽屉：默认收起保持沉浸阅读，点「全课目录总览」一键按类型筛选与检索
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all');
+  const [catalogQuery, setCatalogQuery] = useState('');
   // Bumped after a deep link or 「回课次」 so the courseware scrolls into view.
   const [coursewareScroll, setCoursewareScroll] = useState(0);
   const frames = useRef(new Map<string, HTMLIFrameElement>());
@@ -499,8 +627,9 @@ export default function LessonNotesPage(): React.JSX.Element {
   }, [activeFile, mounted, watchFrameInput]);
 
   const openNote = useCallback((rawFile: string, rawHash = '', mode: 'keep' | 'entry' = 'keep'): void => {
-    const aliasHash = NOTE_ALIAS[rawFile];
-    const file = aliasHash ? 'u3-overview' : rawFile;
+    const mappedFile = FILE_ALIAS[rawFile] ?? rawFile;
+    const aliasHash = NOTE_ALIAS[mappedFile];
+    const file = aliasHash ? 'u3-overview' : mappedFile;
     const hash = aliasHash ?? rawHash;
     const hit = findNote(file);
     if (!hit) return;
@@ -682,7 +811,8 @@ export default function LessonNotesPage(): React.JSX.Element {
       const unitParam = params.get('unit');
       const unitId = unitParam != null && /^\d+$/.test(unitParam) ? Number(unitParam) : null;
       const hash = window.location.hash;
-      const note = params.get('note');
+      const rawNote = params.get('note');
+      const note = rawNote ? (FILE_ALIAS[rawNote] ?? rawNote) : null;
       if (!initial && hash) {
         let shellId = hash.slice(1);
         try { shellId = decodeURIComponent(shellId); } catch { /* keep raw id */ }
@@ -794,6 +924,50 @@ export default function LessonNotesPage(): React.JSX.Element {
     ? `/login?role=student&from=${encodeURIComponent(graphHref)}`
     : graphHref;
 
+  const catalogCounts = useMemo(() => {
+    const counts: Record<CatalogFilter, number> = {
+      all: 0,
+      recommended: 0,
+      interactive: 0,
+      video: 0,
+      lab: 0,
+      quiz: 0,
+      cheatsheet: 0,
+    };
+    for (const unit of LESSON_UNITS) {
+      for (const note of unit.notes) {
+        counts.all += 1;
+        if (note.recommended) counts.recommended += 1;
+        counts[note.kind] += 1;
+      }
+    }
+    return counts;
+  }, []);
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogQuery.trim().toLowerCase();
+    return LESSON_UNITS.map((unit) => {
+      const matched = unit.notes.filter((note) => {
+        if (catalogFilter === 'recommended' && !note.recommended) return false;
+        if (catalogFilter !== 'all' && catalogFilter !== 'recommended' && note.kind !== catalogFilter) return false;
+        if (!q) return true;
+        const hay = `${unit.name} ${unit.chipLabel ?? ''} ${note.title} ${note.sub} ${note.file} ${note.track ?? ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+      return { unit, notes: matched };
+    }).filter((group) => group.notes.length > 0);
+  }, [catalogFilter, catalogQuery]);
+
+  const filteredCatalogTotal = filteredCatalog.reduce((sum, group) => sum + group.notes.length, 0);
+
+  const openFromCatalog = useCallback((noteFile: string): void => {
+    openNote(noteFile);
+    setCatalogOpen(false);
+    window.history.replaceState({}, '', `/lesson-notes?note=${noteFile}`);
+    lastNavigationHref.current = window.location.href;
+    setCoursewareScroll((generation) => generation + 1);
+  }, [openNote]);
+
   return (
     <div
       className={cn(
@@ -822,15 +996,15 @@ export default function LessonNotesPage(): React.JSX.Element {
         <div className="border-b border-amber-300/20 bg-amber-300/[0.06]">
           <div className="lesson-shell__banner-inner">
             <span className="rounded-sm bg-amber-300 px-[var(--space-2)] py-[var(--space-1)] font-mono text-xs font-bold tracking-[0.14em] text-[#1a1206]">
-              试运行
+              全课工作台
             </span>
             <p className="min-w-0 text-xs leading-5 text-slate-300 line-clamp-2 sm:line-clamp-none">
-              单元 {activeUnit.id}「{activeUnit.name}」讲解笔记{' '}
+              {activeUnit.id === 11 ? `实验专区「${activeUnit.name}」` : `单元 ${activeUnit.id}「${activeUnit.name}」`}{' '}
               <b className="font-semibold text-amber-100">{activeUnit.notes.length} 篇</b>
               <span className="mx-[var(--space-2)] text-slate-600">·</span>
               {activeUnit.bannerMid}
               <span className="mx-[var(--space-2)] text-slate-600">·</span>
-              内容依据教材第 {activeUnit.id} 章，属课堂讲解补充，欢迎反馈
+              全课程已统一收拢 9 章 + 实验专区共 {TOTAL_NOTES_COUNT} 项交互课件与视频
             </p>
           </div>
         </div>
@@ -840,15 +1014,36 @@ export default function LessonNotesPage(): React.JSX.Element {
             <div className="lesson-shell__title">
               <SurfaceKicker tone="notes">
                 <NotebookPen aria-hidden="true" className="h-3.5 w-3.5" />
-                LESSON NOTES · 单元 {activeUnit.id} · {activeUnit.name}
+                {activeUnit.id === 11
+                  ? `LABS · 实验专区 · ${activeUnit.name}`
+                  : `LESSON NOTES · 单元 ${activeUnit.id} · ${activeUnit.name}`}
               </SurfaceKicker>
-              <h1 className="heading-gradient text-2xl font-semibold tracking-tight md:text-3xl">讲解笔记</h1>
+              <h1 className="heading-gradient text-2xl font-semibold tracking-tight md:text-3xl">讲解笔记与交互课件中心</h1>
               <p className="hidden max-w-3xl text-sm leading-6 text-slate-400 sm:block">
                 {activeUnit.intro}
                 每篇都能单独读完，也能从知识图谱里的对应节点直接进来。
               </p>
             </div>
-            <div className="lesson-shell__actions hidden sm:flex">
+            <div className="lesson-shell__actions flex">
+              <button
+                type="button"
+                aria-expanded={catalogOpen}
+                onClick={() => setCatalogOpen((prev) => !prev)}
+                className={cn(
+                  'inline-flex min-h-11 shrink-0 items-center gap-[var(--space-2)] self-start rounded-md border px-[var(--space-3)] text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/70',
+                  catalogOpen
+                    ? 'border-amber-300/60 bg-amber-300/18 text-amber-100'
+                    : 'border-amber-300/35 bg-amber-300/[0.08] text-amber-100 hover:border-amber-300/60 hover:bg-amber-300/15',
+                )}
+              >
+                <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5 fill-none stroke-current" strokeWidth="1.6">
+                  <rect x="2" y="2" width="5" height="5" rx="1" />
+                  <rect x="9" y="2" width="5" height="5" rx="1" />
+                  <rect x="2" y="9" width="5" height="5" rx="1" />
+                  <rect x="9" y="9" width="5" height="5" rx="1" />
+                </svg>
+                {catalogOpen ? '收起全课目录' : `全课目录总览 · ${TOTAL_NOTES_COUNT} 项`}
+              </button>
               <Link
                 href={graphLinkHref}
                 className="hidden min-h-11 shrink-0 items-center gap-[var(--space-2)] self-start rounded-md border border-white/[0.1] bg-white/[0.04] px-[var(--space-3)] text-xs text-slate-200 transition hover:border-cyan-300/30 hover:bg-cyan-300/[0.06] hover:text-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/60 sm:inline-flex"
@@ -860,12 +1055,125 @@ export default function LessonNotesPage(): React.JSX.Element {
             </div>
           </div>
 
+          {catalogOpen && (
+            <section
+              aria-label="全课交互资源目录"
+              className="rounded-xl border border-amber-300/25 bg-[#0c1218] p-[var(--space-3)] shadow-2xl sm:p-[var(--space-4)]"
+            >
+              <div className="flex flex-col gap-[var(--space-3)] border-b border-white/[0.08] pb-[var(--space-3)]">
+                <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
+                  <div>
+                    <h2 className="text-base font-semibold text-amber-50">全课程交互课件 · 讲解视频 · 实验仿真总目录</h2>
+                    <p className="text-xs text-slate-400">
+                      按章与角色分类整理，点击任意卡片即刻切换下方沉浸放映台（当前匹配 {filteredCatalogTotal} / {TOTAL_NOTES_COUNT} 项）。
+                    </p>
+                  </div>
+                  <input
+                    type="search"
+                    value={catalogQuery}
+                    onChange={(event) => setCatalogQuery(event.target.value)}
+                    placeholder="搜索章节、芯片或关键词（如 DAC0832 / 波特率 / 流水灯）"
+                    aria-label="搜索全课交互资源"
+                    className="w-full rounded-lg border border-white/[0.12] bg-black/40 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-300/50 focus:outline-none sm:w-80"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-[var(--space-2)]" role="group" aria-label="按资源类型筛选">
+                  {(
+                    [
+                      ['all', `全部 (${catalogCounts.all})`],
+                      ['recommended', `⭐ 上课主推 (${catalogCounts.recommended})`],
+                      ['interactive', `⚡ 交互演示 (${catalogCounts.interactive})`],
+                      ['video', `🎬 讲解视频 (${catalogCounts.video})`],
+                      ['lab', `🔬 实验仿真 (${catalogCounts.lab})`],
+                      ['quiz', `📝 随堂测验 (${catalogCounts.quiz})`],
+                      ['cheatsheet', `📄 速查资料 (${catalogCounts.cheatsheet})`],
+                    ] as const
+                  ).map(([key, label]) => {
+                    const on = catalogFilter === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setCatalogFilter(key)}
+                        className={cn(
+                          'rounded-full border px-3 py-1.5 text-xs font-medium transition',
+                          on
+                            ? 'border-cyan-300/60 bg-cyan-300/15 text-cyan-100'
+                            : 'border-white/[0.1] bg-white/[0.03] text-slate-300 hover:border-white/[0.25] hover:text-white',
+                        )}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {filteredCatalog.length === 0 ? (
+                <p className="py-8 text-center text-sm text-slate-400">没有匹配的课件，试试清空关键词或切换筛选类别。</p>
+              ) : (
+                <div className="mt-[var(--space-3)] flex max-h-[60vh] flex-col gap-[var(--space-4)] overflow-y-auto pr-1">
+                  {filteredCatalog.map(({ unit, notes }) => (
+                    <div key={unit.id} className="flex flex-col gap-[var(--space-2)]">
+                      <div className="flex items-center justify-between border-b border-white/[0.06] pb-1">
+                        <h3 className="text-xs font-semibold tracking-wide text-amber-200">
+                          {unit.id === 11 ? `实验专区 · ${unit.name}` : `第 ${unit.id} 章 · ${unit.name}`}
+                        </h3>
+                        <span className="font-mono text-[11px] text-slate-500">{notes.length} 项</span>
+                      </div>
+                      <div className="grid grid-cols-1 gap-[var(--space-2)] sm:grid-cols-2 lg:grid-cols-3">
+                        {notes.map((note) => {
+                          const isCurrent = note.file === activeFile;
+                          const kindMeta = NOTE_KIND_META[note.kind];
+                          return (
+                            <button
+                              key={note.file}
+                              type="button"
+                              onClick={() => openFromCatalog(note.file)}
+                              className={cn(
+                                'flex flex-col gap-1.5 rounded-lg border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/60',
+                                isCurrent
+                                  ? 'border-cyan-300/60 bg-cyan-400/[0.1] text-cyan-50'
+                                  : 'border-white/[0.08] bg-white/[0.025] text-slate-200 hover:border-amber-300/40 hover:bg-white/[0.05]',
+                              )}
+                            >
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className={cn('rounded border px-1.5 py-0.5 text-[10px] font-semibold', kindMeta.badgeClass)}>
+                                  {kindMeta.short}
+                                </span>
+                                {note.recommended && (
+                                  <span className="rounded border border-amber-300/40 bg-amber-300/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                                    ⭐ 主推
+                                  </span>
+                                )}
+                                {note.track && (
+                                  <span className="rounded border border-white/[0.12] bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-slate-300">
+                                    {note.track}
+                                  </span>
+                                )}
+                                {isCurrent && (
+                                  <span className="ml-auto font-mono text-[10px] text-cyan-300">当前放映</span>
+                                )}
+                              </div>
+                              <span className="text-sm font-semibold leading-5">{note.title}</span>
+                              <span className="line-clamp-2 text-xs leading-4 text-slate-400">{note.sub}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
           <LessonPlaceBar crumbs={place} onOpen={openPlace} onReturn={returnToLesson} />
 
           <div className="lesson-shell__nav">
-            {/* 单元切换：笔记色。窄屏横滑，避免再占一行高度。 */}
+            {/* 单元切换：笔记色。覆盖第 1–9 章 + 实验专区；窄屏横滑，宽屏整洁折行。 */}
             <div className="lesson-shell__unit">
-              <p className="font-mono text-xs text-slate-500 sm:hidden">左右滑动切换单元</p>
+              <p className="font-mono text-xs text-slate-500 sm:hidden">左右滑动切换章节或实验专区</p>
               <CellSwitch ref={unitStripRef} label="选择单元" className="max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-[var(--space-1)]">
                 {LESSON_UNITS.map((unit) => {
                   const selected = unit.id === activeUnit.id;
@@ -877,7 +1185,7 @@ export default function LessonNotesPage(): React.JSX.Element {
                       onClick={() => openUnit(unit)}
                       className="inline-flex shrink-0 items-center gap-[var(--space-2)] text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/60"
                     >
-                      单元 {unit.id} · {unit.name}
+                      {unit.chipLabel ?? `单元 ${unit.id} · ${unit.name}`}
                       <span className="font-mono opacity-60">{unit.notes.length} 篇</span>
                     </CellSwitchItem>
                   );
@@ -888,37 +1196,64 @@ export default function LessonNotesPage(): React.JSX.Element {
             {activeUnit.id === 2 ? (
               <Unit2ChapterNav activeFile={activeFile} onOpen={openNote} />
             ) : (
-              <div className="overflow-x-auto pb-[var(--space-1)]">
-                <div role="tablist" aria-label={`单元 ${activeUnit.id} 讲解笔记`} className="flex w-max gap-[var(--space-2)]">
-                  {activeUnit.notes.map((note) => {
-                    const selected = note.file === activeFile;
-                    return (
-                      <button
-                        key={note.file}
-                        type="button"
-                        role="tab"
-                        id={`note-tab-${note.file}`}
-                        aria-selected={selected}
-                        aria-controls={`note-panel-${note.file}`}
-                        onClick={() => openNote(note.file)}
-                        data-tone={selected ? 'course' : 'shell'}
-                        data-state={selected ? 'active' : 'idle'}
-                        className={cellSurfaceClass({
-                          compact: true,
-                          active: selected,
-                          interactive: true,
-                          className: cn(
-                            'flex min-h-11 shrink-0 flex-col justify-center gap-[var(--space-1)] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/60',
-                            selected ? 'text-cyan-50' : 'text-slate-300 hover:text-cyan-100',
-                          ),
-                        })}
-                      >
-                        <span className="whitespace-nowrap text-sm font-semibold leading-5">{note.title}</span>
-                        <span className="hidden whitespace-nowrap text-xs leading-4 opacity-70 sm:block">{note.sub}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+              <div
+                role="tablist"
+                aria-label={`单元 ${activeUnit.id} 讲解笔记`}
+                className={cn(
+                  'grid gap-[var(--space-2)]',
+                  activeUnit.notes.length === 1
+                    ? 'grid-cols-1'
+                    : activeUnit.notes.length === 2
+                      ? 'grid-cols-1 sm:grid-cols-2'
+                      : activeUnit.notes.length === 4
+                        ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+                        : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
+                )}
+              >
+                {activeUnit.notes.map((note) => {
+                  const selected = note.file === activeFile;
+                  const kindMeta = NOTE_KIND_META[note.kind];
+                  return (
+                    <button
+                      key={note.file}
+                      type="button"
+                      role="tab"
+                      id={`note-tab-${note.file}`}
+                      aria-selected={selected}
+                      aria-controls={`note-panel-${note.file}`}
+                      onClick={() => openNote(note.file)}
+                      data-tone={selected ? 'course' : 'shell'}
+                      data-state={selected ? 'active' : 'idle'}
+                      className={cellSurfaceClass({
+                        compact: true,
+                        active: selected,
+                        interactive: true,
+                        className: cn(
+                          'flex min-h-11 min-w-0 flex-col justify-center gap-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/60',
+                          selected ? 'text-cyan-50' : 'text-slate-300 hover:text-cyan-100',
+                        ),
+                      })}
+                    >
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className={cn('rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-none', kindMeta.badgeClass)}>
+                          {kindMeta.short}
+                        </span>
+                        {note.recommended && (
+                          <span className="rounded border border-amber-300/35 bg-amber-300/12 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-amber-200">
+                            ⭐ 主推
+                          </span>
+                        )}
+                        {note.track && (
+                          <span className="rounded border border-white/[0.12] bg-white/[0.05] px-1.5 py-0.5 text-[10px] leading-none text-slate-300">
+                            {note.track}
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-sm font-semibold leading-5">{note.title}</span>
+                      <span className="line-clamp-2 text-xs leading-4 opacity-70">{note.sub}</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -975,7 +1310,7 @@ export default function LessonNotesPage(): React.JSX.Element {
 
           <div className="lesson-shell__meta font-mono text-xs text-slate-500">
             <span>
-              教材　<b className="font-semibold text-slate-300">韩兴国《微控制器原理及接口控制技术》第 {activeUnit.id} 章</b>
+              教材　<b className="font-semibold text-slate-300">{activeUnit.textbookLabel ?? `韩兴国《微控制器原理及接口控制技术》第 ${activeUnit.id} 章`}</b>
             </span>
             <span>
               图表　<b className="font-semibold text-slate-300">{activeUnit.figures}</b>

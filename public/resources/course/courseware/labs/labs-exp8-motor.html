@@ -1,0 +1,1270 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实验八 · 电机控制｜Keil 风格仿真（教学用）</title>
+<style>
+:root{
+  --bg:hsl(220 18% 7%); --bg-deep:#070a0d; --fg:hsl(190 32% 94%);
+  --card:hsl(220 15% 11%); --primary:hsl(184 82% 48%);
+  --muted:hsl(210 12% 15%); --muted-fg:hsl(195 13% 62%);
+  --accent:hsl(42 92% 58%); --border:hsl(205 16% 18%);
+  --c1:hsl(184 82% 48%); --c2:hsl(154 62% 48%); --c3:hsl(42 92% 58%);
+  --c5:hsl(348 72% 62%);
+  --slate100:#f1f5f9; --slate300:#cbd5e1; --slate400:#94a3b8;
+  --cyan100:#cffafe; --cyan300:#67e8f9;
+  --emerald200:#a7f3d0; --emerald300:#6ee7b7;
+  --amber200:#fde68a; --amber300:#fcd34d; --rose300:#fda4af;
+  --fs:Inter,"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+  --fm:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Courier New",monospace;
+  --pc-hl:rgba(252,211,77,.22); --pc-bar:#fcd34d;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  background:var(--bg-deep);
+  background-image:
+    radial-gradient(circle at 12% 8%,rgba(22,209,223,.08),transparent 26rem),
+    radial-gradient(circle at 90% 12%,rgba(246,187,49,.06),transparent 24rem);
+  background-attachment:fixed;
+  color:var(--slate100);font-family:var(--fs);font-size:14px;line-height:1.45;
+  -webkit-font-smoothing:antialiased;min-height:100vh;
+}
+.banner{background:rgba(252,211,77,.08);border-bottom:1px solid rgba(252,211,77,.2);
+  padding:8px 14px;font-size:12px;color:var(--amber200);text-align:center}
+.banner b{color:var(--amber300)}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;
+  padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.08);
+  background:rgba(255,255,255,.02)}
+.brand{font-family:var(--fm);font-size:12px;letter-spacing:.04em;color:var(--cyan300);
+  margin-right:8px;white-space:nowrap}
+.brand span{color:var(--slate400);font-weight:400}
+.proj{display:flex;gap:4px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.08);
+  border-radius:6px;padding:3px}
+.proj button{min-height:40px;padding:0 14px;border:0;border-radius:4px;cursor:pointer;
+  font-family:var(--fm);font-size:12px;color:var(--slate300);background:transparent}
+.proj button.on{color:var(--cyan100);background:rgba(103,232,249,.15)}
+.dbg{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.dbg button{min-height:44px;min-width:72px;padding:0 14px;border-radius:6px;cursor:pointer;
+  font-family:var(--fm);font-size:13px;font-weight:600;
+  color:var(--slate100);background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.12);transition:.15s}
+.dbg button:hover{border-color:rgba(255,255,255,.25)}
+.dbg button#btnReset{color:var(--amber200);border-color:rgba(252,211,77,.3)}
+.dbg button#btnStep{color:var(--cyan100);border-color:rgba(103,232,249,.35)}
+.dbg button#btnRun{color:var(--emerald200);background:rgba(110,231,183,.1);border-color:rgba(110,231,183,.35)}
+.dbg button#btnStop{color:var(--rose300);border-color:rgba(253,164,175,.3)}
+.dbg button#btnRev{color:var(--slate300)}
+.dbg button#btnRev.on{color:var(--amber300);background:rgba(252,211,77,.12);border-color:rgba(252,211,77,.35)}
+.layout{display:grid;grid-template-columns:1.15fr .85fr;gap:0;min-height:calc(100vh - 140px)}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+.pane{border-right:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;min-height:0}
+.pane:last-child{border-right:0}
+.pane-h{font-family:var(--fm);font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--muted-fg);padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.06);
+  background:rgba(0,0,0,.2);display:flex;align-items:center;justify-content:space-between}
+.pane-h b{color:var(--cyan300);font-weight:600;letter-spacing:0;text-transform:none}
+.disasm{flex:1;overflow:auto;font-family:var(--fm);font-size:12.5px;line-height:1.55;
+  background:#0a0e12}
+.dline{display:grid;grid-template-columns:56px 1fr;gap:0;padding:1px 8px 1px 0;
+  border-left:3px solid transparent;cursor:default;white-space:pre}
+.dline .addr{color:#5a6a7a;text-align:right;padding-right:10px;user-select:none}
+.dline .code{color:#c8d4e0}
+.dline .code .lbl{color:var(--amber300)}
+.dline .code .op{color:var(--cyan300)}
+.dline .code .cm{color:#4a5a68}
+.dline.pc{background:var(--pc-hl);border-left-color:var(--pc-bar)}
+.dline.pc .addr{color:var(--amber300);font-weight:700}
+.dline.skip{opacity:.45}
+.right{display:flex;flex-direction:column;min-height:0;overflow:auto}
+.reg-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px}
+.rg{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);
+  border-radius:4px;padding:5px 7px}
+.rg .k{font-family:var(--fm);font-size:9px;letter-spacing:.08em;color:var(--muted-fg)}
+.rg .v{font-family:var(--fm);font-size:13px;font-weight:600;color:var(--slate100);margin-top:2px}
+.rg .v.ch{color:var(--amber300)}
+.sfr{padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sfr-box{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);
+  border-radius:4px;padding:7px 9px}
+.sfr-box .k{font-family:var(--fm);font-size:9px;letter-spacing:.08em;color:var(--muted-fg)}
+.sfr-box .v{font-family:var(--fm);font-size:13px;font-weight:600;margin-top:2px}
+.bits{display:flex;gap:3px;flex-wrap:wrap;margin-top:4px}
+.bit{width:28px;height:22px;border-radius:3px;font-family:var(--fm);font-size:9px;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);color:var(--slate400)}
+.bit.on{background:rgba(110,231,183,.2);border-color:rgba(110,231,183,.45);color:var(--emerald300)}
+.bit.hi{background:rgba(103,232,249,.2);border-color:rgba(103,232,249,.45);color:var(--cyan300)}
+.periph{padding:10px 12px;border-top:1px solid rgba(255,255,255,.06);flex:1}
+.wave-wrap{height:56px;background:#06090c;border:1px solid rgba(255,255,255,.08);
+  border-radius:4px;overflow:hidden;position:relative}
+#waveCanvas{width:100%;height:100%;display:block}
+.motor-viz{display:flex;align-items:center;gap:14px;margin-top:10px}
+.rotor{width:48px;height:48px;border-radius:50%;border:3px solid rgba(103,232,249,.4);
+  position:relative;background:rgba(103,232,249,.06)}
+.rotor::after{content:"";position:absolute;left:50%;top:6px;width:3px;height:18px;
+  background:var(--cyan300);transform:translateX(-50%);border-radius:2px;
+  transform-origin:50% 18px}
+.rotor.spin::after{animation:spinRot var(--spin-ms,800ms) linear infinite}
+@keyframes spinRot{to{transform:translateX(-50%) rotate(360deg)}}
+.phase-lights{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.ph{display:flex;flex-direction:column;align-items:center;gap:4px}
+.ph .dot{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.06);
+  border:2px solid rgba(255,255,255,.12)}
+.ph .dot.on{background:rgba(110,231,183,.55);border-color:var(--emerald300);
+  box-shadow:0 0 10px rgba(110,231,183,.4)}
+.ph .nm{font-family:var(--fm);font-size:10px;color:var(--muted-fg)}
+.status{padding:8px 14px;border-top:1px solid rgba(255,255,255,.08);
+  background:rgba(0,0,0,.35);font-family:var(--fm);font-size:12px;
+  color:var(--slate300);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.status .mnem{color:var(--cyan100)}
+.status .hint{color:var(--amber200)}
+.foot{padding:8px 14px;font-size:11px;color:var(--muted-fg);line-height:1.7;
+  border-top:1px solid rgba(255,255,255,.06)}
+.foot b{color:var(--slate400)}
+#panelDc,#panelSt{display:none}
+#panelDc.on,#panelSt.on{display:block}
+</style>
+</head>
+<body>
+<div class="banner">教学用 <b>Keil μVision 风格</b>仿真 · 默认对齐 <b>SY8</b>（软件延时 PWM + 四拍双极）· 脚位真板以丝印为准 · 非官方 μVision</div>
+<div class="topbar">
+  <div class="brand">μVision <span>· Debug · 实验八</span></div>
+  <div class="proj" role="tablist">
+    <button type="button" id="tabDc" class="on" data-proj="dc">直流延时PWM</button>
+    <button type="button" id="tabSt" data-proj="st">步进四拍双极</button>
+  </div>
+  <label class="edsel" style="font-family:var(--fm);font-size:12px;color:var(--slate400);display:flex;align-items:center;gap:6px">
+    版本
+    <select id="edition" style="min-height:36px;background:#0a0e12;color:var(--cyan100);border:1px solid rgba(255,255,255,.15);border-radius:4px;padding:0 8px;font-family:var(--fm);font-size:12px">
+      <option value="sy8" selected>SY8 正片</option>
+      <option value="ref">对照·Timer0/八拍</option>
+    </select>
+  </label>
+  <div class="dbg">
+    <button type="button" id="btnReset" title="Reset (复位)">Reset</button>
+    <button type="button" id="btnStep" title="Step Into">Step</button>
+    <button type="button" id="btnRun" title="Run">Run</button>
+    <button type="button" id="btnStop" title="Stop">Stop</button>
+    <button type="button" id="btnRev" title="步进反向（示意）" style="display:none">Reverse</button>
+  </div>
+</div>
+<div class="layout">
+  <div class="pane">
+    <div class="pane-h">Disassembly / Source <b id="srcName">实验8_直流电机_PWM.asm · SY881</b></div>
+    <div class="disasm" id="disasm"></div>
+  </div>
+  <div class="right">
+    <div class="pane-h">Registers</div>
+    <div class="reg-grid" id="regs"></div>
+    <div class="pane-h">SFR · Timer0 / IE / P1</div>
+    <div class="sfr" id="sfrs"></div>
+    <div class="pane-h">Peripherals <b id="periphTitle">直流 · P1.0 软件延时 PWM</b></div>
+    <div class="periph">
+      <div id="panelDc" class="on">
+        <div class="wave-wrap"><canvas id="waveCanvas" width="640" height="56"></canvas></div>
+        <div class="motor-viz">
+          <div class="rotor" id="rotor"></div>
+          <div>
+            <div style="font-family:var(--fm);font-size:11px;color:var(--muted-fg)">P1.0 电平 / 示意转速</div>
+            <div id="pwmInfo" style="font-family:var(--fm);font-size:13px;margin-top:4px;color:var(--cyan100)">—</div>
+          </div>
+        </div>
+      </div>
+      <div id="panelSt">
+        <div class="phase-lights" id="phaseLights"></div>
+        <div id="stepInfo" style="font-family:var(--fm);font-size:12px;margin-top:10px;color:var(--slate300)">—</div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="status">
+  <span>PC=<b id="stPC">0000H</b></span>
+  <span class="mnem" id="stMnem">—</span>
+  <span class="hint" id="stHint">SY8 正片 → Reset → Step / Run</span>
+</div>
+<div class="foot">默认 <b>SY8 正片</b>（直流软件延时 PWM / 步进四拍双极 09·0A·06·05）→ <b>Reset</b> → <b>Step / Run</b>。可用「版本」切到对照·Timer0/八拍。教学简化解释器，非 cycle-accurate。同源副本亦在「交互网页_按单元」。</div>
+
+<script>
+/* ========== Embedded formal sources (副本，勿当改原文件) ========== */
+const SRC_DC = `;==============================================================================
+; 课程：微控制器原理及应用技术（3084）· 实验八 · 电机控制
+; 芯片：80C51　　语言：汇编（Keil μVision）
+; 本文件：正式录屏版 · 直流电机 PWM · 软件延时（对齐 SY881.a51）
+; 日期：2026-10-26
+; 脚位说明：示例用 P1.0；真板以丝印为准。
+;==============================================================================
+; 高计数 22H=#3、低计数 23H=#7 → D≈30%。改 22H/23H 即改占空比。
+;==============================================================================
+
+        ORG     0000H
+        LJMP    MAIN
+
+        ORG     0050H
+
+MAIN:
+        SETB    P1.0            ; 输出高电平
+        MOV     22H, #3         ; 高电平延时计数(30%)
+DELAY1:
+        LCALL   DELAY0
+        DJNZ    22H, DELAY1
+
+        CLR     P1.0            ; 输出低电平
+        MOV     23H, #7         ; 低电平延时计数(70%)
+DELAY2:
+        LCALL   DELAY0
+        DJNZ    23H, DELAY2
+
+        LJMP    MAIN
+
+DELAY0:
+        MOV     R5, #10         ; 减少延时时间，增加频率
+DEL2:
+        MOV     R4, #20
+DEL3:
+        NOP
+        NOP
+        DJNZ    R4, DEL3
+        DJNZ    R5, DEL2
+        RET
+
+        END
+`;
+
+const SRC_ST = `;==============================================================================
+; 课程：微控制器原理及应用技术（3084）· 实验八 · 电机控制
+; 芯片：80C51　　语言：汇编（Keil μVision）
+; 本文件：正式录屏版 · 四拍双极（对齐 SY88.a51）
+; 日期：2026-10-26
+; 脚位说明：示例向 P1 送拍码；真板以丝印为准。
+;==============================================================================
+; 拍码：09H → 0AH → 06H → 05H
+;==============================================================================
+
+        ORG     0000H
+        LJMP    MAIN
+
+DELAY:
+        MOV     R6, #10
+D1:
+        MOV     R5, #100
+D2:
+        DJNZ    R5, D2
+        DJNZ    R6, D1
+        RET
+
+        ORG     0050H
+MAIN:
+        MOV     P1, #00H
+
+LOOP:
+        ; 必须避免同一绕组的正负极同时通电！
+        ; 第1步: A+ B-
+        MOV     P1, #00001001B  ; P1.0=1, P1.3=1 → 09H
+        LCALL   DELAY
+        ; 第2步: A- B-
+        MOV     P1, #00001010B  ; P1.1=1, P1.3=1 → 0AH
+        LCALL   DELAY
+        ; 第3步: A- B+
+        MOV     P1, #00000110B  ; P1.1=1, P1.2=1 → 06H
+        LCALL   DELAY
+        ; 第4步: A+ B+
+        MOV     P1, #00000101B  ; P1.0=1, P1.2=1 → 05H
+        LCALL   DELAY
+        SJMP    LOOP
+
+        END
+`;
+
+/* 对照工程（旧 Timer0 PWM / 八拍查表） */
+const SRC_DC_REF = `;==============================================================================
+; 课程：微控制器原理及应用技术（3084）· 实验八 · 电机控制
+; 芯片：80C51　　语言：汇编（Keil μVision）
+; 本文件：正式录屏版 · 直流电机 PWM 调速（对照去年 8-1.asm 逻辑）
+; 日期：2026-10-25
+; 脚位说明：示例用 P1.0 作控制脚；真板以丝印为准，勿把示例当唯一接线。
+;==============================================================================
+; 思路一句话：Timer0 中断到时翻 P1.0；高电平装「高时间」、低电平装「低时间」。
+; 周期固定 ≈ 10 ms，改高低时间比 = 改占空比 D。
+; 晶振假定 12 MHz → 机器周期 1 μs。示例 D=0.3：高 3000 μs、低 7000 μs。
+;==============================================================================
+
+        ORG     0000H
+        LJMP    MAIN            ; 复位入口 → 主程序
+
+        ORG     000BH           ; Timer0 中断向量
+        LJMP    TIMER0_ISR      ; → 中断服务
+
+        ORG     0030H
+
+MAIN:
+        MOV     SP, #60H        ; 设栈（给中断留空间）
+
+        ; 控制脚示例：P1.0 置 1 作输出方向起步
+        SETB    P1.0
+
+        ; Timer0 方式 1（16 位定时）
+        MOV     TMOD, #01H
+
+        ; 先装「高时间」初值：65536 - 3000
+        MOV     TH0, #HIGH(65536-3000)
+        MOV     TL0, #LOW(65536-3000)
+
+        SETB    ET0             ; 允许 Timer0 中断
+        SETB    EA              ; 总中断开
+        SETB    TR0             ; 启动定时器
+
+        SJMP    $               ; 主循环空转；PWM 全在中断里做
+
+;------------------------------------------------------------------------------
+; Timer0 中断服务：翻脚 + 按当前电平装下一拍时间
+;------------------------------------------------------------------------------
+TIMER0_ISR:
+        CPL     P1.0            ; 翻转控制脚（高↔低）
+
+        JB      P1.0, HIGH_TO_LOW
+
+LOW_TO_HIGH:
+        MOV     TH0, #HIGH(65536-3000)
+        MOV     TL0, #LOW(65536-3000)
+        SJMP    TIMER_EXIT
+
+HIGH_TO_LOW:
+        MOV     TH0, #HIGH(65536-7000)
+        MOV     TL0, #LOW(65536-7000)
+
+TIMER_EXIT:
+        RETI
+
+        END
+`;
+
+const SRC_ST_REF = `;==============================================================================
+; 课程：微控制器原理及应用技术（3084）· 实验八 · 电机控制
+; 芯片：80C51　　语言：汇编（Keil μVision）
+; 本文件：正式录屏版 · 四线双极步进电机 · 八拍查表
+; 日期：2026-10-25
+; 脚位说明：示例向 P1 送拍码；相线 A/B/C/D 与口线对应关系以板丝印为准。
+;==============================================================================
+; 通电顺序（正转）：A → AB → B → BC → C → CD → D → DA
+;==============================================================================
+
+        ORG     0000H
+        LJMP    MAIN
+
+        ORG     0030H
+MAIN:
+        MOV     SP, #60H        ; 设栈
+        MOV     P1, #0FFH       ; P1 作输出口准备
+
+        MOV     R0, #50         ; 总步数
+        MOV     R1, #0          ; 相序表索引
+
+STEP_LOOP:
+        MOV     A, R1           ; 当前拍序号
+        MOV     DPTR, #PHASE_TABLE
+        MOVC    A, @A+DPTR      ; 查表取拍码
+        MOV     P1, A           ; 送到口线
+
+        CALL    DELAY           ; 延时 → 观感转速
+
+        INC     R1              ; 下一拍
+        CJNE    R1, #8, NEXT_STEP
+        MOV     R1, #0          ; 索引回绕
+
+NEXT_STEP:
+        DJNZ    R0, STEP_LOOP
+
+        SJMP    $               ; 跑完停住
+
+DELAY:
+        MOV     R7, #200
+DEL1:
+        MOV     R6, #250
+DEL2:
+        DJNZ    R6, DEL2
+        DJNZ    R7, DEL1
+        RET
+
+PHASE_TABLE:
+        DB      01H             ; 1  A
+        DB      03H             ; 2  AB
+        DB      02H             ; 3  B
+        DB      06H             ; 4  BC
+        DB      04H             ; 5  C
+        DB      0CH             ; 6  CD
+        DB      08H             ; 7  D
+        DB      09H             ; 8  DA
+
+        END
+`;
+
+/* ========== SFR / bit addresses ========== */
+const SFR = {
+  P0:0x80, SP:0x81, DPL:0x82, DPH:0x83, PCON:0x87,
+  TCON:0x88, TMOD:0x89, TL0:0x8A, TL1:0x8B, TH0:0x8C, TH1:0x8D,
+  P1:0x90, SCON:0x98, SBUF:0x99, P2:0xA0, IE:0xA8, P3:0xB0, PSW:0xD0, ACC:0xE0, B:0xF0
+};
+const BIT_MAP = {
+  'P1.0':[0x90,0],'P1.1':[0x90,1],'P1.2':[0x90,2],'P1.3':[0x90,3],
+  'P1.4':[0x90,4],'P1.5':[0x90,5],'P1.6':[0x90,6],'P1.7':[0x90,7],
+  'TF0':[0x88,5],'TR0':[0x88,4],'TF1':[0x88,7],'TR1':[0x88,6],
+  'EA':[0xA8,7],'ET0':[0xA8,1],'ET1':[0xA8,3],'EX0':[0xA8,0],'EX1':[0xA8,2],
+  'CY':[0xD0,7],'AC':[0xD0,6],'F0':[0xD0,5],'RS1':[0xD0,4],'RS0':[0xD0,3],'OV':[0xD0,2],'P':[0xD0,0]
+};
+
+const HINTS = {
+  ORG:'伪指令：设定后续代码起始地址',
+  END:'伪指令：源程序结束',
+  DB:'定义字节常数（查表数据）',
+  LJMP:'长跳转，无条件转到标号',
+  SJMP:'短跳转；SJMP $ 表示本行空转',
+  AJMP:'绝对跳转（页内）',
+  MOV:'传送数据到寄存器/SFR/口线',
+  MOVC:'从程序区查表：A ← (A+DPTR)',
+  SETB:'位置 1（开中断/启定时/拉高口线）',
+  CLR:'位清 0',
+  CPL:'位取反（PWM 翻脚常用）',
+  JB:'位为 1 则跳',
+  JNB:'位为 0 则跳',
+  JC:'进位 CY=1 则跳',
+  CJNE:'比较不等则跳（并影响 CY）',
+  DJNZ:'减 1 非零则跳（循环）',
+  INC:'加 1',
+  DEC:'减 1',
+  ADD:'累加到 A',
+  CALL:'调用子程序（等同 LCALL）',
+  ACALL:'绝对调用',
+  LCALL:'长调用',
+  RET:'子程序返回',
+  RETI:'中断返回（恢复现场）',
+  NOP:'空操作'
+};
+
+/* ========== CPU state ========== */
+const cpu = {
+  A:0, B:0, R:[0,0,0,0,0,0,0,0], SP:0x07, DPL:0, DPH:0, PSW:0,
+  PC:0, // line index
+  mem: new Uint8Array(256),
+  codeBytes: new Uint8Array(65536), // for MOVC / DB
+  running:false, reverse:false,
+  inISR:false, timerAcc:0,
+  wave: [], lastP10:1,
+  steps:0
+};
+
+let lines = [];      // {raw, code, label, op, args, addr, executable, isOrg, isEnd, isDb, dbVals}
+let labels = {};     // name -> line index
+let addrToLine = {}; // fake addr -> line index
+let lineToAddr = []; // line index -> fake addr
+let proj = 'dc';
+let edition = 'sy8'; // sy8 | ref
+let runTimer = null;
+let prevRegs = {};
+
+function hex2(n){ return ((n>>>0)&0xFF).toString(16).toUpperCase().padStart(2,'0'); }
+function hex4(n){ return ((n>>>0)&0xFFFF).toString(16).toUpperCase().padStart(4,'0'); }
+
+function evalExpr(s){
+  s = String(s).trim();
+  // HIGH(...)/LOW(...)
+  let m = s.match(/^(HIGH|LOW)\((.+)\)$/i);
+  if(m){
+    const v = evalExpr(m[2]) & 0xFFFF;
+    return m[1].toUpperCase()==='HIGH' ? ((v>>8)&0xFF) : (v&0xFF);
+  }
+  // binary
+  if(/^[01]+B$/i.test(s)) return parseInt(s.slice(0,-1),2)&0xFF;
+  // hex
+  if(/^[0-9A-F]+H$/i.test(s)) return parseInt(s.slice(0,-1),16);
+  // decimal / arithmetic
+  if(/^[0-9+\-*/() ]+$/.test(s)){
+    try{ return (0|Function('"use strict";return('+s+')')())>>>0; }catch(e){ return 0; }
+  }
+  // bare number
+  if(/^\d+$/.test(s)) return parseInt(s,10);
+  return 0;
+}
+
+function parseImm(tok){
+  tok = tok.trim();
+  if(tok.startsWith('#')) return evalExpr(tok.slice(1)) & 0xFF;
+  return evalExpr(tok) & 0xFF;
+}
+
+function parseImm16(tok){
+  tok = tok.trim();
+  if(tok.startsWith('#')) tok = tok.slice(1).trim();
+  const up = tok.toUpperCase();
+  if(labels[up]!==undefined){
+    return (lineToAddr[labels[up]]||0) & 0xFFFF;
+  }
+  return evalExpr(tok) & 0xFFFF;
+}
+
+function stripComment(s){
+  // remove ; comments but keep in strings — asm has no strings really
+  const i = s.indexOf(';');
+  return i>=0 ? s.slice(0,i) : s;
+}
+
+function parseSource(text){
+  const rawLines = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n');
+  lines = [];
+  labels = {};
+  addrToLine = {};
+  lineToAddr = [];
+  cpu.codeBytes.fill(0);
+  let curAddr = 0;
+
+  // first pass: build line objects + labels + address assignment
+  for(let i=0;i<rawLines.length;i++){
+    const raw = rawLines[i];
+    let body = stripComment(raw).trimEnd();
+    const trimmed = body.trim();
+    const obj = {
+      raw, code: trimmed, label:null, op:null, args:[],
+      addr: curAddr, executable:false, isOrg:false, isEnd:false, isDb:false, dbVals:[],
+      display: raw
+    };
+
+    if(!trimmed){
+      lines.push(obj);
+      lineToAddr.push(curAddr);
+      continue;
+    }
+
+    // label:
+    let rest = trimmed;
+    const lm = rest.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$/);
+    if(lm){
+      obj.label = lm[1].toUpperCase();
+      labels[obj.label] = lines.length;
+      rest = lm[2].trim();
+    }
+
+    if(!rest){
+      lines.push(obj);
+      lineToAddr.push(curAddr);
+      addrToLine[curAddr] = lines.length-1;
+      continue;
+    }
+
+    // opcode + args
+    const parts = rest.split(/[\s,]+/).filter(Boolean);
+    // better split: first token op, rest joined then split by comma
+    const opMatch = rest.match(/^(\S+)\s*(.*)$/);
+    const op = opMatch[1].toUpperCase();
+    const argStr = (opMatch[2]||'').trim();
+    const args = argStr ? argStr.split(',').map(a=>a.trim()).filter(Boolean) : [];
+    obj.op = op;
+    obj.args = args;
+
+    if(op==='ORG'){
+      obj.isOrg = true;
+      curAddr = evalExpr(args[0]||'0') & 0xFFFF;
+      obj.addr = curAddr;
+      lines.push(obj);
+      lineToAddr.push(curAddr);
+      continue;
+    }
+    if(op==='END'){
+      obj.isEnd = true;
+      lines.push(obj);
+      lineToAddr.push(curAddr);
+      continue;
+    }
+    if(op==='EQU'){
+      // LABEL EQU value — if label was on same line already handled; rare bare EQU
+      lines.push(obj);
+      lineToAddr.push(curAddr);
+      continue;
+    }
+    if(op==='DB'){
+      obj.isDb = true;
+      // args may be multiple: DB 01H,03H or single
+      const vals = [];
+      // re-parse argStr for multiple bytes
+      const dbParts = argStr.split(',').map(x=>x.trim()).filter(Boolean);
+      for(const p of dbParts){
+        const v = evalExpr(p) & 0xFF;
+        vals.push(v);
+        cpu.codeBytes[curAddr] = v;
+        addrToLine[curAddr] = lines.length;
+        curAddr = (curAddr+1)&0xFFFF;
+      }
+      obj.dbVals = vals;
+      obj.executable = false;
+      lines.push(obj);
+      lineToAddr.push(obj.addr);
+      continue;
+    }
+
+    // executable instruction — assign 1 "logic step" address (teach mode)
+    // but keep fake addresses advancing by 1 for simplicity of PC display
+    obj.executable = true;
+    obj.addr = curAddr;
+    addrToLine[curAddr] = lines.length;
+    // store a NOP placeholder so MOVC of code region still works; real DB is what matters
+    cpu.codeBytes[curAddr] = 0;
+    curAddr = (curAddr + 1) & 0xFFFF;
+    lines.push(obj);
+    lineToAddr.push(obj.addr);
+  }
+
+  // resolve DPTR #PHASE_TABLE etc — labels already mapped
+  return lines;
+}
+
+function getSFR(name){
+  name = name.toUpperCase();
+  if(name==='A'||name==='ACC') return cpu.A;
+  if(name==='B') return cpu.B;
+  if(name==='SP') return cpu.SP;
+  if(name==='DPL') return cpu.DPL;
+  if(name==='DPH') return cpu.DPH;
+  if(name==='DPTR') return ((cpu.DPH<<8)|cpu.DPL)&0xFFFF;
+  if(name==='PSW') return cpu.PSW;
+  if(/^R[0-7]$/.test(name)) return cpu.R[+name[1]];
+  if(SFR[name]!==undefined) return cpu.mem[SFR[name]];
+  // direct address
+  if(/^[0-9A-F]+H$/i.test(name)) return cpu.mem[evalExpr(name)&0xFF];
+  return 0;
+}
+
+function setSFR(name, val){
+  name = name.toUpperCase();
+  val = val & 0xFF;
+  if(name==='A'||name==='ACC'){ cpu.A = val; updateParity(); return; }
+  if(name==='B'){ cpu.B = val; return; }
+  if(name==='SP'){ cpu.SP = val; return; }
+  if(name==='DPL'){ cpu.DPL = val; return; }
+  if(name==='DPH'){ cpu.DPH = val; return; }
+  if(name==='PSW'){ cpu.PSW = val; return; }
+  if(/^R[0-7]$/.test(name)){ cpu.R[+name[1]] = val; return; }
+  if(name==='DPTR'){ /* 16-bit set elsewhere */ return; }
+  if(SFR[name]!==undefined){
+    cpu.mem[SFR[name]] = val;
+    // mirror commonly used
+    if(name==='SP') cpu.SP = val;
+    return;
+  }
+  if(/^[0-9A-F]+H$/i.test(name)){ cpu.mem[evalExpr(name)&0xFF]=val; }
+}
+
+function updateParity(){
+  let a=cpu.A, p=0; while(a){ p^=(a&1); a>>=1; }
+  if(p) cpu.PSW |= 0x01; else cpu.PSW &= ~0x01;
+}
+
+function getBit(name){
+  name = name.toUpperCase();
+  if(BIT_MAP[name]){
+    const [addr,bit]=BIT_MAP[name];
+    if(addr===0xD0) return (cpu.PSW>>bit)&1;
+    if(addr===SFR.ACC) return (cpu.A>>bit)&1;
+    return (cpu.mem[addr]>>bit)&1;
+  }
+  // CY as name
+  if(name==='C'||name==='CY') return (cpu.PSW>>7)&1;
+  return 0;
+}
+
+function setBit(name, v){
+  name = name.toUpperCase();
+  if(name==='C') name='CY';
+  if(BIT_MAP[name]){
+    const [addr,bit]=BIT_MAP[name];
+    if(addr===0xD0){
+      if(v) cpu.PSW |= (1<<bit); else cpu.PSW &= ~(1<<bit);
+      return;
+    }
+    if(addr===SFR.ACC){
+      if(v) cpu.A |= (1<<bit); else cpu.A &= ~(1<<bit);
+      updateParity();
+      return;
+    }
+    if(v) cpu.mem[addr] |= (1<<bit); else cpu.mem[addr] &= ~(1<<bit);
+  }
+}
+
+function push8(v){
+  cpu.SP = (cpu.SP+1)&0xFF;
+  cpu.mem[cpu.SP] = v&0xFF;
+  cpu.mem[SFR.SP] = cpu.SP;
+}
+function pop8(){
+  const v = cpu.mem[cpu.SP];
+  cpu.SP = (cpu.SP-1)&0xFF;
+  cpu.mem[SFR.SP] = cpu.SP;
+  return v;
+}
+
+function findLabelLine(name){
+  name = name.toUpperCase().replace(/:$/,'');
+  if(labels[name]!==undefined) return labels[name];
+  return -1;
+}
+
+function nextExecLine(from){
+  for(let i=from+1;i<lines.length;i++){
+    if(lines[i].executable || lines[i].isEnd) return i;
+    // also allow falling through labels-only? skip
+    if(lines[i].op && !lines[i].isOrg && !lines[i].isDb) return i;
+  }
+  return from;
+}
+
+function jumpToLabel(name){
+  const idx = findLabelLine(name);
+  if(idx<0) return false;
+  // if label line has no op, go to next executable
+  if(lines[idx].executable) cpu.PC = idx;
+  else {
+    let j = idx;
+    while(j<lines.length && !lines[j].executable && !lines[j].isEnd) j++;
+    cpu.PC = Math.min(j, lines.length-1);
+  }
+  return true;
+}
+
+function recordWave(){
+  const p10 = getBit('P1.0');
+  cpu.wave.push(p10);
+  if(cpu.wave.length>320) cpu.wave.shift();
+  cpu.lastP10 = p10;
+}
+
+/* Timer model: each "tick" adds timerBoost counts when TR0=1.
+   Overflow at 65536 → TF0, fire ISR if EA&ET0 */
+const TIMER_BOOST_STEP = 800;   // per instruction when not in idle
+const TIMER_BOOST_IDLE = 2500;  // per idle SJMP $ so PWM is visible in Run
+
+function timerTick(boost){
+  if(!getBit('TR0')) return false;
+  // mode from TMOD low nibble: 01 = mode 1
+  const tmod = cpu.mem[SFR.TMOD] & 0x0F;
+  if((tmod & 0x03) !== 1 && (tmod & 0x03) !== 0){
+    // still allow mode 1 primarily; mode 0 treat similar for teaching
+  }
+  let th = cpu.mem[SFR.TH0], tl = cpu.mem[SFR.TL0];
+  let cnt = ((th<<8)|tl) + boost;
+  let overflow = false;
+  if(cnt >= 65536){
+    overflow = true;
+    cnt = cnt & 0xFFFF; // wrap; ISR will reload
+  }
+  cpu.mem[SFR.TH0] = (cnt>>8)&0xFF;
+  cpu.mem[SFR.TL0] = cnt&0xFF;
+  if(overflow){
+    setBit('TF0',1);
+    return true;
+  }
+  return false;
+}
+
+function enterTimerISR(){
+  if(cpu.inISR) return; // no nesting in this teaching model
+  if(!(getBit('EA') && getBit('ET0') && getBit('TF0'))) return;
+  setBit('TF0',0);
+  // push PC (fake: push line index as 16-bit)
+  const ret = cpu.PC & 0xFFFF;
+  push8(ret & 0xFF);
+  push8((ret>>8)&0xFF);
+  cpu.inISR = true;
+  // vector 000BH
+  if(addrToLine[0x000B]!==undefined){
+    cpu.PC = addrToLine[0x000B];
+  } else if(labels['TIMER0_ISR']!==undefined){
+    jumpToLabel('TIMER0_ISR');
+  }
+}
+
+function isIdleSjmp(line){
+  if(!line || line.op!=='SJMP') return false;
+  const a = (line.args[0]||'').trim();
+  return a==='$' || a==='SJMP';
+}
+
+/* Accelerate DELAY: when at DJNZ R6,DEL2 with R6 large, collapse */
+function maybeFoldDelay(line){
+  if(line.op==='DJNZ' && line.args.length>=2){
+    const reg = line.args[0].toUpperCase();
+    const tgt = line.args[1].toUpperCase();
+    // 八拍对照 / SY88：R6/R5 或 R7 外层
+    if(reg==='R6' && (tgt==='DEL2' || tgt==='D1' || tgt==='DEL1')){
+      if(cpu.R[6] > 2){ cpu.R[6]=1; }
+    }
+    if(reg==='R7' && (tgt==='DEL1' || tgt==='D1')){
+      if(cpu.R[7] > 3){ cpu.R[7]=2; }
+    }
+    if(reg==='R5' && (tgt==='D2' || tgt==='DEL2' || tgt==='D1')){
+      if(cpu.R[5] > 3){ cpu.R[5]=2; }
+    }
+    // SY881 DELAY0：R4 内层 / R5 外层
+    if(reg==='R4' && (tgt==='DEL3' || tgt==='D2')){
+      if(cpu.R[4] > 2){ cpu.R[4]=1; }
+    }
+  }
+}
+
+function execOne(){
+  if(cpu.PC<0 || cpu.PC>=lines.length) return {done:true, text:'END'};
+
+  // pending timer interrupt before fetch (like 8051)
+  if(getBit('TF0') && getBit('EA') && getBit('ET0') && !cpu.inISR){
+    enterTimerISR();
+  }
+
+  let line = lines[cpu.PC];
+  // skip non-exec
+  let guard=0;
+  while(line && !line.executable && !line.isEnd && guard++<500){
+    if(line.isOrg){ cpu.PC++; line=lines[cpu.PC]; continue; }
+    if(line.isDb){ cpu.PC++; line=lines[cpu.PC]; continue; }
+    if(line.label && !line.op){ cpu.PC++; line=lines[cpu.PC]; continue; }
+    if(!line.op){ cpu.PC++; line=lines[cpu.PC]; continue; }
+    break;
+  }
+  if(!line) return {done:true, text:'END'};
+  if(line.isEnd) return {done:true, text:'END', hint:'程序结束'};
+
+  const op = line.op;
+  const args = line.args;
+  let hint = HINTS[op] || op;
+  let branched = false;
+
+  const idle = isIdleSjmp(line);
+  const boost = idle ? TIMER_BOOST_IDLE : TIMER_BOOST_STEP;
+
+  maybeFoldDelay(line);
+
+  // Reverse patch for stepper: INC R1 → DEC with wrap
+  if(cpu.reverse && op==='INC' && (args[0]||'').toUpperCase()==='R1'){
+    let v = (cpu.R[1]-1)&0xFF;
+    if(v===0xFF) v=7;
+    cpu.R[1]=v;
+    cpu.PC = nextExecLine(cpu.PC);
+    branched = true;
+    hint = '反向示意：DEC R1（绕回 7）';
+  }
+  else if(cpu.reverse && op==='CJNE' && (args[0]||'').toUpperCase()==='R1'){
+    // skip the #8 wrap logic when reverse — we already wrapped in INC patch
+    // still compare; if equal jump? Original: CJNE R1,#8,NEXT_STEP; MOV R1,#0
+    // With reverse using DEC wrap, R1 never hits 8, so CJNE always branches to NEXT_STEP
+    // which is correct. Just execute normally.
+  }
+
+  if(!branched) switch(op){
+    case 'NOP':
+      cpu.PC = nextExecLine(cpu.PC); break;
+    case 'LJMP':
+    case 'AJMP':
+    case 'SJMP': {
+      const t = (args[0]||'').trim();
+      if(t==='$'){ /* stay */ hint='主循环空转（等中断）'; }
+      else { jumpToLabel(t); branched=true; }
+      if(!branched){ /* SJMP $ */ }
+      break;
+    }
+    case 'MOV': {
+      const d=(args[0]||'').toUpperCase(), s=(args[1]||'');
+      if(d==='DPTR'){
+        const v = parseImm16(s);
+        cpu.DPL=v&0xFF; cpu.DPH=(v>>8)&0xFF;
+        cpu.mem[SFR.DPL]=cpu.DPL; cpu.mem[SFR.DPH]=cpu.DPH;
+      } else if(s.trim().startsWith('#')){
+        let imm = parseImm(s);
+        // 四拍双极 Reverse：09/0A/06/05 → 05/06/0A/09（同索引逆序表）
+        if(cpu.reverse && d==='P1'){
+          const FWD=[0x09,0x0A,0x06,0x05], REV=[0x05,0x06,0x0A,0x09];
+          const ix=FWD.indexOf(imm&0xFF);
+          if(ix>=0){ imm=REV[ix]; hint='反向示意：拍码→'+hex2(imm)+'H'; }
+        }
+        setSFR(d, imm);
+      } else {
+        // MOV dest, src (reg/direct/A)
+        setSFR(d, getSFR(s.trim().toUpperCase()));
+      }
+      cpu.PC = nextExecLine(cpu.PC);
+      break;
+    }
+    case 'MOVC': {
+      // MOVC A,@A+DPTR
+      const dptr=((cpu.DPH<<8)|cpu.DPL)&0xFFFF;
+      const addr=(dptr + cpu.A)&0xFFFF;
+      cpu.A = cpu.codeBytes[addr];
+      updateParity();
+      hint = '查表 A ← CODE['+hex4(addr)+'H] = '+hex2(cpu.A)+'H';
+      cpu.PC = nextExecLine(cpu.PC);
+      break;
+    }
+    case 'SETB':
+      setBit(args[0],1);
+      cpu.PC = nextExecLine(cpu.PC);
+      break;
+    case 'CLR':
+      if((args[0]||'').toUpperCase()==='A'||(args[0]||'').toUpperCase()==='ACC'){
+        cpu.A=0; updateParity();
+      } else setBit(args[0],0);
+      cpu.PC = nextExecLine(cpu.PC);
+      break;
+    case 'CPL':
+      if((args[0]||'').toUpperCase()==='A'){ cpu.A^=0xFF; updateParity(); }
+      else setBit(args[0], getBit(args[0])^1);
+      hint = 'CPL '+args[0]+' → 现为 '+getBit(args[0]);
+      cpu.PC = nextExecLine(cpu.PC);
+      break;
+    case 'JB':
+      if(getBit(args[0])){ jumpToLabel(args[1]); branched=true; }
+      else cpu.PC = nextExecLine(cpu.PC);
+      break;
+    case 'JNB':
+      if(!getBit(args[0])){ jumpToLabel(args[1]); branched=true; }
+      else cpu.PC = nextExecLine(cpu.PC);
+      break;
+    case 'JC':
+      if(getBit('CY')){ jumpToLabel(args[0]); branched=true; }
+      else cpu.PC = nextExecLine(cpu.PC);
+      break;
+    case 'CJNE': {
+      const left = getSFR(args[0].toUpperCase());
+      let right;
+      if((args[1]||'').trim().startsWith('#')) right = parseImm(args[1]);
+      else right = getSFR(args[1].toUpperCase());
+      // CY = left < right
+      if(left < right) cpu.PSW |= 0x80; else cpu.PSW &= ~0x80;
+      if(left !== right){ jumpToLabel(args[2]); branched=true; }
+      else cpu.PC = nextExecLine(cpu.PC);
+      break;
+    }
+    case 'DJNZ': {
+      const r = args[0].toUpperCase();
+      let v = (getSFR(r)-1)&0xFF;
+      setSFR(r,v);
+      if(v!==0){ jumpToLabel(args[1]); branched=true; }
+      else cpu.PC = nextExecLine(cpu.PC);
+      break;
+    }
+    case 'INC': {
+      const r=args[0].toUpperCase();
+      if(r==='DPTR'){
+        let v=(((cpu.DPH<<8)|cpu.DPL)+1)&0xFFFF;
+        cpu.DPL=v&0xFF; cpu.DPH=(v>>8)&0xFF;
+      } else setSFR(r,(getSFR(r)+1)&0xFF);
+      cpu.PC = nextExecLine(cpu.PC);
+      break;
+    }
+    case 'DEC':
+      setSFR(args[0].toUpperCase(),(getSFR(args[0].toUpperCase())-1)&0xFF);
+      cpu.PC = nextExecLine(cpu.PC);
+      break;
+    case 'ADD': {
+      // ADD A, #imm or ADD A, Rn
+      const s=args[1]||'';
+      let addend = s.trim().startsWith('#') ? parseImm(s) : getSFR(s.trim().toUpperCase());
+      const sum = cpu.A + addend;
+      if(sum>0xFF) cpu.PSW|=0x80; else cpu.PSW&=~0x80;
+      // OV simplified
+      cpu.A = sum&0xFF; updateParity();
+      cpu.PC = nextExecLine(cpu.PC);
+      break;
+    }
+    case 'CALL':
+    case 'LCALL':
+    case 'ACALL': {
+      const ret = nextExecLine(cpu.PC);
+      push8(ret&0xFF); push8((ret>>8)&0xFF);
+      jumpToLabel(args[0]);
+      branched=true;
+      break;
+    }
+    case 'RET': {
+      const hi=pop8(), lo=pop8();
+      cpu.PC = ((hi<<8)|lo)&0xFFFF;
+      // PC stored as line index
+      break;
+    }
+    case 'RETI': {
+      const hi=pop8(), lo=pop8();
+      cpu.PC = ((hi<<8)|lo)&0xFFFF;
+      cpu.inISR = false;
+      hint = '中断返回';
+      break;
+    }
+    default:
+      hint = '未实现: '+op+'（已跳过）';
+      cpu.PC = nextExecLine(cpu.PC);
+  }
+
+  // advance timer after instruction
+  const ov = timerTick(boost);
+  if(ov && !cpu.inISR){
+    // will enter at start of next execOne / or immediately if idle
+    if(idle) enterTimerISR();
+  }
+
+  recordWave();
+  cpu.steps++;
+
+  const mnem = op + (args.length?(' '+args.join(', ')):'' );
+  return {done:false, text:mnem, hint, idle};
+}
+
+function resetCPU(){
+  stopRun();
+  cpu.A=0; cpu.B=0; cpu.R=[0,0,0,0,0,0,0,0];
+  cpu.SP=0x07; cpu.DPL=0; cpu.DPH=0; cpu.PSW=0;
+  cpu.mem.fill(0);
+  // ports default high (8051 quasi-bidirectional)
+  cpu.mem[SFR.P0]=0xFF; cpu.mem[SFR.P1]=0xFF; cpu.mem[SFR.P2]=0xFF; cpu.mem[SFR.P3]=0xFF;
+  cpu.mem[SFR.SP]=0x07;
+  cpu.inISR=false; cpu.timerAcc=0; cpu.wave=[]; cpu.steps=0;
+  cpu.PC = addrToLine[0]!==undefined ? addrToLine[0] : 0;
+  // find first ORG 0000 or first executable
+  for(let i=0;i<lines.length;i++){
+    if(lines[i].isOrg && lines[i].addr===0){ cpu.PC=i; break; }
+  }
+  // advance to first executable at addr 0
+  let i=cpu.PC;
+  while(i<lines.length && !lines[i].executable) i++;
+  if(i<lines.length) cpu.PC=i;
+  prevRegs={};
+  renderAll();
+  document.getElementById('stHint').textContent='已复位 · 可 Step / Run';
+}
+
+function stepOnce(){
+  const r = execOne();
+  renderAll();
+  document.getElementById('stMnem').textContent = r.text||'—';
+  document.getElementById('stHint').textContent = r.hint||'';
+  if(r.done){ stopRun(); document.getElementById('stHint').textContent='程序结束（END / 停在 SJMP $ 可继续等中断）'; }
+  return r;
+}
+
+function startRun(){
+  if(cpu.running) return;
+  cpu.running=true;
+  document.getElementById('btnRun').classList.add('on');
+  const loop = ()=>{
+    if(!cpu.running) return;
+    // burst steps per frame for snappy PWM / stepper
+    const burst = proj==='dc' ? (edition==='sy8' ? 120 : 40) : (edition==='sy8' ? 200 : 80);
+    for(let i=0;i<burst;i++){
+      const r=execOne();
+      if(r.done && !isIdleSjmp(lines[cpu.PC])){ stopRun(); break; }
+    }
+    renderAll();
+    const line=lines[cpu.PC];
+    if(line&&line.executable){
+      document.getElementById('stMnem').textContent=line.op+' '+(line.args.join(', ')||'');
+      document.getElementById('stHint').textContent=HINTS[line.op]||'';
+    }
+    runTimer = requestAnimationFrame(loop);
+  };
+  runTimer = requestAnimationFrame(loop);
+}
+
+function stopRun(){
+  cpu.running=false;
+  if(runTimer){ cancelAnimationFrame(runTimer); runTimer=null; }
+  document.getElementById('btnRun').classList.remove('on');
+}
+
+/* ========== UI render ========== */
+function colorize(line){
+  let s = line.raw.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  // comment
+  const ci = s.indexOf(';');
+  let code=s, cm='';
+  if(ci>=0){ code=s.slice(0,ci); cm=s.slice(ci); }
+  code = code.replace(/^(\s*)([A-Za-z_][A-Za-z0-9_]*)(\s*:)/,
+    (_,a,b,c)=>a+'<span class="lbl">'+b+'</span>'+c);
+  code = code.replace(/\b(ORG|END|DB|EQU|MOV|MOVC|LJMP|SJMP|AJMP|SETB|CLR|CPL|JB|JNB|JC|CJNE|DJNZ|INC|DEC|ADD|CALL|ACALL|LCALL|RET|RETI|NOP)\b/gi,
+    m=>'<span class="op">'+m+'</span>');
+  return code + (cm?'<span class="cm">'+cm+'</span>':'');
+}
+
+function renderDisasm(){
+  const box=document.getElementById('disasm');
+  const keepScroll=box.scrollTop;
+  let html='';
+  for(let i=0;i<lines.length;i++){
+    const L=lines[i];
+    const skip = !L.executable && !L.label && !L.isOrg && !L.isDb && !L.isEnd && !L.code;
+    const cls=['dline'];
+    if(i===cpu.PC) cls.push('pc');
+    if(skip && !L.raw.trim()) cls.push('skip');
+    html+='<div class="'+cls.join(' ')+'" data-i="'+i+'">';
+    html+='<span class="addr">'+hex4(L.addr)+'</span>';
+    html+='<span class="code">'+colorize(L)+'</span></div>';
+  }
+  box.innerHTML=html;
+  const el=box.querySelector('.dline.pc');
+  if(el){
+    const er=el.getBoundingClientRect(), br=box.getBoundingClientRect();
+    if(er.top<br.top+40 || er.bottom>br.bottom-40){
+      el.scrollIntoView({block:'center',behavior:'instant'});
+    }
+  } else box.scrollTop=keepScroll;
+}
+
+function rv(name, val, w){
+  const h = w===4?hex4(val):hex2(val);
+  const ch = prevRegs[name]!==undefined && prevRegs[name]!==h;
+  prevRegs[name]=h;
+  return '<div class="rg"><div class="k">'+name+'</div><div class="v'+(ch?' ch':'')+'">'+h+'H</div></div>';
+}
+
+function renderRegs(){
+  const g=document.getElementById('regs');
+  g.innerHTML =
+    rv('A',cpu.A)+rv('B',cpu.B)+rv('SP',cpu.SP)+rv('PC', lineToAddr[cpu.PC]||0,4)+
+    rv('R0',cpu.R[0])+rv('R1',cpu.R[1])+rv('R2',cpu.R[2])+rv('R3',cpu.R[3])+
+    rv('R4',cpu.R[4])+rv('R5',cpu.R[5])+rv('R6',cpu.R[6])+rv('R7',cpu.R[7])+
+    rv('DPH',cpu.DPH)+rv('DPL',cpu.DPL)+
+    rv('PSW',cpu.PSW)+
+    '<div class="rg"><div class="k">CY OV P</div><div class="v">'+
+      getBit('CY')+' '+getBit('OV')+' '+getBit('P')+'</div></div>';
+}
+
+function bitEl(name, onCls){
+  const on=getBit(name);
+  return '<span class="bit '+(on?(onCls||'on'):'')+'" title="'+name+'">'+name.replace(/^P1\./,'')+'</span>';
+}
+
+function renderSFR(){
+  const tmod=cpu.mem[SFR.TMOD], th0=cpu.mem[SFR.TH0], tl0=cpu.mem[SFR.TL0];
+  const box=document.getElementById('sfrs');
+  box.innerHTML =
+    '<div class="sfr-box"><div class="k">TMOD</div><div class="v">'+hex2(tmod)+'H</div></div>'+
+    '<div class="sfr-box"><div class="k">TH0 / TL0</div><div class="v">'+hex2(th0)+' '+hex2(tl0)+
+      ' <span style="color:var(--muted-fg);font-weight:400">('+((th0<<8)|tl0)+')</span></div></div>'+
+    '<div class="sfr-box"><div class="k">TCON</div><div class="bits">'+
+      bitEl('TR0','hi')+bitEl('TF0')+bitEl('TR1')+bitEl('TF1')+'</div></div>'+
+    '<div class="sfr-box"><div class="k">IE</div><div class="bits">'+
+      bitEl('EA','hi')+bitEl('ET0','hi')+bitEl('ET1')+bitEl('EX0')+'</div></div>'+
+    '<div class="sfr-box" style="grid-column:1/-1"><div class="k">P1 = '+hex2(cpu.mem[SFR.P1])+'H</div><div class="bits">'+
+      [0,1,2,3,4,5,6,7].map(i=>bitEl('P1.'+i, i===0?'hi':'on')).join('')+
+    '</div></div>';
+}
+
+function renderPeriph(){
+  document.getElementById('stPC').textContent=hex4(lineToAddr[cpu.PC]||0)+'H';
+  if(proj==='dc'){
+    document.getElementById('panelDc').classList.add('on');
+    document.getElementById('panelSt').classList.remove('on');
+    document.getElementById('periphTitle').textContent= edition==='sy8' ? '直流 · P1.0 软件延时 PWM' : '直流 · P1.0 Timer0 PWM';
+    // wave
+    const c=document.getElementById('waveCanvas');
+    const ctx=c.getContext('2d');
+    const W=c.width, H=c.height;
+    ctx.fillStyle='#06090c'; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='rgba(255,255,255,.06)';
+    ctx.beginPath(); ctx.moveTo(0,H/2); ctx.lineTo(W,H/2); ctx.stroke();
+    if(cpu.wave.length>1){
+      ctx.strokeStyle='#67e8f9'; ctx.lineWidth=2; ctx.beginPath();
+      const n=cpu.wave.length;
+      for(let i=0;i<n;i++){
+        const x=i/(n-1)*W;
+        const y=cpu.wave[i]? H*0.22 : H*0.78;
+        if(i===0) ctx.moveTo(x,y); else {
+          const prev=cpu.wave[i-1];
+          if(prev!==cpu.wave[i]){ ctx.lineTo(x, prev?H*0.22:H*0.78); }
+          ctx.lineTo(x,y);
+        }
+      }
+      ctx.stroke();
+    }
+    const p10=getBit('P1.0');
+    const rotor=document.getElementById('rotor');
+    if(cpu.running){
+      rotor.classList.add('spin');
+      const w=cpu.wave.slice(-80);
+      const hi=w.filter(x=>x).length;
+      const duty=w.length? (hi/w.length) : 0.3;
+      rotor.style.setProperty('--spin-ms', Math.max(120, 900*(1.05-duty))+'ms');
+      const tr = getBit('TR0');
+      document.getElementById('pwmInfo').textContent=
+        'P1.0='+p10+(tr?('  TR0=1'):'  软件延时')+'  示意占空比≈'+(duty*100).toFixed(0)+'%';
+    } else {
+      rotor.classList.remove('spin');
+      document.getElementById('pwmInfo').textContent='P1.0='+p10+'  （Run 后看高低电平与波形）';
+    }
+  } else {
+    document.getElementById('panelDc').classList.remove('on');
+    document.getElementById('panelSt').classList.add('on');
+    const p1=cpu.mem[SFR.P1];
+    const bipolar = (edition==='sy8');
+    document.getElementById('periphTitle').textContent= bipolar
+      ? '步进 · 四拍双极（A+/A-/B+/B-）' : '步进 · 八拍查表（A/B/C/D）';
+    const names = bipolar ? ['A+','A-','B+','B-'] : ['A','B','C','D'];
+    const lights=document.getElementById('phaseLights');
+    lights.innerHTML=names.map((nm,i)=>{
+      const on=(p1>>i)&1;
+      return '<div class="ph"><div class="dot '+(on?'on':'')+'"></div><div class="nm">'+nm+' · P1.'+i+'</div></div>';
+    }).join('')+
+    '<div class="ph" style="margin-left:8px"><div class="nm">码 '+hex2(p1&0x0F)+'H</div></div>';
+    document.getElementById('stepInfo').textContent= bipolar
+      ? ('拍码序列 09→0A→06→05'+(cpu.reverse?' · Reverse 开':' · 正转')+' · P1='+hex2(p1)+'H')
+      : ('R1 索引='+cpu.R[1]+' / R0 剩余步='+cpu.R[0]+(cpu.reverse?' · Reverse 开（DEC 示意）':' · 正转 INC'));
+  }
+}
+
+function renderAll(){
+  renderDisasm();
+  renderRegs();
+  renderSFR();
+  renderPeriph();
+}
+
+function currentSrc(){
+  if(edition==='sy8') return proj==='dc' ? SRC_DC : SRC_ST;
+  return proj==='dc' ? SRC_DC_REF : SRC_ST_REF;
+}
+function currentName(){
+  if(edition==='sy8'){
+    return proj==='dc' ? '实验8_直流电机_PWM.asm · SY881' : '实验8_步进电机_四拍双极.asm · SY88';
+  }
+  return proj==='dc' ? '对照·Timer0 PWM.asm' : '对照·步进八拍.asm';
+}
+function refreshTabLabels(){
+  document.getElementById('tabDc').textContent = edition==='sy8' ? '直流延时PWM' : '对照·Timer0';
+  document.getElementById('tabSt').textContent = edition==='sy8' ? '步进四拍双极' : '对照·八拍';
+}
+function loadProject(which){
+  stopRun();
+  proj=which;
+  document.getElementById('tabDc').classList.toggle('on', which==='dc');
+  document.getElementById('tabSt').classList.toggle('on', which==='st');
+  document.getElementById('btnRev').style.display = which==='st' ? '' : 'none';
+  refreshTabLabels();
+  document.getElementById('srcName').textContent = currentName();
+  parseSource(currentSrc());
+  cpu.reverse=false;
+  document.getElementById('btnRev').classList.remove('on');
+  resetCPU();
+}
+
+/* events */
+document.getElementById('tabDc').onclick=()=>loadProject('dc');
+document.getElementById('tabSt').onclick=()=>loadProject('st');
+document.getElementById('edition').onchange=(e)=>{
+  edition = e.target.value === 'ref' ? 'ref' : 'sy8';
+  loadProject(proj);
+};
+document.getElementById('btnReset').onclick=()=>resetCPU();
+document.getElementById('btnStep').onclick=()=>{ stopRun(); stepOnce(); };
+document.getElementById('btnRun').onclick=()=>startRun();
+document.getElementById('btnStop').onclick=()=>stopRun();
+document.getElementById('btnRev').onclick=()=>{
+  cpu.reverse=!cpu.reverse;
+  document.getElementById('btnRev').classList.toggle('on', cpu.reverse);
+  renderPeriph();
+};
+
+loadProject('dc');
+</script>
+</body>
+</html>

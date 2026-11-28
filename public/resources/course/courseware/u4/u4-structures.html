@@ -1,0 +1,2077 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第4章 汇编语言程序设计｜第2次课 · 4.3 基本程序结构（80C51）</title>
+<style>
+/* —— 基础样式：与 u4-第4章总览_单文件.html 同源 —— */
+/* ============ 主题令牌：与 lib/kp-theme.css 同源（sunyancai.top 深色） ============ */
+:root{
+  --bg:hsl(220 18% 7%);--bg-deep:#070a0d;--fg:hsl(190 32% 94%);
+  --c1:hsl(184 82% 48%);--c2:hsl(154 62% 48%);--c3:hsl(42 92% 58%);--c4:hsl(210 80% 62%);--c5:hsl(348 72% 62%);
+  --slate100:#f1f5f9;--slate300:#cbd5e1;--slate400:#94a3b8;
+  --cyan100:#cffafe;--cyan300:#67e8f9;--emerald200:#a7f3d0;--emerald300:#6ee7b7;
+  --amber200:#fde68a;--amber300:#fcd34d;--rose300:#fda4af;--muted-fg:hsl(195 13% 62%);
+  --line:rgba(255,255,255,.08);--panel:rgba(255,255,255,.025);
+  --fs:Inter,"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Source Han Sans SC",sans-serif;
+  --fm:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;
+}
+*{box-sizing:border-box}
+::selection{background:rgba(103,232,249,.28);color:#fff}
+body{margin:0;color:var(--fg);font:15.5px/1.65 var(--fs);
+  background:var(--bg-deep);
+  background-image:radial-gradient(circle at 14% 8%,rgba(22,209,223,.10),transparent 28rem),
+                   radial-gradient(circle at 88% 16%,rgba(246,187,49,.08),transparent 26rem);
+  background-attachment:fixed}
+#fx{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5}
+.wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:26px 20px 48px}
+a{color:var(--cyan300);font-weight:600;text-decoration:none}
+a:hover{text-decoration:underline}
+b{color:var(--cyan100)}
+code,.mono{font-family:var(--fm)}
+
+/* ---------- 头部 ---------- */
+.eyebrow{font-family:var(--fm);font-size:11.5px;letter-spacing:.14em;color:var(--muted-fg);text-transform:uppercase}
+.eyebrow b{color:var(--cyan300)}
+h1{font-size:32px;font-weight:800;letter-spacing:-.5px;line-height:1.25;margin:8px 0 10px;
+  background-image:linear-gradient(135deg,#4fe3ee,#51d69d 48%,#f8c859);
+  background-clip:text;-webkit-background-clip:text;color:transparent}
+.lead{max-width:76ch;color:var(--slate300);font-size:15.5px;margin:0 0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.chipm{display:inline-flex;align-items:center;gap:6px;font-family:var(--fm);font-size:11.5px;color:var(--slate300);
+  background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+.chipm b{color:var(--cyan300)}
+.chipm.warn b{color:var(--amber300)}
+
+/* ---------- 课堂剧本导航（教学主线） ---------- */
+.rail{display:flex;gap:0;margin:20px 0 4px;position:sticky;top:0;z-index:9;
+  background:rgba(7,10,13,.86);backdrop-filter:blur(10px);
+  border:1px solid var(--line);border-radius:12px;padding:6px;overflow-x:auto;scrollbar-width:none;
+  box-shadow:0 12px 34px -20px rgba(0,0,0,.8)}
+.rail::-webkit-scrollbar{display:none}
+.sc{flex:1 0 0;min-width:150px;position:relative;cursor:pointer;border:1px solid transparent;border-radius:9px;
+  background:transparent;color:var(--slate300);padding:9px 12px 9px 15px;text-align:left;font-family:var(--fs);transition:.18s}
+.sc + .sc::before{content:'';position:absolute;left:-1px;top:50%;width:2px;height:26px;margin-top:-13px;
+  background:var(--line)}
+.sc .no{display:block;font-family:var(--fm);font-size:10.5px;letter-spacing:.12em;color:var(--muted-fg)}
+.sc .nm{display:block;font-size:14.5px;font-weight:700;color:var(--slate100);margin:1px 0 1px}
+.sc .tm{display:block;font-size:11.5px;color:var(--muted-fg)}
+.sc .st{position:absolute;top:9px;right:10px;font-family:var(--fm);font-size:10px;padding:1px 7px;border-radius:99px;
+  border:1px solid var(--line);color:var(--muted-fg)}
+.sc.today .st{color:var(--emerald200);border-color:hsl(154 62% 48%/.4);background:hsl(154 62% 48%/.08)}
+.sc.next .st{color:#c4b5fd;border-color:rgba(167,139,250,.4);background:rgba(167,139,250,.08)}
+.sc[aria-selected="true"]::after{content:'';position:absolute;left:14px;right:14px;bottom:4px;height:2px;
+  border-radius:2px;background:linear-gradient(90deg,var(--c1),var(--c2))}
+.sc:hover{background:rgba(255,255,255,.045)}
+.sc[aria-selected="true"]{border-color:rgba(103,232,249,.3);background:rgba(103,232,249,.09);color:var(--cyan100)}
+.sc[aria-selected="true"] .no{color:var(--cyan300)}
+.sc.done .no::after{content:' ✓';color:var(--emerald300)}
+
+/* ---------- 面板与教学拍 ---------- */
+.pane{display:none}
+.pane.on{display:block;animation:pIn .42s cubic-bezier(.22,.9,.3,1) both}
+@keyframes pIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes cIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.pane.on>.card{animation:cIn .5s cubic-bezier(.22,.9,.3,1) both}
+.pane.on>.card:nth-of-type(3){animation-delay:.06s}
+.pane.on>.card:nth-of-type(4){animation-delay:.12s}
+.pane.on>.card:nth-of-type(5){animation-delay:.18s}
+.pane.on>.card:nth-of-type(6){animation-delay:.24s}
+.pane.on>.card:nth-of-type(n+7){animation-delay:.3s}
+.phead{display:flex;align-items:flex-end;gap:14px;margin:22px 0 12px;flex-wrap:wrap}
+.phead .big{font-family:var(--fm);font-size:44px;font-weight:800;line-height:.9;color:transparent;
+  -webkit-text-stroke:1.5px rgba(103,232,249,.45)}
+.phead h2{font-size:21px;font-weight:700;margin:0;color:var(--slate100);display:inline-block;
+  padding-bottom:5px;border-bottom:2px solid rgba(103,232,249,.35)}
+.phead .goal{font-size:13px;color:var(--muted-fg);margin-top:3px}
+.phead .goal b{color:var(--amber200)}
+.phead .time{margin-left:auto;font-family:var(--fm);font-size:11.5px;color:var(--muted-fg);
+  border:1px solid var(--line);border-radius:6px;padding:4px 9px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:14px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 14px 34px -24px rgba(0,0,0,.7)}
+.card.b-in{border-left:3px solid rgba(246,187,49,.6)}
+.card.b-go{border-left:3px solid rgba(103,232,249,.55)}
+.card.b-sum{border-left:3px solid rgba(110,231,183,.55)}
+.card.hero{border-color:rgba(246,187,49,.4);background:linear-gradient(180deg,rgba(246,187,49,.07),var(--panel))}
+.card h3.ttl{font-size:16.5px;font-weight:700;margin:0 0 4px;color:var(--slate100);display:flex;align-items:center;gap:9px}
+.card h3.ttl::before{content:'';width:3px;height:1.05em;border-radius:2px;flex:none;
+  background:linear-gradient(180deg,var(--c1),var(--c2))}
+.beat{display:inline-flex;align-items:center;gap:7px;font-family:var(--fm);font-size:10.5px;font-weight:700;
+  letter-spacing:.14em;text-transform:uppercase;margin-bottom:10px;padding:3px 11px;border-radius:99px;
+  background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.beat i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.beat.b-in i{background:var(--c3)}.beat.b-go i{background:var(--c1)}.beat.b-sum i{background:var(--c2)}.beat.b-next i{background:var(--c4)}
+.beat.b-in{border-color:rgba(246,187,49,.3)}
+.beat.b-go{border-color:rgba(103,232,249,.28)}
+.beat.b-sum{border-color:rgba(110,231,183,.3)}
+.beat span{color:var(--muted-fg)}
+.note{font-size:13.5px;color:var(--muted-fg);line-height:1.7}
+.talk{border-left:3px solid var(--c3);border-radius:0 8px 8px 0;padding:11px 14px;
+  background:rgba(246,187,49,.07);color:var(--amber200);font-size:14.5px;line-height:1.7}
+.talk.cy{border-color:var(--c1);background:rgba(103,232,249,.07);color:var(--cyan100)}
+.talk.vi{border-color:#a78bfa;background:rgba(167,139,250,.08);color:#ddd0ff}
+.talk b{color:#fff}
+.hook{font-family:var(--fm);font-size:12px;color:var(--amber300);letter-spacing:.1em;margin-bottom:6px}
+.btn{min-height:38px;display:inline-flex;align-items:center;gap:7px;cursor:pointer;border-radius:7px;
+  padding:8px 14px;font:600 13px var(--fs);color:var(--slate300);background:rgba(255,255,255,.04);
+  border:1px solid var(--line);transition:.18s}
+.btn:hover{color:var(--slate100);border-color:rgba(255,255,255,.22);transform:translateY(-1px)}
+.btn:active{transform:none}
+.btn.pri{color:#03191c;background:var(--c1);border-color:var(--c1);font-weight:700;
+  box-shadow:0 6px 20px -8px hsl(184 82% 48%/.55)}
+.btn.pri:hover{background:hsl(184 82% 56%)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+.btn.go{color:var(--emerald200);border-color:hsl(154 62% 48%/.35);background:hsl(154 62% 48%/.08)}
+.btn.ghost{background:transparent}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.res{min-height:26px;margin-top:10px;font-size:14.5px;color:var(--cyan100);line-height:1.6}
+.res b{color:#fff}
+.sum{margin-top:4px;border:1px solid hsl(154 62% 48%/.3);border-radius:10px;padding:14px 18px;
+  background:linear-gradient(90deg,hsl(154 62% 48%/.08),transparent)}
+.sum .t{font-family:var(--fm);font-size:11px;letter-spacing:.14em;color:var(--emerald300);margin-bottom:7px}
+.sum ul{margin:0;padding:0;list-style:none;color:var(--slate300);font-size:14px;line-height:1.8}
+.sum li{position:relative;padding-left:1.5em}
+.sum li::before{content:'✓';position:absolute;left:.2em;color:var(--emerald300);font-weight:800}
+.board{margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted-fg)}
+.board .bb{font-family:var(--fm);font-size:12px;color:var(--slate300);border:1px dashed rgba(255,255,255,.2);
+  border-radius:6px;padding:4px 9px;background:rgba(0,0,0,.25)}
+.board .ar{color:var(--muted-fg)}
+.nextline{display:flex;justify-content:flex-end;margin:4px 0 8px}
+.nextline .btn{border-color:rgba(103,232,249,.35);color:var(--cyan100);background:rgba(103,232,249,.08)}
+
+/* ---------- 序幕：IDE 窗口 ---------- */
+.ide{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0a0f16;
+  box-shadow:0 18px 50px -18px rgba(0,0,0,.7),0 0 0 1px rgba(103,232,249,.06)}
+.ide-bar{display:flex;align-items:center;gap:7px;padding:9px 13px;background:rgba(255,255,255,.04);border-bottom:1px solid var(--line)}
+.ide-bar i{width:11px;height:11px;border-radius:50%;background:#334155}
+.ide-bar i:nth-child(1){background:#f87171}.ide-bar i:nth-child(2){background:#fbbf24}.ide-bar i:nth-child(3){background:#4ade80}
+.ide-bar .fn{font-family:var(--fm);font-size:12px;color:var(--slate400);margin-left:8px}
+.ide-bar .sp{flex:1}
+.ide-bar button{cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--slate300);
+  border-radius:6px;font:600 11.5px var(--fm);padding:4px 10px}
+.ide-bar button:hover{color:var(--slate100)}
+.ide-body{display:grid;grid-template-columns:1fr auto;gap:0}
+.ide-src{padding:14px 18px;font-family:var(--fm);font-size:14px;line-height:1.85;min-height:200px;white-space:pre;overflow-x:auto;counter-reset:ln}
+.ide-src .ln{display:block;opacity:0;transform:translateX(-8px)}
+.ide-src .ln::before{counter-increment:ln;content:counter(ln,decimal-leading-zero);display:inline-block;
+  width:1.9em;margin-right:16px;text-align:right;color:#2e4258;font-size:12px}
+.ide-src .ln.on{opacity:1;transform:none;transition:.3s}
+.ide-src .cm{color:#5f7186}.ide-src .lb{color:var(--amber300)}.ide-src .op{color:var(--cyan300)}.ide-src .di{color:#c4b5fd}
+.ide-hex{border-left:1px dashed rgba(255,255,255,.12);padding:14px 16px;font-family:var(--fm);font-size:12.5px;
+  line-height:2;color:var(--slate400);min-width:172px;display:none}
+.ide-hex.on{display:block}
+.ide-hex .ha{color:var(--muted-fg);font-size:10.5px;letter-spacing:.1em}
+.ide-hex .hb{display:inline-block;color:var(--amber200);opacity:0;transform:translateY(6px) scale(.85);margin-right:5px}
+.ide-hex .hb.on{opacity:1;transform:none;transition:.3s cubic-bezier(.2,1.4,.4,1)}
+.ide-hex .hb-sep{display:inline-block;color:#3b4f68;margin:0 4px 0 1px}
+.ide-out{border-top:1px solid var(--line);padding:9px 16px;font-family:var(--fm);font-size:12.5px;color:var(--emerald300);
+  min-height:20px;display:none}
+.ide-out.on{display:block;animation:popIn .4s both}
+.caret{display:inline-block;width:8px;height:15px;background:var(--c1);vertical-align:-2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* ---------- 一幕：三种语言 ---------- */
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
+@media(max-width:860px){.trio{grid-template-columns:1fr}}
+.lang{position:relative;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:14px;
+  background:rgba(255,255,255,.03);text-align:left;color:var(--fg);font:inherit;min-height:118px;transition:.2s;overflow:hidden}
+.lang .cd{display:block;font:700 16.5px/1.5 var(--fm);color:var(--cyan100);word-break:break-all}
+.lang .who{display:block;font-size:12px;color:var(--muted-fg);margin-top:8px}
+.lang .more{display:none;margin-top:9px;font-size:13px;line-height:1.65;color:var(--slate300);border-top:1px dashed var(--line);padding-top:9px}
+.lang.open{min-height:0}
+.lang.open .more{display:block;animation:popIn .35s both}
+.lang:hover{border-color:rgba(255,255,255,.22);transform:translateY(-2px)}
+.lang.pick{border-color:rgba(103,232,249,.45);background:rgba(103,232,249,.07);
+  box-shadow:0 10px 26px -14px hsl(184 82% 48%/.4)}
+.lang .tag{position:absolute;top:12px;right:12px;font-family:var(--fm);font-size:10px;letter-spacing:.1em;
+  padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted-fg)}
+.lang.pick .tag{color:#03191c;background:var(--c1);border-color:var(--c1);font-weight:700}
+
+/* ---------- 一幕：交叉汇编流水线 ---------- */
+.pipe{position:relative;margin-top:14px;padding:26px 6px 8px}
+.pipe .stops{display:flex;gap:0}
+.stop{flex:1;text-align:center;position:relative;z-index:1}
+.stop .dot{width:15px;height:15px;border-radius:50%;margin:0 auto;border:2px solid var(--slate400);background:var(--bg-deep);transition:.3s}
+.stop .lb{margin-top:8px;font-size:12.5px;color:var(--muted-fg);line-height:1.4}
+.stop .lb b{display:block;font-size:13.5px;color:var(--slate300)}
+.stop::before{content:'';position:absolute;top:7px;left:-50%;width:100%;border-top:2px dashed rgba(255,255,255,.14);z-index:-1}
+.stop:first-child::before{display:none}
+.stop.lit .dot{border-color:var(--c1);background:var(--c1);box-shadow:0 0 14px hsl(184 82% 48%/.55)}
+.stop.lit .lb b{color:var(--cyan100)}
+.packet{position:absolute;top:26px;left:0;width:30px;height:15px;margin-left:-15px;border-radius:8px;
+  background:var(--c3);box-shadow:0 0 12px rgba(246,187,49,.6);transition:left .85s cubic-bezier(.45,0,.25,1);opacity:0}
+.packet.on{opacity:1}
+.asmtable{display:grid;grid-template-columns:auto auto 1fr;gap:3px 18px;margin-top:12px;padding:12px 16px;
+  border:1px solid var(--line);border-radius:9px;background:rgba(0,0,0,.3);font:600 14px/1.8 var(--fm)}
+.asmtable .hd{color:var(--muted-fg);font-size:11px;letter-spacing:.1em}
+.asmtable .ad{color:var(--slate400)}.asmtable .by{color:var(--amber200)}
+.asmtable .by.pop,.asmtable .ad.pop{animation:popIn .35s both;display:inline-block}
+.asmtable .src{color:var(--cyan100)}
+.asmtable .src.cur{background:rgba(103,232,249,.12);border-radius:4px}
+.asmtable .none{color:var(--slate400);font-size:12.5px}
+
+/* ---------- 一幕：语句解剖 ---------- */
+.anat{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin:12px 0 4px}
+.fld{flex:1;min-width:120px;cursor:pointer;border:1px solid var(--line);border-radius:9px;padding:11px 12px;
+  background:rgba(255,255,255,.03);color:var(--fg);font:inherit;text-align:left;transition:.18s}
+.fld:hover{border-color:rgba(255,255,255,.22);transform:translateY(-2px)}
+.fld.on{border-color:var(--ac,rgba(103,232,249,.5));background:rgba(103,232,249,.07)}
+.fld .fl{font-family:var(--fm);font-size:10.5px;letter-spacing:.12em;color:var(--ac,var(--muted-fg))}
+.fld .ft{display:block;font:700 19px/1.5 var(--fm);color:#fff;margin-top:3px}
+.fld .rvq{font-size:11.5px;color:var(--muted-fg)}
+.okrow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+@media(max-width:860px){.okrow{grid-template-columns:1fr 1fr}}
+.okb{cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:11px;text-align:center;
+  background:rgba(255,255,255,.03);color:var(--fg);font:600 14px var(--fm);transition:.18s}
+.okb:hover{border-color:rgba(255,255,255,.22);transform:translateY(-2px)}
+.okb.ok{border-color:hsl(154 62% 48%/.55);background:hsl(154 62% 48%/.1);color:var(--emerald200)}
+.okb.no{border-color:hsl(348 72% 62%/.55);background:hsl(348 72% 62%/.1);color:var(--rose300)}
+
+/* ---------- 一幕：伪指令分拣台 ---------- */
+.sort{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:12px}
+@media(max-width:900px){.sort{grid-template-columns:1fr}}
+.bin{border:1.5px dashed rgba(255,255,255,.18);border-radius:10px;min-height:120px;padding:10px 12px;transition:.2s}
+.bin .bh{font-size:13px;font-weight:700;color:var(--slate300)}
+.bin .bs{font-size:11.5px;color:var(--muted-fg);margin-top:2px}
+.bin.aim{border-color:var(--cyan300);background:rgba(103,232,249,.06);box-shadow:0 0 0 3px hsl(184 82% 48%/.14)}
+.bin .stc{margin-top:8px}
+.stc{display:inline-block;font:600 14px var(--fm);padding:6px 11px;border-radius:7px;margin:4px 6px 0 0;
+  border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--slate100);animation:popIn .4s both}
+.pool{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;min-height:52px}
+.stmt{cursor:pointer;font:600 14.5px var(--fm);padding:8px 13px;border-radius:8px;color:var(--slate100);
+  border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);transition:transform .18s,border-color .18s,opacity .3s}
+.stmt:hover{border-color:var(--cyan300);transform:translateY(-2px)}
+.stmt.placed{opacity:0;pointer-events:none;transform:scale(.7)}
+.binsum{margin-top:10px;font-size:13.5px;color:var(--slate300);line-height:1.7}
+.binsum b{color:var(--amber200)}
+.memrow{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.mcell{min-width:76px;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:6px 8px;text-align:center;
+  background:rgba(0,0,0,.3);opacity:0;transform:translateY(8px) scale(.9)}
+.mcell.on{opacity:1;transform:none;transition:.32s cubic-bezier(.2,1.3,.4,1)}
+.mcell .a{display:block;font:600 11px var(--fm);color:var(--muted-fg)}
+.mcell .v{display:block;font:800 18px var(--fm);color:var(--amber200)}
+.mcell.empty .v{color:var(--slate400);font-weight:600}
+.mcell.hi{border-color:hsl(184 82% 48%/.55);background:rgba(103,232,249,.09)}
+.chipx{cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:9px 13px;background:rgba(255,255,255,.04);
+  color:var(--fg);font:600 13.5px var(--fm);transition:.16s;text-align:center}
+.chipx:hover{border-color:rgba(255,255,255,.22);transform:translateY(-2px)}
+.chipx.on{border-color:rgba(103,232,249,.5);background:rgba(103,232,249,.1);color:var(--cyan100)}
+
+/* ---------- 二幕：三问 ---------- */
+.goldline{font-size:21px;font-weight:800;line-height:1.5;color:#fff;margin:4px 0 8px}
+.goldline .eq{color:var(--amber300)}
+.q3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+@media(max-width:900px){.q3{grid-template-columns:1fr}}
+.qcard{cursor:pointer;text-align:left;border:1px solid var(--line);border-radius:10px;padding:13px 15px;
+  background:rgba(255,255,255,.03);color:inherit;font:inherit;transition:.18s}
+.qcard:hover{border-color:rgba(246,187,49,.5);transform:translateY(-2px)}
+.qcard.on{border-color:rgba(246,187,49,.5);background:rgba(246,187,49,.07);
+  box-shadow:0 10px 26px -14px rgba(246,187,49,.4)}
+.qcard .qn{font-family:var(--fm);font-size:10.5px;letter-spacing:.12em;color:var(--amber300)}
+.qcard .qt{font-size:17px;font-weight:800;color:#fff;margin:4px 0 3px}
+.qcard .qh{font-size:13px;color:var(--muted-fg);margin:0}
+.qdetail{display:none;margin-top:10px;padding:12px 15px;border-radius:9px;border-left:3px solid var(--c1);
+  background:rgba(103,232,249,.06)}
+.qdetail.on{display:block;animation:popIn .35s both}
+.qdetail p{margin:0;font-size:14px;line-height:1.7;color:var(--slate300)}
+.qdetail p + p{margin-top:6px;color:var(--amber200)}
+
+/* ---------- 二幕：推演台（核心秀台） ---------- */
+.stage3{display:grid;grid-template-columns:190px minmax(0,1fr) 290px;gap:14px;margin-top:12px}
+@media(max-width:1000px){.stage3{grid-template-columns:1fr}}
+.flows{display:flex;flex-direction:column;gap:5px}
+.fnode{position:relative;border:1px solid var(--line);border-radius:8px;padding:6px 10px;
+  font:600 12px/1.45 var(--fm);color:var(--muted-fg);background:rgba(255,255,255,.025);transition:.25s}
+.fnode.term{border-radius:14px}
+.fnode:not(:last-child)::after{content:'↓';position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);
+  font-size:10px;color:var(--muted-fg);z-index:1}
+.fnode.lit{border-color:rgba(103,232,249,.6);background:rgba(103,232,249,.1);color:var(--cyan100);
+  box-shadow:0 0 14px rgba(103,232,249,.12)}
+.fnode.lit::after{color:var(--cyan300)}
+.fnode.past{border-color:rgba(110,231,183,.4);color:var(--emerald200)}
+.fnode.past::before{content:'✓ ';color:var(--emerald300)}
+.codebox{border:1px solid var(--line);border-radius:10px;background:#0a0f16;overflow:hidden}
+.codebox .cb-h{padding:7px 13px;border-bottom:1px solid var(--line);font:600 11px var(--fm);color:var(--muted-fg);
+  letter-spacing:.08em;display:flex;justify-content:space-between}
+.codebox .step-n{color:var(--cyan300)}
+.cl{display:flex;gap:12px;padding:4px 13px;font:600 14px/1.8 var(--fm);color:var(--slate300);
+  border-left:3px solid transparent;transition:.2s}
+.cl .no{width:1.4em;text-align:right;color:var(--muted-fg);font-weight:400;font-size:12px}
+.cl .tx{white-space:pre}
+.cl .cm{color:#5f7186;font-weight:400}
+.cl.cur{border-left-color:var(--c1);background:rgba(103,232,249,.09);color:#fff;transform:translateX(2px)}
+.cl.done{color:var(--slate400)}
+.regbox{border:1px solid var(--line);border-radius:10px;padding:12px 14px;
+  background:rgba(0,0,0,.28) radial-gradient(rgba(255,255,255,.045) 1px,transparent 1px);
+  background-size:15px 15px}
+.regbox .rh{font:600 11px var(--fm);letter-spacing:.1em;color:var(--muted-fg);margin-bottom:10px}
+.areg{text-align:center;padding:10px;border:1px solid rgba(103,232,249,.25);border-radius:10px;
+  background:rgba(103,232,249,.05);position:relative}
+.areg .rn{font:700 12px var(--fm);color:var(--cyan300)}
+.nibs{display:flex;justify-content:center;gap:8px;margin:8px 0 6px;position:relative}
+.nib{width:52px;height:52px;border-radius:9px;border:2px solid rgba(255,255,255,.22);display:flex;
+  align-items:center;justify-content:center;font:800 26px var(--fm);color:#fff;background:rgba(255,255,255,.05);
+  transition:transform .5s cubic-bezier(.3,1.4,.4,1),opacity .4s,border-color .3s,background .3s;position:relative}
+.nib small{position:absolute;bottom:-16px;font:600 9px var(--fm);color:var(--muted-fg);letter-spacing:.06em}
+.nib.dim{opacity:.28}
+.nib.hl{border-color:var(--amber300)}
+.nib.chg{animation:nibChg .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes nibChg{0%{transform:scale(.72)}60%{transform:scale(1.1)}100%{transform:scale(1)}}
+.bits{display:flex;justify-content:center;gap:3px;margin:18px 0 2px}
+.bit{width:17px;height:20px;border-radius:4px;border:1px solid rgba(255,255,255,.14);display:flex;
+  align-items:center;justify-content:center;font:600 11px var(--fm);color:var(--slate300);background:rgba(255,255,255,.03);transition:.3s}
+.bit.gap{margin-left:7px}
+.bit.zero{color:var(--muted-fg);opacity:.45}
+.bit.one{color:var(--cyan100);border-color:rgba(103,232,249,.4);background:rgba(103,232,249,.08)}
+.masktag{position:absolute;top:7px;right:10px;font:700 11.5px var(--fm);
+  color:var(--amber300);white-space:nowrap;opacity:0;transition:.3s}
+.masktag.on{opacity:1}
+.memrow2{display:flex;gap:8px;margin-top:14px}
+.mcell2{flex:1;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:7px 4px;text-align:center;background:rgba(0,0,0,.3)}
+.mcell2 .a{font:600 10.5px var(--fm);color:var(--muted-fg)}
+.mcell2 .v{font:800 19px var(--fm);color:var(--slate100);margin-top:2px}
+.mcell2 .v.pop{display:inline-block;animation:popIn .4s both}
+.mcell2.src{border-color:rgba(246,187,49,.5);background:rgba(246,187,49,.07)}
+.mcell2.dst{border-color:hsl(154 62% 48%/.45)}
+.mcell2.dst.fill{background:hsl(154 62% 48%/.1)}
+.mcell2.dst.fill .v{color:var(--emerald200)}
+.intent-rail{display:flex;gap:5px;margin-top:14px;flex-wrap:wrap}
+.istep{flex:1;min-width:56px;text-align:center;font:700 11px var(--fm);color:var(--muted-fg);
+  border:1px solid var(--line);border-radius:6px;padding:5px 2px;transition:.25s}
+.istep.lit{color:#03191c;background:var(--c3);border-color:var(--c3);box-shadow:0 0 14px rgba(246,187,49,.4)}
+.fly{position:absolute;z-index:20;font:800 14px var(--fm);color:#03191c;background:var(--c1);
+  padding:3px 9px;border-radius:6px;pointer-events:none;box-shadow:0 4px 18px rgba(103,232,249,.4);
+  transition:transform .6s cubic-bezier(.35,0,.25,1),opacity .3s}
+.stage-wrap{position:relative}
+.stcap{margin-top:12px;min-height:46px;border-left:3px solid var(--c3);border-radius:0 10px 10px 0;
+  padding:11px 15px;background:linear-gradient(90deg,rgba(246,187,49,.1),transparent);
+  font-size:14.5px;color:var(--amber200);line-height:1.65}
+.stcap b{color:#fff}
+.halt{display:inline-block;margin-left:8px;font:700 11px var(--fm);color:var(--emerald300);
+  border:1px solid hsl(154 62% 48%/.5);border-radius:99px;padding:2px 9px;animation:popIn .4s both}
+
+/* ---------- 二幕：六步与符号 ---------- */
+.sixbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.sixbar .s{padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.035);
+  font:600 12.5px var(--fs);color:var(--slate300)}
+.sixbar .s em{font-style:normal;color:var(--cyan300);margin-right:5px;font-family:var(--fm)}
+.sixbar .s.core{border-color:rgba(246,187,49,.45);color:var(--amber200);background:rgba(246,187,49,.08)}
+.symbols{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px;align-items:center;font-size:13.5px;color:var(--slate300)}
+.symbols .sy{display:flex;align-items:center;gap:9px}
+.symbols .shape{width:58px;height:28px;border:2px solid var(--cyan300);display:inline-block;border-radius:4px}
+.symbols .shape.term{border-radius:14px}
+.symbols .shape.dec{width:30px;height:30px;transform:rotate(45deg);margin:0 14px}
+.symbols .shape.arr{border:none;border-top:2px solid var(--cyan300);height:0;position:relative;border-radius:0}
+.symbols .shape.arr:after{content:"";position:absolute;right:-2px;top:-6px;border-left:9px solid var(--cyan300);
+  border-top:5px solid transparent;border-bottom:5px solid transparent}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+
+/* ---------- 三幕：下次地图 ---------- */
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:900px){.grid3{grid-template-columns:1fr}}
+.blk{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:rgba(255,255,255,.025);height:100%}
+.blk .tag{display:inline-block;font:700 10.5px var(--fm);letter-spacing:.1em;color:#03191c;background:var(--c1);
+  border-radius:5px;padding:3px 8px}
+.blk.amber .tag{background:var(--c3)}.blk.rose .tag{background:var(--c5);color:#fff}
+.blk h4{margin:9px 0 5px;font-size:16px;color:var(--slate100)}
+.kou{font-size:13.5px;color:var(--cyan100);border-left:3px solid var(--c1);padding:6px 10px;
+  background:rgba(103,232,249,.05);border-radius:0 7px 7px 0;margin:8px 0}
+.deep{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.deep a{display:inline-block;padding:6px 11px;border:1px solid rgba(103,232,249,.35);border-radius:7px;
+  background:rgba(103,232,249,.07);font-size:12.5px}
+
+/* ---------- 检验 ---------- */
+.qz-q{font-size:16px;font-weight:700;color:var(--slate100);line-height:1.6}
+.qz-in{width:6em;margin:0 4px;padding:7px 9px;border-radius:7px;border:1px solid var(--line);
+  background:rgba(0,0,0,.4);color:var(--fg);font:600 15px var(--fm);transition:.18s}
+.qz-in:focus{outline:none;border-color:var(--c1);box-shadow:0 0 0 3px hsl(184 82% 48%/.22)}
+.qz-in.wide{width:13em}
+.qz-ans{display:none;margin-top:12px;padding:11px 14px;border-radius:8px;border-left:3px solid var(--c2);
+  background:hsl(154 62% 48%/.08);color:var(--emerald200);font-size:14px;line-height:1.7}
+.qz-ans.on{display:block;animation:popIn .35s both}
+.qz-ans.bad{border-left-color:var(--c5);background:hsl(348 72% 62%/.08);color:var(--rose300)}
+.dots{display:flex;gap:7px;align-items:center}
+.dots i{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.14);transition:.2s}
+.dots i.cur{background:var(--c1);transform:scale(1.25)}
+.dots i.ok{background:var(--c2)}
+.dots i.fut{opacity:.35}
+.foot{margin-top:26px;padding-top:16px;border-top:1px solid rgba(255,255,255,.07);
+  font-size:12.5px;line-height:1.9;color:var(--muted-fg);text-align:center}
+.foot a{color:var(--cyan300)}
+
+@keyframes popIn{from{opacity:0;transform:translateY(5px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes qPulse{50%{box-shadow:0 0 0 8px hsl(42 92% 58%/.14)}}
+.pulse{animation:qPulse 1s ease}
+.rv{opacity:0;transform:translateY(14px)}
+.rv.on{opacity:1;transform:none;transition:.55s cubic-bezier(.22,1,.36,1)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
+
+/* ================= 第 2 次课专用组件 ================= */
+.wrap{max-width:1200px}
+.rail .sc{min-width:140px}
+@media(max-width:700px){.rail .sc .st{display:none}}
+.kbd{font-family:var(--fm);font-size:12px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--slate100)}
+
+/* ---- 视频片段按钮 + 播放器 ---- */
+.vclip{display:inline-flex;align-items:center;gap:8px;cursor:pointer;border-radius:99px;padding:5px 12px 5px 6px;
+  border:1px solid rgba(167,139,250,.4);background:rgba(167,139,250,.08);color:#ddd0ff;font:600 12.5px var(--fs);transition:.18s}
+.vclip:hover{background:rgba(167,139,250,.16);transform:translateY(-1px)}
+.vclip i{font-style:normal;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  background:#a78bfa;color:#1b1030;font-size:10px}
+.vclip span{font-family:var(--fm);font-size:11px;color:#b9a6f7}
+.vrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.vmodal{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;
+  background:rgba(3,6,10,.78);backdrop-filter:blur(6px)}
+.vmodal.on{display:flex;animation:pIn .3s both}
+.vbox{width:min(1040px,94vw);border-radius:14px;overflow:hidden;border:1px solid rgba(167,139,250,.35);
+  background:#0a0f16;box-shadow:0 30px 80px -20px rgba(0,0,0,.9)}
+.vbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.vbar b{color:#ddd0ff;font-size:14px}
+.vbar .sp{flex:1}
+.vbar button{cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--slate300);border-radius:6px;padding:4px 10px;font:600 12px var(--fs)}
+.vbox video{display:block;width:100%;background:#000;aspect-ratio:16/9}
+.vfoot{padding:8px 14px;font:12px var(--fm);color:var(--muted-fg);display:flex;gap:14px;flex-wrap:wrap}
+.vfoot .err{color:var(--rose300)}
+
+/* ---- 序幕：五条路 ---- */
+.fork{display:grid;grid-template-columns:170px 1fr;gap:18px;align-items:center;margin-top:12px}
+@media(max-width:800px){.fork{grid-template-columns:1fr}}
+.r7{border:1px solid rgba(246,187,49,.45);border-radius:12px;padding:14px;text-align:center;background:rgba(246,187,49,.06)}
+.r7 .k{font:700 11px var(--fm);letter-spacing:.12em;color:var(--amber300)}
+.r7 .v{font:800 46px/1.1 var(--fm);color:#fff;margin:6px 0}
+.r7 .pick{display:flex;gap:5px;justify-content:center}
+.r7 .pick button{width:28px;height:28px;border-radius:7px;cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--slate100);font:700 13px var(--fm)}
+.r7 .pick button.on{background:var(--c3);color:#141006;border-color:var(--c3)}
+.lanes{display:flex;flex-direction:column;gap:7px}
+.lane{display:flex;align-items:center;gap:10px}
+.lane .ln{flex:1;height:2px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.18) 0 8px,transparent 8px 14px);position:relative}
+.lane .pp{min-width:86px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:700 13px var(--fm);color:var(--slate300);background:rgba(255,255,255,.03)}
+.lane.q .pp{border-color:rgba(246,187,49,.6);color:var(--amber200);animation:qPulse 1.2s ease infinite}
+.lane.q .ln{background:repeating-linear-gradient(90deg,rgba(246,187,49,.7) 0 8px,transparent 8px 14px);animation:laneFlow .7s linear infinite}
+@keyframes laneFlow{to{background-position:14px 0}}
+.r7 .v.pop{display:inline-block;animation:bump .3s both}
+.lane .no{font:700 12px var(--fm);color:var(--muted-fg);width:22px}
+.cards3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+@media(max-width:900px){.cards3{grid-template-columns:1fr}}
+.pcard{border:1px solid var(--line);border-radius:12px;padding:15px 16px;background:rgba(255,255,255,.03);position:relative;overflow:hidden}
+.pcard::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:var(--ac,var(--c1))}
+.pcard .k{font:700 10.5px var(--fm);letter-spacing:.14em;color:var(--ac,var(--c1))}
+.pcard h4{margin:6px 0 4px;font-size:18px;color:#fff}
+.pcard p{margin:0;font-size:13.5px;color:var(--slate300);line-height:1.65}
+.pcard .stars{position:absolute;top:14px;right:14px;font-size:12px;color:var(--amber300);letter-spacing:2px}
+.recall{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+@media(max-width:800px){.recall{grid-template-columns:1fr}}
+.rvq{cursor:pointer;text-align:left;border:1px dashed rgba(255,255,255,.2);border-radius:10px;padding:12px 14px;background:transparent;color:var(--fg);font:inherit;transition:.18s}
+.rq:hover{border-color:rgba(103,232,249,.45)}
+.rq .q{font-weight:700;color:var(--slate100);font-size:14.5px}
+.rq .a{display:none;margin-top:8px;font-size:13.5px;color:var(--emerald200);line-height:1.65}
+.rq.open{border-style:solid;border-color:rgba(110,231,183,.4);background:rgba(110,231,183,.05)}
+.rq.open .a{display:block;animation:popIn .35s both}
+.rq .hint{font-size:11.5px;color:var(--muted-fg);margin-top:4px}
+.rq.open .hint{display:none}
+
+/* ---- 通用：代码面板 + 状态面板 ---- */
+.tr{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px;margin-top:12px}
+@media(max-width:960px){.tr{grid-template-columns:1fr}}
+.code{border:1px solid var(--line);border-radius:10px;background:#0a0f16;overflow:hidden}
+.code .h{padding:7px 13px;border-bottom:1px solid var(--line);font:600 11px var(--fm);color:var(--muted-fg);letter-spacing:.08em;display:flex;justify-content:space-between;gap:10px}
+.code .h b{color:var(--cyan300);font-weight:600}
+.code .row{display:flex;gap:10px;padding:2px 12px;font:600 13.5px/1.75 var(--fm);color:var(--slate300);border-left:3px solid transparent;transition:background .2s,border-color .2s,color .2s}
+.code .row .n{width:1.6em;text-align:right;color:#2e4258;font-weight:400;font-size:11.5px;flex:none}
+.code .row .t{white-space:pre}
+.code .row .c{color:#5f7186;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.code .row .lb{color:var(--amber300)}
+.code .row.cur{border-left-color:var(--c1);background:rgba(103,232,249,.1);color:#fff}
+.code .row.cur .n{color:var(--cyan300)}
+.code .row.dn{color:var(--slate400)}
+.code .row.off{opacity:.35;text-decoration:line-through;text-decoration-color:var(--c5)}
+.code .row.grp{border-top:1px dashed rgba(255,255,255,.07)}
+.state{border:1px solid var(--line);border-radius:10px;padding:13px 15px;
+  background:rgba(0,0,0,.28) radial-gradient(rgba(255,255,255,.045) 1px,transparent 1px);background-size:15px 15px}
+.state .h{font:600 11px var(--fm);letter-spacing:.1em;color:var(--muted-fg);margin-bottom:10px}
+.regs{display:flex;flex-wrap:wrap;gap:8px}
+.reg{min-width:78px;flex:1;border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:7px 9px;text-align:center;background:rgba(0,0,0,.3);transition:.25s}
+.reg .k{font:600 10.5px var(--fm);color:var(--muted-fg);letter-spacing:.05em}
+.reg .v{font:800 20px var(--fm);color:#fff;margin-top:1px}
+.reg.hot{border-color:rgba(103,232,249,.6);background:rgba(103,232,249,.1);box-shadow:0 0 16px -4px rgba(103,232,249,.45)}
+.reg.hot .v{color:var(--cyan100)}
+.reg.ok{border-color:hsl(154 62% 48%/.6);background:hsl(154 62% 48%/.1)}
+.reg.ok .v{color:var(--emerald200)}
+.reg.bad{border-color:hsl(348 72% 62%/.6);background:hsl(348 72% 62%/.1)}
+.reg.bad .v{color:var(--rose300)}
+.reg .v.bump{animation:bump .42s cubic-bezier(.2,1.4,.4,1)}
+@keyframes bump{0%{transform:scale(.7)}60%{transform:scale(1.12)}100%{transform:none}}
+.lamp{display:inline-flex;align-items:center;gap:7px;font:700 12px var(--fm);color:var(--slate300)}
+.lamp i{width:13px;height:13px;border-radius:50%;background:#1f2a36;border:1px solid rgba(255,255,255,.2);transition:.25s}
+.lamp.on i{background:var(--c3);box-shadow:0 0 12px rgba(246,187,49,.8);border-color:var(--c3)}
+.cap{margin-top:12px;min-height:48px;border-left:3px solid var(--c3);border-radius:0 10px 10px 0;padding:11px 15px;
+  background:linear-gradient(90deg,rgba(246,187,49,.1),transparent);font-size:14.5px;color:var(--amber200);line-height:1.65}
+.cap b{color:#fff}
+.cap.bad{border-left-color:var(--c5);background:linear-gradient(90deg,hsl(348 72% 62%/.12),transparent);color:var(--rose300)}
+.cap.good{border-left-color:var(--c2);background:linear-gradient(90deg,hsl(154 62% 48%/.12),transparent);color:var(--emerald200)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{cursor:pointer;border:0;border-right:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--slate300);padding:8px 13px;font:600 12.5px var(--fm)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:rgba(103,232,249,.14);color:var(--cyan100)}
+.tog{display:inline-flex;align-items:center;gap:9px;cursor:pointer;font-size:13px;color:var(--slate300);user-select:none}
+.tog input{display:none}
+.tog .sw{width:36px;height:20px;border-radius:99px;background:rgba(255,255,255,.12);position:relative;transition:.2s}
+.tog .sw::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#cbd5e1;transition:.2s}
+.tog input:checked + .sw{background:var(--c5)}
+.tog input:checked + .sw::after{left:18px;background:#fff}
+.tog.warn{color:var(--rose300)}
+
+/* ---- 例4-2 竖式 ---- */
+.colsum{display:grid;grid-template-columns:96px repeat(3,1fr);gap:6px;max-width:560px;margin-top:12px;font-family:var(--fm)}
+.colsum .lab{font-size:12px;color:var(--muted-fg);display:flex;align-items:center}
+.colsum .hd{text-align:center;font:700 11px var(--fm);color:var(--cyan300);letter-spacing:.1em}
+.colsum .cell{height:44px;border-radius:8px;border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;
+  font:800 19px var(--fm);color:#fff;background:rgba(0,0,0,.3);transition:.25s}
+.colsum .cell.dim{color:#2e4258}
+.colsum .cell.cy{height:30px;font-size:13px;color:var(--muted-fg);border-style:dashed}
+.colsum .cell.cy.on{color:#141006;background:var(--c3);border-color:var(--c3);border-style:solid;box-shadow:0 0 14px rgba(246,187,49,.5)}
+.colsum .cell.res{border-color:hsl(154 62% 48%/.35)}
+.colsum .cell.res.on{background:hsl(154 62% 48%/.14);color:var(--emerald200);animation:bump .42s both}
+.colsum .cell.res.key{border-color:var(--c3);box-shadow:0 0 0 3px rgba(246,187,49,.18)}
+.colsum .rule{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.2);margin:2px 0}
+
+/* ---- 查表 ROM 条 ---- */
+.romwrap{position:relative;margin-top:14px}
+.eq{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.eq .e{border:1px solid rgba(255,255,255,.15);border-radius:9px;padding:7px 12px;background:rgba(0,0,0,.3);text-align:center;min-width:92px}
+.eq .e b{display:block;font:600 10.5px var(--fm);color:var(--muted-fg);letter-spacing:.06em}
+.eq .e span{font:800 18px var(--fm);color:#fff}
+.eq .e.hot{border-color:rgba(103,232,249,.6);background:rgba(103,232,249,.1)}
+.eq .e.gold{border-color:rgba(246,187,49,.6);background:rgba(246,187,49,.1)}
+.eq .e.gold span{color:var(--amber200)}
+.eq .o{font:800 18px var(--fm);color:var(--muted-fg)}
+.rom{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin-top:14px}
+.rom .rc{border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:6px 2px;text-align:center;background:rgba(0,0,0,.3);transition:.25s}
+.rom .rc .a{font:600 10px var(--fm);color:var(--muted-fg)}
+.rom .rc .v{font:800 16px var(--fm);color:var(--slate300)}
+.rom .rc .i{font:600 10px var(--fm);color:#2e4258}
+.rom .rc.hit{border-color:var(--c3);background:rgba(246,187,49,.14);transform:translateY(-4px);box-shadow:0 10px 22px -10px rgba(246,187,49,.7)}
+.rom .rc.hit .v{color:var(--amber200)}
+.xpick{display:flex;gap:5px;flex-wrap:wrap}
+.xpick button{width:34px;height:34px;border-radius:8px;cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--slate100);font:700 14px var(--fm)}
+.xpick button.on{background:var(--c1);color:#03191c;border-color:var(--c1)}
+.ruler{display:flex;align-items:stretch;gap:0;margin-top:12px;font-family:var(--fm);flex-wrap:wrap}
+.ruler .b{border:1px solid rgba(255,255,255,.16);padding:7px 10px;font-size:12.5px;color:var(--slate300);background:rgba(0,0,0,.3);text-align:center;min-width:64px}
+.ruler .b + .b{border-left:0}
+.ruler .b em{display:block;font-style:normal;font-size:10.5px;color:var(--muted-fg)}
+.ruler .b.pcb{border-color:rgba(103,232,249,.55);background:rgba(103,232,249,.1);color:var(--cyan100)}
+.ruler .b.gap{border-color:rgba(246,187,49,.55);background:rgba(246,187,49,.1);color:var(--amber200)}
+.ruler .b.nop{border-color:rgba(253,164,175,.55);background:rgba(253,164,175,.1);color:var(--rose300);animation:popIn .35s both}
+.ruler .b.tab{border-color:hsl(154 62% 48%/.5);color:var(--emerald200)}
+.decide{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+@media(max-width:800px){.decide{grid-template-columns:1fr}}
+.decide .d{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:rgba(255,255,255,.03)}
+.decide .d h5{margin:0 0 6px;font:700 14px var(--fm);color:var(--cyan100)}
+.decide .d p{margin:0;font-size:13.5px;color:var(--slate300);line-height:1.65}
+
+/* ---- 分支三要点 ---- */
+.three{display:grid;grid-template-columns:1fr 34px 1fr 34px 1fr;align-items:stretch;margin-top:12px}
+@media(max-width:900px){.three{grid-template-columns:1fr}.three .ar{display:none}}
+.three .t{border:1px solid var(--line);border-radius:12px;padding:14px 15px;background:rgba(255,255,255,.03);position:relative}
+.three .t .n{font:800 30px/1 var(--fm);color:transparent;-webkit-text-stroke:1.2px var(--ac)}
+.three .t h4{margin:6px 0 6px;font-size:17px;color:#fff}
+.three .t p{margin:0;font-size:13px;color:var(--slate300);line-height:1.65}
+.three .t code{font-size:12px;color:var(--cyan100)}
+.three .t.warn{border-color:hsl(348 72% 62%/.5);background:hsl(348 72% 62%/.06)}
+.three .t.warn::after{content:'最爱漏';position:absolute;top:12px;right:12px;font:700 10.5px var(--fm);color:#fff;background:var(--c5);border-radius:5px;padding:2px 7px}
+.three .ar{display:flex;align-items:center;justify-content:center;color:var(--muted-fg);font-size:20px}
+
+/* ---- 例4-7 流程图 ---- */
+.flowsvg{width:100%;height:auto;display:block}
+.fsv .nd rect,.fsv .nd polygon{fill:rgba(255,255,255,.03);stroke:rgba(255,255,255,.22);stroke-width:1.6;transition:.3s}
+.fsv .nd text{font:600 14px var(--fm);fill:var(--slate300);text-anchor:middle;dominant-baseline:middle;transition:.3s}
+.fsv .nd text.s{font-size:11px;fill:var(--muted-fg)}
+.fsv .nd.on rect,.fsv .nd.on polygon{fill:rgba(103,232,249,.12);stroke:var(--c1);filter:drop-shadow(0 0 8px rgba(103,232,249,.45))}
+.fsv .nd.on text{fill:#fff}
+.fsv .nd.end.on rect{fill:hsl(154 62% 48%/.14);stroke:var(--c2);filter:drop-shadow(0 0 8px hsl(154 62% 48%/.5))}
+.fsv .nd.bad rect{fill:hsl(348 72% 62%/.14);stroke:var(--c5);filter:drop-shadow(0 0 8px hsl(348 72% 62%/.5))}
+.fsv .eg{fill:none;stroke:rgba(255,255,255,.2);stroke-width:2}
+.fsv .eg.on{stroke:var(--c1);stroke-width:3}
+.fsv .eg.leak{stroke:var(--c5);stroke-dasharray:6 5;opacity:0;transition:opacity .3s}
+.fsv.leakmode .eg.leak{opacity:.7}
+.fsv .eg.leak.on{opacity:1;stroke-width:3}
+.fsv .el{font:600 11.5px var(--fs);fill:var(--muted-fg)}
+.fsv .el.k{fill:var(--amber300)}
+.fsv .el.r{fill:var(--rose300);opacity:0;transition:.3s}
+.fsv.leakmode .el.r{opacity:1}
+.fsv .dot{fill:var(--c3);filter:drop-shadow(0 0 6px rgba(246,187,49,.9))}
+
+/* ---- 散转 ---- */
+.sc3{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1.15fr);gap:14px;margin-top:12px}
+@media(max-width:1060px){.sc3{grid-template-columns:1fr}}
+.chain6{display:flex;flex-direction:column;gap:6px}
+.c6{border:1px solid var(--line);border-radius:9px;padding:8px 11px;background:rgba(255,255,255,.025);transition:.25s}
+.c6 .s{font:700 10.5px var(--fm);color:var(--muted-fg);letter-spacing:.08em}
+.c6 .i{font:700 13px var(--fm);color:var(--slate300)}
+.c6 .r{font:600 12px var(--fm);color:var(--muted-fg);min-height:1em}
+.c6.on{border-color:rgba(103,232,249,.6);background:rgba(103,232,249,.09)}
+.c6.on .i{color:#fff}.c6.on .r{color:var(--cyan100)}
+.c6.dn{border-color:hsl(154 62% 48%/.35)}
+.c6.dn .s::after{content:' ✓';color:var(--emerald300)}
+.c6.bad{border-color:hsl(348 72% 62%/.55);background:hsl(348 72% 62%/.08)}
+.c6.bad .r{color:var(--rose300)}
+.memmap{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:rgba(0,0,0,.28)}
+.memmap .h{font:600 11px var(--fm);letter-spacing:.1em;color:var(--muted-fg);margin-bottom:8px;display:flex;justify-content:space-between}
+.tabrow{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.tb{border:1px solid rgba(255,255,255,.12);border-radius:7px;padding:5px 1px;text-align:center;background:rgba(0,0,0,.3);transition:.25s;position:relative}
+.tb .a{font:600 9.5px var(--fm);color:var(--muted-fg)}
+.tb .v{font:800 14.5px var(--fm);color:var(--slate300)}
+.tb.p0{border-top:2px solid rgba(255,255,255,.25)}
+.tb.hi{border-color:var(--c3);background:rgba(246,187,49,.16)}
+.tb.hi .v{color:var(--amber200)}
+.tb.lo{border-color:var(--c1);background:rgba(103,232,249,.14)}
+.tb.lo .v{color:var(--cyan100)}
+.tb .tg{position:absolute;left:50%;top:-17px;transform:translateX(-50%);font:700 9.5px var(--fm);white-space:nowrap}
+.tb.hi .tg{color:var(--amber300)}.tb.lo .tg{color:var(--cyan300)}
+.dwlab{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:4px}
+.dwlab span{text-align:center;font:600 10px var(--fm);color:#3b4f68;border-top:1px solid #22303f;padding-top:2px}
+.dptr{display:flex;align-items:center;gap:10px;margin:14px 0 10px}
+.dptr .reg{flex:none;min-width:120px}
+.pps{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.ppb{border:1px solid var(--line);border-radius:9px;padding:8px 4px;text-align:center;background:rgba(255,255,255,.03);transition:.3s}
+.ppb .a{font:600 10px var(--fm);color:var(--muted-fg)}
+.ppb .n{font:800 15px var(--fm);color:var(--slate300)}
+.ppb .o{font:600 10.5px var(--fm);color:var(--muted-fg)}
+.ppb.ok{border-color:var(--c2);background:hsl(154 62% 48%/.14);box-shadow:0 0 18px -4px hsl(154 62% 48%/.6)}
+.ppb.ok .n{color:var(--emerald200)}
+.ppb.bad{border-color:var(--c5);background:hsl(348 72% 62%/.14);box-shadow:0 0 18px -4px hsl(348 72% 62%/.6)}
+.ppb.bad .n{color:var(--rose300)}
+.void{margin-top:8px;border:1px dashed rgba(255,255,255,.14);border-radius:9px;padding:8px;text-align:center;font:600 12px var(--fm);color:#3b4f68;transition:.3s}
+.void.bad{border-color:var(--c5);color:var(--rose300);background:hsl(348 72% 62%/.08);animation:shake .45s}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+.r7pick{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:8px}
+.r7pick button{height:40px;border-radius:8px;cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--slate100);font:800 17px var(--fm)}
+.r7pick button.on{background:var(--c3);color:#141006;border-color:var(--c3)}
+.side{display:flex;flex-direction:column;gap:12px}
+.side .box{border:1px solid var(--line);border-radius:10px;padding:12px;background:rgba(255,255,255,.025)}
+.side .box .k{font:700 10.5px var(--fm);letter-spacing:.12em;color:var(--muted-fg)}
+
+/* ---- 循环：16 格 ---- */
+.ramrow{display:grid;grid-template-columns:repeat(17,1fr);gap:4px;margin-top:22px;position:relative}
+@media(max-width:800px){.ramrow{grid-template-columns:repeat(9,1fr)}}
+.rb{border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:6px 1px;text-align:center;background:rgba(0,0,0,.3);transition:.25s;position:relative}
+.rb .a{font:600 9.5px var(--fm);color:var(--muted-fg)}
+.rb .v{font:800 15px var(--fm);color:var(--slate300)}
+.rb.z{border-color:hsl(154 62% 48%/.5);background:hsl(154 62% 48%/.1)}
+.rb.z .v{color:var(--emerald200)}
+.rb.guard{border-style:dashed}
+.rb.over{border-color:var(--c5);background:hsl(348 72% 62%/.16);animation:shake .45s}
+.rb.over .v{color:var(--rose300)}
+.rb.miss{border-color:var(--c3);background:rgba(246,187,49,.12)}
+.rb.miss .v{color:var(--amber200)}
+.rb.ptr{box-shadow:0 0 0 2px var(--c1)}
+.rb.ptr::before{content:'R0';position:absolute;top:-19px;left:50%;transform:translateX(-50%);font:800 10.5px var(--fm);color:var(--cyan300)}
+.phase{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.phase span{font:700 12px var(--fm);padding:6px 12px;border-radius:99px;border:1px solid var(--line);color:var(--muted-fg);transition:.25s}
+.phase span.on{color:#03191c;background:var(--ac,var(--c1));border-color:var(--ac,var(--c1))}
+.big7{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.cnt{border:1px solid rgba(246,187,49,.45);border-radius:12px;padding:8px 16px;text-align:center;background:rgba(246,187,49,.06);min-width:110px}
+.cnt .k{font:700 10.5px var(--fm);color:var(--amber300);letter-spacing:.1em}
+.cnt .v{font:800 34px/1.1 var(--fm);color:#fff}
+.cnt .v.bump{animation:bump .4s}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+@media(max-width:860px){.vs{grid-template-columns:1fr}}
+.vs .f{border:1px solid var(--line);border-radius:12px;padding:14px;background:rgba(255,255,255,.025)}
+.vs .f h5{margin:0 0 8px;font-size:15px;color:#fff}
+.mini{display:flex;flex-direction:column;align-items:center;gap:0;font:600 12px var(--fm);color:var(--slate300)}
+.mini .bx{border:1.5px solid var(--cyan300);border-radius:6px;padding:5px 12px;min-width:120px;text-align:center}
+.mini .dm{border:1.5px solid var(--amber300);padding:5px 12px;transform:skewX(-14deg);min-width:120px;text-align:center;color:var(--amber200)}
+.mini .dm span{display:inline-block;transform:skewX(14deg)}
+.mini .ar{color:var(--muted-fg);line-height:1.2}
+.strrow{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}
+.sb{border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:5px 2px;text-align:center;background:rgba(0,0,0,.3);transition:.25s}
+.sb .a{font:600 9.5px var(--fm);color:var(--muted-fg)}
+.sb .v{font:800 17px var(--fm);color:var(--slate300);min-height:1.3em}
+.sb.cur{box-shadow:0 0 0 2px var(--c1)}
+.sb.end{border-color:var(--c3)}
+.sb.end .v{color:var(--amber200)}
+.sb.got{border-color:hsl(154 62% 48%/.55);background:hsl(154 62% 48%/.1)}
+.sb.got .v{color:var(--emerald200);animation:bump .4s}
+.slab{font:700 11px var(--fm);letter-spacing:.08em;color:var(--muted-fg);margin-top:10px}
+
+/* ---- 子程序：堆栈 ---- */
+.stk3{display:grid;grid-template-columns:minmax(0,1fr) 320px 190px;gap:14px;margin-top:12px}
+@media(max-width:1060px){.stk3{grid-template-columns:1fr}}
+.stack{position:relative;border:1px solid var(--line);border-radius:10px;padding:12px 98px 14px 52px;background:rgba(0,0,0,.28)}
+.stack .h{font:600 11px var(--fm);letter-spacing:.1em;color:var(--muted-fg);margin:0 0 8px -38px}
+.srow{position:relative;height:48px;border:1px solid rgba(255,255,255,.12);border-radius:8px;margin-bottom:6px;display:flex;align-items:center;
+  justify-content:space-between;padding:0 12px;background:rgba(0,0,0,.3);transition:.3s}
+.srow .ad{position:absolute;left:-44px;font:600 11.5px var(--fm);color:var(--muted-fg)}
+.srow .v{font:800 19px var(--fm);color:#2e4258;transition:.3s}
+.srow .tg{font:700 11px var(--fs);color:var(--muted-fg)}
+.srow.live{border-color:rgba(103,232,249,.45);background:rgba(103,232,249,.07)}
+.srow.live .v{color:#fff}
+.srow.par .tg{color:var(--amber300)}.srow.par{border-color:rgba(246,187,49,.55);background:rgba(246,187,49,.08)}
+.srow.ret .tg{color:#c4b5fd}.srow.ret{border-color:rgba(167,139,250,.5);background:rgba(167,139,250,.08)}
+.srow.res{border-color:hsl(154 62% 48%/.6);background:hsl(154 62% 48%/.12)}
+.srow.res .tg{color:var(--emerald300)}.srow.res .v{color:var(--emerald200)}
+.srow.stale .v{color:#3b4f68;text-decoration:line-through}
+.srow.stale .tg{color:#3b4f68}
+.srow.new .v{animation:bump .42s both}
+.sparr{position:absolute;right:12px;height:48px;display:flex;align-items:center;transition:top .45s cubic-bezier(.3,1.3,.4,1);z-index:2}
+.sparr span{position:relative;font:800 12px var(--fm);color:#03191c;background:var(--c1);border-radius:0 6px 6px 0;padding:4px 8px;box-shadow:0 0 14px rgba(103,232,249,.5)}
+.sparr span::before{content:'';position:absolute;left:-9px;top:50%;margin-top:-10px;border-right:9px solid var(--c1);border-top:10px solid transparent;border-bottom:10px solid transparent}
+.stp{display:flex;flex-direction:column;gap:8px}
+.stbar{display:flex;gap:4px;margin-top:12px}
+.stbar i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.1);transition:.25s}
+.stbar i.on{background:linear-gradient(90deg,var(--c1),var(--c2))}
+
+/* ---- 延时 ---- */
+.dly{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;align-items:center;margin-top:12px}
+@media(max-width:860px){.dly{grid-template-columns:1fr}}
+.rings{position:relative;width:220px;height:220px;margin:0 auto}
+.rings svg{width:100%;height:100%;transform:rotate(-90deg)}
+.rings circle{fill:none;stroke-width:12}
+.rings .bg{stroke:rgba(255,255,255,.07)}
+.rings .o{stroke:var(--c3);stroke-linecap:round}
+.rings .i{stroke:var(--c1);stroke-linecap:round}
+.rings .lbl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.rings .lbl b{font:800 26px var(--fm);color:#fff}
+.rings .lbl span{font:600 11px var(--fm);color:var(--muted-fg)}
+.sliders{display:flex;flex-direction:column;gap:12px}
+.sl{display:grid;grid-template-columns:110px 1fr 60px;gap:10px;align-items:center;font:600 13px var(--fm);color:var(--slate300)}
+.sl input[type=range]{width:100%;accent-color:var(--c1)}
+.sl output{font:800 16px var(--fm);color:#fff;text-align:right}
+.formula{font:600 15px/1.9 var(--fm);color:var(--slate300);padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.3)}
+.formula .o6{color:var(--amber300)}.formula .o7{color:var(--cyan300)}
+.formula .tot{color:#fff;font-size:20px}
+.formula .tot em{font-style:normal;color:var(--emerald300)}
+
+/* ---- 例4-13 延时 v3：讲法卡 + 嵌套双环 ---- */
+.teach{margin:10px 0 14px;border:1px solid rgba(246,187,49,.35);border-radius:10px;background:rgba(246,187,49,.05)}
+.teach>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:9px;padding:11px 15px;font:700 15px var(--fm);color:var(--amber200)}
+.teach>summary::-webkit-details-marker{display:none}
+.teach>summary::before{content:'▸';color:var(--c3);transition:transform .2s}
+.teach[open]>summary::before{transform:rotate(90deg)}
+.teach .tbody{border-top:1px dashed rgba(255,255,255,.12);padding:12px 16px 14px;font-size:15px;line-height:1.8;color:var(--slate300)}
+.teach .tbody p{margin:0 0 8px}
+.teach .tbody .stp{font-weight:700;color:var(--amber300);margin:12px 0 6px}
+.teach .tbody blockquote{margin:6px 0 10px;border-left:3px solid var(--c3);border-radius:0 8px 8px 0;padding:9px 13px;background:rgba(246,187,49,.07);color:var(--amber200)}
+.teach .tbody blockquote p{margin:0 0 7px}
+.teach .tbody blockquote p:last-child{margin-bottom:0}
+.teach .tbody b{color:#fff}
+.dly2{display:grid;grid-template-columns:290px minmax(0,1fr);gap:18px;margin-top:12px;align-items:start}
+@media(max-width:900px){.dly2{grid-template-columns:1fr}}
+.dlyL{display:flex;flex-direction:column;gap:12px}
+.rings2{position:relative;width:270px;height:270px;margin:0 auto}
+.rings2 svg{width:100%;height:100%;display:block}
+.rings2 .trk{fill:none;stroke:rgba(255,255,255,.08);stroke-width:9}
+.rings2 .arcp{fill:none;stroke-width:9;stroke-linecap:round}
+.cell{fill:rgba(255,255,255,.09);stroke:rgba(255,255,255,.16);stroke-width:1;transition:fill .15s,stroke .15s}
+.cell.litO{fill:hsl(42 92% 58%/.5);stroke:var(--amber300)}
+.cell.litI{fill:hsl(184 82% 48%/.45);stroke:var(--cyan300)}
+.cell.cur{fill:#fff;stroke:#fff;filter:drop-shadow(0 0 7px rgba(255,255,255,.85))}
+#dlPtrO,#dlPtrI{transform-box:view-box;transform-origin:130px 130px;transition:transform .18s linear}
+.ptrO{fill:var(--amber300);filter:drop-shadow(0 0 6px rgba(252,211,77,.7))}
+.ptrI{fill:var(--cyan300);filter:drop-shadow(0 0 6px rgba(103,232,249,.7))}
+.rcen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+.rcen .rr{display:flex;align-items:baseline;gap:8px;font:600 15px var(--fm);color:var(--muted-fg)}
+.rcen .rr b{font:800 30px var(--fm);color:#fff;min-width:2.1em;text-align:left}
+.rcen .rr b.zero{color:var(--emerald300);text-shadow:0 0 14px hsl(154 62% 48%/.75)}
+.rcen .rr b.bump{animation:bump .3s cubic-bezier(.2,1.4,.4,1)}
+.rcen .rp{margin-top:5px;font:600 15px var(--fm);color:var(--slate300)}
+.cyc{border:1px solid var(--line);border-radius:10px;padding:11px 14px;background:rgba(0,0,0,.3)}
+.cyc .cyh{font:600 15px var(--fm);letter-spacing:.06em;color:var(--muted-fg)}
+.cyc .cyv{display:flex;align-items:baseline;gap:12px;margin-top:2px}
+.cyc .cyv b{font:800 34px var(--fm);color:#fff}
+.cyc .cyv em{font:800 17px var(--fm);font-style:normal;color:var(--cyan300);min-width:2.6em}
+.cyc .cyv em.am{color:var(--amber300)}
+.cyc .cyv em.gr{color:var(--emerald300)}
+.cyc .cyf{font:600 15px/1.7 var(--fm);color:var(--slate300);margin-top:3px;min-height:26px}
+.cyc .cyf .tot{color:#fff}
+.cyc .cyf .ms{color:var(--emerald200)}
+.dcode .h{font-size:15px}
+.dcode .h.lit{color:var(--amber200);background:rgba(246,187,49,.08)}
+.dcode .row{font-size:16px;line-height:1.95}
+.dcode .row .n{font-size:15px}
+.dcode .dcft{border-top:1px solid var(--line);padding:8px 13px;font:600 15px var(--fm);color:var(--muted-fg);transition:.25s}
+.dcode .dcft.lit{color:var(--emerald200);background:hsl(154 62% 48%/.12)}
+.dsum{margin-top:12px;border-left:3px solid var(--c1);border-radius:0 10px 10px 0;padding:11px 15px;background:linear-gradient(90deg,rgba(103,232,249,.1),transparent);font-size:15.5px;color:var(--cyan100);line-height:1.7}
+.dsum b{color:#fff}
+.dend{margin-top:9px;font-size:15.5px;color:var(--slate300);line-height:1.7}
+.dend b{color:var(--amber200)}
+.dly2 .btn,.dly2 .seg button{font-size:15px}
+.dly2 .sl{font-size:15px}
+.dly2 .sl output{font-size:17px}
+
+/* ---- 终章 ---- */
+.q3x{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+@media(max-width:1000px){.q3x{grid-template-columns:1fr}}
+.qx{border:1px solid var(--line);border-radius:12px;padding:14px 15px;background:rgba(255,255,255,.03);display:flex;flex-direction:column}
+.qx .k{font:700 10.5px var(--fm);letter-spacing:.12em;color:var(--cyan300)}
+.qx .t{font-size:14.5px;font-weight:700;color:var(--slate100);margin:6px 0 8px;line-height:1.55}
+.qx pre{margin:0;font:600 13px/1.65 var(--fm);color:var(--cyan100);background:#0a0f16;border:1px solid var(--line);border-radius:8px;padding:8px 11px;overflow-x:auto}
+.qx pre .hl{background:rgba(103,232,249,.16);border-radius:3px;color:#fff}
+.qx .in{display:flex;flex-wrap:wrap;gap:8px 12px;margin:10px 0 4px;font:600 13.5px var(--fm);color:var(--slate300);align-items:center}
+.qx .in input{width:4.6em;padding:6px 8px;border-radius:7px;border:1px solid var(--line);background:rgba(0,0,0,.4);color:var(--fg);font:600 14px var(--fm)}
+.qx .in input:focus{outline:none;border-color:var(--c1);box-shadow:0 0 0 3px hsl(184 82% 48%/.22)}
+.qx .in input.ok{border-color:hsl(154 62% 48%/.7)}.qx .in input.no{border-color:hsl(348 72% 62%/.7)}
+.qx .ans{display:none;margin-top:8px;font-size:13px;line-height:1.65;color:var(--emerald200);border-left:3px solid var(--c2);padding:8px 11px;border-radius:0 8px 8px 0;background:hsl(154 62% 48%/.07)}
+.qx .ans.on{display:block;animation:popIn .35s both}
+.qx .ctl{margin-top:auto;padding-top:10px}
+.mstk{display:flex;flex-direction:column-reverse;gap:4px;margin-top:10px}
+.mstk .m{display:flex;align-items:center;gap:8px;font:600 12px var(--fm);color:var(--muted-fg)}
+.mstk .m b{flex:1;height:30px;border:1px solid rgba(255,255,255,.12);border-radius:6px;display:flex;align-items:center;justify-content:center;font:800 14px var(--fm);color:#2e4258;background:rgba(0,0,0,.3);transition:.3s}
+.mstk .m.live b{color:#fff;border-color:rgba(103,232,249,.45);background:rgba(103,232,249,.08)}
+.mstk .m.stale b{color:#3b4f68;text-decoration:line-through}
+.mstk .m.top::after{content:'← SP';font:800 11px var(--fm);color:var(--cyan300);width:40px}
+.mstk .m:not(.top)::after{content:'';width:40px}
+.mreg{display:flex;gap:8px;margin-top:8px}
+.mreg .reg{min-width:0}
+.atlas{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:12px}
+@media(max-width:1000px){.atlas{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.atlas{grid-template-columns:1fr}}
+.at{border:1px solid var(--line);border-radius:12px;padding:14px 14px 12px;background:rgba(255,255,255,.03);position:relative;overflow:hidden;transition:.2s}
+.at:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.2)}
+.at::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:var(--ac)}
+.at .k{font:700 10.5px var(--fm);letter-spacing:.14em;color:var(--ac)}
+.at h4{margin:5px 0 3px;font-size:17px;color:#fff}
+.at .ex{font:700 12.5px var(--fm);color:var(--slate100);margin-bottom:6px}
+.at p{margin:0;font-size:12.5px;line-height:1.6;color:var(--slate300)}
+.at .pit{margin-top:8px;font-size:12px;color:var(--rose300)}
+.at .pit::before{content:'⚠ '}
+.hw{display:grid;grid-template-columns:1.3fr 1fr;gap:12px;margin-top:12px}
+@media(max-width:860px){.hw{grid-template-columns:1fr}}
+.hw ol{margin:6px 0 0;padding-left:1.3em;color:var(--slate300);font-size:13.5px;line-height:1.85}
+.nextch{border:1px solid rgba(167,139,250,.4);border-radius:12px;padding:16px;background:linear-gradient(135deg,rgba(167,139,250,.1),transparent)}
+.nextch .k{font:700 10.5px var(--fm);letter-spacing:.14em;color:#c4b5fd}
+.nextch h4{margin:6px 0 6px;font-size:18px;color:#fff}
+.nextch p{margin:0;font-size:13.5px;color:var(--slate300);line-height:1.7}
+
+/* ---------- 例 4-10 · 表即代码 ---------- */
+.ajt{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.ajt .rw{display:flex;gap:10px;align-items:baseline;border:1px solid var(--line);border-radius:7px;padding:5px 10px;
+  font:600 12.5px var(--fm);color:var(--slate300);transition:.25s;background:rgba(0,0,0,.25)}
+.ajt .rw .o{width:46px;flex:none;color:var(--muted-fg);font-size:11px}
+.ajt .rw .dst{margin-left:auto;font-size:11px;color:var(--muted-fg)}
+.ajt .rw.hit{border-color:rgba(246,187,49,.65);background:rgba(246,187,49,.1);color:#fff;
+  box-shadow:0 0 16px -4px rgba(246,187,49,.5)}
+.ajt .rw.hit .dst{color:var(--amber300);font-weight:700}
+.ajt .rw.hit::after{content:'◄ JMP 落点';font:700 10px var(--fm);color:var(--amber300);letter-spacing:.06em}
+.ajt .rw.skip{border-style:dashed;opacity:.55;justify-content:center;font-size:11px;color:var(--muted-fg)}
+.ajhead{display:flex;align-items:baseline;gap:10px;font:700 11px var(--fm);letter-spacing:.1em;color:var(--muted-fg)}
+.ajhead b{color:var(--amber300)}
+
+/* ---------- 例 4-17 · 位操作 ---------- */
+.bexp{font:700 16px/1.7 var(--fm);color:var(--cyan100);background:rgba(0,0,0,.3);border:1px solid var(--line);
+  border-radius:10px;padding:12px 16px;margin:10px 0;overflow-x:auto;white-space:nowrap}
+.bexp .g1{color:var(--amber200)}.bexp .g2{color:#c4b5fd}.bexp .inv{color:var(--rose300)}
+.bexp .op{color:var(--muted-fg)}.bexp .out{color:#fff}
+.bchips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.bchip{display:inline-flex;flex-direction:column;align-items:center;gap:1px;min-width:62px;border:1px solid var(--line);
+  border-radius:9px;padding:7px 10px;cursor:pointer;background:rgba(255,255,255,.03);transition:.2s;font-family:var(--fs)}
+.bchip .bn{font:700 11px var(--fm);color:var(--slate300)}
+.bchip .bv{font:800 17px/1.25 var(--fm);color:var(--muted-fg)}
+.bchip .ba{font:600 9px var(--fm);color:#3b4f68;letter-spacing:.05em}
+.bchip.on{border-color:rgba(103,232,249,.55);background:rgba(103,232,249,.09)}
+.bchip.on .bv{color:#fff}
+.bchip.neg.on{border-color:rgba(253,164,175,.55);background:rgba(253,164,175,.07)}
+.bres{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:12px}
+.bcell{border:1px solid var(--line);border-radius:9px;padding:10px;text-align:center;transition:.25s}
+.bcell .k{font:700 10px var(--fm);color:var(--muted-fg);letter-spacing:.12em}
+.bcell .v{font:800 24px/1.2 var(--fm);color:#fff}
+.bcell.hi{border-color:hsl(154 62% 48%/.55);background:hsl(154 62% 48%/.1)}
+.bcell.hi .v{color:var(--emerald200)}
+.bcell.out.hi{border-color:rgba(103,232,249,.6);background:rgba(103,232,249,.12)}
+.bcell.out.hi .v{color:var(--cyan100)}
+.bcell .v.pop{display:inline-block;animation:bump .35s both}
+@media(max-width:860px){.bres{grid-template-columns:1fr}}
+
+/* --- 复习·教材题 --- */
+.rvwrap{margin-top:16px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(255,255,255,.03);padding:14px 18px}
+.rvwrap .rvh{font-size:22px;font-weight:700;margin-bottom:8px}
+.rvwrap .rvh small{font-size:15px;color:var(--muted-fg);font-weight:400}
+.rvq{border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(255,255,255,.03);padding:12px 14px;margin:10px 0;font-size:20px}
+.rvq .rvtop{display:flex;justify-content:space-between;gap:10px;font-size:15px;color:var(--muted-fg);margin-bottom:6px}
+.rvq .rvsrc{color:var(--amber300);font-family:var(--fm);white-space:nowrap}
+.rvq .rvstem{line-height:1.7;white-space:pre-wrap}
+.rvq .rvopt{display:block;width:100%;text-align:left;cursor:pointer;margin:6px 0;padding:8px 12px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:rgba(255,255,255,.04);color:var(--slate100);font:20px var(--fs)}
+.rvq .rvopt.sel{border-color:hsl(184 82% 48% / .6);background:hsl(184 82% 48% / .12)}
+.rvq .rvopt.ok{border-color:#34d399;background:rgba(52,211,153,.12)}
+.rvq .rvopt.bd{border-color:#fb7185;background:rgba(251,113,133,.12)}
+.rvq .rvfill{font:600 20px var(--fm);padding:8px 12px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:rgba(255,255,255,.04);color:var(--slate100);width:320px;max-width:100%}
+.rvq .rvchk{margin-top:6px;font-size:18px}
+.rvq .rvans{display:none;margin-top:10px;padding:10px 14px;border-radius:8px;background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.3);font-size:18px;line-height:1.65}
+.rvq .rvans.on{display:block}
+.rvq .rvverd{font-weight:800;font-size:20px;margin-left:10px}
+.rvq .rvpre{font:600 20px var(--fm,monospace);background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:8px 14px;line-height:1.55;margin:8px 0;overflow-x:auto;color:var(--slate100)}
+.rvq .rvdet{margin:8px 0}
+.rvq .rvdet summary{cursor:pointer;font-size:15px;color:var(--cyan300)}
+</style></head>
+<body>
+<canvas id="fx"></canvas>
+<div class="wrap">
+
+  <div class="eyebrow">UNIT 04 · <b>汇编语言程序设计</b> · 第 2 次课 · 4.3 基本程序结构 · 80C51</div>
+  <h1>让程序学会「选择」和「偷懒」</h1>
+  <p class="lead">上次立住了 <b>程序 ＝ 流程图 ＋ 指令拼装</b>。这次把 4.3 讲完：顺序、查表<b>一条路走到底</b>；分支管<b>选择</b>，循环管<b>偷懒</b>，子程序把偷懒的代码<b>打包复用</b>。每种结构背一个代表例程，期末编程大题就按这张清单。</p>
+  <div class="chips">
+    <span class="chipm"><b>本次</b>4.3.1 顺序 → 4.3.6 延时 · 课件 19–52 页</span>
+    <span class="chipm"><b>主线</b>一条路 → 选择 → 偷懒 → 打包</span>
+    <span class="chipm"><b>视频</b>第二讲 Remotion 版 · 10′15″ · 每幕可点片段</span>
+    <span class="chipm warn"><b>下次</b>第 5 章 中断系统</span>
+  </div>
+
+  <nav class="rail" role="tablist" aria-label="课堂剧本">
+    <button class="sc today" data-p="s0" aria-selected="true"><span class="no">PROLOGUE</span><span class="nm">序幕 · 五条路</span><span class="tm">复习两问 + 悬念 ≈5′</span><span class="st">开场</span></button>
+    <button class="sc today" data-p="s1" aria-selected="false"><span class="no">ACT 1</span><span class="nm">顺序 · 查表</span><span class="tm">4.3.1–2 · 一条路 ≈12′</span><span class="st">补完</span></button>
+    <button class="sc today" data-p="s2" aria-selected="false"><span class="no">ACT 2</span><span class="nm">分支 · 散转</span><span class="tm">4.3.3 · 本章难点 ≈28′</span><span class="st">重点</span></button>
+    <button class="sc today" data-p="s3" aria-selected="false"><span class="no">ACT 3</span><span class="nm">循环</span><span class="tm">4.3.4 · 偷懒 ≈12′</span><span class="st">本次</span></button>
+    <button class="sc today" data-p="s4" aria-selected="false"><span class="no">ACT 4</span><span class="nm">子程序 · 延时</span><span class="tm">4.3.5–6 · 打包 ≈20′</span><span class="st">重点</span></button>
+    <button class="sc today" data-p="s5" aria-selected="false"><span class="no">FINALE</span><span class="nm">三题 · 章小结</span><span class="tm">先写后验 ≈13′</span><span class="st">收尾</span></button>
+  </nav>
+
+  <!-- ═══════════ 序幕 ═══════════ -->
+  <section class="pane on" id="p-s0">
+    <div class="phead"><div class="big">0</div>
+      <div><h2>一个序号，五条路</h2>
+      <div class="goal">本幕目标：两问收上讲，再抛一个贯穿全课的悬念。<b>悬念在第二幕「散转」兑现。</b></div></div>
+      <div class="time">≈5′</div>
+    </div>
+
+    <div class="card b-in">
+      <div class="beat b-in"><i></i><span>拍 1 · 复习两问 2′</span></div>
+      <h3 class="ttl">先收上讲：点卡片翻答案</h3>
+      <div class="recall">
+        <button class="rq"><div class="q">① 伪指令和真指令差在哪？</div><div class="hint">先让学生答，再点开</div>
+          <div class="a">伪指令写给汇编器看，不变成操作码：ORG / END / EQU 只占名字；DB / DW / DS 占存储空间但不执行。只有真指令才被 CPU 执行。</div></button>
+        <button class="rq"><div class="q">② 例 4-1 用了哪三个“动作词汇”？</div><div class="hint">ASCII → 压缩 BCD</div>
+          <div class="a">ANL #0FH ＝ 屏蔽；SWAP A ＝ 挪位；ORL 20H,A ＝ 合并。一条路走到底——这就是顺序结构。</div></button>
+      </div>
+    </div>
+
+    <div class="card b-go">
+      <div class="beat b-go"><i></i><span>拍 2 · 悬念 2′</span></div>
+      <h3 class="ttl">R7 里放一个序号 0～4，五段处理程序，程序怎么「自动选路」？</h3>
+      <div class="fork">
+        <div class="r7"><div class="k">R7 · 转移序号</div><div class="v" id="hkV">3</div>
+          <div class="pick" id="hkPick"><button>0</button><button>1</button><button>2</button><button class="on">3</button><button>4</button></div></div>
+        <div class="lanes" id="hkLanes"></div>
+      </div>
+      <div class="res" id="hkRes">改 R7 试试：一条条 CJNE 比下去？五路还行，五十路呢？——<b>第二幕给答案：散转 JMP @A+DPTR。</b></div>
+    </div>
+
+    <div class="card b-sum">
+      <div class="beat b-sum"><i></i><span>拍 3 · 亮三张牌 1′</span></div>
+      <h3 class="ttl">本次的三张牌</h3>
+      <div class="cards3">
+        <div class="pcard" style="--ac:var(--c3)"><span class="stars">★★★</span><div class="k">BRANCH</div><h4>分支管选择</h4><p>两三条路挑一条；按序号 N 路挑一条就是散转。代表：例 4-6 比大小、例 4-7 三分支、例 4-9 散转。</p></div>
+        <div class="pcard" style="--ac:var(--c1)"><span class="stars">★★</span><div class="k">LOOP</div><h4>循环管偷懒</h4><p>同一段活干 N 遍，靠 DJNZ / 条件转移回头。代表：例 4-11 清零、例 4-12 搬家。</p></div>
+        <div class="pcard" style="--ac:#a78bfa"><span class="stars">★★★</span><div class="k">SUBROUTINE</div><h4>子程序管打包</h4><p>同一段码多处复用，ACALL 去、RET 回，堆栈记着回家的路。代表：例 4-16 两次调用。</p></div>
+      </div>
+      <div class="vrow"><button class="vclip" data-v="T00"></button><button class="vclip" data-v="T02R"></button></div>
+    </div>
+    <div class="nextline"><button class="btn" data-go="s1">→ 第一幕：顺序 · 查表</button></div>
+  </section>
+
+  <!-- ═══════════ 一幕 顺序·查表 ═══════════ -->
+  <section class="pane" id="p-s1">
+    <div class="phead"><div class="big">1</div>
+      <div><h2>4.3.1 顺序 · 4.3.2 查表：一条路走到底</h2>
+      <div class="goal">本幕目标：会写多字节加（进位别漏）；会算两种查表的地址。<b>板书：ADD→ADDC→进位字节；DPTR 远表 / PC 贴表</b></div></div>
+      <div class="time">≈12′ · 上次若已讲完可跳过</div>
+    </div>
+
+    <div class="card b-go">
+      <div class="beat b-go"><i></i><span>拍 1 · 例 4-2 双字节加 5′</span></div>
+      <h3 class="ttl">R1R0 ＋ R3R2 → R2R1R0：进位字节最容易漏</h3>
+      <div class="note">9AF0H ＋ 8B35H。先低字节 ADD，再高字节 ADDC（把低位进位一起加），最后单独把最高进位存进 R2。<b>点「下一步」一列列加。</b></div>
+      <div class="tr">
+        <div>
+          <div class="colsum" id="cs">
+            <div></div><div class="hd">R2 · 进位</div><div class="hd">高字节</div><div class="hd">低字节</div>
+            <div class="lab">进位 CY</div><div class="cell cy" id="cyH">·</div><div class="cell cy" id="cyL">·</div><div class="cell cy dim">0</div>
+            <div class="lab">被加数 R1R0</div><div class="cell dim">–</div><div class="cell">9A</div><div class="cell">F0</div>
+            <div class="lab">加数 R3R2</div><div class="cell dim">–</div><div class="cell">8B</div><div class="cell">35</div>
+            <div class="rule"></div>
+            <div class="lab">和 R2R1R0</div><div class="cell res" id="sR2">?</div><div class="cell res" id="sR1">?</div><div class="cell res" id="sR0">?</div>
+          </div>
+          <div class="ctl"><button class="btn pri" id="csNext">下一步 →</button><button class="btn ghost" id="csReset">复位</button>
+            <a class="btn ghost" href="u4-classroom.html#run/4-2">课堂台单步 →</a></div>
+        </div>
+        <div class="code" id="csCode"></div>
+      </div>
+      <div class="cap" id="csCap">一共四步：CLR C → 低字节 ADD → 高字节 ADDC → 进位单独存。</div>
+    </div>
+
+    <div class="card b-go">
+      <div class="beat b-go"><i></i><span>拍 2 · 例 4-3 DPTR 查平方表 4′</span></div>
+      <h3 class="ttl">y ＝ x²：表首址给 DPTR，序号给 A，一条 MOVC 取出</h3>
+      <div class="ctl" style="margin-top:4px"><span class="note" style="margin:0">选 x（R0）：</span><div class="xpick" id="xPick"></div></div>
+      <div class="romwrap">
+        <div class="eq">
+          <div class="e hot"><b>DPTR ＝ 表首址</b><span>SQR</span></div><div class="o">＋</div>
+          <div class="e hot"><b>A ＝ 序号 x</b><span id="eqA">7</span></div><div class="o">＝</div>
+          <div class="e gold"><b>ROM 地址</b><span id="eqAd">SQR+7</span></div><div class="o">→</div>
+          <div class="e gold"><b>取出 → A → R1</b><span id="eqV">49H</span></div>
+        </div>
+        <div class="rom" id="rom"></div>
+      </div>
+      <div class="note" style="margin-top:10px">表用 <code>DB 00H,01H,04H,09H,16H,25H,36H,49H,64H,81H</code> 建在程序存储器里——平方值按 BCD 存，7² 存成 49H。<b>占程序空间换速度：不用做乘法。</b></div>
+    </div>
+
+    <div class="card b-go">
+      <div class="beat b-go"><i></i><span>拍 3 · 例 4-4 PC 贴表：偏移量怎么数 3′</span></div>
+      <h3 class="ttl">MOVC A,@A+PC：PC 是「下一条」的地址，中间隔几个字节就加几</h3>
+      <div class="ruler" id="ruler"></div>
+      <div class="ctl"><label class="tog warn"><input type="checkbox" id="nopTog"><span class="sw"></span>在 MOVC 和表之间插一条 NOP</label>
+        <span class="res" id="rulerRes" style="margin:0"></span></div>
+      <div class="decide">
+        <div class="d"><h5>MOVC A,@A+DPTR</h5><p>表首址独立安排，可放 64KB 程序空间任意处——<b>表远、通用</b>首选。例 4-3。</p></div>
+        <div class="d"><h5>MOVC A,@A+PC</h5><p>表紧跟在程序后面、不占 DPTR——但要<b>数清间隔字节</b>，改一条指令就得重算。例 4-4。</p></div>
+      </div>
+    </div>
+
+    <div class="card sum">
+      <div class="t">本幕小结 · 现在你应该能</div>
+      <ul><li>写出多字节加：低 ADD、高 ADDC、最后 ADDC #0 收进位</li><li>说出查表三件套：DB 建表 → 基址 + 变址 → MOVC 取出</li><li>算出 @A+PC 的调整常数：MOVC 之后到表头之间的字节数</li></ul>
+      <div class="board"><span>板书线索</span><span class="bb">ADD → ADDC → 进位</span><span class="ar">·</span><span class="bb">DPTR 远表</span><span class="ar">·</span><span class="bb">PC 贴表 数字节</span></div>
+    </div>
+    <div class="rvwrap"><div class="rvh">复习 · 教材题<small>　顺序·查表</small></div><div class="rvq" data-q="T2"><div class="rvtop"><span>T2 · 填空</span><span class="rvsrc">教材例4-3 变种 · p78–79</span></div><div class="rvstem">例4-3 程序：</div><pre class="rvpre">MOV DPTR,#SQR
+MOV A,R0
+MOVC A,@A+DPTR
+MOV R1,A
+RET
+SQR: DB 00H,01H,04H,09H,16H,25H,36H,49H,64H,81H</pre><div class="rvstem">若 (R0)=07H，执行后 (R1)=____</div><div class="row"><input class="rvfill" placeholder="填写结果"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：49H</b>　A=07H 作序号，取表第 8 项（从 0 数）＝49H，即 7²=49 的 BCD 码。</div></div><div class="rvq" data-q="T4"><div class="rvtop"><span>T4 · 填空</span><span class="rvsrc">教材习题12② 原题 · p78–79</span></div><div class="rvstem">程序：</div><pre class="rvpre">HEXASC: MOV A,60H
+ANL A,#0FH
+MOV 61H,A
+ADD A,#3
+MOV 62H,A
+MOVC A,@A+PC
+MOV 30H,A
+RET
+ASCTAB: DB 30H…39H,41H…46H</pre><div class="rvstem">若 (60H)=91H，则 (61H)=__，(62H)=__，(30H)=__</div><div class="row"><input class="rvfill" placeholder="多个空用逗号隔开"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：01H，04H，31H</b>　低4位 01H；加3 得 04H；MOVC 后 PC 到表头隔 MOV 30H,A(2)+RET(1)=3 字节，取表第1项 31H（'1'）。</div></div><div class="rvq" data-q="T5"><div class="rvtop"><span>T5 · 填空</span><span class="rvsrc">教材习题12② 原题 · p78–79</span></div><div class="rvstem">同上程序：</div><pre class="rvpre">HEXASC: MOV A,60H
+ANL A,#0FH
+MOV 61H,A
+ADD A,#3
+MOV 62H,A
+MOVC A,@A+PC
+MOV 30H,A
+RET
+ASCTAB: DB 30H…39H,41H…46H</pre><div class="rvstem">同上，若 (60H)=7FH，则 (61H)=__，(62H)=__，(30H)=__</div><div class="row"><input class="rvfill" placeholder="多个空用逗号隔开"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：0FH，12H，46H</b>　低4位 0FH；加3 得 12H；取表第15项 46H（'F'）。</div></div></div>
+      
+      <div class="nextline"><button class="btn" data-go="s2">→ 第二幕：分支 · 散转</button></div>
+  </section>
+
+  <!-- ═══════════ 二幕 分支·散转 ═══════════ -->
+  <section class="pane" id="p-s2">
+    <div class="phead"><div class="big">2</div>
+      <div><h2>4.3.3 分支：让程序会选择</h2>
+      <div class="goal">本幕目标：三要点口诀会背会用；三分支能走通；散转的 ×2 说得清。<b>板书：置标志 → 条件转移 → 支路汇拢</b></div></div>
+      <div class="time">≈28′ · 本章难点</div>
+    </div>
+
+    <div class="card b-in">
+      <div class="beat b-in"><i></i><span>拍 1 · 三要点 5′ · 先板书再讲例题</span></div>
+      <h3 class="ttl">分支三要点：十二个字</h3>
+      <div class="three">
+        <div class="t" style="--ac:var(--c1)"><div class="n">01</div><h4>置标志</h4><p>先让某个标志“说话”：比较、减法、与运算都会动标志。<br><code>CJNE · SUBB · ANL #80H</code></p></div>
+        <div class="ar">→</div>
+        <div class="t" style="--ac:var(--c3)"><div class="n">02</div><h4>条件转移</h4><p>按标志选路，第 3 章的条件转移全部回炉。<br><code>JZ/JNZ · JC/JNC · JB/JNB · CJNE · DJNZ</code></p></div>
+        <div class="ar">→</div>
+        <div class="t warn" style="--ac:var(--c5)"><div class="n">03</div><h4>支路汇拢</h4><p>一条支路干完，用无条件转移<b>跳过</b>另一条，最后走到同一个出口。<br><code>SJMP DONE</code> ＝ 隔离</p></div>
+      </div>
+      <div class="vrow"><button class="vclip" data-v="T03"></button></div>
+    </div>
+
+    <div class="card b-go">
+      <div class="beat b-go"><i></i><span>拍 2 · 例 4-6 比大小 6′</span></div>
+      <h3 class="ttl">40H、41H 比大小，较大数存 42H（CJNE 版）</h3>
+      <div class="ctl" style="margin-top:4px"><span class="note" style="margin:0">选一组数：</span>
+        <div class="seg" id="cmpSeg"><button data-a="53" data-b="90" class="on">35H · 5AH</button><button data-a="90" data-b="53">5AH · 35H</button><button data-a="71" data-b="71">47H · 47H</button></div>
+        <button class="btn pri" id="cmpRun">▶ 走一遍</button></div>
+      <div class="tr">
+        <div class="code" id="cmpCode"></div>
+        <div class="state"><div class="h">状态 · 片内 RAM</div>
+          <div class="regs"><div class="reg" id="cmA"><div class="k">A</div><div class="v">–</div></div><div class="reg" id="cm40"><div class="k">40H</div><div class="v">35</div></div><div class="reg" id="cm41"><div class="k">41H</div><div class="v">5A</div></div><div class="reg" id="cm42"><div class="k">42H</div><div class="v">–</div></div></div>
+          <div style="margin-top:12px;display:flex;gap:16px;flex-wrap:wrap;align-items:center"><span class="lamp" id="cmCY"><i></i>CY</span><span class="note" id="cmCmp" style="margin:0">CJNE 内部做 A − (41H)，不够减 CY＝1</span></div>
+          <div class="phase" id="cmPh"><span style="--ac:var(--c1)">①置标志</span><span style="--ac:var(--c3)">②条件转移</span><span style="--ac:var(--c2)">③汇拢 BIG</span></div>
+        </div>
+      </div>
+      <div class="cap" id="cmpCap">CJNE 一条顶两要点：比较（置 CY）＋ 不相等才跳。XCH 一换，A 里始终留大数。</div>
+      <div class="vrow"><button class="vclip" data-v="T06"></button><a class="btn ghost" href="u4-classroom.html#run/4-6">课堂台：改初值自己跑 →</a></div>
+    </div>
+
+    <div class="card b-go">
+      <div class="beat b-go"><i></i><span>拍 3 · 例 4-7 三分支 8′ · 讲透</span></div>
+      <h3 class="ttl">分段函数：x＞0 → y＝x；x＝0 → y＝20H；x＜0 → y＝x＋5</h3>
+      <div class="ctl" style="margin-top:4px"><span class="note" style="margin:0">x（30H，补码）：</span>
+        <div class="seg" id="triSeg"><button data-x="0">00H（＝0）</button><button data-x="18">12H（＞0）</button><button data-x="252" class="on">FCH（−4）</button></div>
+        <button class="btn pri" id="triRun">▶ 走流程</button>
+        <label class="tog warn"><input type="checkbox" id="leakTog"><span class="sw"></span>删掉 SJMP DONE（漏汇拢）</label></div>
+      <div class="tr">
+        <div class="state" style="padding:8px">
+          <svg class="flowsvg fsv" id="fsv" viewBox="0 0 600 540" aria-label="例4-7 流程图">
+            <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="rgba(255,255,255,.35)"/></marker>
+              <marker id="ahOn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="hsl(184 82% 48%)"/></marker>
+              <marker id="ahR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="hsl(348 72% 62%)"/></marker></defs>
+            <path class="eg" id="e0" d="M300 56 V80" marker-end="url(#ah)"/>
+            <path class="eg" id="e1" d="M380 120 H510 V369" marker-end="url(#ah)"/>
+            <path class="eg" id="e2" d="M300 158 V189" marker-end="url(#ah)"/>
+            <path class="eg" id="e3" d="M300 233 V260" marker-end="url(#ah)"/>
+            <path class="eg" id="e4" d="M220 300 H90 V500 H188" marker-end="url(#ah)"/>
+            <path class="eg" id="e5" d="M300 338 V369" marker-end="url(#ah)"/>
+            <path class="eg" id="e6" d="M300 413 V478" marker-end="url(#ah)"/>
+            <path class="eg" id="e7" d="M510 413 V500 H412" marker-end="url(#ah)"/>
+            <path class="eg leak" id="eL" d="M400 392 H433" marker-end="url(#ahR)"/>
+            <g class="nd" id="n0"><rect x="200" y="16" width="200" height="40" rx="20"/><text x="300" y="36">A ← (30H)</text></g>
+            <g class="nd" id="d1"><polygon points="300,82 380,120 300,158 220,120"/><text x="300" y="120">A＝0 ?</text></g>
+            <g class="nd" id="n2"><rect x="200" y="191" width="200" height="42" rx="6"/><text x="300" y="212">A ← A ∧ 80H</text></g>
+            <g class="nd" id="d2"><polygon points="300,262 380,300 300,338 220,300"/><text x="300" y="300">A＝0 ?</text></g>
+            <g class="nd" id="n4"><rect x="200" y="371" width="200" height="42" rx="6"/><text x="300" y="392">(30H) ← x＋05H</text></g>
+            <g class="nd" id="n5"><rect x="435" y="371" width="150" height="42" rx="6"/><text x="510" y="386">NEXT:</text><text x="510" y="402" class="s">(30H) ← 20H</text></g>
+            <g class="nd end" id="n6"><rect x="190" y="480" width="220" height="40" rx="20"/><text x="300" y="500">DONE：汇拢 · 结束</text></g>
+            <text class="el k" x="392" y="110">是 · x＝0（JZ NEXT）</text>
+            <text class="el" x="308" y="178">否</text>
+            <text class="el" x="410" y="212" style="fill:var(--muted-fg)">只留符号位</text>
+            <text class="el k" x="96" y="290">是 · 正数（JZ DONE）</text>
+            <text class="el" x="308" y="358">否 · 负数</text>
+            <text class="el k" x="308" y="452">SJMP DONE（隔离）</text>
+            <text class="el r" x="412" y="440">漏了它 → 掉进 NEXT</text>
+            <circle class="dot" id="fdot" r="0" cx="300" cy="36"/>
+          </svg>
+        </div>
+        <div>
+          <div class="code" id="triCode"></div>
+          <div class="regs" style="margin-top:10px"><div class="reg" id="trX"><div class="k">x (30H 原值)</div><div class="v">FC</div></div><div class="reg" id="trA"><div class="k">A</div><div class="v">–</div></div><div class="reg" id="trY"><div class="k">y (30H)</div><div class="v">–</div></div></div>
+        </div>
+      </div>
+      <div class="cap" id="triCap">先判零（JZ），再判符号（ANL #80H 只留符号位 + JZ）——“与运算只留一位”和例 4-1 屏蔽是同一个套路。</div>
+      <div class="vrow"><button class="vclip" data-v="T07"></button><a class="btn ghost" href="u4-classroom.html#run/4-7">课堂台：例 4-7 →</a></div>
+    </div>
+
+    <div class="card b-go">
+      <div class="beat b-go"><i></i><span>拍 4 · 散转 例 4-9 9′ · 全章亮点 · 兑现悬念</span></div>
+      <h3 class="ttl">JMP @A+DPTR：查表查出的不是数，是「地址」</h3>
+      <div class="note">TAB 用 <code>DW PP0,PP1,…,PP4</code> 存五个入口地址——<b>每项 2 字节，高字节在前</b>。所以序号要 ×2 才对得上格子。</div>
+      <div class="sc3">
+        <div class="side">
+          <div class="box"><div class="k">R7 · 转移序号</div><div class="r7pick" id="r7Pick"></div></div>
+          <div class="box"><label class="tog warn"><input type="checkbox" id="x2Tog"><span class="sw"></span>忘了 ×2</label>
+            <div class="note" style="margin-top:6px">只写 MOV A,R7，不做 ADD A,R7</div></div>
+          <div class="ctl" style="margin-top:0"><button class="btn pri" id="scRun">▶ 散转</button><button class="btn" id="scStep">单步</button></div>
+        </div>
+        <div class="chain6" id="chain6"></div>
+        <div class="memmap">
+          <div class="h"><span>程序存储器 · TAB（0016H 起）</span><span>DW 每项 2 字节</span></div>
+          <div style="padding-top:16px"><div class="tabrow" id="tabRow"></div><div class="dwlab"><span>PP0 项</span><span>PP1 项</span><span>PP2 项</span><span>PP3 项</span><span>PP4 项</span></div></div>
+          <div class="dptr"><div class="reg" id="scDP"><div class="k">DPTR</div><div class="v">0016H</div></div><div class="reg" id="scA"><div class="k">A（偏移）</div><div class="v">–</div></div><div class="reg" id="scR3"><div class="k">R3（高字节）</div><div class="v">–</div></div></div>
+          <div class="pps" id="pps"></div>
+          <div class="void" id="scVoid">程序空间其他地方</div>
+        </div>
+      </div>
+      <div class="cap" id="scCap">选 R7，点「散转」。再打开「忘了 ×2」试试 R7＝1～4——有的跑飞，有的<b>跳错路还不报错</b>。</div>
+      <div class="vrow"><button class="vclip" data-v="T09"></button><button class="vclip" data-v="T10"></button><a class="btn ghost" href="u4-classroom.html#run/4-9">课堂台：改 R7 单步看 PC →</a></div>
+    </div>
+
+    <div class="card b-go">
+      <div class="beat b-go"><i></i><span>拍 5 · 例 4-10 另一种散转 ≈2′ · 讲思路即止</span></div>
+      <h3 class="ttl">128 路：这回表里存的不是地址，是指令本身</h3>
+      <div class="two">
+        <div>
+          <div class="codebox"><div class="code" id="e410Code"></div></div>
+          <div class="cap">和例 4-9 对照记：例 4-9 的表存<b>地址</b>——DW 双字节，能跳满 64KB，代价是高低字节要取两次。例 4-10 的表存<b>指令</b>——128 条 AJMP 正好 256 字节，JMP 先落进表里某条 AJMP，它再接手跳走；<b>RL A 一条顶 ADD 两步</b>。代价：AJMP 只能跳本 2KB 页内。</div>
+        </div>
+        <div>
+          <div class="ajhead">R3 · 散转序号<span class="seg" id="e410Seg" style="margin-left:auto"><button data-r="0" class="on">00H</button><button data-r="3">03H</button><button data-r="16">10H</button><button data-r="127">7FH</button></span></div>
+          <div class="note" id="e410Off" style="margin:8px 0 0"></div>
+          <div class="ajt" id="e410Tab"></div>
+          <div class="cap" id="e410Cap" style="margin-top:10px"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card sum">
+      <div class="t">本幕小结 · 现在你应该能</div>
+      <ul><li>按“置标志 → 条件转移 → 支路汇拢”画出双分支、三分支流程图</li><li>说清漏掉 SJMP 的后果：一条支路串进另一条，只有某些输入才暴露</li><li>说清散转 ×2 的原因：DW 表每项 2 字节</li><li>区分两种散转表：DW 地址表跳满 64KB（例 4-9）／AJMP 指令表省代码但限 2KB 页（例 4-10）</li></ul>
+      <div class="board"><span>板书线索</span><span class="bb">置标志</span><span class="ar">→</span><span class="bb">条件转移</span><span class="ar">→</span><span class="bb">汇拢（SJMP 隔离）</span><span class="ar">·</span><span class="bb">散转：序号×2 → 取高 → 取低 → 跳</span><span class="ar">·</span><span class="bb">4-10：表即代码</span></div>
+    </div>
+    <div class="rvwrap"><div class="rvh">复习 · 教材题<small>　分支·散转</small></div><div class="rvq" data-q="T7"><div class="rvtop"><span>T7 · 填空</span><span class="rvsrc">教材例4-5 变种 · p80–84</span></div><div class="rvstem">例4-5：</div><pre class="rvpre">MOV A,R2
+JNB ACC.7,NEXT
+CPL A
+INC A
+MOV R2,A
+NEXT: SJMP NEXT</pre><div class="rvstem">若 (R2)=FEH，执行后 (R2)=____</div><div class="row"><input class="rvfill" placeholder="填写结果"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：02H</b>　FEH 最高位为1是负数：取反 01H，加1 得 02H，即 −2 的绝对值。</div></div><div class="rvq" data-q="T10"><div class="rvtop"><span>T10 · 填空</span><span class="rvsrc">教材例4-6 程序1 变种 · p80–84</span></div><div class="rvstem">程序1，(40H)=80H，(41H)=7FH，执行后 (42H)=____</div><details class="rvdet" open><summary>查看教材程序（例4-6 程序1）</summary><pre class="rvpre"> ORG 0000H
+ LJMP B1
+ ORG 1000H
+B1: CLR C
+ MOV A,40H
+ MOV R3,A
+ MOV A,41H
+ SUBB A,R3
+ JNC BIG1
+ XCH A,R3
+ SJMP BIG2
+BIG1: MOV A,41H
+BIG2: MOV 42H,A
+ END</pre></details><div class="row"><input class="rvfill" placeholder="填写结果"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：80H</b>　7FH−80H 有借位 CY=1，不跳，XCH A,R3 把大数 80H 换进 A，送 42H。</div></div><div class="rvq" data-q="T12"><div class="rvtop"><span>T12 · 填空</span><span class="rvsrc">教材例4-7 变种 · p80–84</span></div><div class="rvstem">例4-7，若 (30H)=FCH（−4），执行后 (30H)=____</div><details class="rvdet" open><summary>查看教材程序（例4-7）</summary><pre class="rvpre"> ORG 0040H
+START: MOV A,30H
+ JZ NEXT
+ ANL A,#80H
+ JZ DONE
+ MOV A,#05H
+ ADD A,30H
+ MOV 30H,A
+ SJMP DONE
+NEXT: MOV 30H,#20H
+DONE: SJMP DONE
+ END</pre></details><div class="row"><input class="rvfill" placeholder="填写结果"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：01H</b>　非零、符号位为1 → x<0 → y=x+5：FCH+05H=101H，只留低8位 01H（即 −4+5=1）。</div></div><div class="rvq" data-q="T14"><div class="rvtop"><span>T14 · 填空</span><span class="rvsrc">教材例4-8 原题 · p80–84</span></div><div class="rvstem">例4-8（判别式 Δ 程序）：</div><pre class="rvpre">MOV A,30H
+JNB ACC.7,YES
+MOV 31H,#0
+SJMP FINISH
+YES: JNZ TOW
+MOV 31H,#1
+SJMP FINISH
+TOW: MOV 31H,#2
+FINISH: SJMP $</pre><div class="rvstem">设 (30H)=00H，执行后 (A)=__，(31H)=__</div><div class="row"><input class="rvfill" placeholder="多个空用逗号隔开"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：00H，1</b>　符号位0 → YES；A=0 不跳 TOW → 31H=1（Δ=0，有相同实根）。</div></div><div class="rvq" data-q="T18"><div class="rvtop"><span>T18 · 填空</span><span class="rvsrc">教材例4-9 变种 · p80–84</span></div><div class="rvstem">例4-9，把 MOV R7,#3 改成 MOV R7,#2，执行后 (30H)=____</div><details class="rvdet" open><summary>查看教材程序（例4-9）</summary><pre class="rvpre">START: MOV R7,#3
+ ACALL JPNUM
+ AJMP START
+JPNUM: MOV DPTR,#TAB
+ MOV A,R7
+ ADD A,R7
+ MOV R3,A
+ MOVC A,@A+DPTR
+ XCH A,R3
+ INC A
+ MOVC A,@A+DPTR
+ MOV DPL,A
+ MOV DPH,R3
+ CLR A
+ JMP @A+DPTR
+TAB: DW PP0
+ DW PP1
+ DW PP2
+ DW PP3
+ DW PP4
+PP0: MOV 30H,#0
+ RET
+PP1: MOV 30H,#1
+ RET
+PP2: MOV 30H,#2
+ RET
+PP3: MOV 30H,#3
+ RET
+PP4: MOV 30H,#4
+ RET</pre></details><div class="row"><input class="rvfill" placeholder="填写结果"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：2</b>　转 PP2，置功能号"2"。</div></div></div>
+      
+      <div class="nextline"><button class="btn" data-go="s3">→ 第三幕：循环</button></div>
+  </section>
+
+  <!-- ═══════════ 三幕 循环 ═══════════ -->
+  <section class="pane" id="p-s3">
+    <div class="phead"><div class="big">3</div>
+      <div><h2>4.3.4 循环：让程序偷懒</h2>
+      <div class="goal">本幕目标：认出循环四个部分；会数边界；分得清先执行后判断和先判断后执行。<b>板书：循环初态 / 处理 / 修改 / 控制</b></div></div>
+      <div class="time">≈12′</div>
+    </div>
+
+    <div class="card b-go">
+      <div class="beat b-go"><i></i><span>拍 1 · 例 4-11 十六格清零 6′</span></div>
+      <h3 class="ttl">30H～3FH 清零：一百个单元写一百行？——写一个圈</h3>
+      <div class="ctl" style="margin-top:4px"><span class="note" style="margin:0">R7 计数初值：</span>
+        <div class="seg" id="lpSeg"><button data-n="15">#15</button><button data-n="16" class="on">#16</button><button data-n="17">#17</button></div>
+        <button class="btn pri" id="lpPlay">▶ 连续</button><button class="btn" id="lpStep">单步一圈</button><button class="btn ghost" id="lpReset">复位</button></div>
+      <div class="tr">
+        <div>
+          <div class="big7" style="margin-top:6px"><div class="cnt"><div class="k">R7 计数</div><div class="v" id="lpR7">16</div></div>
+            <div class="regs" style="flex:1"><div class="reg" id="lpR0"><div class="k">R0 指针</div><div class="v">30H</div></div><div class="reg"><div class="k">A</div><div class="v">00</div></div></div></div>
+          <div class="phase" id="lpPh"><span style="--ac:var(--c3)">循环初态</span><span style="--ac:var(--c1)">循环处理</span><span style="--ac:var(--c1)">循环修改</span><span style="--ac:#a78bfa">循环控制 DJNZ</span><span style="--ac:var(--c2)">结束</span></div>
+        </div>
+        <div class="code" id="lpCode"></div>
+      </div>
+      <div class="ramrow" id="ramRow"></div>
+      <div class="cap" id="lpCap">边界考点：16 格就是 16 次。换成 #17 或 #15 看看会怎样。</div>
+      <div class="vrow"><button class="vclip" data-v="T11"></button><button class="vclip" data-v="T12"></button></div>
+    </div>
+
+    <div class="card b-go">
+      <div class="beat b-go"><i></i><span>拍 2 · 两种结构 + 例 4-12 搬家 5′</span></div>
+      <h3 class="ttl">先执行后判断（至少一次） vs 先判断后执行（可能零次）</h3>
+      <div class="vs">
+        <div class="f"><h5>先执行后判断 · 例 4-11</h5>
+          <div class="mini"><div class="bx">初态</div><div class="ar">↓</div><div class="bx">循环处理+修改（清一格）</div><div class="ar">↓</div><div class="dm"><span>DJNZ R7 ≠ 0 ?</span></div><div class="ar">↓ 否</div><div class="bx">结束</div></div>
+          <div class="note" style="text-align:center;margin-top:12px">次数已知 → 计数器控制，至少执行一次</div></div>
+        <div class="f"><h5>先判断后执行 · 例 4-12</h5>
+          <div class="mini"><div class="bx">初态</div><div class="ar">↓</div><div class="dm"><span>是 “$” 吗？</span></div><div class="ar">↓ 否</div><div class="bx">循环处理+修改（搬一个）</div><div class="ar">↑ 回去再判</div></div>
+          <div class="note" style="text-align:center;margin-top:12px">长度未知 → 结束符控制，可能一次都不做</div></div>
+      </div>
+      <div class="ctl"><span class="note" style="margin:0">数据串：</span>
+        <div class="seg" id="mvSeg"><button data-s="HELLO$X" class="on">"HELLO$"</button><button data-s="$ABCDE">空串 "$"</button></div>
+        <button class="btn pri" id="mvRun">▶ 搬家</button></div>
+      <div class="slab">片内 RAM 60H 起（R0）</div><div class="strrow" id="mvSrc"></div>
+      <div class="slab">片外 RAM 1000H 起（DPTR · MOVX）</div><div class="strrow" id="mvDst"></div>
+      <div class="cap" id="mvCap">取出来先看是不是 “$”——是就一次都不搬。这就是先判断后执行。</div>
+      <div class="vrow"><button class="vclip" data-v="T13"></button><a class="btn ghost" href="u4-classroom.html#run/4-12">课堂台：例 4-12 →</a></div>
+    </div>
+
+    <div class="card sum">
+      <div class="t">本幕小结 · 现在你应该能</div>
+      <ul><li>指出循环三要素在代码里各是哪几行</li><li>说出计数初值多 1、少 1 的后果（越界 / 漏清）</li><li>按“次数已知 / 长度未知”选两种循环结构</li></ul>
+      <div class="board"><span>板书线索</span><span class="bb">循环初态</span><span class="ar">→</span><span class="bb">循环处理</span><span class="ar">→</span><span class="bb">循环修改</span><span class="ar">→</span><span class="bb">循环控制 DJNZ</span><span class="ar">·</span><span class="bb">汇编没有循环指令</span></div>
+    </div>
+    <div class="rvwrap"><div class="rvh">复习 · 教材题<small>　循环</small></div><div class="rvq" data-q="T21"><div class="rvtop"><span>T21 · 选择</span><span class="rvsrc">教材 p84 原文 · p84–86</span></div><div class="rvstem">教材把循环程序分成哪 4 个部分？</div><button class="rvopt" type="button" data-v="A">A.初态、处理、修改、控制 </button><button class="rvopt" type="button" data-v="B">B.初态、循环体、结束 </button><button class="rvopt" type="button" data-v="C">C.输入、处理、输出、返回 </button><button class="rvopt" type="button" data-v="D">D.开始、判断、跳转、结束</button><div class="row"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：A</b>　教材：循环初态、循环处理、循环修改、循环控制。</div></div><div class="rvq" data-q="T22"><div class="rvtop"><span>T22 · 填空</span><span class="rvsrc">教材例4-11 变种 · p84–86</span></div><div class="rvstem">例4-11 若把 MOV R7,#16 误写成 MOV R7,#15，最后一个没被清零的单元是____</div><details class="rvdet" open><summary>查看教材程序（例4-11）</summary><pre class="rvpre">MAIN: MOV R0,#30H
+ MOV A,#00H
+ MOV R7,#16
+LOOP: MOV @R0,A
+ INC R0
+ DJNZ R7,LOOP
+ SJMP $</pre></details><div class="row"><input class="rvfill" placeholder="填写结果"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：3FH</b>　只循环15次，清 30H～3EH，3FH 漏掉。</div></div><div class="rvq" data-q="T24"><div class="rvtop"><span>T24 · 选择</span><span class="rvsrc">教材例4-12 变种 · p84–86</span></div><div class="rvstem">例4-12，若 60H 单元一开始就是 '$'（24H），传送了几个字节？</div><details class="rvdet" open><summary>查看教材程序（例4-12）</summary><pre class="rvpre">MAIN: MOV R0,#60H
+ MOV DPTR,#1000H
+LOOP0: MOV A,@R0
+ CJNE A,#24H,LOOP1
+ SJMP DONE
+LOOP1: MOVX @DPTR,A
+ INC R0
+ INC DPTR
+ SJMP LOOP0
+DONE: SJMP DONE</pre></details><button class="rvopt" type="button" data-v="A">A.0 </button><button class="rvopt" type="button" data-v="B">B.1 </button><button class="rvopt" type="button" data-v="C">C.16 </button><button class="rvopt" type="button" data-v="D">D.无限</button><div class="row"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：A</b>　先判断后执行：第一次 CJNE 就相等，SJMP DONE，循环体一次都不执行。</div></div><div class="rvq" data-q="T26"><div class="rvtop"><span>T26 · 填空</span><span class="rvsrc">教材例4-13 变种 · p84–86</span></div><div class="rvstem">例4-13 把 MOV R6,#32 改成 MOV R6,#20，其余不变，12 MHz 下延时____µs</div><details class="rvdet" open><summary>查看教材程序（例4-13）</summary><pre class="rvpre">DELAY1: MOV R6,#32
+DEL2: MOV R7,#7
+DEL3: NOP
+ NOP
+ DJNZ R7,DEL3
+ DJNZ R6,DEL2
+ RET</pre></details><div class="row"><input class="rvfill" placeholder="填写结果"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：623</b>　1+[1+4×7+2]×20+2=1+31×20+2=623。</div></div></div>
+      
+      <div class="nextline"><button class="btn" data-go="s4">→ 第四幕：子程序 · 延时</button></div>
+  </section>
+
+  <!-- ═══════════ 四幕 子程序·延时 ═══════════ -->
+  <section class="pane" id="p-s4">
+    <div class="phead"><div class="big">4</div>
+      <div><h2>4.3.5 子程序 · 4.3.6 软件延时</h2>
+      <div class="goal">本幕目标：画得出调用瞬间的堆栈图；算得出双重循环延时。<b>板书：入口标号 · ACALL · RET；断点低字节先进、SP＋2</b></div></div>
+      <div class="time">≈20′</div>
+    </div>
+
+    <div class="card b-in">
+      <div class="beat b-in"><i></i><span>拍 1 · 导入 2′</span></div>
+      <h3 class="ttl">同一段码要用两次——复制粘贴？</h3>
+      <div class="cards3">
+        <div class="pcard" style="--ac:var(--c3)"><div class="k">01 · ENTRY</div><h4>入口标号</h4><p>子程序第一条指令前的名字，如 <code>HEASC:</code>。调用时只写名字。</p></div>
+        <div class="pcard" style="--ac:var(--c1)"><div class="k">02 · CALL</div><h4>ACALL / LCALL</h4><p>断点（下一条指令地址）压栈，再跳过去。ACALL 2 字节、2KB 内；LCALL 3 字节、64KB。</p></div>
+        <div class="pcard" style="--ac:#a78bfa"><div class="k">03 · RETURN</div><h4>RET</h4><p>从栈顶弹出两字节放回 PC，回到断点。现场保护 PUSH / POP：后进先出，顺序别接反。</p></div>
+      </div>
+      <div class="note" style="margin-top:10px">参数怎么递给子程序？三条路：<b>寄存器</b>（最快但数量有限）、<b>直接地址单元</b>（定死位置）、<b>堆栈</b>（最灵活）——例 4-16 入口参数和出口结果都走栈顶。</div>
+      <div class="vrow"><button class="vclip" data-v="T14"></button></div>
+    </div>
+
+    <div class="card b-go">
+      <div class="beat b-go"><i></i><span>拍 2 · 例 4-16 堆栈图 10′ · 考点最密</span></div>
+      <h3 class="ttl">十六进制 → 2 位 ASCII：(20H)＝3AH，两次调用同一个 HEASC</h3>
+      <div class="note">参数和结果都放在栈里。<b>盯住 SP 指针</b>：每一步它往哪走、栈里多了什么。</div>
+      <div class="stk3">
+        <div class="code" id="stCode"></div>
+        <div class="stack" id="stack"><div class="h">堆栈 · 片内 RAM</div><div id="stRows"></div><div class="sparr" id="spArrow"><span>SP</span></div></div>
+        <div class="stp">
+          <div class="regs" style="flex-direction:column">
+            <div class="reg" id="stA"><div class="k">A</div><div class="v">–</div></div>
+            <div class="reg" id="stR1"><div class="k">R1（借作栈指针）</div><div class="v">–</div></div>
+            <div class="reg" id="st50"><div class="k">(50H) 高位 ASCII</div><div class="v">–</div></div>
+            <div class="reg" id="st51"><div class="k">(51H) 低位 ASCII</div><div class="v">–</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="stbar" id="stBar"></div>
+      <div class="cap" id="stCap"></div>
+      <div class="ctl"><button class="btn go" id="stPrev">← 退一步</button><button class="btn pri" id="stNext">下一步 →</button><button class="btn" id="stPlay">▶ 连续</button><button class="btn ghost" id="stReset">复位</button>
+        <span class="note" style="margin:0 0 0 auto">断点地址按程序从 0000H 起汇编</span></div>
+      <div class="vrow"><button class="vclip" data-v="T15"></button><a class="btn ghost" href="u4-classroom.html#run/4-14">课堂台：例 4-16 →</a></div>
+    </div>
+
+    <div class="card b-go">
+      <div class="beat b-go"><i></i><span>拍 3 · 例 4-13 软件延时 6′ · 实验二前置</span></div>
+      <h3 class="ttl">双重循环凑时间：12 MHz 下 1 个机器周期 ＝ 1 μs</h3>
+      <details class="teach" id="dlyTeach">
+        <summary>讲法 · 点子程序→开题→变出995</summary>
+        <div class="tbody">
+          <p class="stp">第一步 · 先看这段是「子程序」（30 秒）</p>
+          <p>板书：「主程序：ACALL DELAY1」，指着说：</p>
+          <blockquote><p>这一段叫 DELAY1，是个子程序——主程序 ACALL 它的时候，断点压栈，进来转圈，RET 弹断点回家。它就是前面例4-15 讲的「打包复用」的框。框咱们刚讲过，今天只看框里这套「计数大法」。</p></blockquote>
+          <p class="stp">第二步 · 开题：两个数能算出 1 毫秒？（1 分钟）</p>
+          <p>指着代码：就两个数，32 和 7。32×7=224，跟 1ms 有啥关系？</p>
+          <p><b>打比方</b>（罚抄，人人都懂）：</p>
+          <blockquote><p>外圈 32 页，每页抄 7 行。内圈画圆——不是「抄 32 行＋7 行」，而是每进一页，这一页的 7 行必须全抄完才算完。你抄满一张大表，其实只被了 224 次「别跑神」。</p></blockquote>
+          <p class="stp">第三步 · 把 995 变出来（3 分钟，演动画）</p>
+          <blockquote>
+            <p>内圈一拍要干 4 个动作：NOP、NOP、DJNZ 判断回不回——书上写 1、1、2，合 4 拍。一圈 7 行 = 4×7 = 28 拍，加进门那 1 拍 = 每页 29 拍。</p>
+            <p>进门要 1、出门要 2，内圈每页正好 31。</p>
+            <p>32 页 = 32×31 = 992，加首尾的 1 + 2 = <b>995 个机器周期</b>。</p>
+            <p>12 MHz 下 1 机器周期 = 1 µs → <b>995 µs ≈ 1 ms</b>，差 5 µs。这 5 µs 差在哪？正好教：时间不是程序「数出来」的，是晶振一拍一拍「花出来」的——学定时器的时候用得上。</p>
+          </blockquote>
+        </div>
+      </details>
+      <div class="dly2">
+        <div class="dlyL">
+          <div class="rings2">
+            <svg id="dlSvg" viewBox="0 0 260 260" role="img" aria-label="双重循环嵌套环：外环 R6、内环 R7">
+              <circle class="trk" cx="130" cy="130" r="102"/>
+              <circle class="trk" cx="130" cy="130" r="66"/>
+              <circle class="arcp" id="dlArcO" cx="130" cy="130" r="102" stroke="var(--c3)" transform="rotate(-90 130 130)" style="display:none"/>
+              <circle class="arcp" id="dlArcI" cx="130" cy="130" r="66" stroke="var(--c1)" transform="rotate(-90 130 130)" style="display:none"/>
+              <g id="dlCellsO"></g><g id="dlCellsI"></g>
+              <g id="dlPtrO" style="display:none"><path class="ptrO" d="M130 33 L137 49 L123 49 Z"/></g>
+              <g id="dlPtrI" style="display:none"><path class="ptrI" d="M130 70 L136 84 L124 84 Z"/></g>
+            </svg>
+            <div class="rcen">
+              <div class="rr"><span>R6</span><b id="dR6">–</b></div>
+              <div class="rr"><span>R7</span><b id="dR7">–</b></div>
+              <div class="rp" id="dPos">外 0/32 · 内 0/7</div>
+            </div>
+          </div>
+          <div class="cyc">
+            <div class="cyh">机器周期计数 · 12 MHz 下 1 周期 ＝ 1 µs</div>
+            <div class="cyv"><b id="dCy">0</b><em id="dCyD"></em></div>
+            <div class="cyf" id="dFml"></div>
+          </div>
+        </div>
+        <div class="dlyR">
+          <div class="code dcode">
+            <div class="h" id="dlHdr"><span>主程序 <b>ACALL DELAY1</b>：断点 2 字节进栈</span><b class="stepn" id="dlStep"></b></div>
+            <div class="row" data-k="r7"><span class="n">1</span><span class="t"><span class="lb">DEL2:  </span>MOV   R7,#<span id="dlBv">7</span></span><span class="c">  ;1 周期 · 进内圈</span></div>
+            <div class="row" data-k="in"><span class="n">2</span><span class="t"><span class="lb">DEL3:  </span>NOP</span><span class="c">  ;1 ┐</span></div>
+            <div class="row" data-k="in"><span class="n">3</span><span class="t">       NOP</span><span class="c">  ;1 ├ 内圈一拍 ＝ 4 周期</span></div>
+            <div class="row" data-k="in"><span class="n">4</span><span class="t">       DJNZ  R7,DEL3</span><span class="c">  ;2 ┘ R7−1，≠0 跳回</span></div>
+            <div class="row" data-k="o6"><span class="n">5</span><span class="t">       DJNZ  R6,DEL2</span><span class="c">  ;2 周期 · 出内圈进外圈</span></div>
+            <div class="dcft" id="dlRet">RET：弹断点回主程序</div>
+          </div>
+          <div class="sliders" style="margin-top:12px">
+            <div class="sl"><span>外重 R6</span><input type="range" id="r6" min="1" max="255" value="32"><output id="r6o">32</output></div>
+            <div class="sl"><span>内重 R7</span><input type="range" id="r7" min="1" max="255" value="7"><output id="r7o">7</output></div>
+          </div>
+          <div class="ctl">
+            <div class="seg" id="dlySeg"><button data-a="32" data-b="7" class="on">课本 ≈1 ms</button><button data-a="200" data-b="248">≈0.2 s 流水灯级</button></div>
+            <button class="btn" id="dlStep1">单步一拍</button>
+            <button class="btn" id="dlLoop1">单步一圈</button>
+            <button class="btn pri" id="dlPlay">▶ 自动播放</button>
+            <button class="btn" id="dlFast">⏩ 快进 10×</button>
+            <button class="btn ghost" id="dlRe">重来</button>
+          </div>
+        </div>
+      </div>
+      <div class="dsum" id="dlSum">双层循环 = 内圈每满一圈，外圈才进一格；总周期 = 1 + [1+(1+1+2)×7+2]×32 + 2 = <b>995</b></div>
+      <div class="dend">用循环耗时间：<b>省硬件、占 CPU</b>——下一章用定时器讲不占 CPU 的等待</div>
+      <div class="vrow"><button class="vclip" data-v="T16"></button><a class="btn ghost" href="u4-classroom.html#run/4-15">课堂台：例 4-13 →</a></div>
+    </div>
+
+    <div class="card b-go">
+      <div class="beat b-go"><i></i><span>拍 4 · 例 4-17 位操作 · 自学扩展（时间紧可跳）</span></div>
+      <h3 class="ttl">逻辑式直接写成位指令：C 就是布尔累加器</h3>
+      <div class="bexp" id="bexp"></div>
+      <div class="two">
+        <div>
+          <div class="ajhead">输入位 · 点一下翻转，小字是位地址</div>
+          <div class="bchips" id="bchips"></div>
+          <div class="bres">
+            <div class="bcell" id="bcF0"><div class="k">F0 · 前半暂存</div><div class="v">–</div></div>
+            <div class="bcell" id="bcB"><div class="k">后半个括号</div><div class="v">–</div></div>
+            <div class="bcell out" id="bcP10"><div class="k">P1.0 · 输出引脚</div><div class="v">–</div></div>
+          </div>
+          <div class="cap">三个考点：①「/」只出现在 ANL C,/bit、ORL C,/bit——<b>取反参与、原位不变</b>；②C 是布尔累加器，位和位之间不能直接传送，都经 C 中转；③<b>F0</b>（PSW 留给用户的标志位）借来暂存前半式。</div>
+        </div>
+        <div>
+          <div class="codebox"><div class="code" id="b16Code"></div></div>
+          <div class="note" style="margin-top:8px">前四行算前半式存 F0；后五行算后半式，再与前半、21H.1 相与，结果写进 P1.0 引脚。<b>TF1、IE1 就是定时器/中断标志位</b>——监控系统的味道就在这。</div>
+        </div>
+      </div>
+      <div class="vrow"><a class="btn ghost" href="u4-classroom.html#run/4-16">课堂台：位值可改，全速跑一遍 →</a></div>
+    </div>
+
+    <div class="card sum">
+      <div class="t">本幕小结 · 现在你应该能</div>
+      <ul><li>画出调用瞬间的堆栈图：断点低字节先进，SP＋2；RET 弹回</li><li>说出例 4-16 为什么在子程序里 DEC R1 两次才找到参数</li><li>用公式 1＋(1＋4×R7＋2)×R6＋2 估算延时</li><li>位操作三句话：C 是布尔累加器、"/" 取反参与原位不变、F0 暂存中间式</li></ul>
+      <div class="board"><span>板书线索</span><span class="bb">入口 · ACALL · RET</span><span class="ar">·</span><span class="bb">堆栈图（SP 走向）</span><span class="ar">·</span><span class="bb">延时公式</span><span class="ar">·</span><span class="bb">位操作：式 → 指令</span></div>
+    </div>
+    <div class="nextline"><button class="btn" data-go="s5">→ 终章：三题 · 章小结</button></div>
+  <div class="rvwrap"><div class="rvh">复习 · 教材题<small>　子程序·延时·位操作</small></div><div class="rvq" data-q="T25"><div class="rvtop"><span>T25 · 填空</span><span class="rvsrc">教材例4-13 原题 · p84–86</span></div><div class="rvstem">例4-13 1ms 延时（R6=#32，R7=#7，12 MHz），总机器周期数____，延时____µs</div><details class="rvdet" open><summary>查看教材程序（例4-13）</summary><pre class="rvpre">DELAY1: MOV R6,#32
+DEL2: MOV R7,#7
+DEL3: NOP
+ NOP
+ DJNZ R7,DEL3
+ DJNZ R6,DEL2
+ RET</pre></details><div class="row"><input class="rvfill" placeholder="多个空用逗号隔开"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：995，995</b>　1+[1+(1+1+2)×7+2]×32+2=995；12 MHz 下 1 个机器周期 1µs。</div></div><div class="rvq" data-q="T30"><div class="rvtop"><span>T30 · 填空</span><span class="rvsrc">教材 p88 原文 · p86–89</span></div><div class="rvstem">ACALL 在 1000H（2字节指令），执行前 SP=60H。执行 ACALL 后 SP=__，(61H)=__，(62H)=__</div><div class="row"><input class="rvfill" placeholder="多个空用逗号隔开"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：62H，02H，10H</b>　断点=1002H；先压低字节再压高字节，SP 每次先加1。</div></div><div class="rvq" data-q="T32"><div class="rvtop"><span>T32 · 填空</span><span class="rvsrc">教材例4-14 变种 · p86–89</span></div><div class="rvstem">例4-14 SADD 子程序，入口 (R3)=F0H，(R4)=20H，出口 (R3)=__，(R4)=__</div><details class="rvdet" open><summary>查看教材程序（例4-14 SADD）</summary><pre class="rvpre">SADD: MOV A,R3
+ CLR C
+ ADD A,R4
+ JC PP1
+ MOV R3,#00H
+ SJMP PP2
+PP1: MOV R3,#01H
+PP2: MOV R4,A
+ RET</pre></details><div class="row"><input class="rvfill" placeholder="多个空用逗号隔开"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：01H，10H</b>　F0H+20H=110H，CY=1 → R3=01H；低字节 10H 存 R4。</div></div><div class="rvq" data-q="T34"><div class="rvtop"><span>T34 · 填空</span><span class="rvsrc">教材例4-16 变种 · p86–89</span></div><div class="rvstem">例4-16（20H 单元十六进制转2位 ASCII，HEASC 子程序），若 (20H)=3AH，结果依次存入 R0 指向的两个单元为__、__</div><details class="rvdet" open><summary>查看教材程序（例4-16）</summary><pre class="rvpre">MAIN: MOV A,20H
+ SWAP A
+ PUSH ACC
+ ACALL HEASC
+ POP ACC
+ MOV @R0,A
+ INC R0
+ PUSH 20H
+ ACALL HEASC
+ POP ACC
+ MOV @R0,A
+ SJMP $
+HEASC: MOV R1,SP
+ DEC R1
+ DEC R1
+ XCH A,@R1
+ ANL A,#0FH
+ ADD A,#2
+ MOVC A,@A+PC
+ XCH A,@R1
+ RET
+ASCTAB: DB 30H,31H,32H,33H,34H,35H,36H,37H
+ DB 38H,39H,41H,42H,43H,44H,45H,46H</pre></details><div class="row"><input class="rvfill" placeholder="多个空用逗号隔开"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：33H，41H</b>　高半字节3 → '3'=33H；低半字节A → 'A'=41H。</div></div><div class="rvq" data-q="T39"><div class="rvtop"><span>T39 · 填空</span><span class="rvsrc">教材例4-17 变种 · p89</span></div><div class="rvstem">例4-17，P1.7=0，TF1=0，P1.6=1，IE1=1，21H.0=1，21H.1=1，执行后 P1.0=____</div><details class="rvdet" open><summary>查看教材程序（例4-17）</summary><pre class="rvpre"> ORG 3000H
+START: MOV C,P1.7
+ ORL C,/TF1
+ ANL C,P1.6
+ MOV F0,C
+ MOV C,IE1
+ ORL C,/21H.0
+ ANL C,F0
+ ANL C,21H.1
+ MOV P1.0,C</pre></details><div class="row"><input class="rvfill" placeholder="填写结果"><button class="btn rvchk" type="button" data-act="chk">核对</button><span class="rvverd"></span></div><div class="rvans"><b>答案：1</b>　(P1.7 OR /TF1)=1，AND P1.6=1 → F0=1；(IE1 OR /21H.0)=1；1·1·21H.1(1)=1。</div></div></div>
+      
+  </section>
+
+  <!-- ═══════════ 终章 ═══════════ -->
+  <section class="pane" id="p-s5">
+    <div class="phead"><div class="big">✓</div>
+      <div><h2>当堂三题 · 第 4 章小结</h2>
+      <div class="goal">本幕目标：三道期末原题型当堂动笔；用一张图鉴收全章。<b>先在空里写，再核对，再看演示。</b></div></div>
+      <div class="time">≈13′</div>
+    </div>
+
+    <div class="card b-go">
+      <div class="beat b-go"><i></i><span>拍 1 · 当堂三题 7′</span></div>
+      <div class="q3x">
+        <div class="qx" id="qx1"><div class="k">Q1 · 课件 49 页</div><div class="t">(A)＝12H，(B)＝34H，(SP)＝60H。执行后 A、B？</div>
+          <pre>PUSH  ACC
+PUSH  B
+POP   ACC
+POP   B</pre>
+          <div class="in">A＝<input data-k="34">H　B＝<input data-k="12">H</div>
+          <div class="mstk" id="mk1"></div><div class="mreg"><div class="reg"><div class="k">A</div><div class="v" id="mk1A">12</div></div><div class="reg"><div class="k">B</div><div class="v" id="mk1B">34</div></div><div class="reg"><div class="k">SP</div><div class="v" id="mk1S">60</div></div></div>
+          <div class="ans">后进先出：最后压的 B（34H）先弹进 A。结论：<b>A、B 互换</b>——A＝34H，B＝12H，SP 回到 60H。</div>
+          <div class="ctl"><button class="btn pri" data-chk="qx1">核对</button> <button class="btn" data-demo="1">▶ 演示</button></div></div>
+        <div class="qx" id="qx2"><div class="k">Q2 · 课件 50 页</div><div class="t">(SP)＝60H，(A)＝30H，(B)＝70H。执行后 SP、61H、62H？</div>
+          <pre>PUSH  ACC
+PUSH  B</pre>
+          <div class="in">SP＝<input data-k="62">H　(61H)＝<input data-k="30">H　(62H)＝<input data-k="70">H</div>
+          <div class="mstk" id="mk2"></div><div class="mreg"><div class="reg"><div class="k">SP</div><div class="v" id="mk2S">60</div></div></div>
+          <div class="ans">PUSH：<b>SP 先加 1，再存</b>。30H 进 61H，70H 进 62H，SP＝62H。</div>
+          <div class="ctl"><button class="btn pri" data-chk="qx2">核对</button> <button class="btn" data-demo="2">▶ 演示</button></div></div>
+        <div class="qx" id="qx3"><div class="k">Q3 · 课件 51–52 页</div><div class="t">(30H)＝00H，执行后 A、(31H)？</div>
+          <pre id="q3pre"></pre>
+          <div class="in">A＝<input data-k="00">H　(31H)＝<input data-k="01">H</div>
+          <div class="ans">00H 符号位为 0 → 去 YES；A＝0 不跳 TOW → (31H)＝1。<b>这是教材例 4-8（判别式 Δ）原题。</b></div>
+          <div class="ctl"><button class="btn pri" data-chk="qx3">核对</button> <button class="btn" data-demo="3">▶ 走路径</button></div></div>
+      </div>
+      <div class="vrow"><button class="vclip" data-v="T17"></button></div>
+    </div>
+
+    <div class="card b-sum">
+      <div class="beat b-sum"><i></i><span>拍 2 · 章小结 4′ · 每样结构背一个代表例程</span></div>
+      <h3 class="ttl">第 4 章结构图鉴：编程大题按这张清单复习</h3>
+      <div class="atlas">
+        <div class="at" style="--ac:var(--c1)"><div class="k">SEQUENCE</div><h4>顺序</h4><div class="ex">例 4-2 双字节加</div><p>一条路走到底。低 ADD、高 ADDC。</p><div class="pit">最高位进位字节漏存</div></div>
+        <div class="at" style="--ac:var(--c2)"><div class="k">TABLE</div><h4>查表</h4><div class="ex">例 4-3 平方表</div><p>DB 建表 → 基址＋变址 → MOVC。</p><div class="pit">@A+PC 的偏移没数清</div></div>
+        <div class="at" style="--ac:var(--c3)"><div class="k">BRANCH</div><h4>分支</h4><div class="ex">例 4-6 比大小</div><p>置标志 → 条件转移 → 汇拢。</p><div class="pit">漏 SJMP，支路串味</div></div>
+        <div class="at" style="--ac:#f97362"><div class="k">SCATTER</div><h4>散转</h4><div class="ex">例 4-9 五路散转</div><p>序号 ×2 变址 → 表（地址或指令）→ JMP @A+DPTR。</p><div class="pit">忘 ×2，跳进半截地址</div></div>
+        <div class="at" style="--ac:var(--c5)"><div class="k">LOOP</div><h4>循环</h4><div class="ex">例 4-11 清 RAM</div><p>循环初态 / 处理 / 修改 / 控制，DJNZ 回头。</p><div class="pit">计数初值多 1 少 1</div></div>
+        <div class="at" style="--ac:#a78bfa"><div class="k">SUBROUTINE</div><h4>子程序</h4><div class="ex">例 4-16 HEX→ASCII</div><p>入口 · ACALL · RET，断点进栈 SP＋2。</p><div class="pit">PUSH / POP 顺序接反</div></div>
+      </div>
+      <div class="talk vi" style="margin-top:12px">例程能跑只是起点——分支漏汇拢、循环漏计数、子程序忘保护现场，都要改到干净。写程序和做工程一样，靠一轮轮检查、改进。</div>
+      <div class="vrow"><button class="vclip" data-v="T19"></button></div>
+    </div>
+
+    <div class="card b-next" style="border-left:3px solid rgba(96,165,250,.55)">
+      <div class="beat b-next"><i></i><span>拍 3 · 作业 + 预告 2′</span></div>
+      <div class="hw">
+        <div><h3 class="ttl">课后作业（下次课前交）</h3>
+          <ol><li>例 4-6 比大小：(40H)＝35H、(41H)＝42H 走哪一路？改数再答</li><li>例 4-11 清零：#16 误写 #15，少清了谁？四部分各对应哪几行</li><li>例 4-16 两次调用：第一次进子程序时 SP＝？栈里刚压的是什么</li></ol>
+          <div class="deep"><a href="../../01_标准/作业与练习/20261113_第4章第2次/课后作业_0872_第4章第2次_分支循环子程序_20261113.docx">作业 docx</a><a href="../../01_标准/作业与练习/20261113_第4章第2次/课后作业_0872_第4章第2次_分支循环子程序_20261113.md">作业 md</a></div>
+          <div class="note">思考题（沿用教案）：设计子程序，把 R0 所指内部 RAM 中 6 个单字节数从小到大排序。</div></div>
+        <div class="nextch"><div class="k">NEXT · UNIT 05</div><h4>第 5 章 中断系统</h4><p>到现在，程序只会按自己的路走——顺序、分支、循环、调用都是“它自己决定”。下一章让外部事件也能<b>插队</b>：按键一按，CPU 放下手头的活先去处理，处理完再回来。<b>回来靠什么？还是今天的堆栈和断点。</b></p></div>
+      </div>
+      <div class="vrow"><button class="vclip" data-v="T18"></button></div>
+    </div>
+  </section>
+
+  <div class="foot"><a href="u4-第4章_4.3_考试题_单文件.html">第4章 4.3 考试题 →</a>　|　
+    单文件 · 口径 80C51 · 上次课：<a href="u4-第4章总览_单文件.html">4.1–4.2 总览页</a> · 课堂台：
+    <a href="u4-classroom.html#run">例程页</a> ·
+    <a href="u4-classroom.html#run/4-6">4-6</a> · <a href="u4-classroom.html#run/4-7">4-7</a> · <a href="u4-classroom.html#run/4-9">4-9</a> ·
+    <a href="u4-classroom.html#run/4-11">4-11</a> · <a href="u4-classroom.html#run/4-12">4-12</a> · <a href="u4-classroom.html#run/4-14">4-14</a> · <a href="u4-classroom.html#run/4-15">4-15</a><br>
+    视频：<a href="#" id="vFull">第二讲 · 分支循环子程序（全片 10′15″）</a> · 旁白为 AI 合成语音
+  </div>
+</div>
+
+<div class="vmodal" id="vmodal" role="dialog" aria-modal="true">
+  <div class="vbox">
+    <div class="vbar"><b id="vTitle">片段</b><span class="sp"></span><button id="vAll">看全片</button><button id="vClose">✕ 关闭（Esc）</button></div>
+    <video id="vid" style="display:none" aria-hidden="true"></video>
+<div style="padding:12px 16px;border:1px dashed rgba(148,163,184,.4);border-radius:10px;font-size:13px;opacity:.85">🎬 配套第二讲完整讲解视频可在教室离线「讲解视频画廊」或本站「第 4 章 · 讲解视频」页签中观看。</div>
+    <div class="vfoot"><span id="vRange"></span><span>Remotion 渲染 · 片段播完自动暂停</span><span class="err" id="vErr"></span></div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function $(s,r){return (r||document).querySelector(s);}
+function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
+function wait(ms){return new Promise(function(r){setTimeout(r,RM?0:ms);});}
+function hx(v){return ('0'+(v&255).toString(16).toUpperCase()).slice(-2);}
+function hx4(v){return ('000'+(v&65535).toString(16).toUpperCase()).slice(-4)+'H';}
+function setV(el,txt,cls){var v=el.querySelector('.v');if(v.textContent!==String(txt)){v.textContent=txt;v.classList.remove('bump');void v.offsetWidth;v.classList.add('bump');}
+  if(cls!==undefined){el.classList.remove('hot','ok','bad');if(cls)el.classList.add(cls);}}
+
+/* ---------- 背景微粒 ---------- */
+(function(){if(RM)return;var cv=$('#fx'),cx=cv.getContext('2d'),W,H,ps=[];
+  function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight;}rs();addEventListener('resize',rs);
+  var g='B4 DA 70 80 73 D5 12 22 C0 D0 E5 93'.split(' ');
+  for(var i=0;i<26;i++)ps.push({x:Math.random(),y:Math.random(),v:.00006+Math.random()*.00012,g:g[i%g.length],o:.05+Math.random()*.1,s:10+Math.random()*5});
+  (function t(){cx.clearRect(0,0,W,H);ps.forEach(function(p){p.y-=p.v;if(p.y<-.05)p.y=1.05;cx.font='600 '+p.s+'px ui-monospace,Menlo,monospace';
+    cx.fillStyle='rgba(103,232,249,'+p.o+')';cx.fillText(p.g,p.x*W,p.y*H);});requestAnimationFrame(t);})();})();
+
+/* ---------- 剧本导航 ---------- */
+var P=['s0','s1','s2','s3','s4','s5'],scenes=$$('.sc');
+function curP(){var t=$('.sc[aria-selected="true"]');return t?t.dataset.p:'s0';}
+function show(p,hash){scenes.forEach(function(t){t.setAttribute('aria-selected',t.dataset.p===p?'true':'false');if(t.dataset.p===p){t.classList.add('done');t.scrollIntoView({block:'nearest',inline:'center'});}});
+  $$('.pane').forEach(function(x){x.classList.toggle('on',x.id==='p-'+p);});
+  if(p==='s4'&&typeof stRender==='function'&&typeof ST!=='undefined')stRender();
+  if(hash!==false)history.replaceState(null,'','#'+p);}
+function applyHash(){var r=(location.hash||'').slice(1);
+  r=({seq:'s1',tab:'s1',branch:'s2',scatter:'s2',loop:'s3',sub:'s4',delay:'s4',quiz:'s5',review:'s5',summary:'s5'})[r]||r;
+  show(P.indexOf(r)>=0?r:'s0',false);}
+scenes.forEach(function(t){t.onclick=function(){show(t.dataset.p);scrollTo({top:0,behavior:RM?'auto':'smooth'});};});
+$$('[data-go]').forEach(function(b){b.onclick=function(){show(b.dataset.go);scrollTo({top:0,behavior:RM?'auto':'smooth'});};});
+applyHash();addEventListener('hashchange',applyHash);
+
+/* ---------- 代码面板通用 ---------- */
+function codePanel(el,title,lines){
+  el.innerHTML='<div class="h"><span>'+title+'</span><b class="stepn"></b></div>'+lines.map(function(l,i){
+    var m=/^(\w+:)?(.*?)(;.*)?$/.exec(l),lb=m[1]||'',body=(m[2]||'').replace(/^\s+/,''),cm=m[3]||'';
+    return '<div class="row" data-i="'+i+'"><span class="n">'+(i+1)+'</span><span class="t"><span class="lb">'+(lb?(lb+'      ').slice(0,7):'       ')+'</span>'+body.replace(/\s+$/,'')+'</span>'+(cm?'<span class="c">  '+cm+'</span>':'')+'</div>';}).join('');
+  var rows=$$('.row',el);
+  return {hl:function(idx,doneTo){rows.forEach(function(r,i){r.classList.toggle('cur',idx.indexOf(i)>=0);r.classList.toggle('dn',doneTo!=null&&i<doneTo&&idx.indexOf(i)<0);});},
+    step:function(t){$('.stepn',el).textContent=t||'';},rows:rows,
+    clear:function(){rows.forEach(function(r){r.classList.remove('cur','dn');});$('.stepn',el).textContent='';}};
+}
+
+/* ---------- 视频片段（Remotion 时间轴 clone.json，30fps） ---------- */
+var FPS=30,SCN={T00:['一个序号五条路',0,709],T02R:['复习两问',969,876],T03:['分支三要点',1845,1225],T06:['例4-6 两数比大小',3070,1232],
+  T07:['例4-7 分段函数',4302,1364],T09:['多分支与散转',5666,1051],T10:['例4-9 五路散转',6717,1570],T11:['循环三要素',8287,1105],
+  T12:['例4-11 十六格清零',9392,1039],T13:['例4-12 数据串搬家',10431,1032],T14:['子程序',11463,1533],T15:['例4-16 两次调用',12996,1786],
+  T16:['例4-13 软件延时',14782,758],T17:['当堂三题',15540,1081],T18:['作业',16621,640],T19:['章小结',17261,1200]};
+function mmss(s){s=Math.round(s);return Math.floor(s/60)+':'+('0'+s%60).slice(-2);}
+var vm=$('#vmodal'),vid=$('#vid'),stopAt=null;
+$$('.vclip').forEach(function(b){var s=SCN[b.dataset.v];if(!s)return;
+  var d=Math.round(s[2]/FPS);b.innerHTML='<i>▶</i>视频 · '+s[0]+'<span>'+mmss(s[1]/FPS)+' 起 · '+(d>=60?Math.floor(d/60)+'′'+('0'+d%60).slice(-2)+'″':d+'″')+'</span>';
+  b.onclick=function(){openClip(b.dataset.v);};});
+function openClip(id){var s=id?SCN[id]:null;vm.classList.add('on');$('#vErr').textContent='';
+  $('#vTitle').textContent=s?('第二讲 · '+id+' '+s[0]):'第二讲 · 分支循环子程序（全片）';
+  $('#vRange').textContent=s?(mmss(s[1]/FPS)+' → '+mmss((s[1]+s[2])/FPS)):'全片 10:15';
+  stopAt=s?(s[1]+s[2])/FPS-.05:null;
+  var go=function(){try{vid.currentTime=s?s[1]/FPS:0;}catch(e){}var p=vid.play();if(p&&p.catch)p.catch(function(){});};
+  if(vid.readyState>=1)go();else vid.addEventListener('loadedmetadata',go,{once:true});}
+function closeClip(){vm.classList.remove('on');vid.pause();}
+vid.addEventListener('timeupdate',function(){if(stopAt!=null&&vid.currentTime>=stopAt){vid.pause();stopAt=null;}});
+vid.addEventListener('error',function(){$('#vErr').textContent='视频没找到：请确认 02_补充/讲解视频_成品/ 下有第二讲 mp4';});
+$('#vClose').onclick=closeClip;$('#vAll').onclick=function(){stopAt=null;$('#vRange').textContent='全片 10:15';};
+vm.addEventListener('click',function(e){if(e.target===vm)closeClip();});
+addEventListener('keydown',function(e){if(e.key==='Escape'&&vm.classList.contains('on'))closeClip();
+  if(vm.classList.contains('on'))return;
+  var tag=(e.target.tagName||'').toLowerCase();if(tag==='input'||tag==='textarea')return;
+  var i=P.indexOf(curP());
+  if(e.key==='ArrowRight'||e.key==='PageDown'){if(i<P.length-1){e.preventDefault();show(P[i+1]);scrollTo({top:0,behavior:RM?'auto':'smooth'});}}
+  if(e.key==='ArrowLeft'||e.key==='PageUp'){if(i>0){e.preventDefault();show(P[i-1]);scrollTo({top:0,behavior:RM?'auto':'smooth'});}}});
+$('#vFull').onclick=function(e){e.preventDefault();openClip(null);};
+
+/* ═════════ 序幕 ═════════ */
+$$('.rq').forEach(function(b){b.onclick=function(){b.classList.toggle('open');};});
+(function(){var L=$('#hkLanes');for(var i=0;i<5;i++)L.insertAdjacentHTML('beforeend','<div class="lane'+(i===3?' q':'')+'"><span class="no">'+i+'</span><span class="ln"></span><span class="pp">PP'+i+' ?</span></div>');
+  $$('#hkPick button').forEach(function(b,i){b.onclick=function(){$$('#hkPick button').forEach(function(x){x.classList.toggle('on',x===b);});
+    var v=$('#hkV');v.textContent=i;v.classList.remove('pop');void v.offsetWidth;v.classList.add('pop');
+    $$('#hkLanes .lane').forEach(function(l,j){l.classList.toggle('q',j===i);});};});})();
+
+/* ═════════ 一幕：例 4-2 ═════════ */
+var csC=codePanel($('#csCode'),'例 4-2 · 双字节加',['      ORG   1000H','      CLR   C','      MOV   A,R0      ;低字节','      ADD   A,R2      ;低字节相加','      MOV   R0,A','      MOV   A,R1      ;高字节','      ADDC  A,R3      ;带进位加','      MOV   R1,A','      MOV   A,#0','      ADDC  A,#0      ;收进位','      MOV   R2,A','      SJMP  $']);
+var CS=[
+  function(){csC.hl([1]);$('#cyL').textContent='·';return 'CLR C：先把 CY 清掉，免得旧进位混进来。';},
+  function(){csC.hl([2,3,4],2);$('#sR0').textContent='25';$('#sR0').classList.add('on');var c=$('#cyL');c.textContent='1';c.classList.add('on');
+    return '低字节 <b>ADD</b>：F0H＋35H＝125H → R0＝<b>25H</b>，溢出的 1 落进 <b>CY</b>，先别管它。';},
+  function(){csC.hl([5,6,7],5);$('#sR1').textContent='26';$('#sR1').classList.add('on');var c=$('#cyH');c.textContent='1';c.classList.add('on');
+    return '高字节 <b>ADDC</b>：9AH＋8BH＋<b>CY(1)</b>＝126H → R1＝<b>26H</b>，又进位 CY＝1。ADDC 就是为接住低位进位而生的。';},
+  function(){csC.hl([8,9,10],8);var r=$('#sR2');r.textContent='01';r.classList.add('on','key');
+    return 'A 清零再 <b>ADDC A,#0</b>：结果就是最高进位 → R2＝<b>01H</b>。和＝<b>01 26 25H</b>。<b>这一字节最容易漏。</b>';}
+],csI=-1;
+$('#csNext').onclick=function(){if(csI<CS.length-1){csI++;$('#csCap').innerHTML=CS[csI]();csC.step((csI+1)+' / 4');}};
+$('#csReset').onclick=function(){csI=-1;csC.clear();['sR0','sR1','sR2'].forEach(function(i){var e=$('#'+i);e.textContent='?';e.classList.remove('on','key');});
+  ['cyL','cyH'].forEach(function(i){var e=$('#'+i);e.textContent='·';e.classList.remove('on');});$('#csCap').textContent='一共四步：CLR C → 低字节 ADD → 高字节 ADDC → 进位单独存。';};
+
+/* ═════════ 一幕：例 4-3 ROM ═════════ */
+var SQ=['00','01','04','09','16','25','36','49','64','81'];
+$('#rom').innerHTML=SQ.map(function(v,i){return '<div class="rc"><div class="a">SQR+'+i+'</div><div class="v">'+v+'</div><div class="i">'+i+'²</div></div>';}).join('');
+$('#xPick').innerHTML=SQ.map(function(_,i){return '<button'+(i===7?' class="on"':'')+'>'+i+'</button>';}).join('');
+function sq(x){$$('#xPick button').forEach(function(b,i){b.classList.toggle('on',i===x);});$('#eqA').textContent=x;$('#eqAd').textContent='SQR+'+x;
+  $('#eqV').textContent='…';$$('#rom .rc').forEach(function(c){c.classList.remove('hit');});
+  setTimeout(function(){$$('#rom .rc')[x].classList.add('hit');$('#eqV').textContent=SQ[x]+'H';},RM?0:260);}
+$$('#xPick button').forEach(function(b,i){b.onclick=function(){sq(i);};});sq(7);
+
+/* ═════════ 一幕：例 4-4 尺子 ═════════ */
+function ruler(){var nop=$('#nopTog').checked,h='<div class="b pcb">MOVC A,@A+PC<em>1 字节 · 取指后 PC 指向下一条</em></div>';
+  if(nop)h+='<div class="b nop">NOP<em>1 字节</em></div>';
+  h+='<div class="b gap">MOV HEX,A<em>2 字节</em></div><div class="b gap">RET<em>1 字节</em></div><div class="b tab">ASCTAB: DB 30H…<em>表头</em></div>';
+  $('#ruler').innerHTML=h;var n=nop?4:3;
+  $('#rulerRes').innerHTML='PC 到表头隔 '+(nop?'1＋2＋1':'2＋1')+' ＝ <b>'+n+'</b> 字节 → 前面写 <code>ADD A,#'+n+'</code>'+(nop?'　<span style="color:var(--rose300)">（改了一条，常数就得跟着改）</span>':'');}
+$('#nopTog').onchange=ruler;ruler();
+
+/* ═════════ 二幕：例 4-6 ═════════ */
+var cmC=codePanel($('#cmpCode'),'例 4-6 · CJNE 版',['B2:   MOV   A,40H      ;取第一个数','      CJNE  A,41H,LOP  ;不相等转 LOP','      SJMP  BIG        ;相等转 BIG','LOP:  JNC   BIG        ;CY=0：A 大','      XCH   A,41H      ;否则交换','BIG:  MOV   42H,A      ;大数送 42H','      SJMP  $']);
+var cmpAB=[0x35,0x5A],cmBusy=false;
+$$('#cmpSeg button').forEach(function(b){b.onclick=function(){$$('#cmpSeg button').forEach(function(x){x.classList.toggle('on',x===b);});
+  cmpAB=[+b.dataset.a,+b.dataset.b];cmReset();};});
+function cmPh(i){$$('#cmPh span').forEach(function(s,j){s.classList.toggle('on',j===i);});}
+function cmReset(){cmC.clear();setV($('#cmA'),'–','');setV($('#cm40'),hx(cmpAB[0]),'');setV($('#cm41'),hx(cmpAB[1]),'');setV($('#cm42'),'–','');
+  $('#cmCY').classList.remove('on');cmPh(-1);$('#cmCmp').textContent='CJNE 内部做 A − (41H)，不够减 CY＝1';}
+$('#cmpRun').onclick=async function(){if(cmBusy)return;cmBusy=true;cmReset();var a=cmpAB[0],b=cmpAB[1],cap=$('#cmpCap');
+  cmC.hl([0]);setV($('#cmA'),hx(a),'hot');cap.innerHTML='取第一个数：A ← (40H)＝<b>'+hx(a)+'H</b>。';await wait(900);
+  var cy=a<b?1:0;cmC.hl([1],1);cmPh(0);$('#cmCY').classList.toggle('on',!!cy);
+  $('#cmCmp').innerHTML='A − (41H) ＝ '+hx(a)+'H − '+hx(b)+'H → '+(a===b?'相等':(cy?'不够减 <b style="color:var(--amber300)">CY＝1</b>':'够减 CY＝0'));
+  cap.innerHTML='<b>CJNE</b>：比较并置 CY——①置标志和②转移一条完成。'+(a===b?'两数相等 → 不跳，顺序往下。':'不相等 → 跳到 LOP。');await wait(1300);
+  cmPh(1);
+  if(a===b){cmC.hl([2],2);cap.innerHTML='相等这一路：<b>SJMP BIG</b> 直接去出口。';await wait(1000);}
+  else{cmC.hl([3],3);cap.innerHTML='<b>JNC BIG</b>：CY＝'+cy+(cy?' → 不跳，往下交换。':' → A 大，直接去 BIG。');await wait(1100);
+    if(cy){cmC.hl([4],4);setV($('#cmA'),hx(b),'hot');setV($('#cm41'),hx(a),'');cap.innerHTML='<b>XCH A,41H</b>：一换，A 里始终留大数＝'+hx(b)+'H。';await wait(1100);}}
+  cmPh(2);cmC.hl([5],5);var big=Math.max(a,b);setV($('#cm42'),hx(big),'ok');
+  cap.innerHTML='<b>③汇拢</b>：几条路都走到 BIG 这一个出口 → (42H)＝<b>'+hx(big)+'H</b>。'+(a===b?'（相等 / 无借位 / 有借位，三路一个出口）':'');
+  cmBusy=false;};
+cmReset();
+
+/* ═════════ 二幕：例 4-7 流程图 ═════════ */
+var trC=codePanel($('#triCode'),'例 4-7 · 三分支',['START:MOV   A,30H      ;取 x','      JZ    NEXT       ;x=0 转 NEXT','      ANL   A,#80H     ;保留符号位','      JZ    DONE       ;x>0 转结束','      MOV   A,#05H     ;x<0 处理','      ADD   A,30H','      MOV   30H,A      ;x+5 送 y','      SJMP  DONE       ;隔离','NEXT: MOV   30H,#20H   ;x=0','DONE: SJMP  DONE       ;汇拢']);
+var triX=252,triBusy=false,fsv=$('#fsv');
+var NODE_LINES={n0:[0],d1:[1],n2:[2],d2:[3],n4:[4,5,6],e6:[7],n5:[8],n6:[9]};
+$$('.fsv .eg').forEach(function(p){var L=p.getTotalLength();p.style.strokeDasharray=p.classList.contains('leak')?'6 5':L;p.dataset.len=L;if(!p.classList.contains('leak'))p.style.strokeDashoffset=0;});
+$$('#triSeg button').forEach(function(b){b.onclick=function(){$$('#triSeg button').forEach(function(x){x.classList.toggle('on',x===b);});triX=+b.dataset.x;triReset();};});
+$('#leakTog').onchange=function(){fsv.classList.toggle('leakmode',this.checked);trC.rows[7].classList.toggle('off',this.checked);triReset();};
+function triReset(){$$('.fsv .nd').forEach(function(n){n.classList.remove('on','bad');});$$('.fsv .eg').forEach(function(e){e.classList.remove('on');e.setAttribute('marker-end',e.classList.contains('leak')?'url(#ahR)':'url(#ah)');});
+  $('#fdot').setAttribute('r',0);trC.clear();trC.rows[7].classList.toggle('off',$('#leakTog').checked);
+  setV($('#trX'),hx(triX),'');setV($('#trA'),'–','');setV($('#trY'),'–','');}
+function lightEdge(id){var e=$('#'+id);e.classList.add('on');if(!e.classList.contains('leak')){e.setAttribute('marker-end','url(#ahOn)');
+  if(!RM){var L=+e.dataset.len;e.style.transition='none';e.style.strokeDashoffset=L;void e.getBoundingClientRect();e.style.transition='stroke-dashoffset .45s ease';e.style.strokeDashoffset=0;}}}
+function moveDot(id){var g=$('#'+id),bb=g.getBBox(),d=$('#fdot');d.setAttribute('r',7);d.setAttribute('cx',bb.x+bb.width/2);d.setAttribute('cy',bb.y+bb.height/2);d.style.transition='cx .35s, cy .35s';}
+$('#triRun').onclick=async function(){if(triBusy)return;triBusy=true;triReset();var x=triX,leak=$('#leakTog').checked,neg=x>=128,cap=$('#triCap');
+  var path=x===0?['n0','e0','d1','e1','n5','e7','n6']:(!neg?['n0','e0','d1','e2','n2','e3','d2','e4','n6']:
+    (leak?['n0','e0','d1','e2','n2','e3','d2','e5','n4','eL','n5','e7','n6']:['n0','e0','d1','e2','n2','e3','d2','e5','n4','e6','n6']));
+  var A=null,Y=x;
+  var CAP={n0:'取 x：A ← (30H)＝'+hx(x)+'H',d1:x===0?'<b>JZ NEXT</b>：A＝0 → 跳到 NEXT。':'<b>JZ NEXT</b>：A≠0，不跳。先判零。',
+    n2:'<b>ANL A,#80H</b>：只留符号位 → A＝'+hx(x&128)+'H。和例 4-1 的屏蔽是同一个套路。',
+    d2:neg?'<b>JZ DONE</b>：A≠0 → 符号位是 1，负数，不跳。':'<b>JZ DONE</b>：A＝0 → 符号位 0，正数，y＝x 不用改，直接去出口。',
+    n4:'负数处理：A ← 05H＋x ＝ '+hx(5+x)+'H → (30H)。',e6:'<b>SJMP DONE</b>：隔离——跳过 NEXT，不让它把结果改掉。',
+    eL:'<b style="color:var(--rose300)">没有 SJMP DONE！</b>顺序往下掉进 NEXT……',n5:'NEXT：(30H) ← 20H',n6:''};
+  for(var i=0;i<path.length;i++){var id=path[i];
+    if(id[0]==='e'){lightEdge(id);if(CAP[id])cap.innerHTML=CAP[id];if(NODE_LINES[id])trC.hl(NODE_LINES[id]);await wait(id==='eL'?900:420);continue;}
+    var g=$('#'+id);g.classList.add('on');moveDot(id);trC.hl(NODE_LINES[id]||[]);
+    if(id==='n0'){A=x;setV($('#trA'),hx(A),'hot');}
+    if(id==='n2'){A=x&128;setV($('#trA'),hx(A),'hot');}
+    if(id==='n4'){A=(x+5)&255;Y=A;setV($('#trA'),hx(A),'hot');setV($('#trY'),hx(Y),'');}
+    if(id==='n5'){Y=0x20;setV($('#trY'),'20',leak&&neg?'bad':'');if(leak&&neg)g.classList.add('bad');}
+    if(CAP[id])cap.innerHTML=CAP[id];
+    await wait(id[0]==='d'?1100:850);}
+  $('#fdot').setAttribute('r',0);
+  var wrong=leak&&neg;setV($('#trY'),hx(Y),wrong?'bad':'ok');cap.className='cap '+(wrong?'bad':'good');
+  cap.innerHTML=wrong?'<b>串味了：</b>x＝−4 应得 y＝01H，结果被 NEXT 改成 20H。注意——x＝0、x＞0 两路照样对，<b>只有负数这一路暴露</b>。所以三条路都要测。'
+    :'<b>汇拢</b>：三条支路同一个出口 DONE → y＝(30H)＝<b>'+hx(Y)+'H</b>。'+(neg?'（FCH＋05H＝101H，只留低 8 位 01H）':'');
+  setTimeout(function(){cap.className='cap';},RM?0:4000);triBusy=false;};
+triReset();
+
+/* ═════════ 二幕：散转 例 4-9 ═════════ */
+var TAB=[0x00,0x20,0x00,0x24,0x00,0x28,0x00,0x2C,0x00,0x30],PPA=[0x20,0x24,0x28,0x2C,0x30];
+$('#tabRow').innerHTML=TAB.map(function(v,i){return '<div class="tb'+(i%2?'':' p0')+'"><span class="tg"></span><div class="a">'+hx(0x16+i)+'</div><div class="v">'+hx(v)+'</div></div>';}).join('');
+$('#pps').innerHTML=PPA.map(function(a,i){return '<div class="ppb"><div class="a">'+hx4(a)+'</div><div class="n">PP'+i+'</div><div class="o">30H←'+i+'</div></div>';}).join('');
+$('#r7Pick').innerHTML=[0,1,2,3,4].map(function(i){return '<button'+(i===3?' class="on"':'')+'>'+i+'</button>';}).join('');
+var r7=3,scSteps=[],scI=-1,scBusy=false;
+$$('#r7Pick button').forEach(function(b,i){b.onclick=function(){$$('#r7Pick button').forEach(function(x){x.classList.toggle('on',x===b);});r7=i;scBuild();};});
+$('#x2Tog').onchange=scBuild;
+var C6=[['①','MOV DPTR,#TAB','表首址'],['②','MOV A,R7 · ADD A,R7','序号 ×2'],['③','MOV R3,A · MOVC A,@A+DPTR','取高字节'],['④','XCH A,R3 · INC A · MOVC','取低字节'],['⑤','MOV DPL,A · MOV DPH,R3','装指针'],['⑥','CLR A · JMP @A+DPTR','跳！']];
+function scBuild(){var no2=$('#x2Tog').checked;scI=-1;
+  $('#chain6').innerHTML=C6.map(function(c,i){return '<div class="c6"><div class="s">'+c[0]+' '+c[2]+'</div><div class="i">'+(i===1&&no2?'MOV A,R7（忘了 ADD）':c[1])+'</div><div class="r"></div></div>';}).join('');
+  $$('#tabRow .tb').forEach(function(t){t.classList.remove('hi','lo');$('.tg',t).textContent='';});
+  $$('#pps .ppb').forEach(function(p){p.classList.remove('ok','bad');});$('#scVoid').className='void';$('#scVoid').textContent='程序空间其他地方';
+  setV($('#scDP'),'—',''); setV($('#scA'),'–','');setV($('#scR3'),'–','');
+  var off=no2?r7:r7*2,hi=TAB[off],lo=TAB[off+1],dp=(hi<<8)|lo,tgt=PPA.indexOf(dp),ok=tgt===r7;
+  scSteps=[
+    function(){setV($('#scDP'),'0016H','hot');return ['DPTR＝0016H（TAB）','DPTR 指到地址表的头。'];},
+    function(){setV($('#scA'),hx(off)+'H','hot');return ['A＝'+hx(off)+'H',no2?'<b style="color:var(--rose300)">忘了 ×2：</b>偏移＝'+r7+'，可表里每项占 2 格……':'R7＝'+r7+'，<b>×2</b> 后偏移＝'+off+'——每项 2 字节，乘二才对得上格子。'];},
+    function(){var t=$$('#tabRow .tb')[off];t.classList.add('hi');$('.tg',t).textContent='高';setV($('#scR3'),hx(hi)+'H','hot');setV($('#scA'),hx(hi)+'H','');
+      return ['0016H＋'+hx(off)+'H＝'+hx4(0x16+off)+' → '+hx(hi)+'H','取高字节（DW 高字节在前），暂存 R3。'];},
+    function(){var t=$$('#tabRow .tb')[off+1];t.classList.add('lo');$('.tg',t).textContent='低';setV($('#scA'),hx(lo)+'H','hot');
+      return ['偏移＋1 → '+hx4(0x17+off)+' → '+hx(lo)+'H','XCH 换回偏移量，INC A 指向这一项的低字节，再查一次。'];},
+    function(){setV($('#scDP'),hx4(dp),ok?'hot':'bad');setV($('#scR3'),hx(hi)+'H','');return ['DPTR＝'+hx4(dp),'高字节进 DPH、低字节进 DPL——查出来的是一个<b>地址</b>。'];},
+    function(){var c;setV($('#scA'),'00H','');if(tgt>=0){$$('#pps .ppb')[tgt].classList.add(ok?'ok':'bad');}else{var v=$('#scVoid');v.className='void bad';v.textContent=hx4(dp)+'：没有程序的地方——跑飞了';}
+      if(ok)c='<b>CLR A</b> 之后 @A+DPTR 就是 DPTR 本身 → 一跳到 <b>PP'+r7+'</b>，(30H)＝'+r7+'。<b>悬念兑现：一个序号，自动选路。</b>';
+      else if(tgt>=0)c='<b style="color:var(--rose300)">跳进了 PP'+tgt+'，不是 PP'+r7+'！</b>落在“半截地址”上碰巧拼出另一个入口——<b>不报错的错最可怕</b>。';
+      else c='<b style="color:var(--rose300)">跑飞：</b>高字节取成了 '+hx(hi)+'H，低字节取成 '+hx(lo)+'H，拼出 '+hx4(dp)+'——这就是“半截地址”。';
+      return ['PC ← '+hx4(dp)+(ok?' → PP'+r7:' ✗'),c];}
+  ];
+  $('#scCap').innerHTML=no2?'「忘了 ×2」已打开：R7＝0 碰巧对，R7＝2、4 会跳错路，R7＝1、3 直接跑飞。点「散转」看。':'选 R7，点「散转」。再打开「忘了 ×2」试试 R7＝1～4——有的跑飞，有的<b>跳错路还不报错</b>。';
+  $('#scCap').className='cap';
+}
+function scDo(){if(scI>=scSteps.length-1)scBuild();scI++;var r=scSteps[scI](),cs=$$('#chain6 .c6'),no2=$('#x2Tog').checked;
+  cs.forEach(function(c,i){c.classList.toggle('on',i===scI);c.classList.toggle('dn',i<scI);});
+  $('.r',cs[scI]).innerHTML=r[0];if(no2&&scI===1)cs[1].classList.add('bad');
+  $('#scCap').innerHTML=r[1];
+  if(scI===5){var ok=$$('#pps .ppb.ok').length>0;$('#scCap').className='cap '+(ok?'good':'bad');cs[5].classList.toggle('bad',!ok);}}
+$('#scStep').onclick=function(){if(!scBusy)scDo();};
+$('#scRun').onclick=async function(){if(scBusy)return;scBusy=true;scBuild();for(var i=0;i<6;i++){scDo();await wait(i===5?0:950);}scBusy=false;};
+scBuild();
+
+/* ═════════ 二幕：例 4-10 表即代码 ═════════ */
+var e410C=codePanel($('#e410Code'),'例 4-10 · 128 路散转 JMP128',['JMP128:MOV   A,R3        ;序号 00H~7FH','      RL    A            ;(A)×2，一条顶两步','      MOV   DPTR,#PRGTBL ;散转表首址','      JMP   @A+DPTR      ;落进 AJMP 表','PRGTBL:AJMP  ROUT00      ;── 表即代码 ──','      AJMP  ROUT01','      …','      AJMP  ROUT7F       ;128 条 × 2B ＝ 256B']);
+e410C.rows[4].classList.add('grp');e410C.hl([3]);
+var e410R=0;
+function e410(){var off=e410R*2;
+  $('#e410Off').innerHTML='MOV A,R3 → A＝<b>'+hx(e410R)+'H</b>　·　RL A → 偏移 <b>'+hx(off)+'H</b>';
+  var lo=Math.max(0,e410R-1),hi=Math.min(127,e410R+1),idx=[],i;
+  for(i=0;i<128;i++)if(i<2||i>=126||(i>=lo&&i<=hi))idx.push(i);
+  var prev=-1,h='';
+  idx.forEach(function(i){if(i-prev>1)h+='<div class="rw skip">· · · 中间都是 AJMP ROUTnn · · ·</div>';prev=i;
+    h+='<div class="rw'+(i===e410R?' hit':'')+'"><span class="o">+'+hx(i*2)+'H</span><span>AJMP&nbsp;ROUT'+hx(i)+'</span><span class="dst">'+(i===e410R?'→ 接着跳 ROUT'+hx(i):'')+'</span></div>';});
+  $('#e410Tab').innerHTML=h;
+  var cap=$('#e410Cap');cap.className='cap';cap.innerHTML='JMP @A+DPTR 落在 <b>PRGTBL+'+hx(off)+'H</b> 的 <b>AJMP ROUT'+hx(e410R)+'</b> 上——表里一项就是一条指令，执行它再跳走。';}
+$$('#e410Seg button').forEach(function(b){b.onclick=function(){$$('#e410Seg button').forEach(function(x){x.classList.toggle('on',x===b);});e410R=+b.dataset.r;e410();};});
+e410();
+
+/* ═════════ 三幕：例 4-11 ═════════ */
+var lpC=codePanel($('#lpCode'),'例 4-11 · 先执行后判断',['MAIN: MOV   R0,#30H   ;初态：指针','      MOV   A,#00H    ;初态：清零数','      MOV   R7,#16    ;初态：计数','LOOP: MOV   @R0,A     ;循环体','      INC   R0        ;循环体：指针前移','      DJNZ  R7,LOOP   ;循环控制','      SJMP  $         ;结束处理']);
+var INIT=[0x5A,0x3C,0x77,0x12,0x9E,0x41,0x08,0xC3,0x66,0x2B,0xF0,0x1D,0x84,0x55,0xA7,0x39,0xEE];
+var lpN=16,lpK=0,lpR7=16,lpDone=false,lpPlaying=false,lpStarted=false;
+function lpPhase(i){$$('#lpPh span').forEach(function(s,j){s.classList.toggle('on',j===i);});}
+function lpRender(){$('#ramRow').innerHTML=INIT.map(function(v,i){return '<div class="rb'+(i===16?' guard':'')+'"><div class="a">'+hx(0x30+i)+'</div><div class="v">'+hx(v)+'</div></div>';}).join('');}
+function lpReset(){lpPlaying=false;$('#lpPlay').textContent='▶ 连续';lpK=0;lpR7=lpN;lpDone=false;lpStarted=false;lpRender();lpC.clear();
+  lpC.rows[2].querySelector('.t').innerHTML='<span class="lb">       </span>MOV   R7,#'+lpN;
+  $('#lpR7').textContent=lpN;setV($('#lpR0'),'30H','');lpPhase(-1);$('#lpCap').className='cap';
+  $('#lpCap').innerHTML=lpN===16?'边界考点：16 格就是 16 次。换成 #17 或 #15 看看会怎样。':(lpN===17?'计数 #17：比格子多一次……':'计数 #15：比格子少一次……');}
+function lpPtr(i){$$('#ramRow .rb').forEach(function(c,j){c.classList.toggle('ptr',j===i);});}
+function lpIter(){if(lpDone)return;
+  if(!lpStarted){lpStarted=true;lpPhase(0);lpC.hl([0,1,2]);lpPtr(0);$('#lpCap').innerHTML='<b>初态</b>：R0＝30H（指针）、A＝00H（清零数）、R7＝'+lpN+'（计数）。三样先备好。';return;}
+  var cells=$$('#ramRow .rb'),c=cells[lpK];
+  if(c){c.querySelector('.v').textContent='00';c.classList.add(lpK===16?'over':'z');}
+  lpK++;setV($('#lpR0'),hx(0x30+lpK)+'H','hot');lpPtr(lpK);lpR7--;
+  var e=$('#lpR7');e.textContent=lpR7;e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump');
+  lpPhase(lpR7?2:3);lpC.hl(lpR7?[3,4,5]:[6],3);
+  if(lpR7){$('#lpCap').innerHTML='<b>循环体</b>清 '+hx(0x2F+lpK)+'H、R0 前移；<b>DJNZ</b>：R7 减到 '+lpR7+' ≠ 0 → 回 LOOP。';}
+  else{lpDone=true;lpPtr(-1);var cap=$('#lpCap');
+    if(lpN===16){cap.className='cap good';cap.innerHTML='R7 减到 0，不跳——<b>16 格正好清完</b>，40H 没被碰。汇编没有专门的循环指令，<b>DJNZ 就是循环的全部秘密</b>。';}
+    else if(lpN===17){cap.className='cap bad';cap.innerHTML='<b>越界：</b>#17 多跑一圈，把 <b>40H</b> 也清了——那可能是别人的数据。';}
+    else{cells[15].classList.add('miss');cap.className='cap bad';cap.innerHTML='<b>漏清：</b>#15 少跑一圈，<b>3FH</b> 还是 39H。边界多一格少一格都错。';}}}
+$$('#lpSeg button').forEach(function(b){b.onclick=function(){$$('#lpSeg button').forEach(function(x){x.classList.toggle('on',x===b);});lpN=+b.dataset.n;lpReset();};});
+$('#lpStep').onclick=function(){if(lpDone)lpReset();lpIter();};
+$('#lpReset').onclick=lpReset;
+$('#lpPlay').onclick=async function(){if(lpPlaying){lpPlaying=false;this.textContent='▶ 连续';return;}if(lpDone)lpReset();lpPlaying=true;this.textContent='⏸ 暂停';
+  while(lpPlaying&&!lpDone){lpIter();await wait(lpK===0?900:330);}lpPlaying=false;$('#lpPlay').textContent='▶ 再来';};
+lpReset();
+
+/* ═════════ 三幕：例 4-12 ═════════ */
+var mvS='HELLO$X',mvBusy=false;
+function mvRender(){$('#mvSrc').innerHTML=mvS.split('').map(function(ch,i){return '<div class="sb'+(ch==='$'?' end':'')+'"><div class="a">'+hx(0x60+i)+'H</div><div class="v">'+ch+'</div></div>';}).join('');
+  $('#mvDst').innerHTML=mvS.split('').map(function(_,i){return '<div class="sb"><div class="a">'+(0x1000+i).toString(16).toUpperCase()+'H</div><div class="v"></div></div>';}).join('');
+  $('#mvCap').className='cap';$('#mvCap').innerHTML='取出来先看是不是 “$”——是就一次都不搬。这就是先判断后执行。';}
+$$('#mvSeg button').forEach(function(b){b.onclick=function(){if(mvBusy)return;$$('#mvSeg button').forEach(function(x){x.classList.toggle('on',x===b);});mvS=b.dataset.s;mvRender();};});
+$('#mvRun').onclick=async function(){if(mvBusy)return;mvBusy=true;mvRender();var src=$$('#mvSrc .sb'),dst=$$('#mvDst .sb'),n=0,cap=$('#mvCap');
+  for(var i=0;i<mvS.length;i++){src.forEach(function(s,j){s.classList.toggle('cur',j===i);});var ch=mvS[i];
+    cap.innerHTML='取 '+hx(0x60+i)+'H＝“'+ch+'”，<b>先判断</b>：是 “$” 吗？'+(ch==='$'?'<b>是</b> → 结束。':'不是 → MOVX 搬出去。');await wait(650);
+    if(ch==='$')break;var d=dst[i];$('.v',d).textContent=ch;d.classList.add('got');n++;await wait(380);}
+  src.forEach(function(s){s.classList.remove('cur');});cap.className='cap good';
+  cap.innerHTML=n?'搬了 <b>'+n+'</b> 个字节，“$” 本身不搬。长度事先不知道，靠结束符控制。':'第一个就是 “$” → <b>一次都没搬</b>。先判断后执行，循环体可能执行零次。';mvBusy=false;};
+mvRender();
+
+/* ═════════ 四幕：例 4-16 堆栈 ═════════ */
+var stC=codePanel($('#stCode'),'例 4-16 · 主程序 + 子程序 HEASC',['MAIN: MOV   A,20H','      SWAP  A','      PUSH  ACC      ;参数入栈','      ACALL HEASC','      POP   ACC      ;取结果','      MOV   @R0,A','      INC   R0','      PUSH  20H      ;参数入栈','      ACALL HEASC','      POP   ACC','      MOV   @R0,A','      SJMP  $','HEASC:MOV   R1,SP    ;借 R1','      DEC   R1','      DEC   R1       ;找参数','      XCH   A,@R1    ;取参数','      ANL   A,#0FH','      ADD   A,#2     ;偏移调整','      MOVC  A,@A+PC  ;查表','      XCH   A,@R1    ;结果写回','      RET','ASCTAB:DB   30H,31H,…,39H','      DB    41H,…,46H']);
+stC.rows[12].classList.add('grp');stC.rows[21].classList.add('grp');
+var ST=[
+ {l:[],sp:0x60,s:{},A:'–',R1:'–',c:'调用前：SP＝60H，(20H)＝3AH，R0＝50H 指着放结果的地方。'},
+ {l:[0,1],sp:0x60,s:{},A:'A3',c:'取数 + SWAP：A＝<b>A3H</b>——要转的高半字节 3 挪到了低半字节。'},
+ {l:[2],sp:0x61,s:{0x61:['A3','参数','par']},A:'A3',n:[0x61],c:'<b>PUSH ACC</b>：SP 先加 1 → 61H，再存参数 A3H。'},
+ {l:[3],sp:0x63,s:{0x61:['A3','参数','par'],0x62:['07','断点低','ret'],0x63:['00','断点高','ret']},A:'A3',n:[0x62,0x63],c:'<b>ACALL</b>：断点 0007H（下一条 POP ACC 的地址）压栈——<b>低字节 07H 先进</b> 62H，高字节 00H 进 63H，<b>SP＋2＝63H</b>。'},
+ {l:[12,13,14],sp:0x63,s:{0x61:['A3','参数','par'],0x62:['07','断点低','ret'],0x63:['00','断点高','ret']},A:'A3',R1:'61H',c:'子程序里找参数：SP 指着断点高字节，<b>往下数两格</b>（DEC R1 两次）R1＝61H 才是参数。'},
+ {l:[15,16,17,18],sp:0x63,s:{0x61:['A3','参数','par'],0x62:['07','断点低','ret'],0x63:['00','断点高','ret']},A:'33',R1:'61H',c:'XCH 取出 A3H → ANL 只留 3 → 查表得 <b>33H</b>（字符 ‘3’）。ADD A,#2：MOVC 之后还隔着 XCH、RET 两个字节。'},
+ {l:[19],sp:0x63,s:{0x61:['33','结果','res'],0x62:['07','断点低','ret'],0x63:['00','断点高','ret']},A:'A3',R1:'61H',n:[0x61],c:'<b>XCH</b> 把结果 33H 写回参数那一格——出口也在栈里。'},
+ {l:[20],sp:0x61,s:{0x61:['33','结果','res'],0x62:['07','已弹出','stale'],0x63:['00','已弹出','stale']},A:'A3',R1:'61H',c:'<b>RET</b>：弹出 00H→PCH、07H→PCL，回到断点 0007H；SP＝61H。62H、63H 的值还在，但已在 SP 之上——作废。'},
+ {l:[4,5,6],sp:0x60,s:{0x61:['33','已弹出','stale']},A:'33',R1:'61H',m50:'33',c:'<b>POP ACC</b> 取回结果，存进 (50H)＝‘3’，R0 指向 51H。'},
+ {l:[7,8],sp:0x63,s:{0x61:['3A','参数','par'],0x62:['0F','断点低','ret'],0x63:['00','断点高','ret']},A:'33',R1:'61H',m50:'33',n:[0x61,0x62,0x63],c:'第二次：<b>PUSH 20H</b>（3AH，这回要低半字节 A），<b>ACALL</b> 把断点 000FH 压栈。同一段码再用一次。'},
+ {l:[12,13,14,15,16,17,18,19,20],sp:0x61,s:{0x61:['41','结果','res'],0x62:['0F','已弹出','stale'],0x63:['00','已弹出','stale']},A:'33',R1:'61H',m50:'33',n:[0x61],c:'同一个 HEASC：取出 3AH → 只留 A → 查表 <b>41H</b>（字符 ‘A’）→ 写回 → RET。'},
+ {l:[9,10],sp:0x60,s:{0x61:['41','已弹出','stale']},A:'41',R1:'61H',m50:'33',m51:'41',c:'<b>POP ACC</b> 存进 (51H)。50H、51H＝33H 41H＝<b>"3A"</b>。SP 回到 60H——<b>进几次出几次，栈平衡</b>。'}
+];
+$('#stRows').innerHTML=[0x64,0x63,0x62,0x61,0x60].map(function(a){return '<div class="srow" data-a="'+a+'"><span class="ad">'+hx(a)+'H</span><span class="v">··</span><span class="tg">'+(a===0x60?'栈底（SP 初值）':'')+'</span></div>';}).join('');
+$('#stBar').innerHTML=ST.map(function(){return '<i></i>';}).join('');
+var stI=0,stPlaying=false;
+function stRender(){var s=ST[stI];stC.hl(s.l);stC.step(stI?('第 '+stI+' / '+(ST.length-1)+' 步'):'准备');
+  $$('#stRows .srow').forEach(function(r){var a=+r.dataset.a,c=s.s[a];r.className='srow';
+    if(c){r.querySelector('.v').textContent=c[0];r.querySelector('.tg').textContent=c[1];r.classList.add(c[2]==='stale'?'stale':'live');if(c[2]!=='stale')r.classList.add(c[2]);
+      if(s.n&&s.n.indexOf(a)>=0&&!RM)r.classList.add('new');}
+    else{r.querySelector('.v').textContent=a===0x60?'··':'··';r.querySelector('.tg').textContent=a===0x60?'栈底（SP 初值）':'';}});
+  var row=$('#stRows .srow[data-a="'+s.sp+'"]');$('#spArrow').style.top=(row.offsetTop)+'px';$('#spArrow span').textContent='SP＝'+hx(s.sp)+'H';
+  setV($('#stA'),s.A,s.A!=='–'?'hot':'');setV($('#stR1'),s.R1||'–','');setV($('#st50'),s.m50||'–',s.m50?'ok':'');setV($('#st51'),s.m51||'–',s.m51?'ok':'');
+  $$('#stBar i').forEach(function(b,i){b.classList.toggle('on',i<=stI);});
+  var cap=$('#stCap');cap.className='cap'+(stI===ST.length-1?' good':'');cap.innerHTML=s.c;}
+$('#stNext').onclick=function(){if(stI<ST.length-1){stI++;stRender();}};
+$('#stPrev').onclick=function(){if(stI>0){stI--;stRender();}};
+$('#stReset').onclick=function(){stPlaying=false;$('#stPlay').textContent='▶ 连续';stI=0;stRender();};
+$('#stPlay').onclick=async function(){if(stPlaying){stPlaying=false;this.textContent='▶ 连续';return;}if(stI>=ST.length-1)stI=0;stPlaying=true;this.textContent='⏸ 暂停';
+  while(stPlaying&&stI<ST.length-1){stI++;stRender();await wait(1900);}stPlaying=false;$('#stPlay').textContent='▶ 连续';};
+stRender();
+
+/* ═════════ 四幕：例 4-13 延时（嵌套双环 · 逐拍） ═════════ */
+var dA=32,dB=7,dEv=[],dIdx=-1,dCyc=0,dR6v=null,dR7v=null,dJ=0,dM=0,dDoneO=0,dEnded=false,dLastCost=0,dTimer=null,dDotO=true,dDotI=true;
+var SVGNS='http://www.w3.org/2000/svg';
+function dTotal(){return 1+(1+4*dB+2)*dA+2;}
+function dOutC(){return 1+4*dB+2;}
+function dBuild(){dEv=[{t:'r6'}];for(var m=1;m<=dA;m++){dEv.push({t:'r7',m:m});for(var j=1;j<=dB;j++)dEv.push({t:'in',m:m,j:j});dEv.push({t:'o6',m:m});}dEv.push({t:'ret'});}
+function dCells(gid,n,r,rr){var g=$('#'+gid);g.innerHTML='';if(n>(r>90?60:12))return false;
+  for(var i=0;i<n;i++){var th=(-90+(i+.5)*360/n)*Math.PI/180,c=document.createElementNS(SVGNS,'circle');
+    c.setAttribute('cx',(130+r*Math.cos(th)).toFixed(2));c.setAttribute('cy',(130+r*Math.sin(th)).toFixed(2));
+    c.setAttribute('r',rr);c.setAttribute('class','cell');g.appendChild(c);}return true;}
+function dApply(){var ev=dEv[dIdx];dLastCost=0;
+  if(ev.t==='r6'){dCyc+=1;dR6v=dA;dLastCost=1;}
+  else if(ev.t==='r7'){dCyc+=1;dM=ev.m;dJ=0;dR7v=dB;dLastCost=1;}
+  else if(ev.t==='in'){dCyc+=4;dJ=ev.j;dR7v=dB-ev.j;dLastCost=4;}
+  else if(ev.t==='o6'){dCyc+=2;dDoneO=ev.m;dR6v=dA-ev.m;dLastCost=2;}
+  else if(ev.t==='ret'){dCyc+=2;dEnded=true;dLastCost=2;}}
+function dBump(e){e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump');}
+function dMsStr(t){if(t<900)return '';var ms=t/1000;
+  if(t>=60000)return ' ≈ '+(Math.round(t/1e4)/100)+' s';
+  if(Math.abs(ms-Math.round(ms))<0.01)return ' ≈ '+Math.round(ms)+' ms';
+  return ' ≈ '+(Math.round(ms*100)/100)+' ms';}
+function dPaint(){
+  var i,cells,k=dIdx>=0?dEv[dIdx].t:'';
+  if(dDotO){cells=$$('#dlCellsO .cell');for(i=0;i<cells.length;i++)
+    cells[i].setAttribute('class','cell'+(i<dDoneO?' litO':'')+((dM===i+1&&dDoneO<dM)?' cur':''));}
+  else{var CO2=2*Math.PI*102;$('#dlArcO').style.strokeDasharray=CO2;$('#dlArcO').style.strokeDashoffset=CO2*(1-(dDoneO+(dM>dDoneO?dJ/dB:0))/dA);}
+  if(dDotI){cells=$$('#dlCellsI .cell');for(i=0;i<cells.length;i++)
+    cells[i].setAttribute('class','cell'+(i<dJ?' litI':'')+((dJ===i+1&&dM>dDoneO&&!dEnded)?' cur':''));}
+  else{var CI2=2*Math.PI*66;$('#dlArcI').style.strokeDasharray=CI2;$('#dlArcI').style.strokeDashoffset=CI2*(1-dJ/dB);}
+  var pO=$('#dlPtrO'),pI=$('#dlPtrI');
+  if(dM>0){pO.style.display='';pO.style.transform='rotate('+((dM-.5)*360/dA)+'deg)';}
+  else pO.style.display='none';
+  if(dJ>0){pI.style.display='';pI.style.transform='rotate('+((dJ-.5)*360/dB)+'deg)';}
+  else if(dEnded&&dB>0){pI.style.display='';pI.style.transform='rotate('+((dB-.5)*360/dB)+'deg)';}
+  else pI.style.display='none';
+  var e6=$('#dR6'),t6=dR6v===null?'–':dR6v;if(e6.textContent!==String(t6)){e6.textContent=t6;dBump(e6);}
+  e6.classList.toggle('zero',dR6v===0);
+  var e7=$('#dR7'),t7=dR7v===null?'–':dR7v;if(e7.textContent!==String(t7)){e7.textContent=t7;dBump(e7);}
+  e7.classList.toggle('zero',dR7v===0);
+  $('#dPos').textContent=dEnded?'完成 · RET 回主程序':('外 '+dM+'/'+dA+' · 内 '+dJ+'/'+dB);
+  $('#dCy').textContent=dCyc;
+  var dd=$('#dCyD');dd.textContent=dLastCost?('+'+dLastCost):'';dd.className=dLastCost===1?'am':(dLastCost===2?'gr':'');
+  var O=dOutC(),f;
+  if(dEnded){f='＝ 1 + '+O+'×'+dA+' + 2 ＝ <span class="tot">'+dCyc+' 机器周期</span><span class="ms"> ≈ '+dCyc+' µs'+dMsStr(dCyc)+'（12 MHz）</span>';}
+  else if(dIdx<0){f='目标：T ＝ 1 + [1+4×'+dB+'+2]×'+dA+' + 2 ＝ '+dTotal().toLocaleString()+' 机器周期';}
+  else{var base='1';if(dDoneO)base+=' + '+O+'×'+dDoneO;
+    var inPg='';if(dM>dDoneO)inPg=' + (1'+(dJ?'+4×'+dJ:'')+')';
+    f='＝ '+base+inPg+(k==='ret'?' + 2':'');}
+  $('#dFml').innerHTML=f;
+  $$('#p-s4 .dcode .row').forEach(function(r){r.classList.toggle('cur',k!==''&&r.dataset.k===k);});
+  $('#dlHdr').classList.toggle('lit',k==='r6');
+  $('#dlRet').classList.toggle('lit',k==='ret'||dEnded);
+  $('#dlStep').textContent=dIdx>=0?('拍 '+(dIdx+1)+'/'+dEv.length):'';
+}
+function dStop(){if(dTimer){clearInterval(dTimer);dTimer=null;}$('#dlPlay').textContent='▶ 自动播放';$('#dlFast').textContent='⏩ 快进 10×';}
+function dStep(){if(dIdx>=dEv.length-1)return false;dIdx++;dApply();dPaint();return true;}
+function dResetAll(){dStop();dA=+$('#r6').value;dB=+$('#r7').value;$('#r6o').textContent=dA;$('#r7o').textContent=dB;
+  dBuild();dIdx=-1;dCyc=0;dR6v=null;dR7v=null;dJ=0;dM=0;dDoneO=0;dEnded=false;dLastCost=0;
+  dDotO=dCells('dlCellsO',dA,102,4.5);dDotI=dCells('dlCellsI',dB,66,5.5);
+  $('#dlArcO').style.display=dDotO?'none':'';$('#dlArcI').style.display=dDotI?'none':'';
+  $('#dlBv').textContent=dB;
+  $('#dlSum').innerHTML='双层循环 = 内圈每满一圈，外圈才进一格；总周期 = 1 + [1+(1+1+2)×'+dB+'+2]×'+dA+' + 2 = <b>'+dTotal().toLocaleString()+'</b>';
+  dPaint();}
+['r6','r7'].forEach(function(id){$('#'+id).oninput=function(){$$('#dlySeg button').forEach(function(x){x.classList.remove('on');});dResetAll();};});
+$$('#dlySeg button').forEach(function(b){b.onclick=function(){$$('#dlySeg button').forEach(function(x){x.classList.toggle('on',x===b);});$('#r6').value=b.dataset.a;$('#r7').value=b.dataset.b;dResetAll();};});
+$('#dlStep1').onclick=function(){dStop();dStep();};
+$('#dlLoop1').onclick=function(){dStop();if(dIdx>=dEv.length-1)dResetAll();
+  dTimer=setInterval(function(){if(!dStep()){dStop();return;}
+    if(['o6','ret'].indexOf(dEv[dIdx].t)>=0)dStop();},RM?5:80);};
+$('#dlPlay').onclick=function(){if(dTimer){dStop();return;}if(dIdx>=dEv.length-1)dResetAll();
+  this.textContent='⏸ 暂停';dTimer=setInterval(function(){if(!dStep())dStop();},RM?15:190);};
+$('#dlFast').onclick=function(){if(dTimer){dStop();return;}if(dIdx>=dEv.length-1)dResetAll();
+  this.textContent='⏸ 暂停';var rem=dEv.length-1-dIdx,chunk=Math.max(1,Math.ceil(rem/300));
+  dTimer=setInterval(function(){for(var c=0;c<chunk&&dIdx<dEv.length-1;c++){dIdx++;dApply();}dPaint();
+    if(dIdx>=dEv.length-1)dStop();},RM?5:19);};
+$('#dlRe').onclick=function(){dResetAll();};
+dResetAll();
+
+/* ═════════ 四幕：例 4-17 位操作 ═════════ */
+codePanel($('#b16Code'),'例 4-17 · 逻辑式 → 位指令',['      ORG   3000H','START:MOV   C,P1.7     ;前半式','      ORL   C,/TF1     ; /：取反参与','      ANL   C,P1.6','      MOV   F0,C       ;前半结果存 F0','      MOV   C,IE1      ;后半式','      ORL   C,/21H.0','      ANL   C,F0       ;与前半相与','      ANL   C,21H.1','      MOV   P1.0,C     ;结果写引脚','      END']);
+$$('#b16Code .row')[5].classList.add('grp');
+$('#bexp').innerHTML='<span class="out">P1.0</span> <span class="op">=</span> <span class="g1">( P1.7 <span class="op">+</span> <span class="inv">/TF1</span> ) <span class="op">·</span> P1.6</span> <span class="op">·</span> <span class="g2">( IE1 <span class="op">+</span> <span class="inv">/21H.0</span> )</span> <span class="op">·</span> 21H.1　<span class="op">──</span> <span class="g1">琥珀这组先算完存 F0</span>';
+var BITS=[{n:'P1.7',a:'97H',v:1},{n:'TF1',a:'8FH',v:0,inv:1},{n:'P1.6',a:'96H',v:1},{n:'IE1',a:'8BH',v:1},{n:'21H.0',a:'08H',v:0,inv:1},{n:'21H.1',a:'09H',v:1}];
+$('#bchips').innerHTML=BITS.map(function(b,i){return '<button class="bchip'+(b.inv?' neg':'')+'" data-i="'+i+'"><span class="bn">'+b.n+'</span><span class="bv"></span><span class="ba">位址 '+b.a+(b.inv?' · 式中 /'+b.n+'＝'+(b.v^1):'')+'</span></button>';}).join('');
+function b16set(el,v){var vv=$('.v',el);vv.textContent=v;el.classList.toggle('hi',!!v);
+  if(!RM){vv.classList.remove('pop');void vv.offsetWidth;vv.classList.add('pop');}}
+function b16(){var g={};BITS.forEach(function(b){g[b.n]=b.v;});
+  $$('#bchips .bchip').forEach(function(c,i){c.classList.toggle('on',!!BITS[i].v);$('.bv',c).textContent=BITS[i].v;
+    if(BITS[i].inv)$('.ba',c).textContent='位址 '+BITS[i].a+' · 式中 /'+BITS[i].n+'＝'+(BITS[i].v^1);});
+  var f0=(g['P1.7']||!g['TF1'])&&g['P1.6']?1:0,b2=g['IE1']||!g['21H.0']?1:0,out=b2&&f0&&g['21H.1']?1:0;
+  b16set($('#bcF0'),f0);b16set($('#bcB'),b2);b16set($('#bcP10'),out);}
+$$('#bchips .bchip').forEach(function(c){c.onclick=function(){var i=+c.dataset.i;BITS[i].v^=1;b16();};});
+b16();
+
+/* ═════════ 终章 ═════════ */
+$$('.in input').forEach(function(i){i.autocomplete='off';i.spellcheck=false;i.maxLength=4;});
+function norm(s){return String(s||'').trim().toUpperCase().replace(/\s+/g,'').replace(/H$/,'').replace(/^0+(?=.)/,'');}
+$$('[data-chk]').forEach(function(b){b.onclick=function(){var q=$('#'+b.dataset.chk),ok=true;
+  $$('.in input',q).forEach(function(i){var g=norm(i.value)===norm(i.dataset.k);i.classList.toggle('ok',g);i.classList.toggle('no',!g);ok=ok&&g;});
+  var a=$('.ans',q);a.classList.add('on');a.style.borderLeftColor=ok?'':'var(--c5)';};});
+function mstk(el,cells,sp){el.innerHTML=[0x60,0x61,0x62,0x63].map(function(a){var c=cells[a];
+  return '<div class="m'+(c?(a>sp?' stale':' live'):'')+(a===sp?' top':'')+'"><span style="width:32px">'+hx(a)+'H</span><b>'+(c||'··')+'</b></div>';}).join('');}
+mstk($('#mk1'),{},0x60);mstk($('#mk2'),{},0x60);
+var Q3=['      ORG   1000H','START:MOV   A,30H','      JNB   ACC.7,YES','      MOV   31H,#0','      SJMP  FINISH','YES:  JNZ   TOW','      MOV   31H,#1','      SJMP  FINISH','TOW:  MOV   31H,#2','FINISH:SJMP $'];
+function q3(hl){$('#q3pre').innerHTML=Q3.map(function(l,i){return hl.indexOf(i)>=0?'<span class="hl">'+l+'</span>':l;}).join('\n');}q3([]);
+var demoBusy=false;
+$$('[data-demo]').forEach(function(b){b.onclick=async function(){if(demoBusy)return;demoBusy=true;var k=b.dataset.demo;
+  if(k==='1'){var c={},sp=0x60,A=0x12,B=0x34,el=$('#mk1'),pre=$$('#qx1 pre')[0],L=pre.textContent.split('\n');
+    var ops=[function(){sp++;c[sp]=hx(A);},function(){sp++;c[sp]=hx(B);},function(){A=parseInt(c[sp],16);sp--;},function(){B=parseInt(c[sp],16);sp--;}];
+    mstk(el,{},0x60);setV($('#mk1A').parentNode,'12');setV($('#mk1B').parentNode,'34');setV($('#mk1S').parentNode,'60');
+    for(var i=0;i<4;i++){ops[i]();pre.innerHTML=L.map(function(l,j){return j===i?'<span class="hl">'+l+'</span>':l;}).join('\n');mstk(el,c,sp);
+      setV($('#mk1A').parentNode,hx(A),i===2?'hot':'');setV($('#mk1B').parentNode,hx(B),i===3?'hot':'');setV($('#mk1S').parentNode,hx(sp));await wait(950);}
+    pre.textContent=L.join('\n');}
+  else if(k==='2'){var c2={},sp2=0x60,el2=$('#mk2'),pre2=$$('#qx2 pre')[0],L2=pre2.textContent.split('\n'),vals=['30','70'];mstk(el2,{},0x60);setV($('#mk2S').parentNode,'60');
+    for(var j=0;j<2;j++){sp2++;setV($('#mk2S').parentNode,hx(sp2),'hot');mstk(el2,c2,sp2);pre2.innerHTML=L2.map(function(l,x){return x===j?'<span class="hl">'+l+'</span>':l;}).join('\n');
+      await wait(500);c2[sp2]=vals[j];mstk(el2,c2,sp2);await wait(800);}
+    pre2.textContent=L2.join('\n');}
+  else{var path=[1,2,5,6,7,9];for(var p=0;p<path.length;p++){q3(path.slice(0,p+1));await wait(650);}}
+  demoBusy=false;};});
+})();
+</script><script>var RQ={"T1":{"id": "T1", "sec": "4.3.2", "src": "教材 p79 原文", "kind": "选择", "q": "执行 MOVC A,@A+DPTR 后，DPTR 的内容？", "opts": ["A.加1 ", "B.不变 ", "C.变成表首址 ", "D.变成A的值"], "ans": "B", "exp": "教材：执行完这条指令后，DPTR 的内容不变。"},"T2":{"id": "T2", "sec": "4.3.2", "src": "教材例4-3 变种", "kind": "填空", "q": "例4-3 程序（MOV DPTR,#SQR / MOV A,R0 / MOVC A,@A+DPTR / MOV R1,A / RET / SQR: DB 00H,01H,04H,09H,16H,25H,36H,49H,64H,81H），若 (R0)=07H，执行后 (R1)=____", "opts": null, "ans": "49H", "exp": "A=07H 作序号，取表第 8 项（从 0 数）＝49H，即 7²=49 的 BCD 码。"},"T3":{"id": "T3", "sec": "4.3.2", "src": "教材例4-4 原题", "kind": "选择", "q": "例4-4 中 ADD A,#3 的\"3\"是怎么来的？", "opts": ["A.表有3行 ", "B.MOVC 下一条到表头之间的字节数（MOV HEX,A 2字节＋RET 1字节） ", "C.HEX 的地址低位 ", "D.MOVC 本身3字节"], "ans": "B", "exp": "教材：data 值是执行 MOVC A,@A+PC 后从当前 PC 到表格首址的距离。"},"T4":{"id": "T4", "sec": "4.3.2", "src": "教材习题12② 原题", "kind": "填空", "q": "程序：HEXASC: MOV A,60H / ANL A,#0FH / MOV 61H,A / ADD A,#3 / MOV 62H,A / MOVC A,@A+PC / MOV 30H,A / RET / ASCTAB: DB 30H…39H,41H…46H。若 (60H)=91H，则 (61H)=__，(62H)=__，(30H)=__", "opts": null, "ans": "01H，04H，31H", "exp": "低4位 01H；加3 得 04H；MOVC 后 PC 到表头隔 MOV 30H,A(2)+RET(1)=3 字节，取表第1项 31H（'1'）。"},"T5":{"id": "T5", "sec": "4.3.2", "src": "教材习题12② 原题", "kind": "填空", "q": "同上程序，若 (60H)=7FH，则 (61H)=__，(62H)=__，(30H)=__", "opts": null, "ans": "0FH，12H，46H", "exp": "低4位 0FH；加3 得 12H；取表第15项 46H（'F'）。"},"T6":{"id": "T6", "sec": "4.3.3", "src": "教材 p80 三要点", "kind": "选择", "q": "分支程序三要点中，\"处理分支冲突\"要用哪类指令隔离各分支？", "opts": ["A.条件转移 ", "B.无条件转移（如 SJMP） ", "C.比较指令 ", "D.逻辑指令"], "ans": "B", "exp": "教材：多个分支路径冲突时用无条件转移指令隔离，如 SJMP。"},"T7":{"id": "T7", "sec": "4.3.3", "src": "教材例4-5 变种", "kind": "填空", "q": "例4-5（MOV A,R2 / JNB ACC.7,NEXT / CPL A / INC A / MOV R2,A / NEXT: SJMP NEXT），若 (R2)=FEH，执行后 (R2)=____", "opts": null, "ans": "02H", "exp": "FEH 最高位为1是负数：取反 01H，加1 得 02H，即 −2 的绝对值。"},"T8":{"id": "T8", "sec": "4.3.3", "src": "教材例4-5 变种", "kind": "填空", "q": "同上，若 (R2)=35H，执行后 (R2)=____", "opts": null, "ans": "35H", "exp": "最高位为0是正数，JNB 直接转 NEXT，不变。"},"T9":{"id": "T9", "sec": "4.3.3", "src": "教材例4-6 程序1 变种", "kind": "选择", "q": "程序1（SUBB 版），(40H)=35H，(41H)=5AH，执行后？", "opts": ["A.走 BIG1，(42H)=5AH ", "B.走 XCH，(42H)=35H ", "C.走 BIG1，(42H)=35H ", "D.走 XCH，(42H)=5AH"], "ans": "A", "exp": "5AH−35H 无借位 CY=0，JNC 转 BIG1，恢复 A=41H 的数 5AH 送 42H。"},"T10":{"id": "T10", "sec": "4.3.3", "src": "教材例4-6 程序1 变种", "kind": "填空", "q": "程序1，(40H)=80H，(41H)=7FH，执行后 (42H)=____", "opts": null, "ans": "80H", "exp": "7FH−80H 有借位 CY=1，不跳，XCH A,R3 把大数 80H 换进 A，送 42H。"},"T11":{"id": "T11", "sec": "4.3.3", "src": "教材例4-6 程序2 变种", "kind": "填空", "q": "程序2（CJNE 版），(40H)=(41H)=47H，执行后 (42H)=____，走的是哪一句？", "opts": null, "ans": "47H，SJMP BIG", "exp": "两数相等，CJNE 不跳，执行 SJMP BIG 直接存。"},"T12":{"id": "T12", "sec": "4.3.3", "src": "教材例4-7 变种", "kind": "填空", "q": "例4-7，若 (30H)=FCH（−4），执行后 (30H)=____", "opts": null, "ans": "01H", "exp": "非零、符号位为1 → x<0 → y=x+5：FCH+05H=101H，只留低8位 01H（即 −4+5=1）。"},"T13":{"id": "T13", "sec": "4.3.3", "src": "教材例4-7 变种", "kind": "填空", "q": "例4-7，若 (30H)=00H，执行后 (30H)=____", "opts": null, "ans": "20H", "exp": "JZ NEXT → 20H 送 y。"},"T14":{"id": "T14", "sec": "4.3.3", "src": "教材例4-8 原题", "kind": "填空", "q": "例4-8（判别式 Δ 程序：MOV A,30H / JNB ACC.7,YES / MOV 31H,#0 / SJMP FINISH / YES: JNZ TOW / MOV 31H,#1 / SJMP FINISH / TOW: MOV 31H,#2 / FINISH: SJMP $），设 (30H)=00H，执行后 (A)=__，(31H)=__", "opts": null, "ans": "00H，1", "exp": "符号位0 → YES；A=0 不跳 TOW → 31H=1（Δ=0，有相同实根）。"},"T15":{"id": "T15", "sec": "4.3.3", "src": "教材例4-8 变种", "kind": "填空", "q": "同上，若 (30H)=85H，执行后 (31H)=____", "opts": null, "ans": "0", "exp": "符号位为1，Δ<0，无实根。"},"T16":{"id": "T16", "sec": "4.3.3", "src": "教材例4-8 变种", "kind": "填空", "q": "同上，若 (30H)=05H，执行后 (31H)=____", "opts": null, "ans": "2", "exp": "符号位0 → YES；A≠0 → TOW，有两个不同实根。"},"T17":{"id": "T17", "sec": "4.3.3", "src": "教材例4-9 原题", "kind": "选择", "q": "例4-9 中 ADD A,R7 的作用？", "opts": ["A.R7 加1 ", "B.序号乘2，因为 DW 每个入口地址占2字节 ", "C.清零A ", "D.取低字节"], "ans": "B", "exp": "教材注释\"乘 2，调整偏移量\"；TAB 用 DW，每项2字节。"},"T18":{"id": "T18", "sec": "4.3.3", "src": "教材例4-9 变种", "kind": "填空", "q": "例4-9，把 MOV R7,#3 改成 MOV R7,#2，执行后 (30H)=____", "opts": null, "ans": "2", "exp": "转 PP2，置功能号\"2\"。"},"T19":{"id": "T19", "sec": "4.3.3", "src": "教材例4-10 变种", "kind": "填空", "q": "例4-10 128 路分支，(R3)=05H，执行 RL A 后 (A)=____，最后转到____", "opts": null, "ans": "0AH，ROUT05", "exp": "AJMP 占2字节，序号×2 作偏移；PRGTBL+0AH 处是 AJMP ROUT05。"},"T20":{"id": "T20", "sec": "4.3.3", "src": "教材例4-10 原题", "kind": "选择", "q": "例4-10 对 ROUT00～ROUT7F 的地址有什么要求？", "opts": ["A.任意 64KB ", "B.必须和 AJMP 在同一个 2KB 存储区内 ", "C.必须在片内 RAM ", "D.必须连续"], "ans": "B", "exp": "教材说明：用 AJMP 时目的地址必须驻留在同一 2KB 区；改 LJMP 才能任意 64KB。"},"T21":{"id": "T21", "sec": "4.3.4", "src": "教材 p84 原文", "kind": "选择", "q": "教材把循环程序分成哪 4 个部分？", "opts": ["A.初态、处理、修改、控制 ", "B.初态、循环体、结束 ", "C.输入、处理、输出、返回 ", "D.开始、判断、跳转、结束"], "ans": "A", "exp": "教材：循环初态、循环处理、循环修改、循环控制。"},"T22":{"id": "T22", "sec": "4.3.4", "src": "教材例4-11 变种", "kind": "填空", "q": "例4-11 若把 MOV R7,#16 误写成 MOV R7,#15，最后一个没被清零的单元是____", "opts": null, "ans": "3FH", "exp": "只循环15次，清 30H～3EH，3FH 漏掉。"},"T23":{"id": "T23", "sec": "4.3.4", "src": "教材习题3 变种", "kind": "填空", "q": "仿例4-11 把 20H～2FH 共 16 个单元清零：MOV R0,#____ / MOV A,#00H / MOV R7,#____ / LOOP: MOV @R0,A / INC R0 / DJNZ R7,LOOP", "opts": null, "ans": "20H，16", "exp": "起始地址 20H，共 16 个单元。"},"T24":{"id": "T24", "sec": "4.3.4", "src": "教材例4-12 变种", "kind": "选择", "q": "例4-12，若 60H 单元一开始就是 '$'（24H），传送了几个字节？", "opts": ["A.0 ", "B.1 ", "C.16 ", "D.无限"], "ans": "A", "exp": "先判断后执行：第一次 CJNE 就相等，SJMP DONE，循环体一次都不执行。"},"T25":{"id": "T25", "sec": "4.3.4", "src": "教材例4-13 原题", "kind": "填空", "q": "例4-13 1ms 延时（R6=#32，R7=#7，12 MHz），总机器周期数____，延时____µs", "opts": null, "ans": "995，995", "exp": "1+[1+(1+1+2)×7+2]×32+2=995；12 MHz 下 1 个机器周期 1µs。"},"T26":{"id": "T26", "sec": "4.3.4", "src": "教材例4-13 变种", "kind": "填空", "q": "例4-13 把 MOV R6,#32 改成 MOV R6,#20，其余不变，12 MHz 下延时____µs", "opts": null, "ans": "623", "exp": "1+[1+4×7+2]×20+2=1+31×20+2=623。"},"T27":{"id": "T27", "sec": "4.3.4", "src": "教材习题9 原题", "kind": "填空", "q": "DELAY: MOV R6,#64H(1) / I1: MOV R7,#0FFH(1) / I2: DJNZ R7,I2(2) / DJNZ R6,I1(2) / RET(2)，f=12 MHz，延时____", "opts": null, "ans": "51303µs（约51.3ms）", "exp": "64H=100，0FFH=255：1+[1+2×255+2]×100+2=51303 个机器周期，×1µs。"},"T28":{"id": "T28", "sec": "4.3.4", "src": "教材习题8 变种", "kind": "填空", "q": "MOV A,#0 / MOV R2,#10 / LOOP: ADD A,R2 / DJNZ R2,LOOP，执行后 (A)=____", "opts": null, "ans": "37H", "exp": "10+9+…+1=55=37H（教材习题8 的答案）。"},"T29":{"id": "T29", "sec": "4.3.4", "src": "教材习题5 变种（读程序）", "kind": "填空", "q": "MOV A,20H / MOV R2,#8 / MOV R3,#0 / L: RLC A / JNC N / INC R3 / N: DJNZ R2,L，若 (20H)=A5H，执行后 (R3)=____", "opts": null, "ans": "4", "exp": "RLC 把每一位依次移进 CY，是1就加1；A5H=1010 0101B 有4个1。"},"T30":{"id": "T30", "sec": "4.3.5", "src": "教材 p88 原文", "kind": "填空", "q": "ACALL 在 1000H（2字节指令），执行前 SP=60H。执行 ACALL 后 SP=__，(61H)=__，(62H)=__", "opts": null, "ans": "62H，02H，10H", "exp": "断点=1002H；先压低字节再压高字节，SP 每次先加1。"},"T31":{"id": "T31", "sec": "4.3.5", "src": "教材 p86 原文", "kind": "选择", "q": "子程序的最后一条指令必须是？", "opts": ["A.SJMP $ ", "B.RET ", "C.RETI ", "D.END"], "ans": "B", "exp": "教材设计原则(2)：结尾必须有返回语句 RET，把断点弹回 PC。"},"T32":{"id": "T32", "sec": "4.3.5", "src": "教材例4-14 变种", "kind": "填空", "q": "例4-14 SADD 子程序，入口 (R3)=F0H，(R4)=20H，出口 (R3)=__，(R4)=__", "opts": null, "ans": "01H，10H", "exp": "F0H+20H=110H，CY=1 → R3=01H；低字节 10H 存 R4。"},"T33":{"id": "T33", "sec": "4.3.5", "src": "教材例4-14 变种", "kind": "填空", "q": "同上，入口 (R3)=12H，(R4)=34H，出口 (R3)=__，(R4)=__", "opts": null, "ans": "00H，46H", "exp": "12H+34H=46H 无进位 → R3=00H。"},"T34":{"id": "T34", "sec": "4.3.5", "src": "教材例4-16 变种", "kind": "填空", "q": "例4-16（20H 单元十六进制转2位 ASCII，HEASC 子程序），若 (20H)=3AH，结果依次存入 R0 指向的两个单元为__、__", "opts": null, "ans": "33H，41H", "exp": "高半字节3 → '3'=33H；低半字节A → 'A'=41H。"},"T35":{"id": "T35", "sec": "4.3.5", "src": "教材例4-16 原题", "kind": "选择", "q": "HEASC 里为什么要 DEC R1 两次？", "opts": ["A.表有两行 ", "B.ACALL 把2字节断点压在数据上面，R1=SP 减2才指到被转换数据 ", "C.R1 初值错了 ", "D.为了清零"], "ans": "B", "exp": "教材注释：R1 指向被转换数据；栈顶是 ACALL 压入的2字节 PC。"},"T36":{"id": "T36", "sec": "4.3.5", "src": "教材例4-16 原题", "kind": "选择", "q": "HEASC 里 ADD A,#2 的\"2\"是？", "opts": ["A.MOVC 与 DB 之间的总字节数（XCH 1字节＋RET 1字节） ", "B.两位 ASCII ", "C.调用了两次 ", "D.SP 加2"], "ans": "A", "exp": "教材注释：所加值为 MOVC 与 DB 间总字节数。"},"T37":{"id": "T37", "sec": "4.3.5", "src": "课件 p53 例题（第3章复习·子程序前置）", "kind": "填空", "q": "PUSH ACC / PUSH B / POP ACC / POP B，(A)=12H，(B)=34H，执行后 (A)=__，(B)=__", "opts": null, "ans": "34H，12H", "exp": "后进先出，A、B 互换。"},"T38":{"id": "T38", "sec": "4.3.6", "src": "教材例4-17 原题", "kind": "选择", "q": "例4-17 中 MOV F0,C 的作用？", "opts": ["A.输出结果 ", "B.把第一个括号的运算结果暂存 ", "C.清进位 ", "D.读 P1.7"], "ans": "B", "exp": "教材注释：结果暂存于 F0。"},"T39":{"id": "T39", "sec": "4.3.6", "src": "教材例4-17 变种", "kind": "填空", "q": "例4-17，P1.7=0，TF1=0，P1.6=1，IE1=1，21H.0=1，21H.1=1，执行后 P1.0=____", "opts": null, "ans": "1", "exp": "(P1.7 OR /TF1)=1，AND P1.6=1 → F0=1；(IE1 OR /21H.0)=1；1·1·21H.1(1)=1。"},"T40":{"id": "T40", "sec": "4.3", "src": "教材习题12① 原题", "kind": "填空", "q": "(R0)=20H，(R1)=25H，(20H)=70H，(21H)=80H，(22H)=A0H，(25H)=A0H，(26H)=6FH，(27H)=76H，执行 CLR C / MOV R2,#3 / LOOP: MOV A,@R0 / ADDC A,@R1 / MOV @R0,A / INC R0 / INC R1 / DJNZ R2,LOOP / JNC NEXT / MOV @R0,#01H / SJMP $ / NEXT: DEC R0 / SJMP $。求 (20H)、(21H)、(22H)、(23H)、(A)、(CY)", "opts": null, "ans": "10H，F0H，16H，01H，16H，1", "exp": "三字节带进位相加：70+A0=110→10H CY=1；80+6F+1=F0H CY=0；A0+76=116→16H CY=1；最后有进位 → (23H)=01H。"},"T41":{"id": "T41", "sec": "4.3", "src": "教材习题11 变种", "kind": "填空", "q": "MOV A,2BH / ANL A,#0FH / SWAP A / MOV 20H,A / MOV A,2AH / ANL A,#0FH / ORL 20H,A，若 (2AH)=37H，(2BH)=5CH，执行后 (20H)=____", "opts": null, "ans": "C7H", "exp": "2BH 低4位 C 移到高4位；2AH 低4位 7 放低4位。"},"T42":{"id": "T42", "sec": "4.3", "src": "教材习题7 变种", "kind": "填空", "q": "X 高/低在 41H/40H，Y 高/低在 43H/42H，Z=X+Y 存 46H、45H、44H。若 X=12F0H，Y=34A5H，则 (44H)=__，(45H)=__，(46H)=__", "opts": null, "ans": "95H，47H，00H", "exp": "低字节 F0+A5=195H → 95H CY=1；高字节 12+34+1=47H 无进位 → 46H=00H。"},"T43":{"id": "T43", "sec": "4.3", "src": "教材习题2 原题", "kind": "选择", "q": "下列哪一项不是教材 4.3 讲的基本程序结构？", "opts": ["A.顺序 ", "B.分支 ", "C.循环 ", "D.递归"], "ans": "D", "exp": "教材 4.3：顺序、查表、分支、循环、子程序、位操作。"}};</script>
+<script>
+/* ---- 复习题判分 ---- */
+document.querySelectorAll('.rvq').forEach(function(box){
+  box.querySelectorAll('.rvopt').forEach(function(o){o.addEventListener('click',function(){
+    box.querySelectorAll('.rvopt').forEach(function(x){x.classList.remove('sel')});o.classList.add('sel');});});
+  var b=box.querySelector('[data-act="chk"]');if(!b)return;
+  b.addEventListener('click',function(){
+    var q=RQ[box.dataset.q],v=box.querySelector('.rvverd'),ax=box.querySelector('.rvans'),ok=false;
+    function norm(x){return x.toUpperCase().replace(/\s+/g,'').replace(/H$/,'');}
+    if(q.opts){
+      var sel=box.querySelector('.rvopt.sel');
+      box.querySelectorAll('.rvopt').forEach(function(x){x.classList.remove('ok','bd');});
+      if(!sel){v.textContent='先选一项';return;}
+      ok=sel.dataset.v===q.ans;
+      box.querySelectorAll('.rvopt').forEach(function(x){if(x.dataset.v===q.ans)x.classList.add('ok');else if(x===sel)x.classList.add('bd');});
+    }else{
+      var inp=box.querySelector('.rvfill');
+      var a=q.ans.split(/[，,]/),u=inp.value.split(/[，,]/);
+      ok=u.length===a.length&&a.every(function(t,i){var n=norm(u[i]||'');var c=[norm(t),norm(t.replace(/[µμuU].*/,'')),norm(t.replace(/（.*$/,''))];return c.indexOf(n)>=0;});
+    }
+    v.textContent=ok?'✔ 对':'✘ 不对';v.style.color=ok?'#34d399':'#fb7185';
+    ax.classList.add('on');
+  });
+});
+</script>
+</body>
+</html>
