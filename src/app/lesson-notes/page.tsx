@@ -162,6 +162,7 @@ const U6_NOTES: readonly LessonNote[] = [
   { file: 'u6-overview', title: '第 6 章串口交互台', sub: '帧动画（低位在前）· SCON/PCON(87H) · 波特率精算 · 多机点名 · B机找茬', pointId: '7', pointName: '串行通信', kind: 'interactive', recommended: true },
   { file: 'u6-lab', title: '串行通信工程应用实验室', sub: '双机收发握手、11.0592MHz 波特率误差对比与典型工程调试沙盒', pointId: '7.3', pointName: '串口工程应用', kind: 'lab' },
   { file: 'u6-quiz', title: '随堂 15 题自诊', sub: '10 单选 + 5 填空实时判分与薄弱点诊断（与纸质综合卷同源）', pointId: '7.2', pointName: '89C51串口', kind: 'quiz' },
+  { file: 'u6-directory', title: '本章目录 · 全件索引', sub: '串口交互台/工程实验室/15题自诊/一页通——第 6 章 4 件一页导览', pointId: '7', pointName: '串行通信', kind: 'cheatsheet' },
 ] as const;
 
 const U7_NOTES: readonly LessonNote[] = [
@@ -177,6 +178,7 @@ const U8_NOTES: readonly LessonNote[] = [
   { file: 'u8-cheatsheet', title: '核心考点一页通（静态打印）', sub: '10秒口地址破译 · CD4051 32路直连INH · DAC公式与INC DPH · ADC双模板', pointId: '8', pointName: 'A/D与D/A转换', kind: 'cheatsheet' },
   { file: 'u8-overview', title: '三芯真DIP引脚交互台', sub: '三芯真DIP引脚透视 · 口地址拼图 · R-2R与双道船闸 · 图8-17慢动作与计算器', pointId: '8', pointName: 'A/D与D/A转换', kind: 'interactive' },
   { file: 'u8-quiz', title: '综合 10 题小测（3084）', sub: '覆盖口地址反推、32路扩展、DAC单双极性、INC DPH与ADC查询闭环判分', pointId: '8', pointName: 'A/D与D/A转换', kind: 'quiz', track: '3084' },
+  { file: 'u8-directory', title: '本章目录 · 全件索引', sub: '3D试教台/5段程序单步/三套测验/速查包——第 8 章 8 件一页导览', pointId: '8', pointName: 'A/D与D/A转换', kind: 'cheatsheet' },
 ] as const;
 
 const U9_NOTES: readonly LessonNote[] = [
@@ -188,6 +190,7 @@ const LABS_NOTES: readonly LessonNote[] = [
   { file: 'labs-exp2-guide', title: '实验二 · 流水灯课堂实操指导', sub: 'EM3 / 普中-6 实物接线图、JP10/JP11 跳线核对与上机排错单', pointId: '2.3', pointName: '实验二接线指导', kind: 'lab', recommended: true },
   { file: 'labs-exp3-guide', title: '实验三 · 定时器方波课堂指导', sub: 'B1E0H 定时初值核对、实物接线图与示波器测频要点', pointId: '6.2', pointName: '实验三定时器', kind: 'lab', recommended: true },
   { file: 'labs-exp8-motor', title: '实验八 · 电机控制仿真台', sub: 'Keil 风格四相八拍步进拍序与 PWM 调速教学仿真', pointId: '9', pointName: '实验八电机控制', kind: 'lab', track: '3084' },
+  { file: 'labs-directory', title: '实验专区目录 · 全件索引', sub: '实验二仿真与接线指导/实验三定时器/实验八电机仿真——一页导览', pointId: '9', pointName: '实验专区', kind: 'cheatsheet' },
 ] as const;
 
 const LESSON_UNITS: readonly LessonUnit[] = [

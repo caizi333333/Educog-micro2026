@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实验专区｜目录</title>
+<style>
+:root{--bg:#0b1116;--card:#131b22;--line:rgba(78,227,238,.16);--fg:#dceef0;--mut:#8fa9ad;--cy:#4fe3ee;--am:#f8c859;--gn:#51d69d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1060px;margin:auto;padding:30px 22px 60px}
+h1{font-size:26px;margin:6px 0 2px;background:linear-gradient(135deg,#4fe3ee,#51d69d 48%,#f8c859);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);font-size:13px;margin-bottom:10px}
+.back{display:inline-block;font-size:12.5px;color:var(--cy);text-decoration:none;border:1px solid rgba(78,227,238,.28);border-radius:5px;padding:3px 10px;margin-bottom:22px}
+.back:hover{background:rgba(78,227,238,.12)}
+h2{font-size:15px;color:var(--cy);letter-spacing:.12em;margin:28px 0 12px;font-weight:600}
+h2::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--cy);margin-right:9px;vertical-align:1px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+a.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;color:var(--fg);text-decoration:none;transition:border-color .15s,transform .15s}
+a.card:hover{border-color:var(--cy);transform:translateY(-2px)}
+a.card .t{font-weight:600;font-size:14.5px;margin-bottom:3px}
+a.card .d{font-size:12.5px;color:var(--mut);line-height:1.5}
+.tag{display:inline-block;font-size:10.5px;color:var(--am);border:1px solid rgba(248,200,89,.35);border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+.tag.g{color:var(--gn);border-color:rgba(81,214,157,.35)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>实验专区 · 目录</h1>
+<p class="sub">实验一 ~ 实验八 —— 线上仿真与课堂指导全部件索引</p>
+<a class="back" href="/lesson-notes?unit=11" target="_top">‹ 返回单元放映台</a>
+
+<h2>实验仿真与课堂指导</h2>
+<div class="grid">
+<a class="card" href="/lesson-notes?note=labs-exp2-lsd1" target="_top"><span class="tag g">实验二</span><span class="t">流水灯 LSD1 仿真器</span><div class="d">RL/RR 移位 · 低电平点亮极性 · 软件延时节拍</div></a>
+<a class="card" href="/lesson-notes?note=labs-exp2-guide" target="_top"><span class="tag g">实验二</span><span class="t">流水灯课堂实操指导</span><div class="d">EM3/普中-6 实物接线图 · JP10/JP11 跳线核对 · 排错单</div></a>
+<a class="card" href="/lesson-notes?note=labs-exp3-guide" target="_top"><span class="tag g">实验三</span><span class="t">定时器方波课堂指导</span><div class="d">B1E0H 定时初值核对 · 实物接线图 · 示波器测频</div></a>
+<a class="card" href="/lesson-notes?note=labs-exp8-motor" target="_top"><span class="tag g">实验八</span><span class="t">电机控制仿真台</span><div class="d">四相八拍步进拍序 · PWM 调速教学仿真</div></a>
+</div>
+</div>
+</body>
+</html>
