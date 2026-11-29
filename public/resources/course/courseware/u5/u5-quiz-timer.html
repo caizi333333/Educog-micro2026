@@ -1093,9 +1093,10 @@ tslib/tslib.es6.js:
 
 </script>
 <script>
-/* 考核身份桥（同一文件两态）：平台已登录 → 自动带入姓名/班级/学号并锁定；
-   本地双击/未登录 → fetch 静默失败，保持手工填写表单，行为不变。
-   另：线上部署版剥离 PDF 字体包时，自动隐藏「下载PDF*」按钮（HTML/JSON 导出不受影响）。 */
+/* 考核身份桥+成绩落库（同一文件两态）：平台已登录 → 自动带入姓名/班级/学号并锁定，
+   提交后按 __QUIZ__ 逐题回评并向 /api/quiz/static-attempt 落一条成绩；
+   本地双击/未登录 → fetch 静默失败，保持手工填写表单与本机存档，行为不变。
+   另：线上部署版剥离 PDF 字体包时，自动隐藏「下载PDF*」按钮。 */
 (function () {
   function fill(u) {
     var v = { name: u.name || u.username, klass: u["class"] || "", sid: u.studentId || u.username };
@@ -1121,6 +1122,89 @@ tslib/tslib.es6.js:
       if (/PDF/i.test(b.textContent || b.value || "")) b.style.display = "none";
     });
   }
+  /* —— 成绩落库：localStorage 出现 submitted 存档 → 按 __QUIZ__ 回评 → POST —— */
+  var posted = false;
+  function slug() {
+    var m = /([^\/]+)\.html?/i.exec(location.pathname);
+    return m ? decodeURIComponent(m[1]) : "page";
+  }
+  function norm(x) {
+    return String(x == null ? "" : x).trim().toUpperCase()
+      .replace(/\s+/g, "").replace(/^0X/, "").replace(/H$/, "");
+  }
+  function numOk(a, acc, tol) {
+    var na = Number(a), nc = Number(acc);
+    return isFinite(na) && isFinite(nc) && Math.abs(na - nc) <= (Number(tol) || 0);
+  }
+  function scalarOk(spec, a) {
+    if (a == null || a === "") return false;
+    if (spec.type === "mc") return norm(a) === norm(spec.answer);
+    if (Array.isArray(spec.accept) && spec.accept.length)
+      return spec.accept.some(function (acc) {
+        return norm(acc) === norm(a) || numOk(a, acc, spec.tol);
+      });
+    return spec.answer != null && norm(a) === norm(spec.answer);
+  }
+  function grade(answers) {
+    var Q = window.__QUIZ__ && window.__QUIZ__.defaultQuestions;
+    if (!Q || !answers) return null;
+    var total = 0, got = 0, correct = 0;
+    Q.forEach(function (q) {
+      var pts = Number(q.points) || 0;
+      total += pts;
+      var a = answers[q.id];
+      if (Array.isArray(q.steps) && q.steps.length) {
+        var all = true;
+        q.steps.forEach(function (st) {
+          var sa = a && a[st.key];
+          if (scalarOk(st, sa)) got += Number(st.points) || 0;
+          else all = false;
+        });
+        if (all) correct++;
+        return;
+      }
+      if (a == null || a === "") return;
+      if (scalarOk(q, a)) { correct++; got += pts; }
+    });
+    return { score: got, correct: correct, count: Q.length };
+  }
+  function tryPost(raw) {
+    if (posted || typeof raw !== "string") return;
+    var p; try { p = JSON.parse(raw); } catch (e) { return; }
+    var st = p && p.state;
+    if (!st || st.submitted !== true || !st.answers) return;
+    var flag = "quiz_attempt_posted::" + slug();
+    try { if (localStorage.getItem(flag)) { posted = true; return; } } catch (e) {}
+    posted = true;
+    var g = grade(st.answers) || { score: 0, correct: 0, count: 0 };
+    var ms = st.frozenElapsedMs || st.lastKnownElapsedMs || (st.durationSec ? st.durationSec * 1000 : 0);
+    fetch("/api/quiz/static-attempt", {
+      method: "POST", credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        quizId: "static:" + slug(),
+        quizVersion: p.quizVersion || (window.__QUIZ__ && window.__QUIZ__.quizVersion) || "",
+        score: g.score, totalQuestions: g.count, correctAnswers: g.correct,
+        timeSpentSec: Math.round((Number(ms) || 0) / 1000),
+        startedAt: st.startedAt || null,
+        payload: p
+      })
+    }).then(function (r) {
+      if (r && r.ok) { try { localStorage.setItem(flag, "1"); } catch (e) {} }
+      else posted = false;
+    }).catch(function () { posted = false; });
+  }
+  try {
+    var _set = localStorage.setItem;
+    localStorage.setItem = function (k, v) {
+      _set.call(localStorage, k, v);
+      try { if (/quiz/i.test(String(k))) tryPost(v); } catch (e) {}
+    };
+    for (var i = 0; i < localStorage.length; i++) {
+      var k0 = localStorage.key(i);
+      if (k0 && /quiz/i.test(k0)) tryPost(localStorage.getItem(k0));
+    }
+  } catch (e) {}
   try {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hidePdf);
     else hidePdf();
