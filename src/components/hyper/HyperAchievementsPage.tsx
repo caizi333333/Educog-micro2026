@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { SHOW_DATA_PROVENANCE_NOTICE } from '@/lib/env';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
@@ -24,8 +25,11 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAchievements } from '@/hooks/useAchievements';
 import { ACHIEVEMENTS_V2, type Achievement, type AchievementProgress } from '@/lib/achievements-v2';
+import { findMatchBoard } from '@/lib/practice-match';
+import { PRACTICE_DAILY_PARTICIPATION, PRACTICE_SAME_BOARD_CLEARS } from '@/lib/practice-medals';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { CAMPUS_TIME_LABEL, formatCampusDateTime } from '@/lib/campus-time';
 
 const categoryMeta: Record<string, { label: string; color: string }> = {
   progress: { label: '学习进度', color: '#06b6d4' },
@@ -53,6 +57,34 @@ function progressFor(progress: AchievementProgress[], id: string) {
 }
 
 function nextActionFor(achievement: Achievement): { href: string; label: string; note: string } {
+  const criteriaType = achievement.criteria?.type;
+  if (criteriaType === PRACTICE_SAME_BOARD_CLEARS || criteriaType === PRACTICE_DAILY_PARTICIPATION) {
+    const note = criteriaType === PRACTICE_SAME_BOARD_CLEARS
+      ? '同一道 80C51 练一练记下 3 次正确通关后解锁。两次至少隔 10 分钟，答错不计。'
+      : '北京时间当天，任意一道练一练第一次对上后解锁。同一天再对上不再发这枚。';
+    return {
+      href: '/lesson-notes?unit=5#int-3',
+      label: '去练一练',
+      note,
+    };
+  }
+  if (typeof criteriaType === 'string' && criteriaType.startsWith('practice_clears:')) {
+    const board = findMatchBoard(criteriaType.slice('practice_clears:'.length));
+    if (board) {
+      return {
+        href: `/lesson-notes?unit=${board.chapterId}#${board.sectionId}`,
+        label: `去第 ${board.chapterId} 章练一练`,
+        note: `${board.prompt}首次对上记积分，并解锁这枚勋章。`,
+      };
+    }
+  }
+  if (achievement.criteria?.type === 'valid_feedbacks') {
+    return {
+      href: '/feedback',
+      label: '去提交反馈',
+      note: '提交一条有效反馈后，服务端会按累计条数核对反馈勋章。',
+    };
+  }
   if (achievement.category === 'quiz') {
     return {
       href: '/quiz',
@@ -89,6 +121,9 @@ function formatAchievementTarget(achievement: Achievement): string {
   if (criteriaType === 'learning_streak' || criteriaType === 'daily_streak') return `${target}天`;
   if (criteriaType === 'code_history_viewed') return `${target}行`;
   if (criteriaType === 'achievements_unlocked') return `${target}枚`;
+  if (criteriaType === 'valid_feedbacks') return `${target}条`;
+  if (criteriaType === PRACTICE_SAME_BOARD_CLEARS) return `同一题 ${target} 次`;
+  if (criteriaType === PRACTICE_DAILY_PARTICIPATION) return '当天 1 次';
   return `${target}次`;
 }
 
@@ -231,7 +266,7 @@ function DetailPanel({ achievement, progress }: { achievement: Achievement | nul
         </div>
         <div className="text-sm text-slate-300">
           {progress?.unlockedAt
-            ? progress.unlockedAt.toLocaleDateString('zh-CN')
+            ? `${formatCampusDateTime(progress.unlockedAt)}（${CAMPUS_TIME_LABEL}）`
             : criteriaMetWithoutRecord ? '尚未写入服务端解锁记录' : '暂无记录'}
         </div>
       </div>
@@ -266,6 +301,7 @@ export function HyperAchievementsPage() {
     dataProvenance,
     asOf,
     sampleSize,
+    studyPointsNote,
   } = useAchievements();
   const [active, setActive] = useState('all');
   const [query, setQuery] = useState('');
@@ -312,18 +348,22 @@ export function HyperAchievementsPage() {
   const stats = calculateStats();
   const visibleAllAchievements = getFilteredAchievements('all');
   const visibleAllCount = visibleAllAchievements.length;
+  const visibleUnlockedCount = visibleAllAchievements.filter((item) => progressFor(userProgress, item.id)?.unlocked).length;
+  const visibleLockedCount = Math.max(0, visibleAllCount - visibleUnlockedCount);
   const concealedCount = Math.max(0, stats.totalCount - visibleAllCount);
+  const wallRatioAddsUp = stats.unlockedCount === visibleUnlockedCount
+    && stats.unlockedCount + visibleLockedCount + concealedCount === stats.totalCount;
   const categoryCounts = useMemo(() => {
     const counts: Record<string, { total: number; earned: number }> = {};
     Object.keys(categoryMeta).forEach((category) => {
-      const list = ACHIEVEMENTS_V2.filter((item) => item.category === category);
+      const list = getFilteredAchievements(category);
       counts[category] = {
         total: list.length,
         earned: list.filter((item) => progressFor(userProgress, item.id)?.unlocked).length,
       };
     });
     return counts;
-  }, [userProgress]);
+  }, [getFilteredAchievements, userProgress]);
 
   const achievements = useMemo(() => {
     let list = active === 'all' || active === 'earned' || active === 'locked'
@@ -420,7 +460,7 @@ export function HyperAchievementsPage() {
             </div>
             <h1 id="achievements-page-title" className="text-2xl font-semibold tracking-tight text-slate-50 md:text-3xl">成就徽章</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-              以勋章墙方式呈现学习、实验、测评和持续学习记录。
+              以勋章墙方式呈现学习、实验、测评和持续学习记录。解锁时间按{CAMPUS_TIME_LABEL}（Asia/Shanghai）显示。
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -439,7 +479,7 @@ export function HyperAchievementsPage() {
         </div>
       </div>
 
-      {dataProvenance && asOf && sampleSize && (
+      {SHOW_DATA_PROVENANCE_NOTICE && dataProvenance && asOf && sampleSize && (
         <div className="px-4 pt-5 md:px-6">
           <div
             role="note"
@@ -452,14 +492,6 @@ export function HyperAchievementsPage() {
           >
             <div className="text-sm font-semibold">{dataProvenance.label}</div>
             <p className="mt-1 text-xs leading-5 opacity-80">{dataProvenance.note}</p>
-            <p className="mt-1 font-mono text-[10px] leading-5 opacity-70">
-              截止 {new Date(asOf).toLocaleString('zh-CN', { hour12: false })}
-              {' · '}已解锁 n={sampleSize.unlockedAchievementRecords}/{sampleSize.achievementRules}
-              {' · '}学习 n={sampleSize.learningProgressRecords}
-              {' · '}测评 n={sampleSize.quizAttempts}
-              {' · '}实验 n={sampleSize.experimentRecords}
-              {' · '}0 为已确认零记录，N/A 为尚未取得可核验结果
-            </p>
           </div>
         </div>
       )}
@@ -468,9 +500,9 @@ export function HyperAchievementsPage() {
         <aside className="rounded-md border border-white/[0.08] bg-white/[0.035] p-3 xl:sticky xl:top-20 xl:self-start">
           <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-slate-500">视图</div>
           {[
-            ['all', LayoutGrid, '全部可见', `${stats.unlockedCount}/${visibleAllCount}`],
+            ['all', LayoutGrid, '全部可见', `${stats.unlockedCount}/${stats.totalCount}`],
             ['earned', Check, '已获得', String(stats.unlockedCount)],
-            ['locked', Lock, '未获得', String(Math.max(0, visibleAllCount - stats.unlockedCount))],
+            ['locked', Lock, '未获得', String(visibleLockedCount)],
           ].map(([id, Icon, label, count]) => (
             <button
               key={id as string}
@@ -490,7 +522,9 @@ export function HyperAchievementsPage() {
 
           {concealedCount > 0 && (
             <p className="mt-3 px-2 text-[10px] leading-4 text-slate-500">
-              当前展示 {visibleAllCount} 项；另有 {concealedCount} 项隐藏成就在满足显示条件后出现。
+              {wallRatioAddsUp
+                ? `已解锁 ${stats.unlockedCount}、未获得 ${visibleLockedCount}、隐藏 ${concealedCount}，合计规则总数 ${stats.totalCount}。隐藏成就不出现在「未获得」里。`
+                : `当前展示 ${visibleAllCount} 项；另有 ${concealedCount} 项隐藏成就在满足显示条件后出现。`}
             </p>
           )}
 
@@ -530,6 +564,9 @@ export function HyperAchievementsPage() {
               </div>
             ))}
           </div>
+          {studyPointsNote && (
+            <p className="mb-4 text-xs leading-5 text-slate-500">{studyPointsNote}</p>
+          )}
 
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="relative w-full max-w-sm">

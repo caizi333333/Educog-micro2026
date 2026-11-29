@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { SHOW_DATA_PROVENANCE_NOTICE } from '@/lib/env';
 import { useEffect, useMemo, useState, type ComponentType, type JSX, type ReactNode } from 'react';
 import { z } from 'zod';
 import { getStoredAccessToken } from '@/lib/auth-storage';
@@ -38,6 +39,15 @@ import { experiments as staticExperiments } from '@/lib/experiment-config';
 import { cn } from '@/lib/utils';
 import { fetchHyperJson, normalizeLearningProgress, type HyperLearningProgressRecord } from '@/lib/hyper-data';
 import { ClientRequestTimeoutError, fetchClientRequest } from '@/lib/client-fetch';
+import {
+  describeDiagnosticSource,
+  diagnosticActivitiesQuery,
+  parseQuizActivityDetails,
+  selectDiagnosticAttempt,
+  selectExplicitAttempt,
+  type AssessmentMode,
+} from '@/lib/diagnostic-attempt';
+import { remediationQuizLink } from '@/lib/task-focus';
 
 type LearningStep = LearningPlanOutput['plan'][number];
 type StepType = LearningStep['type'];
@@ -49,11 +59,11 @@ const storedAssessmentSchema = z.object({
   timestamp: z.string().optional(),
   weakKAs: weakAreasSchema,
 });
-const weakAreaDetailsSchema = z.object({
-  weakAreas: weakAreasSchema.optional(),
-  weakKAs: weakAreasSchema.optional(),
+const activityItemSchema = z.object({
+  id: z.string().optional(),
+  details: z.string().nullish(),
+  createdAt: z.string().optional(),
 });
-const activityItemSchema = z.object({ details: z.string().nullish() });
 const activityResponseSchema = z.object({
   activities: z.array(activityItemSchema).optional(),
   data: z.array(activityItemSchema).optional(),
@@ -270,6 +280,7 @@ function buildFallbackPlan(
   weakAreas: string[],
   experiments: LearningExperiment[],
   kps: LearningKnowledgePoint[],
+  focusQuizId: string | null,
 ): LearningPlanOutput {
   const plan: LearningStep[] = [];
   let step = 1;
@@ -301,17 +312,13 @@ function buildFallbackPlan(
     });
   });
 
+  const closingQuiz = remediationQuizLink(focusQuizId);
   plan.push({
     step: step++,
     type: 'quiz',
     title: '回到测评验证掌握度',
     description: '完成理论和仿真后重新测评，重点观察薄弱知识点是否仍然低于掌握阈值。',
-    resource: {
-      text: '重新测评',
-      href: weakAreas.some((area) => area === '3.1' || area.startsWith('3.1.'))
-        ? '/quiz?topic=addressing-modes&mode=retest'
-        : '/quiz',
-    },
+    resource: closingQuiz,
   });
 
   return { plan };
@@ -527,10 +534,20 @@ function PlanStepCard({ step }: { step: LearningStep }): JSX.Element {
   );
 }
 
-export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }): JSX.Element {
+export function LearningPathClient({
+  weakKAsParam,
+  quizId,
+  assessmentMode,
+}: {
+  weakKAsParam?: string;
+  quizId?: string;
+  assessmentMode?: AssessmentMode;
+}): JSX.Element {
   const { toast } = useToast();
   const { user, loading: authLoading } = useAuth();
   const [weakAreas, setWeakAreas] = useState<string[] | null>(null);
+  const [diagnosticSourceLabel, setDiagnosticSourceLabel] = useState<string | null>(null);
+  const [focusQuizId, setFocusQuizId] = useState<string | null>(null);
   const [dataStatus, setDataStatus] = useState<DataStatus>('checking');
   const [accessErrorStatus, setAccessErrorStatus] = useState<401 | 403 | null>(null);
   const [returnHref, setReturnHref] = useState('/learning-path');
@@ -594,6 +611,8 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
       if (authLoading) return;
       if (!user || user.role !== 'STUDENT') {
         setWeakAreas(null);
+        setDiagnosticSourceLabel(null);
+        setFocusQuizId(null);
         setPlan(null);
         setDataStatus('checking');
         setAccessErrorStatus(null);
@@ -606,6 +625,8 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
       const token = getStoredAccessToken();
       if (!token) {
         setWeakAreas(null);
+        setDiagnosticSourceLabel(null);
+        setFocusQuizId(null);
         setPlan(null);
         setDataStatus('checking');
         setAccessErrorStatus(401);
@@ -621,6 +642,8 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
       let serverAreas: string[] | null = null;
       let serverRecoveryError: string | null = null;
       let resolvedRecoverySource: 'server' | null = null;
+      let resolvedSourceLabel: string | null = null;
+      let resolvedQuizId: string | null = null;
 
       if (weakKAsParam) {
         try {
@@ -632,8 +655,9 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
         }
       }
 
-      // URL 与本机缓存都可被修改，只作为返回位置和恢复线索；
-      // 正式薄弱点必须由服务端最近一次测评记录核验后才能生成路径。
+      // URL 与本机缓存都可被修改，只作为返回位置和恢复线索。
+      // 正式薄弱点按 diagnostic-attempt 的口径从服务端记录选择；
+      // quizId 只用来指定哪一份服务端回执，不能携带薄弱点本身。
       if (typeof window !== 'undefined') {
         const storageKey = user ? `assessment-results-${user.id}` : 'assessment-results';
         const savedResults = localStorage.getItem(storageKey);
@@ -652,13 +676,15 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
         }
 
         try {
-          const actRes = await fetchClientRequest('/api/user/activities?action=COMPLETE_QUIZ&limit=1', {
+          const actRes = await fetchClientRequest(diagnosticActivitiesQuery(), {
             headers: { Authorization: `Bearer ${token}` },
             signal: controller.signal,
           });
           if (actRes.status === 401 || actRes.status === 403) {
             if (active) {
               setWeakAreas(null);
+              setDiagnosticSourceLabel(null);
+              setFocusQuizId(null);
               setPlan(null);
               setDataStatus('checking');
               setAccessErrorStatus(actRes.status);
@@ -670,11 +696,28 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
             const parsed = activityResponseSchema.safeParse(raw);
             if (parsed.success) {
               const activities = parsed.data.activities ?? parsed.data.data ?? [];
-              const detailsText = activities[0]?.details;
-              if (detailsText) {
-                const detailsRaw: unknown = JSON.parse(detailsText);
-                const details = weakAreaDetailsSchema.safeParse(detailsRaw);
-                if (details.success) serverAreas = details.data.weakAreas ?? details.data.weakKAs ?? null;
+              const candidates = activities.flatMap((activity) => {
+                const candidate = parseQuizActivityDetails(activity);
+                return candidate ? [candidate] : [];
+              });
+              if (activities.length > 0 && candidates.length === 0) {
+                serverRecoveryError = '最近测评记录格式异常，请重新读取。';
+              } else if (quizId) {
+                const explicit = selectExplicitAttempt(candidates, { quizId, assessmentMode: assessmentMode ?? null });
+                if (!explicit) {
+                  serverRecoveryError = '未找到指定试卷的服务端测评记录，不会改用其他试卷的薄弱点。';
+                } else {
+                  serverAreas = explicit.weakAreas;
+                  resolvedQuizId = explicit.quizId;
+                  resolvedSourceLabel = describeDiagnosticSource(explicit, 'explicit');
+                }
+              } else {
+                const chosen = selectDiagnosticAttempt(candidates);
+                if (chosen) {
+                  serverAreas = chosen.weakAreas;
+                  resolvedQuizId = chosen.quizId;
+                  resolvedSourceLabel = describeDiagnosticSource(chosen, 'canonical');
+                }
               }
             } else serverRecoveryError = '最近测评记录格式异常，请重新读取。';
           } else {
@@ -697,6 +740,8 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
       setUnverifiedHintCount(unverifiedHints.length);
       if (nextAreas === null && serverRecoveryError) {
         setWeakAreas(null);
+        setDiagnosticSourceLabel(null);
+        setFocusQuizId(null);
         setPlan(null);
         setRecoverySource(null);
         setAssessmentLoadError(serverRecoveryError);
@@ -704,6 +749,8 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
         return;
       }
       setWeakAreas(nextAreas);
+      setFocusQuizId(nextAreas === null ? null : resolvedQuizId);
+      setDiagnosticSourceLabel(resolvedSourceLabel);
       setDataStatus(nextAreas !== null ? 'ready' : 'none');
       setPlan(null);
       setRecoverySource(resolvedRecoverySource);
@@ -712,7 +759,7 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
       if (resolvedRecoverySource === 'server') {
         toast({
           title: '已恢复测评数据',
-          description: '已读取服务端保存的最近一次测评结果。',
+          description: resolvedSourceLabel ?? '已按薄弱点口径读取服务端测评结果。',
         });
       }
     }
@@ -722,7 +769,7 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
       active = false;
       controller.abort();
     };
-  }, [assessmentRecoveryAttempt, authLoading, weakKAsParam, toast, user]);
+  }, [assessmentMode, assessmentRecoveryAttempt, authLoading, quizId, weakKAsParam, toast, user]);
 
   useEffect(() => {
     if (authLoading || !user || user.role !== 'STUDENT') {
@@ -752,6 +799,7 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
       if (result.status === 401 || result.status === 403) {
         setProgress([]);
         setWeakAreas(null);
+        setFocusQuizId(null);
         setPlan(null);
         setDataStatus('checking');
         setAccessErrorStatus(result.status);
@@ -793,7 +841,7 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
     async function fetchPlan(): Promise<void> {
       if (!weakAreas) return;
       setIsGenerating(true);
-      const cacheKey = `learningPlan_${user?.id ?? 'anonymous'}_${weakAreas.join('_')}`;
+      const cacheKey = `learningPlan_${user?.id ?? 'anonymous'}_${focusQuizId ?? 'default'}_${weakAreas.join('_')}`;
 
       try {
         const cachedPlan = localStorage.getItem(cacheKey);
@@ -810,20 +858,20 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
           localStorage.removeItem(`${cacheKey}_time`);
         }
 
-        const fallbackPlan = buildFallbackPlan(weakAreas, experiments, knowledgePoints);
+        const fallbackPlan = buildFallbackPlan(weakAreas, experiments, knowledgePoints, focusQuizId);
         setPlan(fallbackPlan);
         localStorage.setItem(cacheKey, JSON.stringify(fallbackPlan));
         localStorage.setItem(`${cacheKey}_time`, Date.now().toString());
       } catch (error) {
         console.error('Failed to generate learning plan:', error);
-        setPlan(buildFallbackPlan(weakAreas, experiments, knowledgePoints));
+        setPlan(buildFallbackPlan(weakAreas, experiments, knowledgePoints, focusQuizId));
       } finally {
         setIsGenerating(false);
       }
     }
 
     fetchPlan();
-  }, [accessErrorStatus, dataStatus, weakAreas, plan, isGenerating, experiments, knowledgePoints, user?.id]);
+  }, [accessErrorStatus, dataStatus, focusQuizId, weakAreas, plan, isGenerating, experiments, knowledgePoints, user?.id]);
 
   const areaProfiles = useMemo(() => {
     return (weakAreas ?? []).map((area) => buildAreaProfile(area, progress, experiments, knowledgePoints));
@@ -845,12 +893,16 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
   }, [plan]);
 
   const estimatedMinutes = (plan?.plan.length ?? 0) * 35;
-  const recoverySourceLabel = recoverySource === 'server' ? '服务端最近测评' : '尚无已核验诊断';
+  const recoverySourceLabel = diagnosticSourceLabel
+    ?? (recoverySource === 'server' ? '服务端测评' : '尚无已核验诊断');
   const hasWeakAreas = dataStatus === 'ready' && weakAreas !== null && weakAreas.length > 0;
   const title = hasWeakAreas ? '个性化学习路径' : '进阶学习路径';
   const subtitle = hasWeakAreas
-    ? `根据最近一次服务端测评识别的 ${weakAreas.length} 个薄弱点生成路径。`
+    ? `${diagnosticSourceLabel ?? '已核验的服务端测评'}，识别 ${weakAreas.length} 个薄弱点。`
     : '当前没有薄弱点时，推荐走综合项目和跨章节复盘。';
+  const alignedWeakNodesHref = quizId
+    ? `/weak-nodes?quizId=${encodeURIComponent(quizId)}${assessmentMode ? `&mode=${assessmentMode}` : ''}`
+    : '/weak-nodes';
 
   const loginRecoveryHref = `/login?from=${encodeURIComponent(returnHref)}${accessErrorStatus === 403 ? '&reason=student-role' : ''}`;
 
@@ -937,7 +989,7 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
       )}
 
       <div className="px-4 pt-5 md:px-6">
-        {progressEvidenceStatus === 'ready' && dataProvenance && dataAsOf && progressRecordCount !== null ? (
+        {SHOW_DATA_PROVENANCE_NOTICE && (progressEvidenceStatus === 'ready' && dataProvenance && dataAsOf && progressRecordCount !== null ? (
           <div
             role="note"
             className={cn(
@@ -949,12 +1001,6 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
           >
             <div className="text-sm font-semibold">{dataProvenance.label}</div>
             <p className="mt-1 text-xs leading-5 opacity-80">{dataProvenance.note}</p>
-            <p className="mt-1 font-mono text-[10px] leading-5 opacity-70">
-              截止 {new Date(dataAsOf).toLocaleString('zh-CN', { hour12: false })}
-              {' · '}学习进度 n={progressRecordCount}
-              {' · '}薄弱点来源：{recoverySourceLabel}
-              {' · '}0 表示服务端确认零记录，N/A 表示暂无可核验记录
-            </p>
           </div>
         ) : progressEvidenceStatus === 'error' ? (
           <div role="alert" className="rounded-md border border-amber-300/25 bg-amber-300/[0.08] px-4 py-3 text-amber-50">
@@ -963,9 +1009,9 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
           </div>
         ) : (
           <div role="status" className="rounded-md border border-cyan-300/20 bg-cyan-300/[0.07] px-4 py-3 text-xs text-cyan-50/75">
-            正在核验数据身份、截止时间和学习记录样本量…
+            正在核验最近测评与学习记录…
           </div>
-        )}
+        ))}
       </div>
 
       {dataStatus === 'checking' ? (
@@ -991,8 +1037,13 @@ export function LearningPathClient({ weakKAsParam }: { weakKAsParam?: string }):
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="text-sm font-semibold text-slate-100">诊断摘要</div>
-                  <div className="mt-1 text-xs leading-5 text-slate-400">
-                    {hasWeakAreas ? `来自${recoverySourceLabel}的薄弱知识点。` : '当前没有检测到薄弱点。'}
+                  <div className="mt-1 flex flex-col text-xs leading-5 text-slate-400">
+                    <span>{hasWeakAreas ? recoverySourceLabel : '当前没有检测到薄弱点。'}</span>
+                    {hasWeakAreas && (
+                      <Link href={alignedWeakNodesHref} className="mt-2 inline-flex min-h-11 items-center text-cyan-200 hover:text-cyan-100">
+                        在薄弱点页核对同一份测评
+                      </Link>
+                    )}
                   </div>
                 </div>
                 <span className="rounded border border-cyan-300/25 bg-cyan-300/[0.08] px-2 py-1 font-mono text-[10px] text-cyan-100">

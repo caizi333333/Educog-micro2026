@@ -1,13 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import { SHOW_DATA_PROVENANCE_NOTICE } from '@/lib/env';
 import Link from 'next/link';
 import { Activity, ArrowRight, BookOpen, CheckCircle2, Circle, Clock, FlaskConical, GitBranch, KeyRound, Loader2, LockKeyhole, PauseCircle, RefreshCw } from 'lucide-react';
 import { z } from 'zod';
+import { CellSkeleton, SurfaceKicker, cellSurfaceClass } from '@/components/shared/Cell';
 import { cn } from '@/lib/utils';
+import { computeStep } from '@/components/onboarding/NextStepBanner';
 import { buildTaskNavigationReceipt, requiresTaskOpenReceiptBeforeNavigation } from '@/lib/lesson-tasks';
+import { defaultPathEmptyCopy, tasksPendingIntro } from '@/lib/task-focus';
 import { getStoredAccessToken } from '@/lib/auth-storage';
 import { useAuth } from '@/contexts/AuthContext';
+import { CAMPUS_TIME_LABEL, formatCampusDateTime } from '@/lib/campus-time';
 
 const TASK_ACTION_TIMEOUT_MS = 20_000;
 const TASK_LOAD_TIMEOUT_MS = 15_000;
@@ -88,13 +93,26 @@ const activePathSchema = z.object({
   curriculumLabel: z.string().nullable().default(null),
   curriculumNote: z.string().nullable().default(null),
   missingChapterIds: z.array(z.string()).default([]),
+  alignment: z.enum(['default', 'pinned']).default('default'),
   steps: z.array(taskStepSchema),
+});
+
+const diagnosticFocusSchema = z.object({
+  leads: z.boolean(),
+  quizId: z.string(),
+  assessmentMode: z.enum(['initial', 'retest']),
+  weakAreas: z.array(z.string()),
+  score: z.number().nullable(),
+  label: z.string(),
+  href: z.string(),
+  learningPathHref: z.string(),
 });
 
 const tasksResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
     dataProvenance: dataProvenanceSchema.default(defaultDemoProvenance),
+    diagnosticFocus: diagnosticFocusSchema.nullable().default(null),
     assignedExperiments: z.array(assignedExperimentSchema),
     activePaths: z.array(activePathSchema),
     completedPaths: z.array(activePathSchema),
@@ -147,19 +165,8 @@ function taskStepIsCompleted(data: TasksData, pathId: string, stepId: string): b
 }
 
 function formatDate(iso: string): string {
-  try {
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return '—';
-    return date.toLocaleString('zh-CN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return iso;
-  }
+  const formatted = formatCampusDateTime(iso);
+  return formatted === '时间待核实' ? '—' : formatted;
 }
 
 function formatScore(score: number): string {
@@ -536,10 +543,8 @@ export default function MyTasksPage(): JSX.Element {
   if (authLoading) {
     return (
       <div className="-m-4 min-h-[calc(100vh-3.5rem)] bg-[#070a0d] px-4 py-8 text-slate-100 sm:-m-6 md:px-6">
-        <div className="mx-auto flex max-w-4xl items-center gap-2 rounded-md border border-white/[0.08] bg-white/[0.035] px-4 py-6 text-sm text-slate-400" role="status">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          正在确认访问角色...
-        </div>
+        <div className="edu-page-rule mb-4" data-tone="task" aria-hidden="true" />
+        <CellSkeleton label="正在确认访问角色..." tone="task" count={2} />
       </div>
     );
   }
@@ -549,7 +554,7 @@ export default function MyTasksPage(): JSX.Element {
   if (!user) {
     return (
       <div className="-m-4 flex min-h-[calc(100vh-3.5rem)] items-center justify-center bg-[#070a0d] p-6 text-slate-100 sm:-m-6">
-        <div className="w-full max-w-md rounded-md border border-white/[0.08] bg-white/[0.035] p-6 text-center">
+        <div data-tone="task" className={cellSurfaceClass({ className: 'w-full max-w-md p-6 text-center' })}>
           <LockKeyhole className="mx-auto h-6 w-6 text-cyan-200" aria-hidden="true" />
           <h1 className="mt-3 text-lg font-semibold text-slate-50">登录后查看个人学习任务</h1>
           <p className="mt-2 text-sm leading-6 text-slate-400">登录成功后将返回当前任务链接，保留批次、步骤和页面位置。</p>
@@ -616,20 +621,186 @@ export default function MyTasksPage(): JSX.Element {
   }
 
   const totalCount = (data?.counts.assignedExperiments ?? 0) + (data?.counts.activePaths ?? 0);
+  const diagnosticFocus = data?.diagnosticFocus ?? null;
+  const defaultActivePaths = (data?.activePaths ?? []).filter((path) => path.alignment !== 'pinned');
+  const pinnedActivePaths = (data?.activePaths ?? []).filter((path) => path.alignment === 'pinned');
+  const leadStep = diagnosticFocus?.leads
+    ? computeStep({
+      weakKAs: diagnosticFocus.weakAreas,
+      quizId: diagnosticFocus.quizId,
+      ...(diagnosticFocus.score !== null ? { totalScore: diagnosticFocus.score } : {}),
+    }, false)
+    : null;
+
+  const renderActivePathCards = (paths: ActivePath[]): JSX.Element => (
+    <div className="space-y-3">
+      {paths.map((path) => {
+        const currentStepIndex = path.steps.findIndex((step) => step.status === 'CURRENT');
+        const currentStep = currentStepIndex >= 0 ? path.steps[currentStepIndex] : null;
+        const progressPercent = path.totalModules > 0
+          ? Math.min(100, Math.round((path.currentModule / path.totalModules) * 100))
+          : 0;
+        const pinned = path.alignment === 'pinned';
+        return (
+          <div
+            key={path.id}
+            data-tone="task"
+            className={cellSurfaceClass({
+              enter: true,
+              className: 'edu-cell--flush overflow-hidden border-emerald-300/20 bg-emerald-300/[0.04]',
+            })}
+          >
+            <div className="p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-semibold text-emerald-100">{path.name}</h3>
+                    {pinned && (
+                      <span className="rounded-md border border-amber-300/30 bg-amber-300/[0.1] px-2 py-0.5 text-[10px] font-medium text-amber-100">指定任务</span>
+                    )}
+                  </div>
+                  {path.description && (
+                    <p className="mt-1 text-xs text-slate-400">{path.description}</p>
+                  )}
+                </div>
+                <span className="shrink-0 rounded-md border border-emerald-300/15 bg-black/20 px-2 py-1 font-mono text-[11px] text-emerald-200">
+                  {path.currentModule}/{path.totalModules} 步 · {progressPercent}%
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label={`${path.name}完成进度`}
+                aria-valuemin={0}
+                aria-valuemax={path.totalModules}
+                aria-valuenow={Math.min(path.currentModule, path.totalModules)}
+                aria-valuetext={`${path.currentModule}/${path.totalModules} 步，完成 ${progressPercent}%`}
+                className="mt-2 h-1.5 w-full overflow-hidden rounded-sm bg-emerald-300/10"
+              >
+                <div className="h-full bg-emerald-300/70" style={{ width: `${progressPercent}%` }} />
+              </div>
+              {currentStep && (
+                <div className="mt-3 flex flex-col gap-2 rounded-md border border-cyan-300/25 bg-cyan-300/[0.06] px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-cyan-200/75">
+                      {pinned ? '本指定任务的当前步骤' : '当前只需完成'}
+                    </div>
+                    <div className="mt-1 text-sm font-semibold text-cyan-50">步骤 {currentStepIndex + 1} · {currentStep.title}</div>
+                    <div className="mt-1 text-xs leading-5 text-slate-400">完成标志：{currentStep.completionRule}</div>
+                  </div>
+                  <span className="shrink-0 text-xs text-cyan-200">完成后自动解锁下一步</span>
+                </div>
+              )}
+              {path.dataIssue && (
+                <div className="mt-3 rounded-md border border-amber-300/25 bg-amber-300/[0.08] px-3 py-2 text-xs leading-5 text-amber-100" role="alert">
+                  {path.dataIssue}
+                </div>
+              )}
+              <CurriculumCompatibilityNotice path={path} />
+              {path.steps.length > 0 && (
+                <ol className="mt-4 space-y-2">
+                  {path.steps.map((step, index) => {
+                    const isCurrent = step.status === 'CURRENT';
+                    const isCompleted = step.status === 'COMPLETED';
+                    const stepKey = `${path.id}-${step.stepId}`;
+                    return (
+                      <li
+                        key={stepKey}
+                        aria-current={isCurrent ? 'step' : undefined}
+                        data-tone={isCurrent ? 'course' : isCompleted ? 'task' : 'shell'}
+                        data-state={isCurrent ? 'active' : 'idle'}
+                        className={cn(
+                          cellSurfaceClass({ compact: true, active: isCurrent }),
+                          isCurrent && 'border-cyan-300/35 bg-cyan-300/[0.06]',
+                          isCompleted && 'border-emerald-300/15 bg-emerald-300/[0.025]',
+                          step.status === 'PENDING' && 'border-white/[0.06] bg-black/15 opacity-70',
+                        )}
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="mt-0.5 shrink-0" aria-hidden="true">
+                            {isCompleted ? (
+                              <CheckCircle2 className="h-5 w-5 text-emerald-300" />
+                            ) : isCurrent ? (
+                              <Circle className="h-5 w-5 fill-cyan-300/20 text-cyan-300" />
+                            ) : (
+                              <LockKeyhole className="h-5 w-5 text-slate-600" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-[10px] text-cyan-300">步骤 {index + 1}</span>
+                              <span className={cn('text-sm font-medium', isCompleted ? 'text-slate-400' : 'text-slate-100')}>{step.title}</span>
+                              <span className={cn(
+                                'rounded-sm px-1.5 py-0.5 text-[10px]',
+                                isCompleted ? 'bg-emerald-300/10 text-emerald-200' : isCurrent ? 'bg-cyan-300/10 text-cyan-100' : 'bg-white/[0.04] text-slate-500',
+                              )}>
+                                {isCompleted ? '已完成' : isCurrent ? '当前步骤' : '待解锁'}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-xs leading-5 text-slate-400"><span className="text-slate-300">目的：</span>{step.purpose}</p>
+                            <p className="text-xs leading-5 text-slate-500"><span className="text-slate-400">完成条件：</span>{step.completionRule}</p>
+                            {isCurrent && (
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => openTaskStep(path.id, step)}
+                                  disabled={openingStep !== null || completingStep !== null}
+                                  aria-busy={openingStep === stepKey}
+                                  className="inline-flex min-h-11 items-center gap-2 rounded-md bg-cyan-300 px-3 py-2 text-xs font-semibold text-[#001014] hover:bg-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  {openingStep === stepKey ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowRight className="h-3.5 w-3.5" />}
+                                  {openingStep === stepKey ? '正在打开…' : getStepActionLabel(step)}
+                                </button>
+                                {step.canMarkComplete && (
+                                  <button
+                                    type="button"
+                                    onClick={() => completeManualStep(path.id, step.stepId)}
+                                    disabled={openingStep !== null || completingStep !== null}
+                                    aria-busy={completingStep === stepKey}
+                                    className="inline-flex min-h-11 items-center gap-2 rounded-md border border-emerald-300/25 bg-emerald-300/[0.07] px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-300/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                  >
+                                    {completingStep === stepKey ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                                    {completingStep === stepKey ? '正在确认...' : '确认完成本步'}
+                                  </button>
+                                )}
+                                {!step.canMarkComplete && (
+                                  <span className="inline-flex min-h-11 items-center rounded-md border border-white/[0.08] px-3 py-2 text-[11px] text-slate-500">
+                                    {['GRAPH', 'ANIMATION', 'REMEDIATION', 'CHAPTER'].includes(step.type)
+                                      ? '进入并完成学习后可确认'
+                                      : '完成结果由服务端自动判定'}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+              <div className="mt-3 text-[11px] text-slate-500">
+                开始于 {formatDate(path.startedAt)}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
 
   return (
-    <div className="-m-4 min-h-[calc(100vh-3.5rem)] overflow-auto bg-[#070a0d] text-slate-100 sm:-m-6">
+      <div className="-m-4 min-h-[calc(100vh-3.5rem)] overflow-auto bg-[#070a0d] text-slate-100 sm:-m-6">
       <div className="border-b border-white/[0.07] bg-[#0c1117]/95 px-4 py-4 backdrop-blur-xl md:px-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-md border border-cyan-300/20 bg-cyan-300/[0.08] px-3 py-1 text-xs text-cyan-100">
+            <SurfaceKicker tone="task" className="mb-3">
               <Clock className="h-3.5 w-3.5" />
               Tasks · 我的任务
-            </div>
+            </SurfaceKicker>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-50 md:text-3xl">我的学习任务</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-              老师布置给你的实验和学习路径会自动出现在这里。
-              {!loading && data && totalCount === 0 && '当前没有待处理的任务。'}
+              老师布置给你的实验和学习路径会自动出现在这里。时间按{CAMPUS_TIME_LABEL}（Asia/Shanghai）显示。
+              {!loading && data ? tasksPendingIntro(totalCount, Boolean(diagnosticFocus?.leads)) : null}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -656,6 +827,7 @@ export default function MyTasksPage(): JSX.Element {
           </div>
         </div>
       </div>
+      <div className="edu-page-rule" data-tone="task" aria-hidden="true" />
 
       <div className="mx-auto max-w-4xl space-y-5 px-4 py-5 md:px-6">
 
@@ -665,7 +837,7 @@ export default function MyTasksPage(): JSX.Element {
           </div>
         )}
 
-        {data && (
+        {SHOW_DATA_PROVENANCE_NOTICE && data && (
           <div className={cn(
             'rounded-md border px-4 py-3 text-xs leading-5',
             data.dataProvenance.mode === 'REAL'
@@ -700,174 +872,64 @@ export default function MyTasksPage(): JSX.Element {
         )}
 
         {loading && !data && (
-          <div className="flex items-center gap-2 rounded-md border border-white/[0.08] bg-white/[0.035] px-4 py-6 text-sm text-slate-400" role="status" aria-live="polite">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            正在读取任务、步骤和完成回执…
-          </div>
+          <CellSkeleton label="正在读取任务、步骤和完成回执…" tone="task" count={3} />
         )}
 
         {data && (
           <>
+            {diagnosticFocus?.leads && leadStep && (
+              <section aria-labelledby="diagnostic-next-task-title" data-tone="notes" className={cellSurfaceClass({ className: 'border-amber-300/25 bg-amber-300/[0.06] p-4' })}>
+                <div className="mb-2 flex items-center gap-2">
+                  <GitBranch className="h-4 w-4 text-amber-100" />
+                  <h2 id="diagnostic-next-task-title" className="text-sm font-semibold text-amber-50">当前补学</h2>
+                </div>
+                <p className="text-xs leading-5 text-amber-100/80">{diagnosticFocus.label}</p>
+                <h3 className="mt-3 text-base font-semibold text-slate-50">{leadStep.title}</h3>
+                <p className="mt-1 text-sm leading-6 text-slate-300">{leadStep.body}</p>
+                <p className="mt-2 text-xs leading-5 text-slate-400">刷新后，这里的薄弱点数量与首页下一步、个性化学习使用同一次测评。</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Link href={leadStep.cta.href} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-amber-300 px-3 text-sm font-semibold text-slate-900 hover:bg-amber-200">
+                    {leadStep.cta.label}
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href={diagnosticFocus.learningPathHref} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-white/[0.12] px-3 text-sm text-slate-100 hover:bg-white/[0.06]">
+                    打开个性化学习
+                  </Link>
+                </div>
+              </section>
+            )}
+
             <section>
               <div className="mb-2 flex items-center gap-2">
                 <GitBranch className="h-4 w-4 text-emerald-200" />
                 <h2 className="text-sm font-semibold text-slate-100">当前学习路径</h2>
-                <span className="font-mono text-xs text-slate-500">{data.counts.activePaths}</span>
+                <span className="font-mono text-xs text-slate-500">{defaultActivePaths.length}</span>
               </div>
-              {data.activePaths.length > 0 && (
+              {defaultActivePaths.length > 0 && (
                 <p className="mb-3 text-xs leading-5 text-slate-500">
                   只推进标记为“当前步骤”的动作；后续步骤会在服务端确认完成后依次解锁。
                 </p>
               )}
-              {data.activePaths.length === 0 ? (
-                <div className="rounded-md border border-white/[0.08] bg-white/[0.035] px-4 py-3 text-sm leading-6 text-slate-500">
-                  当前没有进行中的学习路径。可先完成下方课前实验，或回看最近完成任务。
+              {defaultActivePaths.length === 0 ? (
+                <div data-tone="shell" className={cellSurfaceClass({ compact: true, className: 'px-4 py-3 text-sm leading-6 text-slate-500' })}>
+                  {defaultPathEmptyCopy(Boolean(diagnosticFocus?.leads), pinnedActivePaths.length)}
                 </div>
-              ) : (
-                <div className="space-y-3">
-                  {data.activePaths.map((path) => {
-                    const currentStepIndex = path.steps.findIndex((step) => step.status === 'CURRENT');
-                    const currentStep = currentStepIndex >= 0 ? path.steps[currentStepIndex] : null;
-                    const progressPercent = path.totalModules > 0
-                      ? Math.min(100, Math.round((path.currentModule / path.totalModules) * 100))
-                      : 0;
-                    return (
-                    <div
-                      key={path.id}
-                      className="overflow-hidden rounded-md border border-emerald-300/20 bg-emerald-300/[0.04] shadow-[0_18px_50px_rgba(0,0,0,0.16)]"
-                    >
-                      <div className="p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="text-sm font-semibold text-emerald-100">{path.name}</h3>
-                          {path.description && (
-                            <p className="mt-1 text-xs text-slate-400">{path.description}</p>
-                          )}
-                        </div>
-                        <span className="shrink-0 rounded-md border border-emerald-300/15 bg-black/20 px-2 py-1 font-mono text-[11px] text-emerald-200">
-                          {path.currentModule}/{path.totalModules} 步 · {progressPercent}%
-                        </span>
-                      </div>
-                      <div
-                        role="progressbar"
-                        aria-label={`${path.name}完成进度`}
-                        aria-valuemin={0}
-                        aria-valuemax={path.totalModules}
-                        aria-valuenow={Math.min(path.currentModule, path.totalModules)}
-                        aria-valuetext={`${path.currentModule}/${path.totalModules} 步，完成 ${progressPercent}%`}
-                        className="mt-2 h-1.5 w-full overflow-hidden rounded-sm bg-emerald-300/10"
-                      >
-                        <div
-                          className="h-full bg-emerald-300/70"
-                          style={{ width: `${progressPercent}%` }}
-                        />
-                      </div>
-                      {currentStep && (
-                        <div className="mt-3 flex flex-col gap-2 rounded-md border border-cyan-300/25 bg-cyan-300/[0.06] px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-                          <div className="min-w-0">
-                            <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-cyan-200/75">当前只需完成</div>
-                            <div className="mt-1 text-sm font-semibold text-cyan-50">步骤 {currentStepIndex + 1} · {currentStep.title}</div>
-                            <div className="mt-1 text-xs leading-5 text-slate-400">完成标志：{currentStep.completionRule}</div>
-                          </div>
-                          <span className="shrink-0 text-xs text-cyan-200">完成后自动解锁下一步</span>
-                        </div>
-                      )}
-                      {path.dataIssue && (
-                        <div className="mt-3 rounded-md border border-amber-300/25 bg-amber-300/[0.08] px-3 py-2 text-xs leading-5 text-amber-100" role="alert">
-                          {path.dataIssue}
-                        </div>
-                      )}
-                      <CurriculumCompatibilityNotice path={path} />
-                      {path.steps.length > 0 && (
-                        <ol className="mt-4 space-y-2">
-                          {path.steps.map((step, index) => {
-                            const isCurrent = step.status === 'CURRENT';
-                            const isCompleted = step.status === 'COMPLETED';
-                            const stepKey = `${path.id}-${step.stepId}`;
-                            return (
-                              <li
-                                key={stepKey}
-                                aria-current={isCurrent ? 'step' : undefined}
-                                className={cn(
-                                  'rounded-md border p-3',
-                                  isCurrent && 'border-cyan-300/35 bg-cyan-300/[0.06]',
-                                  isCompleted && 'border-emerald-300/15 bg-emerald-300/[0.025]',
-                                  step.status === 'PENDING' && 'border-white/[0.06] bg-black/15 opacity-70',
-                                )}
-                              >
-                                <div className="flex items-start gap-3">
-                                  <div className="mt-0.5 shrink-0" aria-hidden="true">
-                                    {isCompleted ? (
-                                      <CheckCircle2 className="h-5 w-5 text-emerald-300" />
-                                    ) : isCurrent ? (
-                                      <Circle className="h-5 w-5 fill-cyan-300/20 text-cyan-300" />
-                                    ) : (
-                                      <LockKeyhole className="h-5 w-5 text-slate-600" />
-                                    )}
-                                  </div>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <span className="font-mono text-[10px] text-cyan-300">步骤 {index + 1}</span>
-                                      <span className={cn('text-sm font-medium', isCompleted ? 'text-slate-400' : 'text-slate-100')}>{step.title}</span>
-                                      <span className={cn(
-                                        'rounded-sm px-1.5 py-0.5 text-[10px]',
-                                        isCompleted ? 'bg-emerald-300/10 text-emerald-200' : isCurrent ? 'bg-cyan-300/10 text-cyan-100' : 'bg-white/[0.04] text-slate-500',
-                                      )}>
-                                        {isCompleted ? '已完成' : isCurrent ? '当前步骤' : '待解锁'}
-                                      </span>
-                                    </div>
-                                    <p className="mt-1 text-xs leading-5 text-slate-400"><span className="text-slate-300">目的：</span>{step.purpose}</p>
-                                    <p className="text-xs leading-5 text-slate-500"><span className="text-slate-400">完成条件：</span>{step.completionRule}</p>
-                                    {isCurrent && (
-                                      <div className="mt-3 flex flex-wrap gap-2">
-                                        <button
-                                          type="button"
-                                          onClick={() => openTaskStep(path.id, step)}
-                                          disabled={openingStep !== null || completingStep !== null}
-                                          aria-busy={openingStep === stepKey}
-                                          className="inline-flex min-h-11 items-center gap-2 rounded-md bg-cyan-300 px-3 py-2 text-xs font-semibold text-[#001014] hover:bg-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-100 disabled:cursor-not-allowed disabled:opacity-50"
-                                        >
-                                          {openingStep === stepKey ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowRight className="h-3.5 w-3.5" />}
-                                          {openingStep === stepKey ? '正在打开…' : getStepActionLabel(step)}
-                                        </button>
-                                        {step.canMarkComplete && (
-                                          <button
-                                            type="button"
-                                            onClick={() => completeManualStep(path.id, step.stepId)}
-                                            disabled={openingStep !== null || completingStep !== null}
-                                            aria-busy={completingStep === stepKey}
-                                            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-emerald-300/25 bg-emerald-300/[0.07] px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-300/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
-                                          >
-                                            {completingStep === stepKey ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                                            {completingStep === stepKey ? '正在确认...' : '确认完成本步'}
-                                          </button>
-                                        )}
-                                        {!step.canMarkComplete && (
-                                          <span className="inline-flex min-h-11 items-center rounded-md border border-white/[0.08] px-3 py-2 text-[11px] text-slate-500">
-                                            {['GRAPH', 'ANIMATION', 'REMEDIATION', 'CHAPTER'].includes(step.type)
-                                              ? '进入并完成学习后可确认'
-                                              : '完成结果由服务端自动判定'}
-                                          </span>
-                                        )}
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              </li>
-                            );
-                          })}
-                        </ol>
-                      )}
-                      <div className="mt-3 text-[11px] text-slate-500">
-                        开始于 {formatDate(path.startedAt)}
-                      </div>
-                      </div>
-                    </div>
-                    );
-                  })}
-                </div>
-              )}
+              ) : renderActivePathCards(defaultActivePaths)}
             </section>
+
+            {pinnedActivePaths.length > 0 && (
+              <section>
+                <div className="mb-2 flex items-center gap-2">
+                  <GitBranch className="h-4 w-4 text-amber-200" />
+                  <h2 className="text-sm font-semibold text-amber-100">指定任务</h2>
+                  <span className="font-mono text-xs text-amber-200/70">{pinnedActivePaths.length}</span>
+                </div>
+                <p className="mb-3 text-xs leading-5 text-slate-500">
+                  指定任务按布置时的步骤推进。卡片标明“指定任务”，默认下一步是当前测评补学。
+                </p>
+                {renderActivePathCards(pinnedActivePaths)}
+              </section>
+            )}
 
             <section>
               <div className="mb-2 flex items-center gap-2">
@@ -881,7 +943,7 @@ export default function MyTasksPage(): JSX.Element {
                 </p>
               )}
               {data.assignedExperiments.length === 0 ? (
-                <div className="rounded-md border border-white/[0.08] bg-white/[0.035] px-4 py-5 text-sm text-slate-500">
+                <div data-tone="shell" className={cellSurfaceClass({ compact: true, className: 'px-4 py-5 text-sm text-slate-500' })}>
                   暂无被布置的实验。
                 </div>
               ) : (
@@ -892,7 +954,11 @@ export default function MyTasksPage(): JSX.Element {
                       <Link
                         key={exp.experimentId}
                         href={exp.href}
-                        className="group block rounded-md border border-white/[0.08] bg-white/[0.035] px-4 py-3 hover:border-cyan-300/30 hover:bg-cyan-300/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
+                        data-tone="course"
+                        className={cellSurfaceClass({
+                          interactive: true,
+                          className: 'group block border-white/[0.08] bg-white/[0.035] px-4 py-3 hover:border-cyan-300/30 hover:bg-cyan-300/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200',
+                        })}
                       >
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                           <span className="rounded-md border border-cyan-300/25 bg-cyan-300/[0.08] px-2 py-0.5 font-mono text-[10px] text-cyan-100">
@@ -943,7 +1009,7 @@ export default function MyTasksPage(): JSX.Element {
                 </p>
               )}
               {data.completedPaths.length === 0 ? (
-                <div className="rounded-md border border-white/[0.08] bg-white/[0.025] px-4 py-4 text-sm text-slate-500">尚无已完成的学习路径。</div>
+                <div data-tone="shell" className={cellSurfaceClass({ compact: true, className: 'bg-white/[0.025] px-4 py-4 text-sm text-slate-500' })}>尚无已完成的学习路径。</div>
               ) : (
                 <div className="space-y-2">
                   {data.completedPaths.map((path) => {
@@ -969,7 +1035,10 @@ export default function MyTasksPage(): JSX.Element {
                       key={path.id}
                       id={taskRecordAnchorId(path.id)}
                       tabIndex={-1}
-                      className="scroll-mt-20 rounded-md border border-emerald-300/15 bg-emerald-300/[0.035] p-4 target:border-cyan-300/45 target:ring-2 target:ring-cyan-300/15"
+                      data-tone="task"
+                      className={cellSurfaceClass({
+                        className: 'scroll-mt-20 border-emerald-300/15 bg-emerald-300/[0.035] p-4 target:border-cyan-300/45 target:ring-2 target:ring-cyan-300/15',
+                      })}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>

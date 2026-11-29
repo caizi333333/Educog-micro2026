@@ -1,0 +1,541 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>下节测试：D/A（DAC0832）与 A/D（ADC0809）核心测（10 题 / 100 分）</title><style>:root{--ink:#1a1a1a;--muted:#5c5346;--paper:#f7f3eb;--paper2:#fffdf8;--line:#d9d0c0;--amber:#8b5a00;--amber-deep:#6b4500;--ok:#1f6b3a;--bad:#9b1c1c;--warn:#8a6d1d;--chip:#e8dfd0}
+*{box-sizing:border-box}html{font-size:17px}
+body{margin:0;color:var(--ink);background:var(--paper);font-family:"Source Han Serif SC","Noto Serif CJK SC","Songti SC","SimSun",Georgia,serif;line-height:1.62}
+code,pre,.mono,input[type=text],.choice-key,select{font-family:"IBM Plex Mono","Source Code Pro",Menlo,Consolas,monospace;font-size:.92em}
+a,.linkish{color:var(--amber-deep)}
+.wrap{max-width:880px;margin:0 auto;padding:1.1rem 1.1rem 3rem}
+header.app-head{border-bottom:2px solid var(--ink);padding-bottom:.75rem;margin-bottom:1rem}
+header.app-head h1{font-size:1.32rem;margin:0 0 .3rem}
+.meta-row{color:var(--muted);font-size:.88rem}
+.badge{display:inline-block;border:1px solid var(--ink);padding:.08rem .4rem;margin:.1rem .25rem .1rem 0;font-size:.75rem;background:var(--chip)}
+.badge.lock-badge{background:#fff3f0;border-color:#9b1c1c;color:#9b1c1c;font-weight:700}
+.card{background:var(--paper2);border:1px solid var(--line);padding:.9rem 1rem;margin:.8rem 0}
+.q-head{display:flex;flex-wrap:wrap;gap:.35rem .7rem;align-items:baseline;margin-bottom:.32rem}
+.q-id{font-weight:700}.q-sec{color:var(--muted);font-size:.85rem}.q-pts{margin-left:auto;color:var(--amber-deep);font-size:.85rem}
+.stem{margin:.25rem 0 .5rem;font-size:1.0rem}
+.choices{list-style:none;padding:0;margin:0}.choices li{margin:.24rem 0}
+.choices label{display:flex;gap:.48rem;align-items:flex-start;padding:.32rem .42rem;cursor:pointer}
+.choices label:hover{background:#f3eee4}
+.choice-key{font-weight:700;min-width:1.3rem;color:var(--amber-deep)}
+.review-choices li{padding:.3rem .48rem;border:1px solid transparent;margin:.2rem 0}
+.review-choices li.opt-right{background:#edf7f0;border-color:#8ec49e}
+.review-choices li.opt-wrong{background:#fdf0ee;border-color:#e0a090}
+.opt-tag{display:inline-block;margin-left:.45rem;font-size:.76rem;padding:.02rem .35rem;border:1px solid currentColor}
+.opt-notes{list-style:none;padding:0;margin:.42rem 0 0;font-size:.88rem}
+.opt-notes li{margin:.2rem 0;padding:.24rem .48rem;background:#f8f5ee;border-left:3px solid #cbbda6}
+.anchor-box{margin:.42rem 0;padding:.36rem .6rem;background:#fbf1e2;border-left:3px solid #9a4a08;color:#6e3303;font-size:.88rem;font-weight:600}
+input[type=text],select{padding:.38rem .5rem;border:1px solid #9b9080;background:#fff;color:var(--ink)}
+button{font:inherit;padding:.42rem .82rem;border:1px solid var(--ink);background:var(--paper2);color:var(--ink);cursor:pointer}
+button.primary{background:var(--ink);color:#fffdf8}
+button.locked-btn{background:#d9d0c0;color:#5c5346;border-color:#9b9080;cursor:not-allowed}
+button:hover:not(.locked-btn){background:#ede6d8}
+button.primary:hover{background:#333}
+.btn-row{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-top:.55rem}
+.toolbar{position:sticky;top:0;z-index:20;background:rgba(247,243,235,.97);border-bottom:1px solid var(--line);padding:.55rem 0;margin-bottom:.7rem}
+.lock-bar{padding:.48rem .75rem;margin-top:.45rem;font-size:.88rem;border:1px solid #d49a8e;background:#fff4f1;color:#8c2318;font-weight:600}
+.lock-bar.unlocked{border-color:#8ec49e;background:#edf7f0;color:#1f6b3a}
+.panel{display:none}.panel.show{display:block}
+.sec-banner{font-size:1.05rem;border-left:4px solid var(--amber);padding:.22rem .6rem;margin:1.1rem 0 .45rem;background:#f0e8da}
+.ans-block{margin-top:.55rem;padding-top:.5rem;border-top:1px dashed var(--line);font-size:.9rem}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}.warn{color:var(--warn);font-weight:700}
+.small{font-size:.84rem;color:var(--muted)}
+.field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:.6rem}
+.field-grid label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:.15rem}
+.field-grid input,.field-grid select{width:100%}
+
+@media print { .no-print { display: none !important; } }
+</style></head><body>
+<div class="no-print" style="background:#eff6ff;border-bottom:1px solid #bfdbfe;padding:7px 14px;font-size:12.5px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;color:#1e3a8a;font-family:PingFang SC,Microsoft YaHei,sans-serif;"><span><strong>芯智育才在线随堂测</strong> · 实时判分与四选项详解（支持手机/电脑直接作答）</span><span><a href="/resources/course/courseware/u8/u8-quiz-part2-paper.pdf" target="_blank" rel="noopener noreferrer" style="color:#0369a1;font-weight:700;text-decoration:none;border:1px solid #7dd3fc;background:#fff;padding:3px 9px;border-radius:6px;">下载纸质打印卷 PDF ↗</a></span></div><div class="wrap">
+<header class="app-head"><h1>0872《微控制器应用技术》 · 下节测试：D/A（DAC0832）与 A/D（ADC0809）核心测（10 题 / 100 分）</h1>
+<div class="meta-row"><span class="badge">智工 1 班 / 智工 2 班（下节随堂测）</span><span class="badge">10 题 · 满分 100 分</span><span class="badge lock-badge">🔒 满 10 分钟解锁交卷与四选项解析</span></div>
+<p class="small" style="margin:.4rem 0 0">共 10 题（8 单选 ＋ 2 口算填空，每题 10 分，满分 100 分），聚焦下节 D/A 与 A/D 核心记忆点与真题口算。开考满 10 分钟解锁交卷与四选项解析。</p></header>
+<section id="login" class="panel show"><div class="card"><h2 style="margin:0 0 .5rem;font-size:1.1rem">填写考生信息（纯离线机考）</h2>
+<div class="field-grid"><div><label for="klass">班级</label><input id="klass" type="text" value="智工1班"/></div><div><label for="name">姓名</label><input id="name" type="text" placeholder="请输入姓名"/></div><div><label for="sid">学号</label><input id="sid" type="text" placeholder="请输入学号"/></div></div>
+<p id="loginMsg" class="bad" style="min-height:1.1rem;margin:.4rem 0 0"></p>
+<div class="btn-row"><button id="btnLoginStart" class="primary" type="button">开始作答</button><button id="btnLoginContinue" type="button">继续上次进度</button></div></div></section>
+<section id="gate" class="panel"><div class="card"><h2 style="margin:0 0 .45rem;font-size:1.1rem">考前确认</h2><p>考生：<strong id="gateWho"></strong></p><p class="small">一、D/A 转换与 DAC0832（5 题，50 分） → 二、A/D 转换与 ADC0809（5 题，50 分）。</p>
+<div class="lock-bar">🔒 开考满 10 分钟后解锁「提交并评分」与四选项对照解析，防止提前偷看答案。</div>
+<div class="btn-row"><button id="btnGateStart" class="primary" type="button">进入试卷并开始计时</button></div></div></section>
+<section id="exam" class="panel"><div class="toolbar"><div style="display:flex;flex-wrap:wrap;gap:.5rem;justify-content:space-between"><div id="examMeta" class="small"></div><div id="timerLabel" class="mono" style="font-weight:700;color:var(--amber-deep)"></div></div>
+<div id="lockBar" class="lock-bar"></div>
+<div class="btn-row"><button id="btnSubmit" class="locked-btn" type="button" aria-disabled="true">🔒 等待解锁</button><button id="btnFilterAll" type="button">查看全部</button><button id="btnFilterBlank" type="button">只看未填</button><button id="btnSave" type="button">立即保存</button><span id="saveMsg" class="small"></span></div></div>
+<div id="questionMount"></div><div class="card" style="text-align:center"><button id="btnSubmit2" class="locked-btn" type="button" aria-disabled="true">🔒 等待解锁</button></div></section>
+<section id="result" class="panel"><div class="card" id="scoreBox"></div><div class="btn-row" style="margin:.6rem 0 1rem"><button id="btnExportPdf" class="primary" type="button">导出答卷 PDF（含四选项逐项解析）</button></div><div id="reviewMount"></div></section>
+</div><script>
+(function () {
+  "use strict";
+  var META = {"course": "0872《微控制器应用技术》", "audience": "智工 1 班 / 智工 2 班（下节随堂测）", "title": "下节测试：D/A（DAC0832）与 A/D（ADC0809）核心测（10 题 / 100 分）", "durationMin": 15, "minSubmitMin": 10, "chip": "80C51 · DAC0832 · ADC0809", "quizVersion": "0872-part2-adda-10q-v1", "structureSummary": "一、D/A 转换与 DAC0832（5 题，50 分） → 二、A/D 转换与 ADC0809（5 题，50 分）。", "note": "共 10 题（8 单选 ＋ 2 口算填空，每题 10 分，满分 100 分），聚焦下节 D/A 与 A/D 核心记忆点与真题口算。开考满 10 分钟解锁交卷与四选项解析。"};
+  var DEFAULT_QUESTIONS = [{"id": "Q01", "section": "一、D/A 转换与 DAC0832", "kp": "D/A 与 A/D 转换方向区分", "type": "mc", "points": 10, "stem": "关于微控制器系统中 D/A 转换与 A/D 转换的信号方向，下列说法正确的是：", "choices": [{"key": "A", "text": "D/A 把数字量转模拟量，A/D 把模拟量转数字量"}, {"key": "B", "text": "D/A 把模拟量转数字量，A/D 把数字量转模拟量"}, {"key": "C", "text": "两者都把模拟量转数字量，只是输入通道数量不同"}, {"key": "D", "text": "两者都只做多路开关切换，不改变信号的数字形态"}]}, {"id": "Q02", "section": "一、D/A 转换与 DAC0832", "kp": "DAC0832 电流输出与运放作用", "type": "mc", "points": 10, "stem": "8 位芯片 DAC0832 本身属于哪种输出类型？为何常在输出端外接运算放大器？", "choices": [{"key": "A", "text": "开关输出型，接运放完成多路通道的选通"}, {"key": "B", "text": "电压输出型，接运放完成模拟到数字量化"}, {"key": "C", "text": "脉冲输出型，接运放完成时钟频率四分频"}, {"key": "D", "text": "电流输出型，接运放完成电流到电压转换"}]}, {"id": "Q03", "section": "一、D/A 转换与 DAC0832", "kp": "单缓冲 vs 双缓冲（双道船闸）", "type": "mc", "points": 10, "stem": "当系统需要两片 DAC0832 严格同步更新两路模拟电压输出时，应选用哪种工作方式？", "choices": [{"key": "A", "text": "直通方式，两级寄存器全直通无锁存"}, {"key": "B", "text": "单缓冲方式，每次写入立刻单独输出"}, {"key": "C", "text": "双缓冲方式，先分时锁存再同步开闸"}, {"key": "D", "text": "延时方式，依靠软件空循环等待输出"}]}, {"id": "Q04", "section": "一、D/A 转换与 DAC0832", "kp": "真题原题：DAC0832 单极性反相输出计算", "type": "mc", "points": 10, "stem": "【真题对标】DAC0832 的 VREF 接 +5V，IOUT1 接运放反相输入端（单极性输出），输入数字量为 01000000B（64），则输出电压 VOUT 为：", "choices": [{"key": "A", "text": "+1.25 V"}, {"key": "B", "text": "-1.25 V"}, {"key": "C", "text": "+2.50 V"}, {"key": "D", "text": "-2.50 V"}]}, {"id": "Q05", "section": "一、D/A 转换与 DAC0832", "kp": "单极性满码 FFH 少 1 LSB 口算（填空）", "type": "fill_text", "points": 10, "stem": "【口算填空】单极性 DAC0832 接负基准 VREF = -5.12 V（每格 1 LSB = 0.02 V，输出为正压）。写入最大 8 位码 FFH（255）时，输出电压为多少伏？（填两位小数，如 5.10）", "choices": null}, {"id": "Q06", "section": "二、A/D 转换与 ADC0809", "kp": "真题原题：ADC0809 基本作用与类型", "type": "mc", "points": 10, "stem": "【真题对标】在微控制器模拟量输入通道中使用 ADC0809，关于其核心功能与转换类型，正确的是：", "choices": [{"key": "A", "text": "完成数模转换，属 8 位 8 通道电流输出型"}, {"key": "B", "text": "完成模数转换，属 8 位 8 通道逐次逼近式"}, {"key": "C", "text": "完成信号放大，属 12 位单通道双积分电路"}, {"key": "D", "text": "完成硬件滤波，属 16 位双通道并行比较式"}]}, {"id": "Q07", "section": "二、A/D 转换与 ADC0809", "kp": "ADC0809 四大控制引脚顺口溜", "type": "mc", "points": 10, "stem": "关于 ADC0809 四个控制引脚（ALE、START、EOC、OE）的功能，下列对应完全正确的是：", "choices": [{"key": "A", "text": "ALE 锁通道，START 启转换，EOC=0 报结束，OE 供时钟"}, {"key": "B", "text": "ALE 许输出，START 报结束，EOC=1 启转换，OE 锁通道"}, {"key": "C", "text": "ALE 锁通道，START 启转换，EOC=1 报结束，OE 许输出"}, {"key": "D", "text": "ALE 供时钟，START 许输出，EOC=1 锁通道，OE 启转换"}]}, {"id": "Q08", "section": "二、A/D 转换与 ADC0809", "kp": "ADC0809 口地址与读写指令", "type": "mc", "points": 10, "stem": "教材电路中 ADC0809 的 8 路通道口地址为 7FF8H～7FFFH。当 DPTR 指向某通道时，启动转换与读取结果的两条指令依次为：", "choices": [{"key": "A", "text": "MOV DPTR, #7FF8H 与 MOV A, #00H"}, {"key": "B", "text": "MOVX A, @DPTR 与 MOVX @DPTR, A"}, {"key": "C", "text": "MOVC A, @A+DPTR 与 MOVX @R0, A"}, {"key": "D", "text": "MOVX @DPTR, A 与 MOVX A, @DPTR"}]}, {"id": "Q09", "section": "二、A/D 转换与 ADC0809", "kp": "5.12V 黄金基准量化口算（填空）", "type": "fill_text", "points": 10, "stem": "【口算填空】8 位 ADC0809 的基准电压 VREF(+) = 5.12 V、VREF(-) = 0 V（每格 20 mV）。当输入电压 Vin = 2.00 V 时，转换得到的十进制数字量 D 是多少？（直接填整数）", "choices": null}, {"id": "Q10", "section": "二、A/D 转换与 ADC0809", "kp": "期末必考坑：EOC 接 /INT0 必加 74LS04 反相器", "type": "mc", "points": 10, "stem": "中断方式下，把 ADC0809 的转换结束脚 EOC 接到 80C51 的外部中断脚 /INT0 时，必须在中间加一级反相器（74LS04），原因是：", "choices": [{"key": "A", "text": "EOC 结束高电平，/INT0 低电平有效"}, {"key": "B", "text": "EOC 输出模拟电流，靠反相器转标准电压"}, {"key": "C", "text": "反相器能为 ADC0809 提供 640kHz 时钟"}, {"key": "D", "text": "反相器能把 8 位串行码转 8 位并行数据"}]}];
+  window.__QUIZ__ = { meta: META, questions: DEFAULT_QUESTIONS, quizVersion: META.quizVersion, answersHidden: true };
+  var VAULT_B64 = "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";
+  var VAULT_KEY = "MCU80C51_0872_PART2_ADDA_LOCK10";
+  var STORAGE_NS = "0872_ch8_part2_adda_10q";
+  var EXPORT_PREFIX = "0872\u4e0b\u8282\u6d4b_DA\u4e0eAD\u8f6c\u6362";
+  var QUIZ_VERSION = META.quizVersion;
+  var MIN_SUBMIT_MS = (META.minSubmitMin || 10) * 60 * 1000;
+  var MAX_LEN = { name: 32, klass: 32, sid: 32, answer: 32 };
+
+  function clampStr(v, n) { return String(v == null ? "" : v).trim().slice(0, n); }
+  function escapeHtml(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function safeFilenamePart(s) { return String(s || "").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 32) || "未命名"; }
+  function pad2(n) { return n < 10 ? "0" + n : String(n); }
+  function formatMs(ms) { ms = Math.max(0, Math.floor(ms || 0)); var s = Math.floor(ms / 1000); return pad2(Math.floor(s / 60)) + ":" + pad2(s % 60); }
+  function formatCnDur(ms) { ms = Math.max(0, Math.floor(ms || 0)); var s = Math.ceil(ms / 1000); var m = Math.floor(s / 60), r = s % 60; return m > 0 ? (m + " 分 " + r + " 秒") : (r + " 秒"); }
+  function beijingStamp() { var d = new Date(Date.now() + 8 * 3600 * 1000); return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate()) + " " + pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes()) + ":" + pad2(d.getUTCSeconds()) + " (UTC+8)"; }
+  function storageKey(k, sid) { return STORAGE_NS + ":" + k + ":" + sid; }
+  function indexKey() { return STORAGE_NS + ":index"; }
+
+  function canUnlockAnswers() { return verifiedElapsedMs() >= MIN_SUBMIT_MS; }
+  var _vaultCache = null;
+  function decodeVaultInternal() {
+    if (_vaultCache) return _vaultCache;
+    var bin = atob(VAULT_B64), bytes = new Uint8Array(bin.length), keyBytes = new TextEncoder().encode(VAULT_KEY);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i) ^ keyBytes[i % keyBytes.length];
+    _vaultCache = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+    return _vaultCache;
+  }
+  function formatFullExplainForPdf(explain, optionNotes, anchor) {
+    var parts = [];
+    if (anchor) parts.push(anchor);
+    if (explain) parts.push("【总解析】" + explain);
+    if (optionNotes) {
+      var ks = ["A","B","C","D"].filter(function(k){return optionNotes[k];});
+      if (ks.length) parts.push("【四选项逐项对照】\n" + ks.map(function(k){return k + " 项：" + optionNotes[k];}).join("\n"));
+    }
+    return parts.join("\n");
+  }
+  function getFullQuestionsIfUnlocked() {
+    if (!canUnlockAnswers()) return null;
+    var vmap = decodeVaultInternal();
+    return DEFAULT_QUESTIONS.map(function (q) {
+      var v = vmap[q.id] || {};
+      return Object.assign({}, q, { answer: v.answer != null ? v.answer : null, accept: v.accept != null ? v.accept : null, explain: v.explain || "", optionNotes: v.optionNotes || null, anchor: v.anchor || "" });
+    });
+  }
+  function normalizeFill(raw) { return String(raw || "").trim().toUpperCase().replace(/\s+/g, "").replace(/(伏|V|片|号|#|路|个)$/i, ""); }
+  function gradeOne(q, raw) {
+    if (q.type === "mc") {
+      if (raw == null || String(raw).trim() === "") return { blank: true, ok: false, points: q.points };
+      return { blank: false, ok: String(raw).trim().toUpperCase() === String(q.answer).toUpperCase(), points: q.points };
+    }
+    if (q.type === "fill_text") {
+      if (raw == null || String(raw).trim() === "") return { blank: true, ok: false, points: q.points };
+      var cleaned = normalizeFill(raw), rawUp = String(raw).trim().toUpperCase().replace(/\s+/g, "");
+      var ok = (q.accept || []).some(function (a) {
+        var au = String(a).toUpperCase();
+        if (au === rawUp || normalizeFill(au) === cleaned) return true;
+        var n1 = Number(cleaned), n2 = Number(normalizeFill(au));
+        return isFinite(n1) && isFinite(n2) && cleaned !== "" && Math.abs(n1 - n2) < 1e-4;
+      });
+      return { blank: false, ok: ok, points: q.points };
+    }
+    return { blank: true, ok: false, points: q.points };
+  }
+  function scoreFromAnswers(answers, fullList) {
+    var earned = 0, total = 0, blank = 0, wrong = 0, right = 0, details = [], bySection = {};
+    (fullList || []).forEach(function (q) {
+      total += q.points;
+      var r = gradeOne(q, answers[q.id]);
+      if (!bySection[q.section]) bySection[q.section] = { earned: 0, total: 0, right: 0, wrong: 0, blank: 0 };
+      bySection[q.section].total += q.points;
+      if (r.blank) { blank++; bySection[q.section].blank++; }
+      else if (r.ok) { right++; earned += q.points; bySection[q.section].right++; bySection[q.section].earned += q.points; }
+      else { wrong++; bySection[q.section].wrong++; }
+      details.push(Object.assign({ id: q.id, section: q.section, kp: q.kp, stem: q.stem, explain: q.explain, optionNotes: q.optionNotes || null, anchor: q.anchor || "", type: q.type, answer: q.answer || null, accept: q.accept || null, choices: q.choices || null }, r));
+    });
+    return { earned: earned, total: total, blank: blank, wrong: wrong, right: right, details: details, bySection: bySection };
+  }
+
+  var state = { profile: null, answers: {}, submitted: false, startedAt: null, activeMs: 0, frozenElapsedMs: null, durationSec: (META.durationMin || 15) * 60, unlimited: false };
+  var lastTickWall = null, lastPersistTick = 0, filterMode = "all";
+  function $(id) { return document.getElementById(id); }
+  function now() { return Date.now(); }
+  function activeQuestions() { return DEFAULT_QUESTIONS.slice(); }
+  function verifiedElapsedMs() { return (state.submitted && typeof state.frozenElapsedMs === "number") ? state.frozenElapsedMs : Math.max(0, Math.floor(state.activeMs || 0)); }
+  function remainLockMs() { return Math.max(0, MIN_SUBMIT_MS - verifiedElapsedMs()); }
+
+  function readIndex() { try { var r = localStorage.getItem(indexKey()); return r ? JSON.parse(r) : []; } catch (e) { return []; } }
+  function upsertIndex(p) {
+    try {
+      var list = readIndex().filter(function (x) { return !(x.klass === p.klass && x.sid === p.sid); });
+      list.unshift({ name: p.name, klass: p.klass, sid: p.sid, updatedAt: new Date().toISOString() });
+      localStorage.setItem(indexKey(), JSON.stringify(list.slice(0, 50)));
+    } catch (e) {}
+  }
+  function persist(silent) {
+    if (!state.profile) return false;
+    var pl = { v: 6, quizVersion: QUIZ_VERSION, state: { profile: state.profile, answers: state.answers, submitted: state.submitted, startedAt: state.startedAt, activeMs: Math.max(0, Math.floor(state.activeMs || 0)), frozenElapsedMs: state.frozenElapsedMs, durationSec: state.durationSec, unlimited: state.unlimited } };
+    try {
+      localStorage.setItem(storageKey(state.profile.klass, state.profile.sid), JSON.stringify(pl));
+      upsertIndex(state.profile);
+      if (!silent && $("saveMsg")) $("saveMsg").textContent = "已自动保存";
+      return true;
+    } catch (e) { return false; }
+  }
+  function loadForProfile(p) {
+    try {
+      var raw = localStorage.getItem(storageKey(p.klass, p.sid)); if (!raw) return null;
+      var data = JSON.parse(raw); if (!data.state || !data.state.profile) return null;
+      if (data.quizVersion && data.quizVersion !== QUIZ_VERSION) return { mismatchVersion: true };
+      if (clampStr(data.state.profile.name, MAX_LEN.name) !== p.name) return { nameConflict: true };
+      return data.state;
+    } catch (e) { return null; }
+  }
+  function showPanel(name) { ["login","gate","exam","result"].forEach(function (id) { var el = $(id); if (el) el.classList.toggle("show", id === name); }); window.scrollTo(0,0); }
+  function collectFromDomIfEditable() {
+    if (state.submitted || !$("exam").classList.contains("show")) return state.answers;
+    var ans = {};
+    activeQuestions().forEach(function (q) {
+      if (q.type === "mc") { var el = document.querySelector('input[name="'+q.id+'"]:checked'); ans[q.id] = el ? clampStr(el.value, MAX_LEN.answer) : ""; }
+      else { var inp = document.querySelector('input[name="'+q.id+'"]'); ans[q.id] = inp ? clampStr(inp.value, MAX_LEN.answer) : ""; }
+    });
+    state.answers = ans; return ans;
+  }
+  function applyFilter() {
+    var blanks = 0;
+    document.querySelectorAll("#questionMount section.q").forEach(function (c) {
+      var qid = c.getAttribute("data-qid"), isB = !state.answers[qid] || String(state.answers[qid]).trim() === "";
+      if (isB) blanks++;
+      c.style.display = (filterMode === "blank" && !isB) ? "none" : "";
+    });
+    if ($("btnFilterAll")) $("btnFilterAll").textContent = "查看全部 (" + DEFAULT_QUESTIONS.length + ")";
+    if ($("btnFilterBlank")) $("btnFilterBlank").textContent = "只看未填 (" + blanks + ")";
+  }
+  function updateProgressMeta() {
+    var list = activeQuestions(), done = list.filter(function (q) { return state.answers[q.id] && String(state.answers[q.id]).trim() !== ""; }).length;
+    if ($("examMeta")) $("examMeta").textContent = "考生：" + (state.profile ? state.profile.klass + " · " + state.profile.name + " · " + state.profile.sid : "") + "　|　已填 " + done + " / " + list.length + " 题　|　满分 100 分";
+    applyFilter();
+  }
+  function renderQuestions() {
+    var mount = $("questionMount"); mount.innerHTML = ""; var lastSec = "";
+    activeQuestions().forEach(function (q, idx) {
+      if (q.section !== lastSec) { lastSec = q.section; var sh = document.createElement("h2"); sh.className = "sec-banner"; sh.textContent = q.section; mount.appendChild(sh); }
+      var sec = document.createElement("section"); sec.className = "card q"; sec.setAttribute("data-qid", q.id);
+      var body = '<div class="q-head"><span class="q-id">'+(idx+1)+'.</span><span class="q-sec">'+escapeHtml(q.kp)+'</span><span class="q-pts">'+q.points+' 分</span></div><div class="stem">'+escapeHtml(q.stem)+'</div>';
+      if (q.type === "mc") {
+        body += '<ul class="choices">' + q.choices.map(function (c) {
+          var ck = state.answers[q.id] === c.key ? " checked" : "";
+          return '<li><label><input type="radio" name="'+q.id+'" value="'+escapeHtml(c.key)+'"'+ck+'/><span class="choice-key">'+escapeHtml(c.key)+'.</span><span>'+escapeHtml(c.text)+'</span></label></li>';
+        }).join("") + '</ul>';
+      } else {
+        body += '<label class="small">口算填空</label><br/><input type="text" name="'+q.id+'" maxlength="24" placeholder="直接填写数字" value="'+escapeHtml(state.answers[q.id]||"")+'" autocomplete="off"/>';
+      }
+      sec.innerHTML = body; mount.appendChild(sec);
+    });
+    mount.querySelectorAll("input").forEach(function (inp) {
+      inp.addEventListener("change", function () { collectFromDomIfEditable(); updateProgressMeta(); persist(false); });
+      inp.addEventListener("input", function () { collectFromDomIfEditable(); updateProgressMeta(); persist(false); });
+    });
+    updateProgressMeta();
+  }
+  function updateLockUI() {
+    var used = verifiedElapsedMs(), rem = remainLockMs(), unlocked = rem <= 0;
+    var bar = $("lockBar");
+    if (bar) {
+      bar.className = unlocked ? "lock-bar unlocked" : "lock-bar";
+      bar.textContent = unlocked
+        ? "✅ 已满 " + META.minSubmitMin + " 分钟（已作答 " + formatMs(used) + "），现在可以点击「提交并评分」查看成绩与四选项解析。"
+        : "🔒 禁止提前交卷：开考满 " + META.minSubmitMin + " 分钟后解锁交卷与答案（已作答 " + formatMs(used) + "，还需 " + formatMs(rem) + "）。";
+    }
+    [$("btnSubmit"), $("btnSubmit2")].forEach(function (btn) {
+      if (!btn) return;
+      btn.className = unlocked ? "primary" : "locked-btn";
+      btn.setAttribute("aria-disabled", unlocked ? "false" : "true");
+      btn.textContent = unlocked ? "提交并评分" : "🔒 满 " + META.minSubmitMin + " 分钟解锁交卷（还差 " + formatMs(rem) + "）";
+    });
+  }
+  function tick() {
+    var tNow = now();
+    if (!state.submitted && $("exam").classList.contains("show") && state.startedAt) {
+      if (lastTickWall == null) lastTickWall = tNow;
+      var delta = tNow - lastTickWall; lastTickWall = tNow;
+      if (delta > 0) state.activeMs += Math.min(delta, 5000);
+      if (tNow - lastPersistTick >= 5000) { lastPersistTick = tNow; persist(true); }
+    }
+    if ($("timerLabel")) {
+      var used = verifiedElapsedMs();
+      if (state.submitted) $("timerLabel").textContent = "已提交 · 冻结用时 " + formatMs(used);
+      else { var left = Math.max(0, state.durationSec * 1000 - used); $("timerLabel").textContent = "建议剩余 " + formatMs(left) + " / 已作答 " + formatMs(used); }
+    }
+    if (!state.submitted && $("exam").classList.contains("show")) updateLockUI();
+  }
+  setInterval(tick, 500);
+
+  function enterExam(fromRestore) {
+    filterMode = "all"; showPanel("exam");
+    if (!fromRestore) { state.startedAt = now(); state.activeMs = 0; state.submitted = false; state.frozenElapsedMs = null; }
+    lastTickWall = now(); lastPersistTick = now();
+    renderQuestions(); updateLockUI(); tick(); persist(false);
+  }
+  function renderReviewChoicesHtml(d, rawStu) {
+    if (d.type !== "mc" || !d.choices) return "";
+    var stu = String(rawStu || "").trim().toUpperCase(), ans = String(d.answer || "").trim().toUpperCase();
+    return '<ul class="choices review-choices">' + d.choices.map(function (c) {
+      var k = String(c.key).toUpperCase(), isA = k === ans, isS = k === stu;
+      var cls = isA ? "opt-right" : (isS && !isA ? "opt-wrong" : "");
+      var tag = isA && isS ? '<span class="opt-tag ok">✓ 你的选择 · 正确答案</span>' : isA ? '<span class="opt-tag ok">✓ 正确答案</span>' : isS ? '<span class="opt-tag bad">✗ 你的选择</span>' : "";
+      return '<li class="'+cls+'"><span class="choice-key">'+escapeHtml(c.key)+'.</span> <span>'+escapeHtml(c.text)+'</span>'+tag+'</li>';
+    }).join("") + '</ul>';
+  }
+  function renderOptionNotesHtml(d) {
+    if (!d.optionNotes) return "";
+    var ans = String(d.answer || "").trim().toUpperCase();
+    var items = ["A","B","C","D"].filter(function(k){return d.optionNotes[k];}).map(function(k){
+      var lb = k === ans ? '<span class="ok">'+k+' 项：</span>' : '<strong>'+k+' 项：</strong>';
+      return '<li>'+lb+escapeHtml(d.optionNotes[k])+'</li>';
+    }).join("");
+    return items ? '<div class="small" style="margin-top:.35rem"><strong>四选项逐项对照分析：</strong></div><ul class="opt-notes">'+items+'</ul>' : "";
+  }
+  function showResult(scored) {
+    if (!canUnlockAnswers()) { window.alert("未满 " + META.minSubmitMin + " 分钟，无法查看答案。"); enterExam(true); return; }
+    showPanel("result");
+    var p = state.profile;
+    $("scoreBox").innerHTML = "<h2 style='margin:0 0 .4rem;font-size:1.2rem'>提交结果（已锁定）</h2><p><strong>"+scored.earned+"</strong> / "+scored.total+" 分　对 "+scored.right+"　错 "+scored.wrong+"　未作答 "+scored.blank+"　冻结用时 "+formatMs(state.frozenElapsedMs||0)+"</p><p class='small'>"+escapeHtml(p.klass)+"　"+escapeHtml(p.name)+"　"+escapeHtml(p.sid)+"</p>";
+    var mount = $("reviewMount"); mount.innerHTML = "";
+    scored.details.forEach(function (d, idx) {
+      var div = document.createElement("section"); div.className = "card";
+      var mark = d.blank ? "<span class='warn'>未作答</span>" : d.ok ? "<span class='ok'>正确</span>" : "<span class='bad'>错误</span>";
+      var rawStu = state.answers[d.id] || "", yours = d.blank ? "（空）" : String(rawStu);
+      var std = d.type === "mc" ? d.answer : (d.accept || []).slice(0, 2).join(" / ");
+      div.innerHTML =
+        '<div class="q-head"><span class="q-id">'+(idx+1)+'.</span><span class="q-sec">'+escapeHtml(d.section+' · '+d.kp)+'</span><span class="q-pts">'+mark+' · '+(d.ok?d.points:0)+'/'+d.points+' 分</span></div>'+
+        '<div class="stem">'+escapeHtml(d.stem)+'</div>'+renderReviewChoicesHtml(d, rawStu)+
+        '<div class="ans-block"><div class="mono">你的答案：'+escapeHtml(yours)+'　标准答案：<strong>'+escapeHtml(String(std))+'</strong></div>'+
+        (d.anchor ? '<div class="anchor-box">'+escapeHtml(d.anchor)+'</div>' : '')+
+        '<p style="margin:.35rem 0"><strong>总解析：</strong>'+escapeHtml(d.explain||"")+'</p>'+renderOptionNotesHtml(d)+'</div>';
+      mount.appendChild(div);
+    });
+  }
+  function downloadBytes(fn, bytes, mime) { var b = new Blob([bytes],{type:mime||"application/octet-stream"}); var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = fn; a.click(); URL.revokeObjectURL(a.href); }
+  function b64ToBytes(b64) { var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function exportPdf() {
+    window.print();
+  }
+
+  function validateLogin() {
+    var name = clampStr($("name").value, MAX_LEN.name), klass = clampStr($("klass").value, MAX_LEN.klass), sid = clampStr($("sid").value, MAX_LEN.sid);
+    var m = []; if (!name) m.push("请填写姓名"); if (!klass) m.push("请填写班级"); if (!sid) m.push("请填写学号");
+    if (m.length) { $("loginMsg").textContent = m.join("；"); return null; }
+    return { name: name, klass: klass, sid: sid };
+  }
+  $("btnLoginStart").onclick = function () {
+    var p = validateLogin(); if (!p) return;
+    state.profile = p; state.answers = {}; state.submitted = false; state.frozenElapsedMs = null; state.activeMs = 0;
+    showPanel("gate"); $("gateWho").textContent = p.klass + " · " + p.name + " · " + p.sid;
+  };
+  $("btnLoginContinue").onclick = function () {
+    var p = validateLogin(); if (!p) return; var ld = loadForProfile(p);
+    if (!ld) { $("loginMsg").textContent = "未找到本机存档，请点「开始作答」。"; return; }
+    state.profile = p; state.answers = ld.answers || {}; state.startedAt = ld.startedAt || now(); state.activeMs = Math.max(0, Number(ld.activeMs) || 0);
+    var okSub = !!ld.submitted && typeof ld.frozenElapsedMs === "number" && ld.frozenElapsedMs >= MIN_SUBMIT_MS;
+    state.submitted = okSub; state.frozenElapsedMs = okSub ? ld.frozenElapsedMs : null;
+    if (state.submitted) showResult(scoreFromAnswers(state.answers, getFullQuestionsIfUnlocked()));
+    else enterExam(true);
+  };
+  $("btnGateStart").onclick = function () { enterExam(false); };
+  $("btnFilterAll").onclick = function () { filterMode = "all"; applyFilter(); };
+  $("btnFilterBlank").onclick = function () { filterMode = "blank"; applyFilter(); };
+  $("btnSave").onclick = function () { collectFromDomIfEditable(); updateProgressMeta(); persist(false); };
+  function confirmSubmit() {
+    if (state.submitted) return;
+    collectFromDomIfEditable();
+    var rem = remainLockMs();
+    if (rem > 0) { window.alert("本测试禁止提前交卷！\n开考满 " + META.minSubmitMin + " 分钟后才解锁提交与答案解析。\n还需等待：" + formatCnDur(rem)); return; }
+    var blanks = activeQuestions().filter(function (q) { return !state.answers[q.id] || String(state.answers[q.id]).trim() === ""; }).length;
+    if (!window.confirm("确认提交并评分？" + (blanks ? "\n注意：还有 " + blanks + " 题未填！" : ""))) return;
+    state.frozenElapsedMs = Math.max(MIN_SUBMIT_MS, verifiedElapsedMs()); state.submitted = true;
+    var scored = scoreFromAnswers(state.answers, getFullQuestionsIfUnlocked());
+    persist(false); showResult(scored);
+  }
+  $("btnSubmit").onclick = confirmSubmit; $("btnSubmit2").onclick = confirmSubmit;
+  $("btnExportPdf").onclick = exportPdf;
+  showPanel("login");
+})();
+</script><script>
+/* 考核身份桥+成绩落库（同一文件两态）：平台已登录 → 自动带入姓名/班级/学号并锁定 + 身份徽标，
+   提交后按 __QUIZ__ 逐题回评并 POST /api/quiz/static-attempt（成功回执"已计入平台档案"，
+   失败提示"仅本机存档"）；本地双击/未登录 → 静默兜底，手工表单与本机存档行为不变。 */
+(function () {
+  if (!window.__QUIZ__ && (window.DEFAULT_QUESTIONS || window.META)) {
+    window.__QUIZ__ = { meta: window.META || {}, questions: window.DEFAULT_QUESTIONS || [], quizVersion: (window.META && window.META.quizVersion) || "" };
+  }
+  function chip(id, css) {
+    var b = document.getElementById(id) || document.createElement("div");
+    b.id = id; b.style.cssText = css;
+    (document.body || document.documentElement).appendChild(b);
+    return b;
+  }
+  var CHIP = "position:fixed;z-index:9999;padding:6px 12px;border-radius:8px;font-size:12.5px;line-height:1.4;box-shadow:0 2px 10px rgba(0,0,0,.25);font-family:inherit;";
+  function fill(u) {
+    var v = { name: u.name || u.username, klass: u["class"] || "", sid: u.studentId || u.username };
+    [["name", ["name", "mkName"]], ["klass", ["klass", "mkKlass"]], ["sid", ["sid", "mkSid"]]].forEach(function (p) {
+      if (!v[p[0]]) return;
+      p[1].forEach(function (id) {
+        var e = document.getElementById(id);
+        if (e) { e.value = v[p[0]]; e.readOnly = true; e.style.opacity = ".75"; }
+      });
+    });
+    curSid = v.sid || "";
+    var h = document.querySelector("#login h2");
+    if (h) h.textContent = "已登录 · 身份自动带入";
+    var tip = document.querySelector("#login .small");
+    if (tip) tip.textContent = "身份来自平台账号，确认无误后直接「开始作答」。";
+    var note = document.querySelector(".note");
+    if (note && note.textContent.indexOf("请先填写") === 0)
+      note.textContent = note.textContent.replace("请先填写姓名、班级、学号，再开始作答。", "已登录平台，身份自动带入，无需再填。");
+    chip("__quiz_idchip", CHIP + "top:12px;right:12px;background:#0f172ae6;color:#e2e8f0;border:1px solid #334155;")
+      .textContent = "已登录 · " + (v.name || "") + (v.sid ? " · " + v.sid : "");
+  }
+  function metaBadge() {
+    var Q = window.__QUIZ__, n = Q && (Q.defaultQuestions || Q.questions || []).length;
+    var meta = Q && Q.meta || {};
+    var bits = [];
+    if (meta.paperTitle || meta.title) bits.push(meta.paperTitle || meta.title);
+    if (n) bits.push(n + "题");
+    if (meta.durationMin) bits.push("建议" + meta.durationMin + "分钟");
+    if (!bits.length) return;
+    chip("__quiz_metachip", CHIP + "top:12px;left:12px;background:#0f172ae6;color:#cbd5e1;border:1px solid #334155;")
+      .textContent = bits.join(" · ");
+  }
+  function receipt(text, ok) {
+    chip("__quiz_rcpt", CHIP + "bottom:12px;right:12px;border:1px solid " +
+      (ok ? "#34d399;background:#064e3be8;color:#d1fae5" : "#f59e0b;background:#78350fe8;color:#fef3c7"))
+      .textContent = text;
+  }
+  function hidePdf() {
+    var f = window.__QUIZ_PDF_FONTS__;
+    if (f && f.serif) return;
+    document.querySelectorAll("button,a,input[type=button]").forEach(function (b) {
+      if (/PDF/i.test(b.textContent || b.value || "")) b.style.display = "none";
+    });
+  }
+  /* —— 成绩落库 —— */
+  var inFlight = {};
+  function slug() {
+    var m = /([^\/]+)\.html?/i.exec(location.pathname);
+    return m ? decodeURIComponent(m[1]) : "page";
+  }
+  function norm(x) {
+    return String(x == null ? "" : x).trim().toUpperCase()
+      .replace(/\s+/g, "").replace(/^0X/, "").replace(/H$/, "");
+  }
+  function numOk(a, acc, tol) {
+    var na = Number(a), nc = Number(acc);
+    return isFinite(na) && isFinite(nc) && Math.abs(na - nc) <= (Number(tol) || 0);
+  }
+  function scalarOk(spec, a) {
+    if (a == null || a === "") return false;
+    if (spec.type === "mc") return norm(a) === norm(spec.answer);
+    if (Array.isArray(spec.accept) && spec.accept.length)
+      return spec.accept.some(function (acc) {
+        return norm(acc) === norm(a) || numOk(a, acc, spec.tol);
+      });
+    return spec.answer != null && norm(a) === norm(spec.answer);
+  }
+  function grade(answers, items) {
+    var Qz = window.__QUIZ__ || {};
+    var Q = items || Qz.defaultQuestions || Qz.questions;
+    if (Q && Q.length && !Qz.answersHidden && answers) {
+      var total = 0, got = 0, correct = 0;
+      Q.forEach(function (q) {
+        var pts = Number(q.points) || 0;
+        total += pts;
+        var a = answers[q.id];
+        if (Array.isArray(q.steps) && q.steps.length) {
+          var all = true;
+          q.steps.forEach(function (st) {
+            var sa = a && a[st.key];
+            if (scalarOk(st, sa)) got += Number(st.points) || 0;
+            else all = false;
+          });
+          if (all) correct++;
+          return;
+        }
+        if (a == null || a === "") return;
+        if (scalarOk(q, a)) { correct++; got += pts; }
+      });
+      return { score: got, correct: correct, count: Q.length };
+    }
+    var box = document.getElementById("scoreBox") ||
+      document.querySelector("[id*=score],[id*=Score],[class*=score],[class*=Score]");
+    if (box) {
+      var m = /(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*分/.exec(box.textContent || "");
+      var c = /对\s*(\d+)/.exec(box.textContent || ""),
+          w = /错\s*(\d+)/.exec(box.textContent || ""),
+          b = /(?:未作答|空)\s*(\d+)/.exec(box.textContent || "");
+      if (m) return { score: Number(m[1]),
+        correct: c ? +c[1] : 0,
+        count: (c && w && b) ? +c[1] + +w[1] + +b[1] : (Q && Q.length) || 0 };
+    }
+    return null;
+  }
+  var curSid = "";
+  function tryPost(raw, k0) {
+    if (typeof raw !== "string" || !/^https?:$/.test(location.protocol)) return;
+    var p; try { p = JSON.parse(raw); } catch (e) { return; }
+    var st = p && p.state;
+    if (!st || st.submitted !== true || !st.answers) return;
+    var _qv = window.__QUIZ__ && window.__QUIZ__.quizVersion;
+    var _rv = st.quizVersion || p.quizVersion || "";
+    if (_qv && _rv && _rv !== _qv) return;
+    var rsid = st.profile && st.profile.sid;
+    if (rsid && curSid && rsid !== curSid) return;
+    var flag = "quiz_attempt_posted::" + (k0 || slug());
+    try { if (localStorage.getItem(flag) || inFlight[flag]) { inFlight[flag] = 1; return; } } catch (e) {}
+    inFlight[flag] = 1;
+    var ms = st.frozenElapsedMs || st.lastKnownElapsedMs || (st.durationSec ? st.durationSec * 1000 : 0);
+    setTimeout(function () { send(st, p, ms, flag); }, 60);
+  }
+  function send(st, p, ms, flag) {
+    var g = grade(st.answers, st.items || p.items) || { score: 0, correct: 0, count: 0 };
+    fetch("/api/quiz/static-attempt", {
+      method: "POST", credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        quizId: "static:" + slug(),
+        quizVersion: p.quizVersion || (window.__QUIZ__ && window.__QUIZ__.quizVersion) || "",
+        score: g.score, totalQuestions: g.count, correctAnswers: g.correct,
+        timeSpentSec: Math.round((Number(ms) || 0) / 1000),
+        startedAt: st.startedAt || null,
+        payload: p
+      })
+    }).then(function (r) {
+      if (r && r.ok) {
+        try { localStorage.setItem(flag, "1"); } catch (e) {}
+        delete inFlight[flag];
+        var t = new Date();
+        receipt("已计入平台档案 ✓ " + ("0" + t.getHours()).slice(-2) + ":" + ("0" + t.getMinutes()).slice(-2) + " · " + g.score + " 分", true);
+      } else {
+        delete inFlight[flag];
+        receipt("提交未达平台（" + (r ? r.status : "网络") + "），本次仅本机存档", false);
+      }
+    }).catch(function () {
+      delete inFlight[flag];
+      receipt("提交未达平台，本次仅本机存档", false);
+    });
+  }
+  try {
+    var _set = localStorage.setItem;
+    localStorage.setItem = function (k, v) {
+      _set.call(localStorage, k, v);
+      try { tryPost(v, k); } catch (e) {}
+    };
+    for (var i = 0; i < localStorage.length; i++) {
+      var k0 = localStorage.key(i);
+      if (k0 && k0.indexOf("quiz_attempt_posted") !== 0) tryPost(localStorage.getItem(k0), k0);
+    }
+  } catch (e) {}
+  try {
+    if (document.readyState === "loading")
+      document.addEventListener("DOMContentLoaded", function () { hidePdf(); metaBadge(); });
+    else { hidePdf(); metaBadge(); }
+    if (!/^https?:$/.test(location.protocol)) return;
+    fetch("/api/auth/me", { credentials: "include" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.user) fill(d.user); })
+      .catch(function () {});
+  } catch (e) {}
+})();
+</script>
+</body></html>

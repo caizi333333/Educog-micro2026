@@ -39,7 +39,7 @@
 - [experiment-system-implementation.md](./experiment-system-implementation.md) - 实验系统实现
 
 ### AI 集成
-- [google-ai-setup.md](./google-ai-setup.md) - Google AI 设置指南
+- [zhipu-ai-setup.md](./zhipu-ai-setup.md) - 智谱 AI 设置指南
 
 ## 🎯 功能特性
 
@@ -48,6 +48,7 @@
 
 ### 界面优化
 - [layout-improvements.md](./layout-improvements.md) - 布局改进
+- [vlayout-principles.md](./vlayout-principles.md) - vLayout 设计原则与间距 token（#66）
 - [progress-tracking-improvements.md](./progress-tracking-improvements.md) - 进度跟踪改进
 
 ### 性能优化

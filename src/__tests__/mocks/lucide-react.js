@@ -106,3 +106,15 @@ module.exports = {
   Youtube: createMockIcon('Youtube'),
   // Add more icons as needed
 };
+
+// 兜底：未列出的图标按需生成，避免新页面因缺图标 mock 直接渲染失败
+module.exports = new Proxy(module.exports, {
+  get(target, key) {
+    if (key in target) return target[key];
+    if (typeof key === 'string' && /^[A-Z]/.test(key)) {
+      target[key] = createMockIcon(key);
+      return target[key];
+    }
+    return target[key];
+  },
+});

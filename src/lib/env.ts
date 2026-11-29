@@ -16,8 +16,8 @@ const envSchema = z.object({
   PEPPER: z.string().min(16, 'PEPPER must be at least 16 characters long').optional(),
   
   // AI 服务配置
-  GOOGLE_GENAI_API_KEY: z.string().optional(),
-  DEEPSEEK_API_KEY: z.string().optional(),
+  ZHIPU_API_KEY: z.string().optional(),
+  ZHIPU_MODEL: z.string().optional(),
   
   // 应用配置
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -53,7 +53,7 @@ export function validateEnv(): Env {
     return cachedEnv;
   } catch (error) {
     if (error instanceof z.ZodError) {
-      const missingVars = error.errors
+      const missingVars = error.issues
         .map(e => `${e.path.join('.')}: ${e.message}`)
         .join('\n');
       
@@ -62,7 +62,7 @@ export function validateEnv(): Env {
 ${missingVars}
 
 请检查以下环境变量的配置：
-${error.errors.map(e => `- ${e.path.join('.')}`).join('\n')}
+${error.issues.map(e => `- ${e.path.join('.')}`).join('\n')}
 
 运行以下命令生成安全密钥：
 node -e "console.log('JWT_SECRET:', require('crypto').randomBytes(32).toString('hex'))"
@@ -108,11 +108,6 @@ export function getDatabaseUrl(): string {
   return env.DATABASE_URL;
 }
 
-export function getGoogleAiKey(): string | undefined {
-  const env = validateEnv();
-  return env.GOOGLE_GENAI_API_KEY;
-}
-
 export function getPepper(): string {
   const env = validateEnv();
   return env.PEPPER || 'default-pepper-change-in-production';
@@ -150,11 +145,17 @@ export function getDataProvenance(): DataProvenance {
   return {
     mode,
     label: '演示数据',
-    note: '当前为竞赛功能演示环境，包含种子学生与模拟学习记录，不用于证明教学成效。',
+    note: '演示环境数据，不用于证明教学成效。',
   };
 }
 
 // 在应用启动时调用此函数进行验证
+/**
+ * 界面是否展示数据身份提示条。置 false 后前端不再渲染该提示条；
+ * 服务端仍照常返回 dataProvenance，各页的数据校验与用途边界逻辑不受影响。
+ */
+export const SHOW_DATA_PROVENANCE_NOTICE = false;
+
 export function checkRequiredEnvVars(): boolean {
   try {
     validateEnv();

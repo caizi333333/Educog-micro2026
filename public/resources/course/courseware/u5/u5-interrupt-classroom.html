@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>(function(){try{var t=localStorage.getItem("mcu-ui-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第 5 章 中断系统 · 选一次课</title>
+<link rel="stylesheet" href="lib/u5-interrupt-classroom.css">
+<style id="phone-read">
+/* 手机阅读：页签在条内横滑，不把整页撑宽；粘性层只留这一行导航。 */
+@media (max-width:900px){
+  .zoom{flex-wrap:wrap;min-width:0;max-width:100%}
+  .zoom .btn{min-height:44px}
+  .top .grow{min-width:0;flex-basis:auto}
+  html,body{max-width:100%}
+  .wrap{overflow-x:clip;max-width:100%}
+  .navstack{
+    display:flex;
+    flex-direction:column;
+    flex-wrap:nowrap;
+    align-items:stretch;
+    gap:6px;
+    overflow-x:hidden;
+    max-width:100%;
+    min-width:0;
+    padding-right:6px;
+  }
+  .navstack .lessons,
+  .navstack .tabs{
+    flex:1 1 auto;
+    width:auto;
+    max-width:100%;
+    overflow-x:auto;
+    position:static;
+    margin:0;
+    padding:0;
+    background:transparent;
+  }
+  .lessons,.tabs{
+    overflow-x:auto;
+    overscroll-behavior-x:contain;
+    -webkit-overflow-scrolling:touch;
+    max-width:100%;
+    flex-wrap:wrap;
+    scrollbar-width:thin;
+  }
+  .tabs{
+    position:sticky;
+    top:0;
+    z-index:20;
+    padding-right:0;
+    max-width:100%;
+  }
+  .navstack .tabs{padding-right:0;z-index:auto}
+  .lesson,.tab{
+    flex:0 0 auto;
+    min-width:max-content;
+    white-space:nowrap;
+    min-height:44px;
+  }
+  .tab{padding:6px 12px}
+  .tab small,.lesson small{white-space:nowrap}
+  .drill-strip,.qz-calc{position:static;top:auto}
+  .wrap [id]{scroll-margin-top:84px}
+  .grid2>*,.grid3>*,.toc>*,.dual>*,.lh-stage>*,.le-grid>*,.mech-grid>*,.case-split>*,.nz-grid>*{min-width:0;max-width:100%}
+  .reg,.code,.s6-chain,.gloss-wrap,.mem-chain,.case-split,.nz-grid,.src-row{max-width:100%}
+  .reg{overflow-x:auto}
+  #srcs,.src-row{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #srcs>*,.src-row>*{min-width:0}
+  .case-split,.nz-grid,
+  .pane>[style*="grid-template-columns:330px"],
+  [style*="grid-template-columns:1.15fr"]{grid-template-columns:minmax(0,1fr)!important}
+  .pane>[style*="grid-template-columns:330px"]>*,
+  [style*="grid-template-columns:1.15fr"]>*{min-width:0;max-width:100%}
+  .ie-board .bits{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  .ie-board .sw{min-width:0}
+  .row>.btn{white-space:normal;text-align:center}
+}
+@media (max-width:760px){
+  .wrap{padding:12px 12px 40px}
+  .grid2,.grid3,.toc,.lh-stage,.le-grid,.mech-grid,.sel4,.dual,.compare-mini,.media-grid,.analogy-grid,.analogy .pair,.tload-wrap,.rv-grid,.rv-cmp,.ex53f-wall,.gw-vs,.ex53-wrap,.ex51-wrap,.qz-wrap,.gw-grid{
+    grid-template-columns:minmax(0,1fr);
+  }
+  .case-split,.nz-grid,.src-row{grid-template-columns:minmax(0,1fr)!important}
+  .nzLane{flex-wrap:wrap}
+  .nzLane .nm{width:auto;flex:1 1 100%;text-align:left}
+  .nzTrack{flex:1 1 100%;min-width:0}
+  .ie-board .bits{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+</style>
+<script id="u5-lesson-redirect">
+(function(){
+  var PAGE={a:'u5-lesson-1.html',b:'u5-lesson-2.html',c:'u5-lesson-3.html'};
+  var GROUP={a:[1,2,3,4,5,6,7,8],b:[9,10,11,12,20,13],c:[14,19,15,16,17,18]};
+  function lessonOfPane(n){
+    if(GROUP.b.indexOf(n)>=0) return 'b';
+    if(GROUP.c.indexOf(n)>=0) return 'c';
+    return 'a';
+  }
+  function lessonFromToken(token){
+    token=String(token||'').replace(/^#/,'');
+    if(token==='a'||token==='1'||token==='lesson-a'||token==='lesson-1'||token==='la') return 'a';
+    if(token==='b'||token==='2'||token==='lesson-b'||token==='lesson-2'||token==='lb') return 'b';
+    if(token==='c'||token==='3'||token==='lesson-c'||token==='lesson-3'||token==='lc') return 'c';
+    return '';
+  }
+  function paneOfHash(h){
+    h=String(h||'');
+    var m=h.match(/^#p(20|1[0-9]|[1-9])$/); if(m) return +m[1];
+    var intPane=h.match(/^#int-(20|1[0-9]|[1-9])$/); if(intPane) return +intPane[1];
+    if(h==='#gate-win'||h==='#p-gate'||h==='#gate') return 19;
+    if(h==='#ex53-full'||h==='#p-524') return 20;
+    if(h==='#ex-58'||h==='#exg'||h==='#例题') return 15;
+    if(h==='#ex53'||h==='#例5-3') return 12;
+    if(h==='#ex51'||h==='#例5-1') return 13;
+    if(h==='#tload'||h==='#装值'||h==='#hex-split'||h==='#rev-hex') return 14;
+    if(h==='#media2') return 2;
+    if(h==='#lab4clips') return 9;
+    if(h==='#mem'||h==='#速记'||h==='#快速记忆') return 16;
+    if(h==='#quiz'||h==='#测试') return 17;
+    if(h==='#review'||h==='#全复习'||h==='#rev-sym'||h==='#rev-why'||h==='#rev-sz'||h==='#rev-kd'||h==='#rev-warm') return 18;
+    if(h==='#struct6'||h==='#struct'||h==='#lcall-hw'||h==='#lcall'||h==='#level-edge'||h==='#it-mode') return 1;
+    if(h==='#drill'||/^#act[A-D]$/.test(h)) return 10;
+    return 0;
+  }
+  function target(hash, search){
+    hash=String(hash||'');
+    var q='';
+    try{ q=new URLSearchParams(String(search||'')).get('lesson')||''; }catch(e){}
+    var token=lessonFromToken(hash)||lessonFromToken(q);
+    if(token) return PAGE[token]+(hash||'');
+    var pane=paneOfHash(hash);
+    if(pane) return PAGE[lessonOfPane(pane)]+hash;
+    return '';
+  }
+  try{ window.u5ClassroomTarget=target; }catch(e){}
+  function go(){
+    var next=target(location.hash||'', location.search||'');
+    if(next) location.replace(next);
+  }
+  go();
+  if(window.addEventListener) window.addEventListener('hashchange', go);
+})();
+</script>
+<link rel="stylesheet" href="../lib/vlayout-density.css" data-vlayout="density">
+<script src="../lib/vlayout-tabs.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+<div class="top">
+  <div class="grow">
+    <div class="eyebrow">微控制器原理及应用技术 · <b>中断课堂</b> · 80C51</div>
+    <h1>先选第几次课</h1>
+  </div>
+</div>
+<p class="note">知识点都还在，只是不再挤在同一排页签里。先选一次课，进去后再看这一次课的小节（每页不超过 8 个）。</p>
+<div class="navstack">
+<nav class="lessons" id="lessons" aria-label="第几次课">
+  <a class="lesson" href="u5-lesson-1.html" data-lesson="a" aria-pressed="false">第 1 次课<small>中断入门 · ①–⑧</small></a>
+  <a class="lesson" href="u5-lesson-2.html" data-lesson="b" aria-pressed="false">第 2 次课<small>案例与练习 · ⑨–⑬</small></a>
+  <a class="lesson" href="u5-lesson-3.html" data-lesson="c" aria-pressed="false">第 3 次课<small>定时与收口 · ⑭起</small></a>
+</nav>
+</div>
+<div class="card">
+  <div class="h2">三次课各自打开</div>
+  <div class="note"><a href="u5-lesson-1.html">第 1 次课 · 中断入门（①–⑧）</a><br>
+  <a href="u5-lesson-2.html">第 2 次课 · 案例与练习（⑨–⑬，含例 5-3 整页）</a><br>
+  <a href="u5-lesson-3.html">第 3 次课 · 装值与收口（⑭起，含 #hex-split）</a></div>
+</div>
+<div class="card">
+  <div class="h2">旧链接仍打开原来的小节</div>
+  <div class="note"><a href="u5-interrupt-classroom.html#p2">#p2</a> 查询与中断 ·
+  <a href="u5-interrupt-classroom.html#int-2">#int-2</a> 同一节 ·
+  <a href="u5-interrupt-classroom.html#hex-split">#hex-split</a> ÷256 拆字节 ·
+  <a href="u5-interrupt-classroom.html#lesson-a">#lesson-a</a> 第 1 次课 ·
+  <a href="u5-overview.html#int-2">总览 #int-2</a> ·
+  <a href="u5-hex-split.html">投影单文件</a> ·
+  <a href="u5-knowledge.html">知识导览</a></div>
+</div>
+<div class="foot">口径 80C51。总览里的中断 / 定时两扇门不用在这里重做。<a href="u5-overview.html">打开总览</a></div>
+</div>
+<script id="phone-read-tabs">
+(function(){
+  var tabs=document.querySelector('#tabs.tabs, .tabs[role="tablist"]');
+  if(!tabs || typeof MutationObserver!=='function') return;
+  function scrollerOf(el){
+    var node=el.parentElement;
+    while(node && node!==document.documentElement){
+      var overflow=window.getComputedStyle(node).overflowX;
+      if((overflow==='auto'||overflow==='scroll'||overflow==='overlay') && node.scrollWidth>node.clientWidth+2) return node;
+      node=node.parentElement;
+    }
+    return tabs;
+  }
+  function reveal(){
+    var tab=tabs.querySelector('.tab[aria-selected="true"]');
+    if(!tab) return;
+    var scroller=scrollerOf(tab);
+    if(!scroller || scroller.scrollWidth<=scroller.clientWidth+2) return;
+    var tabBox=tab.getBoundingClientRect();
+    var box=scroller.getBoundingClientRect();
+    scroller.scrollLeft+= (tabBox.left+tabBox.width/2)-(box.left+box.width/2);
+  }
+  new MutationObserver(reveal).observe(tabs,{subtree:true,attributes:true,attributeFilter:['aria-selected']});
+  reveal();
+})();
+</script>
+</body>
+</html>

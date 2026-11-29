@@ -5,7 +5,8 @@ import { prisma } from '@/lib/prisma';
 import { calculateQuizPoints } from '@/lib/points-system';
 import { checkAchievementsForQuiz } from '@/lib/achievement-checker';
 import { getActiveClassIdForUser, normalizeLearningEventInput } from '@/lib/classroom';
-import { getComprehensiveQuestions, quizQuestions } from '@/lib/quiz-data';
+import { getComprehensiveQuestions, getFinalObjectiveQuestions, quizQuestions, toPublicQuestion, type QuestionSource } from '@/lib/quiz-data';
+import { FINAL_OBJECTIVE_QUIZ_ID, FINAL_OBJECTIVE_SAMPLE_SEED, FINAL_OBJECTIVE_TOPIC_ID } from '@/lib/final-objective-sample';
 import { createHash } from 'node:crypto';
 import { getDataProvenance } from '@/lib/env';
 import {
@@ -32,6 +33,7 @@ const optionalTrimmedString = (maxLength = 128) => z.preprocess((value) => {
 const numberLikeSchema = z.union([z.number(), z.string()]);
 
 const quizSubmitSchema = z.object({
+  expectedUserId: z.string().trim().min(1).max(128),
   quizId: optionalTrimmedString(128),
   score: numberLikeSchema,
   totalQuestions: numberLikeSchema.nullish(),
@@ -46,6 +48,7 @@ const quizSubmitSchema = z.object({
   topicId: optionalTrimmedString(64),
   attemptId: optionalTrimmedString(128),
   pathId: optionalTrimmedString(128),
+  questionOrderIds: z.array(z.number().int().positive()).min(1).max(2_000).optional(),
 });
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -101,6 +104,7 @@ function duplicateAttemptResponse(
   attempt: StoredQuizAttempt,
   quizId: string,
   expectedFingerprint: string,
+  ownerId: string,
 ): NextResponse {
   let stored: Record<string, unknown> = {};
   try {
@@ -125,6 +129,7 @@ function duplicateAttemptResponse(
     : null;
   return NextResponse.json({
     success: true,
+    ownerId,
     dataProvenance: getDataProvenance(),
     asOf: new Date().toISOString(),
     sampleSize: { questions: attempt.totalQuestions, answered: attempt.totalQuestions },
@@ -144,6 +149,7 @@ function duplicateAttemptResponse(
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
+  let recoverableOwnerId: string | null = null;
   let recoverableAttemptId: string | null = null;
   let recoverableQuizId: string | null = null;
   let recoverableSubmissionFingerprint: string | null = null;
@@ -164,6 +170,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (!parsedData.success) {
       return NextResponse.json({ error: '测评提交参数格式无效' }, { status: 400 });
     }
+    if (parsedData.data.expectedUserId !== payload.userId) {
+      return NextResponse.json({ error: '登录账号已变化，请刷新身份后再提交', code: 'ACCOUNT_CHANGED' }, { status: 409 });
+    }
+    recoverableOwnerId = payload.userId;
     const {
       quizId,
       score,
@@ -180,14 +190,16 @@ export async function POST(request: Request): Promise<NextResponse> {
     } = parsedData.data;
     const assessmentMode = parsedData.data.assessmentMode === 'retest' ? 'retest' : 'initial';
     const requestedTopicId = parsedData.data.topicId ?? null;
-    if (requestedTopicId && requestedTopicId !== ADDRESSING_TOPIC_ID && requestedTopicId !== AI_LITERACY_TOPIC_ID) {
+    if (requestedTopicId && requestedTopicId !== ADDRESSING_TOPIC_ID && requestedTopicId !== AI_LITERACY_TOPIC_ID && requestedTopicId !== FINAL_OBJECTIVE_TOPIC_ID) {
       return NextResponse.json({ error: '不支持的测评主题' }, { status: 400 });
     }
     const topicId = requestedTopicId === ADDRESSING_TOPIC_ID
       ? ADDRESSING_TOPIC_ID
       : requestedTopicId === AI_LITERACY_TOPIC_ID
         ? AI_LITERACY_TOPIC_ID
-        : null;
+        : requestedTopicId === FINAL_OBJECTIVE_TOPIC_ID
+          ? FINAL_OBJECTIVE_TOPIC_ID
+          : null;
     const attemptKey = attemptId ?? '';
     const requestedPathId = pathId ?? '';
 
@@ -215,6 +227,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (resolvedQuizId !== 'comprehensive-assessment'
       && resolvedQuizId !== ADDRESSING_QUIZ_ID
       && resolvedQuizId !== AI_LITERACY_QUIZ_ID
+      && resolvedQuizId !== FINAL_OBJECTIVE_QUIZ_ID
       && !/^quiz-ch(?:[1-9]|10)$/.test(resolvedQuizId)) {
       return NextResponse.json({ error: '测评资源编号不存在' }, { status: 400 });
     }
@@ -223,6 +236,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
     if (topicId === AI_LITERACY_TOPIC_ID && resolvedQuizId !== AI_LITERACY_QUIZ_ID) {
       return NextResponse.json({ error: 'AI素养测评主题与资源编号不匹配' }, { status: 400 });
+    }
+    if (topicId === FINAL_OBJECTIVE_TOPIC_ID && resolvedQuizId !== FINAL_OBJECTIVE_QUIZ_ID) {
+      return NextResponse.json({ error: '期末客观模拟主题与资源编号不匹配' }, { status: 400 });
     }
     if (assessmentMode === 'retest' && resolvedQuizId !== ADDRESSING_QUIZ_ID) {
       return NextResponse.json({ error: '当前测评不支持再次测评模式' }, { status: 400 });
@@ -250,7 +266,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (answerKeys.length > 2_000 || JSON.stringify(normalizedAnswers).length > 200_000) {
       return NextResponse.json({ error: '答题记录超出限制' }, { status: 400 });
     }
-    const questionResults: Record<string, { correct: boolean; correctAnswer: string }> = {};
+    const questionResults: Record<string, {
+      correct: boolean; correctAnswer: string; explanation?: string;
+      source?: QuestionSource;
+    }> = {};
 
     // 专项测评由服务端按固定题集重新判分，客户端分数仅作展示，不参与落盘。
     if (resolvedQuizId === ADDRESSING_QUIZ_ID) {
@@ -271,7 +290,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         const bucket = perKA[question.ka]!;
         bucket.total += 1;
         const correct = normalizeAnswer(normalizedAnswers[String(question.id)]) === normalizeAnswer(question.correctAnswer);
-        questionResults[String(question.id)] = { correct, correctAnswer: question.correctAnswer };
+        questionResults[String(question.id)] = { correct, correctAnswer: question.correctAnswer, explanation: question.explanation, source: question.source };
         if (correct) {
           bucket.correct += 1;
           correctCount += 1;
@@ -305,7 +324,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         const bucket = perKA[question.ka]!;
         bucket.total += 1;
         const correct = normalizeAnswer(normalizedAnswers[String(question.id)]) === normalizeAnswer(question.correctAnswer);
-        questionResults[String(question.id)] = { correct, correctAnswer: question.correctAnswer };
+        questionResults[String(question.id)] = { correct, correctAnswer: question.correctAnswer, explanation: question.explanation, source: question.source };
         if (correct) {
           bucket.correct += 1;
           correctCount += 1;
@@ -322,6 +341,36 @@ export async function POST(request: Request): Promise<NextResponse> {
         '10.5': { correct: numCorrect, total: numTotal, score: numScore },
       };
       resolvedWeakAreas = Object.entries(perKA).filter(([, value]) => value.score < 70).map(([key]) => key);
+    } else if (resolvedQuizId === FINAL_OBJECTIVE_QUIZ_ID) {
+      if (topicId !== FINAL_OBJECTIVE_TOPIC_ID || moduleId || chapterId) {
+        return NextResponse.json({ error: '期末客观模拟不按单章记录' }, { status: 400 });
+      }
+      const officialQuestions = getFinalObjectiveQuestions();
+      const missingCount = officialQuestions.filter((question) => !normalizeAnswer(normalizedAnswers[String(question.id)])).length;
+      if (missingCount > 0) {
+        return NextResponse.json({ error: `还有 ${missingCount} 道期末客观题未作答` }, { status: 400 });
+      }
+      const perKA: Record<string, { correct: number; total: number; score: number }> = {};
+      let correctCount = 0;
+      for (const question of officialQuestions) {
+        if (!perKA[question.ka]) perKA[question.ka] = { correct: 0, total: 0, score: 0 };
+        const bucket = perKA[question.ka]!;
+        bucket.total += 1;
+        const correct = normalizeAnswer(normalizedAnswers[String(question.id)]) === normalizeAnswer(question.correctAnswer);
+        questionResults[String(question.id)] = { correct, correctAnswer: question.correctAnswer, explanation: question.explanation, source: question.source };
+        if (correct) {
+          bucket.correct += 1;
+          correctCount += 1;
+        }
+      }
+      for (const bucket of Object.values(perKA)) {
+        bucket.score = bucket.total > 0 ? (bucket.correct / bucket.total) * 100 : 0;
+      }
+      numTotal = officialQuestions.length;
+      numCorrect = correctCount;
+      numScore = numTotal > 0 ? (numCorrect / numTotal) * 100 : 0;
+      resolvedScoresByKA = perKA;
+      resolvedWeakAreas = Object.entries(perKA).filter(([, value]) => value.score < 70).map(([key]) => key).slice(0, 100);
     } else {
       // 普通章节卷和综合卷均由服务端按正式题库判分，客户端分数不参与落盘。
       const answeredIds = new Set(
@@ -350,7 +399,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         const bucket = perKA[question.ka]!;
         bucket.total += 1;
         const correct = normalizeAnswer(normalizedAnswers[String(question.id)]) === normalizeAnswer(question.correctAnswer);
-        questionResults[String(question.id)] = { correct, correctAnswer: question.correctAnswer };
+        questionResults[String(question.id)] = { correct, correctAnswer: question.correctAnswer, explanation: question.explanation, source: question.source };
         if (correct) {
           bucket.correct += 1;
           correctCount += 1;
@@ -365,6 +414,15 @@ export async function POST(request: Request): Promise<NextResponse> {
       resolvedScoresByKA = perKA;
       resolvedWeakAreas = Object.entries(perKA).filter(([, value]) => value.score < 70).map(([key]) => key).slice(0, 100);
     }
+
+    const submittedQuestionIds = Object.keys(questionResults).map(Number);
+    const questionOrderIds = parsedData.data.questionOrderIds;
+    if (questionOrderIds && (questionOrderIds.length !== submittedQuestionIds.length
+      || new Set(questionOrderIds).size !== submittedQuestionIds.length
+      || questionOrderIds.some((id) => !submittedQuestionIds.includes(id)))) {
+      return NextResponse.json({ error: '题序必须与本次正式题集一致且不能重复' }, { status: 400 });
+    }
+    const questionSnapshots = quizQuestions.filter((question) => submittedQuestionIds.includes(question.id)).map(toPublicQuestion);
 
     const submissionFingerprint = createSubmissionFingerprint({
       quizId: resolvedQuizId,
@@ -393,7 +451,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       },
       select: { id: true, score: true, totalQuestions: true, correctAnswers: true, answers: true },
     }) : null;
-    if (existingAttempt) return duplicateAttemptResponse(existingAttempt, resolvedQuizId, submissionFingerprint);
+    if (existingAttempt) return duplicateAttemptResponse(existingAttempt, resolvedQuizId, submissionFingerprint, payload.userId);
 
     // 旧客户端没有尝试编号时保留短窗口保护。
     if (!attemptKey) {
@@ -447,14 +505,16 @@ export async function POST(request: Request): Promise<NextResponse> {
       }
 
       const attemptPayload = {
-        answers: normalizedAnswers,
+        answers: Object.fromEntries(submittedQuestionIds.map((id) => [String(id), normalizedAnswers[String(id)]])),
         moduleId,
         chapterId,
         topicId,
         assessmentMode,
         questionSetVersion: resolvedQuizId === ADDRESSING_QUIZ_ID
           ? ADDRESSING_QUESTION_SET_VERSION
-          : undefined,
+          : resolvedQuizId === FINAL_OBJECTIVE_QUIZ_ID
+            ? FINAL_OBJECTIVE_SAMPLE_SEED
+            : undefined,
         attemptId: attemptKey.length > 0 ? attemptKey : undefined,
         pathId: canAdvanceTask ? activePath?.id : undefined,
         stepId: canAdvanceTask ? activeStep?.stepId : undefined,
@@ -462,6 +522,8 @@ export async function POST(request: Request): Promise<NextResponse> {
         weakAreas: resolvedWeakAreas,
         scoresByKA: resolvedScoresByKA,
         questionResults,
+        questionOrderIds,
+        questionSnapshots,
       };
       const attempt = await tx.quizAttempt.create({
         data: {
@@ -491,7 +553,9 @@ export async function POST(request: Request): Promise<NextResponse> {
             assessmentMode,
             ...(resolvedQuizId === ADDRESSING_QUIZ_ID
               ? { questionSetVersion: ADDRESSING_QUESTION_SET_VERSION }
-              : {}),
+              : resolvedQuizId === FINAL_OBJECTIVE_QUIZ_ID
+                ? { questionSetVersion: FINAL_OBJECTIVE_SAMPLE_SEED }
+                : {}),
             chapterId,
             ...(attemptKey ? { attemptKey } : {}),
             ...(canAdvanceTask && activePath ? { pathId: activePath.id } : {}),
@@ -620,9 +684,10 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     return NextResponse.json({
       success: true,
+      ownerId: payload.userId,
       dataProvenance: getDataProvenance(),
       asOf: new Date().toISOString(),
-      sampleSize: { questions: numTotal, answered: Object.keys(normalizedAnswers).length },
+      sampleSize: { questions: numTotal, answered: submittedQuestionIds.length },
       attemptId: transactionResult.attempt.id,
       quizId: resolvedQuizId,
       score: numScore,
@@ -641,14 +706,14 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (error instanceof QuizTaskContextError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }
-    if (recoverableAttemptId && recoverableQuizId && recoverableSubmissionFingerprint && isUniqueConstraintError(error)) {
+    if (recoverableOwnerId && recoverableAttemptId && recoverableQuizId && recoverableSubmissionFingerprint && isUniqueConstraintError(error)) {
       try {
         const existingAttempt = await prisma.quizAttempt.findUnique({
           where: { id: recoverableAttemptId },
           select: { id: true, score: true, totalQuestions: true, correctAnswers: true, answers: true },
         });
         if (existingAttempt) {
-          return duplicateAttemptResponse(existingAttempt, recoverableQuizId, recoverableSubmissionFingerprint);
+          return duplicateAttemptResponse(existingAttempt, recoverableQuizId, recoverableSubmissionFingerprint, recoverableOwnerId);
         }
       } catch (recoveryError) {
         console.error('恢复并发测评回执失败:', recoveryError);

@@ -30,6 +30,7 @@ import {
   LogOut,
   ClipboardCheck,
   ClipboardList,
+  Clock,
   Target,
   Trophy,
   ShieldCheck,
@@ -42,6 +43,9 @@ import {
   GraduationCap,
   FileText,
   ListChecks,
+  NotebookPen,
+  Activity,
+  MessageSquare,
   X,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -62,14 +66,20 @@ import { AchievementNotification } from '@/components/ui/achievement-notificatio
 import { useAchievementNotifications } from '@/hooks/use-achievement-notifications';
 import { useAchievementCheck } from '@/hooks/use-achievement-check';
 import { getMostSpecificRouteMatch } from '@/lib/role-access';
+import { useLearningPresence } from '@/hooks/useLearningPresence';
+import { AppSiteVersionFooter, SiteVersionFooter, StudentFeedbackLauncher } from '@/components/site/site-chrome';
 
 // Navigation groups. Personal learning records are student-only; teachers get
 // task review at the same visual position so the next action matches the role.
 const sharedLearningItems = [
   { href: '/hyper', label: '总览工作台', icon: Sparkles },
+  { href: '/course-map', label: '核心导图', icon: BookOpen },
   { href: '/knowledge-graph', label: '知识图谱', icon: Share2 },
+  // 讲解笔记：图谱定位之后、上仿真台之前的那一环，按单元逐条讲透（已覆盖单元 2–6、8）。
+  { href: '/lesson-notes', label: '讲解笔记', icon: NotebookPen },
   { href: '/simulation', label: '实验仿真', icon: Cpu },
   { href: '/quiz', label: '在线测评', icon: ClipboardCheck },
+  { href: '/subjective', label: '大题特训', icon: FileText },
 ];
 
 const studentPersonalLearningItems = [
@@ -84,11 +94,16 @@ const sharedAnalysisItems = [
 
 const studentPersonalAnalysisItems = [
   { href: '/achievements', label: '成就徽章', icon: Trophy },
+  { href: '/feedback', label: '意见反馈', icon: MessageSquare },
   { href: '/obe', label: '毕业要求达成', icon: GraduationCap },
 ];
 
 const adminItems = [
   { href: '/teacher', label: '教学仪表板', icon: LayoutDashboard },
+  { href: '/teacher/daily', label: '今日动态', icon: Clock },
+  { href: '/teacher/class-activity', label: '班级学情', icon: Activity },
+  { href: '/teacher/subjective', label: '大题薄弱', icon: ClipboardCheck },
+  { href: '/teacher/feedback', label: '学生反馈', icon: MessageSquare },
   { href: '/obe/teacher', label: '达成度看板', icon: GraduationCap },
   { href: '/obe/teacher/objectives', label: '课程目标配置', icon: ListChecks },
   { href: '/obe/teacher/cqi', label: '持续改进', icon: FileText },
@@ -174,6 +189,8 @@ const staticPageTitles: Record<string, string> = {
   '/profile': '个人资料',
   '/settings': '设置',
   '/privacy': '隐私政策',
+  '/teacher/daily': '今日动态',
+  '/teacher/class-activity': '班级学情',
   '/learning-path': '个性化学习',
   '/certificate': '学习证明',
   '/obe/teacher/objectives': '课程目标配置',
@@ -426,6 +443,13 @@ function Header({
         )}
       </div>
       <div className="flex-1" />
+      <Link
+        href="/lesson-notes?unit=6"
+        className="hidden items-center gap-1.5 rounded-full border border-cyan-300/30 bg-cyan-300/[0.1] px-3 py-1.5 text-xs font-medium text-cyan-100 transition hover:border-cyan-300/50 hover:bg-cyan-300/[0.18] md:inline-flex"
+      >
+        <NotebookPen className="h-3.5 w-3.5" aria-hidden="true" />
+        第6章串口讲义
+      </Link>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -456,6 +480,19 @@ export function AppLayout({ children }: { children: React.ReactNode }): React.JS
   const pathname = usePathname();
 
   const { user, loading, logout } = useAuth();
+  const trackStudent = user?.role === 'STUDENT';
+  useLearningPresence('page', trackStudent && pathname ? {
+    eventType: 'PAGE_VIEW',
+    targetType: 'ROUTE',
+    targetId: pathname,
+    metadata: { source: 'app-layout', route: pathname },
+  } : null);
+  useLearningPresence('session', trackStudent ? {
+    eventType: 'SESSION_HEARTBEAT',
+    targetType: 'SESSION',
+    targetId: 'session',
+    metadata: { source: 'app-layout', route: pathname || '/' },
+  } : null);
   const router = useRouter();
   const { currentAchievement, clearCurrent } = useAchievementNotifications();
   const navigationTriggerRef = React.useRef<HTMLButtonElement>(null);
@@ -465,6 +502,7 @@ export function AppLayout({ children }: { children: React.ReactNode }): React.JS
   // Public pages don't show sidebar. The course home is public for visitors,
   // but keeps the full app chrome once a user is signed in.
   const publicPaths = ['/login', '/register', '/welcome', '/privacy', '/terms', '/clear-auth'];
+  // 课程目录对访客开放。讲解笔记和课件文件由中间件按登录与班级校验。
   const publicCoursePaths = ['/'];
   const isPublicPath = publicPaths.includes(pathname ?? '');
   const isPublicCoursePath = publicCoursePaths.includes(pathname ?? '');
@@ -486,7 +524,12 @@ export function AppLayout({ children }: { children: React.ReactNode }): React.JS
   }, [pathname]);
 
   if (renderPublicShell) {
-    return <>{children}</>;
+    return (
+      <div className="flex min-h-svh flex-col">
+        <div className="min-w-0 flex-1 pb-16">{children}</div>
+        <SiteVersionFooter />
+      </div>
+    );
   }
 
   if (loading) {
@@ -623,8 +666,10 @@ export function AppLayout({ children }: { children: React.ReactNode }): React.JS
       </Sidebar>
       <SidebarInset className="edu-shell">
         <Header navigationTriggerRef={navigationTriggerRef} />
-        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none sm:p-6">{children}</main>
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-4 pb-16 outline-none sm:p-6 sm:pb-16">{children}</main>
+        <AppSiteVersionFooter />
       </SidebarInset>
+      {user?.role === 'STUDENT' ? <StudentFeedbackLauncher /> : null}
 
       {/* Achievement Notifications */}
       <AchievementNotification

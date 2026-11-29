@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { getAccessibleClassIds } from '@/lib/classroom';
 import { getDataProvenance } from '@/lib/env';
+import { filterTeachingRoster, shouldCapSmokeTests } from '@/lib/current-term';
+import { resolveTeachingScope } from '@/lib/teaching-scope';
 import { ALL_ACHIEVEMENTS } from '@/lib/achievements-v2';
+import { DIAGNOSTIC_ACTIVITY_LIMIT } from '@/lib/diagnostic-attempt';
 
 const CURRENT_ACHIEVEMENT_IDS = new Set(ALL_ACHIEVEMENTS.map((achievement) => achievement.id));
 
@@ -21,7 +23,7 @@ export async function GET(request: NextRequest) {
     const asOf = new Date();
 
     // Student-facing data (parallel queries)
-    const [quizHistory, learningProgress, userStats, experimentStatus] = await Promise.all([
+    const [quizHistory, learningProgress, userStats, experimentStatus, diagnosticRows] = await Promise.all([
       prisma.quizAttempt.findMany({
         where: { userId, completedAt: { lte: asOf } },
         select: { id: true, score: true, totalQuestions: true, completedAt: true },
@@ -47,6 +49,13 @@ export async function GET(request: NextRequest) {
         where: { userId, createdAt: { lte: asOf } },
         select: { experimentId: true, status: true },
       }),
+      // Same COMPLETE_QUIZ window 薄弱点 uses. Selection stays in diagnostic-attempt.
+      prisma.userActivity.findMany({
+        where: { userId, action: 'COMPLETE_QUIZ', createdAt: { lte: asOf } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: DIAGNOSTIC_ACTIVITY_LIMIT,
+        select: { id: true, createdAt: true, details: true },
+      }),
     ]);
 
     // Computed stats
@@ -65,6 +74,11 @@ export async function GET(request: NextRequest) {
     const overview: Record<string, unknown> = {
       quizHistory,
       learningProgress,
+      diagnosticActivities: diagnosticRows.map((row) => ({
+        id: row.id,
+        createdAt: row.createdAt.toISOString(),
+        details: row.details,
+      })),
       summary: {
         totalPoints: userStats?.totalPoints || 0,
         totalExperiments: userStats?._count.experiments || 0,
@@ -81,19 +95,32 @@ export async function GET(request: NextRequest) {
 
     // Teacher extra data
     if (isTeacher) {
-      const accessibleClassIds = await getAccessibleClassIds(payload);
-      const studentEnrollments = accessibleClassIds.length === 0
+      const resolvedScope = await resolveTeachingScope(payload, new URL(request.url).searchParams);
+      if (!resolvedScope.ok) {
+        return NextResponse.json({ error: resolvedScope.error }, { status: resolvedScope.status });
+      }
+      const { classIds, classes } = resolvedScope.value;
+      const studentEnrollments = classIds.length === 0
         ? []
         : await prisma.classEnrollment.findMany({
           where: {
-            classId: { in: accessibleClassIds },
+            classId: { in: classIds },
             role: 'STUDENT',
             status: 'ACTIVE',
             user: { role: 'STUDENT', status: 'ACTIVE', username: { not: { startsWith: 'demo_' } } },
           },
-          select: { userId: true },
+          select: { userId: true, classId: true, user: { select: { username: true } } },
         });
-      const studentIds = [...new Set(studentEnrollments.map(e => e.userId))];
+      const roster = filterTeachingRoster(
+        studentEnrollments,
+        (enrollment) => ({
+          userId: enrollment.userId,
+          classId: enrollment.classId,
+          username: enrollment.user.username,
+        }),
+        shouldCapSmokeTests(classes),
+      );
+      const studentIds = [...new Set(roster.rows.map((enrollment) => enrollment.userId))];
 
       if (studentIds.length > 0) {
         const [studentQuiz, studentProgress] = await Promise.all([

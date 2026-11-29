@@ -1,17 +1,20 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import {
-  Activity, AlertTriangle, ArrowDown, ArrowUp, Camera, Car, Cpu, Keyboard,
-  Lightbulb, Maximize2, Radio, TerminalSquare, Thermometer, Waypoints, Zap,
+  Activity, AlertTriangle, ArrowDown, ArrowUp, Camera, Car, Cpu, Droplets, Fan, Keyboard,
+  Lightbulb, Maximize2, Radio, Scale, TerminalSquare, Thermometer, Waypoints, Zap,
   ZoomIn, ZoomOut, type LucideIcon,
 } from 'lucide-react';
 import type { SimulatorState } from '@/lib/simulator';
+import { parseRealTelemetry, compareWithVirtual } from '@/lib/real-compare';
 import {
   getExperimentConfig,
   type BitMapEntry, type KeyMapEntry, type PeripheralConfig, type PortName,
 } from '@/lib/experiment-config';
+import { GREENHOUSE_SCENARIOS } from '@/lib/devices/greenhouse-env';
 import { cn } from '@/lib/utils';
+import { LedHardwareDiagram } from '@/components/hyper/LedHardwareDiagram';
 
 // ── 共阴数码管段码 → 字符 ──
 const SEGMENT_MAP: Record<number, string> = {
@@ -67,94 +70,6 @@ const BIT_ICONS: Record<string, LucideIcon> = {
   thermometer: Thermometer,
   car: Car,
 };
-
-// ─────────────────────────── LED 板：真实实验图 ───────────────────────────
-function RealisticBoard({ bits, portName }: { bits: number[]; portName: PortName }) {
-  return (
-    <svg viewBox="0 0 620 420" className="h-full w-full" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      <defs>
-        <linearGradient id="desk-bg" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#221a12" />
-          <stop offset="1" stopColor="#0d0a07" />
-        </linearGradient>
-        <pattern id="holes" width="16" height="16" patternUnits="userSpaceOnUse">
-          <circle cx="4" cy="4" r="1.4" fill="#2a2420" />
-        </pattern>
-      </defs>
-      <rect width="620" height="420" fill="url(#desk-bg)" />
-      <rect x="50" y="80" width="520" height="250" rx="5" fill="#e8e5d8" stroke="#9f9784" />
-      <rect x="70" y="104" width="480" height="190" fill="url(#holes)" opacity="0.65" />
-      <line x1="70" y1="102" x2="550" y2="102" stroke="#c02020" />
-      <line x1="70" y1="118" x2="550" y2="118" stroke="#1a6cc0" />
-      <g transform="translate(226 165)">
-        <rect width="168" height="66" rx="2" fill="#0a0a0a" />
-        <text x="84" y="28" textAnchor="middle" fill="#e2e8f0" fontFamily="monospace" fontSize="12" fontWeight="700">AT89C52</text>
-        <text x="84" y="45" textAnchor="middle" fill="#64748b" fontFamily="monospace" fontSize="8">DIP-40 · {portName} LED BUS</text>
-        {Array.from({ length: 20 }).map((_, i) => <rect key={`a${i}`} x={6 + i * 8} y="-4" width="3" height="4" fill="#888" />)}
-        {Array.from({ length: 20 }).map((_, i) => <rect key={`b${i}`} x={6 + i * 8} y="66" width="3" height="4" fill="#888" />)}
-      </g>
-      <g transform="translate(150 310)">
-        {bits.map((on, index) => (
-          <g key={index} transform={`translate(${index * 38} 0)`}>
-            <circle cx="8" cy="8" r="7" fill={on ? '#ff4040' : '#431616'} stroke="#8a2a2a" style={{ filter: on ? 'drop-shadow(0 0 7px #ff4040)' : undefined }} />
-            <rect x="6" y="15" width="1.5" height="16" fill="#888" />
-            <rect x="10" y="15" width="1.5" height="16" fill="#888" />
-          </g>
-        ))}
-      </g>
-      {bits.slice(0, 4).map((_, index) => (
-        <path
-          key={index}
-          d={`M394 ${184 + index * 8} Q ${430 + index * 8} ${260 + index * 4} ${158 + index * 38} 310`}
-          stroke={['#c02020', '#e8b84d', '#2a7a2a', '#1a6cc0'][index]}
-          strokeWidth="2"
-          fill="none"
-          opacity="0.8"
-        />
-      ))}
-    </svg>
-  );
-}
-
-// ─────────────────────────── LED 板：准确接线图 ───────────────────────────
-function SchematicBoard({ bits, portName }: { bits: number[]; portName: PortName }) {
-  return (
-    <svg viewBox="0 0 620 420" className="h-full w-full" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      <rect width="620" height="420" fill="#111820" />
-      <g transform="translate(195 58)">
-        <rect width="230" height="238" rx="5" fill="#080b0f" stroke="#334155" />
-        <circle cx="115" cy="24" r="6" fill="none" stroke="#475569" />
-        <text x="115" y="112" textAnchor="middle" fill="#e2e8f0" fontFamily="monospace" fontSize="18" fontWeight="700">AT89C52</text>
-        <text x="115" y="134" textAnchor="middle" fill="#64748b" fontFamily="monospace" fontSize="10">8051 MCU · 40-DIP</text>
-        {Array.from({ length: 10 }).map((_, index) => (
-          <g key={index}>
-            <rect x="-18" y={44 + index * 17} width="18" height="8" fill={index < 8 ? '#06b6d4' : '#94a3b8'} opacity={index < 8 ? 1 : 0.5} />
-            <rect x="230" y={44 + index * 17} width="18" height="8" fill={index % 2 ? '#f59e0b' : '#94a3b8'} opacity={index % 2 ? 1 : 0.5} />
-          </g>
-        ))}
-      </g>
-      <g transform="translate(120 338)">
-        {bits.map((on, index) => (
-          <g key={index} transform={`translate(${index * 50} 0)`}>
-            <path d="M25 -42 L25 -14" stroke="#06b6d4" strokeWidth="1.6" />
-            <circle cx="25" cy="0" r="10" fill={on ? '#ef4444' : '#351515'} stroke="#7f1d1d" style={{ filter: on ? 'drop-shadow(0 0 8px #ef4444)' : undefined }} />
-            <text x="25" y="25" textAnchor="middle" fill="#64748b" fontFamily="monospace" fontSize="9">{portName}.{7 - index}</text>
-          </g>
-        ))}
-      </g>
-      {bits.map((_, index) => (
-        <path
-          key={index}
-          d={`M195 ${106 + index * 17} C ${150 + index * 4} ${180 + index * 8}, ${145 + index * 50} 250, ${145 + index * 50} 296`}
-          stroke={index % 2 ? '#f59e0b' : '#06b6d4'}
-          strokeWidth="1.2"
-          fill="none"
-          opacity="0.8"
-        />
-      ))}
-    </svg>
-  );
-}
 
 // ─────────────────────────── 数码管段形（共用） ───────────────────────────
 // 段顺序：a b c d e f g（bit0..bit6），与实验代码里的共阴段码表一致（置1亮）
@@ -386,8 +301,9 @@ function BuzzerDisplay({ buzzer, pinLabel }: {
           {active ? `${frequency} Hz` : '静音'}
         </span>
         <span className="font-mono text-[11px] text-slate-400">
-          {pinLabel} 方波驱动{active ? ' · 发声中' : ''}
+          {pinLabel} 方波驱动{active ? ' · 方波有效' : ''}
         </span>
+        <span className="max-w-[250px] text-center text-[10px] leading-4 text-slate-500">当前显示模型估算频率与方波状态，未播放声音；音调和节拍需结合实物验证。</span>
       </div>
     </div>
   );
@@ -405,11 +321,11 @@ function KeyStrip({ keys, state, onSetPortBit, onPulsePortBit }: {
   onSetPortBit?: (port: PortName, bit: number, level: boolean) => void;
   onPulsePortBit?: (port: PortName, bit: number) => void;
 }) {
-  const interactive = !!onSetPortBit;
+  const interactive = !!state && !state.terminated && !!onSetPortBit;
   const hasMomentary = keys.some(k => k.momentary);
   return (
     <div className="flex flex-col items-center gap-1.5">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap justify-center gap-2">
         {keys.map(k => {
           const pressed = ((portValue(state, k.port) >> k.bit) & 1) === 0;
           const momentary = !!k.momentary && !!onPulsePortBit;
@@ -417,12 +333,25 @@ function KeyStrip({ keys, state, onSetPortBit, onPulsePortBit }: {
             <button
               key={`${k.port}.${k.bit}`}
               type="button"
-              disabled={!interactive}
+              disabled={!interactive || (!!k.momentary && !onPulsePortBit)}
               onClick={momentary ? () => onPulsePortBit?.(k.port, k.bit) : undefined}
               onPointerDown={momentary ? undefined : () => onSetPortBit?.(k.port, k.bit, false)}
               onPointerUp={momentary ? undefined : () => onSetPortBit?.(k.port, k.bit, true)}
               onPointerLeave={momentary ? undefined : () => { if (pressed) onSetPortBit?.(k.port, k.bit, true); }}
               onPointerCancel={momentary ? undefined : () => onSetPortBit?.(k.port, k.bit, true)}
+              onKeyDown={momentary ? undefined : (event): void => {
+                if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) {
+                  event.preventDefault();
+                  onSetPortBit?.(k.port, k.bit, false);
+                }
+              }}
+              onKeyUp={momentary ? undefined : (event): void => {
+                if (event.key === ' ' || event.key === 'Enter') {
+                  event.preventDefault();
+                  onSetPortBit?.(k.port, k.bit, true);
+                }
+              }}
+              onBlur={momentary ? undefined : (): void => onSetPortBit?.(k.port, k.bit, true)}
               className={cn(
                 'flex min-w-[52px] select-none flex-col items-center gap-0.5 rounded-lg border px-2.5 py-2 transition-all',
                 pressed
@@ -461,12 +390,12 @@ function KeysPanel({ state, cfg, onSetPortBit, onPulsePortBit }: {
     <div className="flex flex-col items-center gap-5">
       <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-slate-400">
         <Keyboard className="h-3.5 w-3.5 text-cyan-300" />
-        矩阵键盘 · 列线电平
+        四路独立按键 · 低电平输入
       </div>
       {cfg.keys && <KeyStrip keys={cfg.keys} state={state} onSetPortBit={onSetPortBit} onPulsePortBit={onPulsePortBit} />}
       {keyPort && keyVal != null && (
         <div className="flex flex-col items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#070b0d] px-4 py-3">
-          <span className="text-[10px] text-slate-500">键值输出 {keyPort}（键值 = 行×4 + 列）</span>
+          <span className="text-[10px] text-slate-500">键值输出 {keyPort}（P3.0–P3.3 对应 0–3）</span>
           <div className="flex items-center gap-3">
             <span className="font-mono text-base font-semibold text-cyan-200">
               0x{keyVal.toString(16).toUpperCase().padStart(2, '0')}
@@ -494,7 +423,10 @@ function KeysPanel({ state, cfg, onSetPortBit, onPulsePortBit }: {
 
 // ─────────────────────────── 串口终端（exp09） ───────────────────────────
 /** 渲染 uart.transmitBuffer 真实发送内容；光标闪烁为 CSS 动画（不含数据伪造） */
-function SerialTerminal({ uart }: { uart: SimulatorState['uart'] | undefined }) {
+function SerialTerminal({ uart, onReceiveUartByte }: {
+  uart: SimulatorState['uart'] | undefined;
+  onReceiveUartByte?: (value: number) => boolean;
+}) {
   const buffer = uart?.transmitBuffer ?? '';
   const scon = uart?.SCON ?? 0;
   const mode = (scon >> 6) & 0x03;
@@ -541,16 +473,102 @@ function SerialTerminal({ uart }: { uart: SimulatorState['uart'] | undefined }) 
           已发送 {buffer.length} 字节
         </span>
       </div>
+      <SerialInput uart={uart} onReceiveUartByte={onReceiveUartByte} />
+    </div>
+  );
+}
+
+function SerialInput({ uart, onReceiveUartByte }: {
+  uart: SimulatorState['uart'] | undefined;
+  onReceiveUartByte?: (value: number) => boolean;
+}): ReactElement {
+  const [character, setCharacter] = useState('A');
+  const [message, setMessage] = useState('');
+  const ready = !!uart && (uart.SCON & 0x10) !== 0 && !uart.RI && !!onReceiveUartByte;
+  const valid = /^[\x20-\x7e]$/.test(character);
+  useEffect(() => { if (!uart) { setCharacter('A'); setMessage(''); } }, [uart]);
+  return (
+    <form className="space-y-1.5 rounded-lg border border-white/[0.08] p-2" onSubmit={event => {
+      event.preventDefault();
+      if (!ready || !valid || !onReceiveUartByte) return;
+      setMessage(onReceiveUartByte(character.charCodeAt(0))
+        ? `已输入 ${character}，继续执行后观察回显。`
+        : '当前中断仍在处理，请继续执行后再试。');
+    }}>
+      <div className="flex items-center gap-2">
+        <input aria-label="串口接收字符（一个可打印 ASCII 字符）" value={character}
+          disabled={!ready} maxLength={1} onChange={event => { setCharacter(event.target.value); setMessage(''); }}
+          className="h-11 min-w-0 flex-1 rounded border border-white/15 bg-[#070b0d] px-2 font-mono text-sm text-cyan-100 disabled:opacity-40" />
+        <button type="submit" disabled={!ready || !valid}
+          className="min-h-11 rounded border border-cyan-300/30 px-3 text-xs text-cyan-100 disabled:opacity-40">输入并回显</button>
+      </div>
+      <p className="text-[10px] leading-4 text-slate-400">模拟接收一个可打印 ASCII 字符（编码 32–126）；由原程序处理后发送，非真实串口连接。</p>
+      {(!ready || message || !valid) && <p role="status" className="text-[10px] leading-4 text-amber-200">
+        {message || (!valid ? '请输入一个英文字母、数字或英文标点。' : uart?.RI ? '当前接收字符待程序处理，请继续运行或单步。' : '先运行或单步完成串口初始化，再输入字符。')}
+      </p>}
+    </form>
+  );
+}
+
+function CarInputs({ state, onReceiveUartByte, onSetPortBit, onPulsePortBit }: {
+  state: SimulatorState | null;
+  onReceiveUartByte?: (value: number) => boolean;
+  onSetPortBit?: (port: PortName, bit: number, level: boolean) => void;
+  onPulsePortBit?: (port: PortName, bit: number) => void;
+}): ReactElement {
+  const [message, setMessage] = useState('');
+  useEffect(() => { if (!state) setMessage(''); }, [state]);
+  const ready = !!state && (state.uart.SCON & 0x10) !== 0 && state.interrupts.EA && state.interrupts.ES;
+  const mode = ready ? state.ram[0x30] : null;
+  const buttonClass = 'min-h-11 rounded border border-white/15 px-2 py-1 text-[11px] text-cyan-100 disabled:opacity-40 hover:enabled:border-cyan-300/50';
+  const send = (command: string): void => {
+    if (!ready || !onReceiveUartByte) return;
+    setMessage(onReceiveUartByte(command.charCodeAt(0))
+      ? `已输入 ${command}，由程序处理后更新状态。`
+      : '当前中断仍在处理，请继续执行后再试。');
+  };
+  return (
+    <div className="w-full max-w-[420px] space-y-2 rounded-lg border border-cyan-300/20 bg-cyan-300/[0.03] p-2.5">
+      <div className="text-xs text-slate-200">模拟小车输入 · 当前模式：{mode === 0 ? '遥控' : mode === 1 ? '避障' : mode === 2 ? '循迹' : '待初始化'}</div>
+      <div className="grid grid-cols-3 gap-1.5">
+        {[['0', '遥控'], ['1', '避障'], ['2', '循迹']].map(([command, label]) => (
+          <button key={command} type="button" className={buttonClass} disabled={!ready || !onReceiveUartByte || state?.uart.RI}
+            aria-pressed={mode === Number(command)} onClick={() => send(command)}>{command} · {label}模式</button>
+        ))}
+      </div>
+      <div className="grid grid-cols-5 gap-1">
+        {[['F', '前进'], ['B', '后退'], ['L', '左转'], ['R', '右转'], ['S', '停止']].map(([command, label]) => (
+          <button key={command} type="button" className={buttonClass} disabled={!ready || mode !== 0 || !onReceiveUartByte || state?.uart.RI}
+            onClick={() => send(command)}>{command}<br />{label}</button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-1.5">
+        {[['左', 2], ['右', 3]].map(([label, bit]) => (
+          <button key={label} type="button" className={buttonClass} disabled={!ready || mode !== 1 || !onPulsePortBit}
+            onClick={() => onPulsePortBit?.('P3', Number(bit))}>{label}侧障碍 · P3.{bit}</button>
+        ))}
+      </div>
+      <div className="grid grid-cols-4 gap-1">
+        {[['左黑线', 6], ['中黑线', 5], ['右黑线', 3], ['无黑线', 7]].map(([label, value]) => (
+          <button key={label} type="button" className={buttonClass} disabled={!ready || mode !== 2 || !onSetPortBit}
+            aria-pressed={ready && (state.portValues.P1 & 7) === value}
+            onClick={() => { for (let bit = 0; bit < 3; bit++) onSetPortBit?.('P1', bit, ((Number(value) >> bit) & 1) === 1); }}>{label}</button>
+        ))}
+      </div>
+      <p className="text-[10px] leading-4 text-slate-400">先运行，再选择模式与输入；仅模拟串口字节和红外电平，真实蓝牙、车速与循迹稳定性需实物验证。中断按机器周期计时（12MHz 模型），画面速度可调，不代表实物响应时间。</p>
+      {message && <p role="status" className="text-[10px] leading-4 text-amber-200">{message}</p>}
     </div>
   );
 }
 
 // ─────────────────────────── 位状态面板（proj02/03/04） ───────────────────────────
 /** 通用位面板：每一项都来自实验配置里与代码注释核对过的端口位声明 */
-function BitPanel({ state, cfg, active }: {
+function BitPanel({ state, cfg, active, editableAdcInput = false, onSetPortBit }: {
   state: SimulatorState | null;
   cfg: PeripheralConfig;
   active: boolean;
+  editableAdcInput?: boolean;
+  onSetPortBit?: (port: PortName, bit: number, level: boolean) => void;
 }) {
   const entries = cfg.bitMap ?? [];
   const isOn = (e: BitMapEntry) => {
@@ -633,20 +651,50 @@ function BitPanel({ state, cfg, active }: {
 
       {(cfg.buses ?? []).map(bus => {
         const val = portValue(state, bus.port);
+        const isAdcInput = editableAdcInput && bus.port === 'P0';
         return (
-          <div key={bus.port} className="flex items-center gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2">
-            <span className="text-[11px] text-slate-400">{bus.label}</span>
-            <span className="ml-auto font-mono text-[11px] text-cyan-200">
-              {bus.port} = 0x{val.toString(16).toUpperCase().padStart(2, '0')}
-            </span>
-            <div className="flex gap-0.5">
-              {Array.from({ length: 8 }, (_, i) => 7 - i).map(bit => (
-                <span
-                  key={bit}
-                  className={cn('h-2 w-2 rounded-sm', ((val >> bit) & 1) ? 'bg-cyan-300/80' : 'bg-[#1c2b31]')}
-                />
-              ))}
+          <div key={bus.port} className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2">
+            <div className="flex items-center gap-3">
+              <span className="text-[11px] text-slate-400">{isAdcInput ? 'P0 模拟 ADC 输入' : bus.label}</span>
+              <span className="ml-auto font-mono text-[11px] text-cyan-200">
+                {bus.port} = 0x{val.toString(16).toUpperCase().padStart(2, '0')}
+              </span>
+              <div className="flex gap-0.5">
+                {Array.from({ length: 8 }, (_, i) => 7 - i).map(bit => (
+                  <span
+                    key={bit}
+                    className={cn('h-2 w-2 rounded-sm', ((val >> bit) & 1) ? 'bg-cyan-300/80' : 'bg-[#1c2b31]')}
+                  />
+                ))}
+              </div>
             </div>
+            {isAdcInput && (
+              <div className="mt-2 space-y-1">
+                <div className="flex items-center gap-3">
+                  <input
+                    type="range"
+                    aria-label="P0 模拟 ADC 输入（0–255）"
+                    aria-describedby="proj02-adc-input-help"
+                    min={0}
+                    max={255}
+                    step={1}
+                    value={val}
+                    disabled={!state || !onSetPortBit}
+                    onChange={event => {
+                      const value = event.currentTarget.valueAsNumber;
+                      if (!state || !onSetPortBit || !Number.isInteger(value) || value < 0 || value > 255) return;
+                      // 同一事件内写入八位，随后执行的 MOV A,P0 读取该模拟输入字节。
+                      for (let bit = 0; bit < 8; bit++) onSetPortBit('P0', bit, ((value >> bit) & 1) === 1);
+                    }}
+                    className="h-8 min-w-0 flex-1 accent-cyan-300 disabled:opacity-40"
+                  />
+                  <output className="w-8 text-right font-mono text-[11px] text-cyan-200">{state ? val : '—'}</output>
+                </div>
+                <p id="proj02-adc-input-help" className="text-[10px] leading-4 text-slate-400">
+                  0–255 模拟数据，非真实 ADC 或光照测量。{!state ? '先运行或单步初始化，再调节输入。' : !onSetPortBit ? '当前视图仅显示端口值。' : '调节后继续执行，观察 PWM 输出变化。'}
+                </p>
+              </div>
+            )}
           </div>
         );
       })}
@@ -741,41 +789,260 @@ function WaveStrip({ history }: { history: number[][] }) {
   const W = 300, laneH = 26, pad = 4;
   return (
     <div className="border-t border-white/[0.08] bg-[#0a0f12] px-3 py-2">
-      <div className="mb-1 flex items-center gap-1.5">
+      <div className={cn('flex items-center gap-1.5', lanes.length > 0 && 'mb-1')}>
         <Activity className="h-3 w-3 text-cyan-300" />
         <span className="text-[10px] font-medium uppercase tracking-wide text-slate-400">逻辑分析仪 · 端口时序</span>
+        {lanes.length === 0 && <span className="text-[10px] text-slate-500">运行后显示波形</span>}
       </div>
-      {lanes.length === 0 ? (
-        <div className="py-3 text-center text-[11px] text-slate-600">运行程序后显示引脚电平波形</div>
-      ) : (
-        <svg viewBox={`0 0 ${W} ${lanes.length * laneH}`} className="w-full" style={{ height: lanes.length * laneH }} preserveAspectRatio="none">
-          {lanes.map((lane, li) => {
-            const y0 = li * laneH + pad;
-            const hi = y0 + 2, lo = y0 + laneH - pad - 6;
-            const n = lane.wave.length;
-            const step = W / Math.max(n - 1, 1);
-            let d = '';
-            for (let i = 0; i < n; i++) {
-              const x = i * step;
-              const y = lane.wave[i] === '1' ? hi : lo;
-              if (i === 0) d += `M ${x} ${y}`;
-              else d += ` L ${x} ${lane.wave[i - 1] === '1' ? hi : lo} L ${x} ${y}`;
-            }
-            return (
-              <g key={li}>
-                <text x="2" y={y0 + 11} fill="#5a7278" fontFamily="monospace" fontSize="9">{lane.label}</text>
-                <path d={d} fill="none" stroke="#22d3ee" strokeWidth="1.6" style={{ filter: 'drop-shadow(0 0 3px rgba(34,211,238,0.5))' }} />
-              </g>
-            );
-          })}
-        </svg>
+      {lanes.length > 0 && (
+        <div className="flex min-w-0 items-stretch gap-2">
+          <div className="w-[4.75rem] shrink-0">
+            {lanes.map((lane) => (
+              <div key={lane.label} title={lane.label} className="flex h-[26px] items-center truncate font-mono text-[11px] leading-none text-slate-300">
+                {lane.label}
+              </div>
+            ))}
+          </div>
+          <svg viewBox={`0 0 ${W} ${lanes.length * laneH}`} className="h-auto min-w-0 flex-1" style={{ height: lanes.length * laneH }} preserveAspectRatio="none" aria-hidden="true">
+            {lanes.map((lane, li) => {
+              const y0 = li * laneH + pad;
+              const hi = y0 + 3;
+              const lo = y0 + laneH - pad - 4;
+              const n = lane.wave.length;
+              const step = W / Math.max(n - 1, 1);
+              let d = '';
+              for (let i = 0; i < n; i++) {
+                const x = i * step;
+                const y = lane.wave[i] === '1' ? hi : lo;
+                if (i === 0) d += `M ${x.toFixed(2)} ${y}`;
+                else d += ` L ${x.toFixed(2)} ${lane.wave[i - 1] === '1' ? hi : lo} L ${x.toFixed(2)} ${y}`;
+              }
+              return <path key={lane.label} d={d} fill="none" stroke="#67e8f9" strokeWidth="1.8" strokeLinejoin="miter" />;
+            })}
+          </svg>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─────────────────────────── 大棚环境面板（proj04） ───────────────────────────
+/** 虚拟大棚环境模型：真实温湿度源，驱动 DS18B20/DHT11 读数；场景切换对应实验步骤里的工况注入 */
+function GreenhouseEnvPanel({ env, onScenario, onTargets }: {
+  env: { temperature: number; humidity: number; scenario: string; scenarioId: string; fanOn: boolean };
+  onScenario?: (scenarioId: string) => void;
+  onTargets?: (temperature: number, humidity: number) => void;
+}) {
+  const [draftT, setDraftT] = useState<number | null>(null);
+  const [draftH, setDraftH] = useState<number | null>(null);
+  const temp = draftT ?? env.temperature;
+  const humi = draftH ?? env.humidity;
+
+  return (
+    <div className="flex w-full max-w-[420px] flex-col gap-2 rounded-lg border border-emerald-300/25 bg-emerald-300/[0.04] px-3 py-2.5">
+      <div className="flex items-center gap-2">
+        <Thermometer className="h-4 w-4 text-emerald-300" />
+        <span className="text-[12px] font-medium text-emerald-100">大棚环境模型</span>
+        <span className="ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+          <Fan className={cn('h-3 w-3', env.fanOn ? 'animate-spin text-cyan-300' : 'text-slate-600')} />
+          {env.fanOn ? '通风中' : '通风关'}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-md border border-white/[0.08] bg-black/25 px-2.5 py-1.5">
+          <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
+            <Thermometer className="h-3 w-3" /> 环境温度
+          </div>
+          <div className={cn('font-mono text-lg font-semibold', env.temperature >= 30 ? 'text-amber-300' : 'text-emerald-200')}>
+            {env.temperature.toFixed(1)}°C
+          </div>
+        </div>
+        <div className="rounded-md border border-white/[0.08] bg-black/25 px-2.5 py-1.5">
+          <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
+            <Droplets className="h-3 w-3" /> 环境湿度
+          </div>
+          <div className="font-mono text-lg font-semibold text-emerald-200">
+            {env.humidity.toFixed(0)}%
+          </div>
+        </div>
+      </div>
+
+      <div className="text-[10px] text-slate-400">
+        工况：<span className="text-slate-300">{env.scenario}</span>
+        <span className="text-slate-500">（DS18B20/DHT11 读数由此模型驱动）</span>
+      </div>
+
+      {onScenario && (
+        <div className="grid grid-cols-2 gap-1.5">
+          {GREENHOUSE_SCENARIOS.map(s => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => { setDraftT(null); setDraftH(null); onScenario(s.id); }}
+              className={cn(
+                'min-h-11 rounded-md border px-2 py-1.5 text-left text-[11px] leading-4 transition-colors',
+                env.scenarioId === s.id
+                  ? 'border-emerald-300/45 bg-emerald-300/[0.14] text-emerald-100'
+                  : 'border-white/[0.09] bg-white/[0.03] text-slate-300 hover:border-emerald-300/30 hover:text-emerald-100',
+              )}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {onTargets && (
+        <div className="space-y-1.5 border-t border-white/[0.07] pt-2">
+          <label className="flex items-center gap-2 text-[10px] text-slate-400">
+            <span className="w-14 shrink-0">温度 {temp.toFixed(0)}°C</span>
+            <input
+              type="range" min={5} max={45} step={1} value={Math.round(temp)}
+              aria-label="设定目标环境温度"
+              onChange={e => setDraftT(Number(e.target.value))}
+              onMouseUp={() => { if (draftT !== null) onTargets(draftT, humi); }}
+              onTouchEnd={() => { if (draftT !== null) onTargets(draftT, humi); }}
+              className="min-h-11 flex-1 accent-emerald-300"
+            />
+          </label>
+          <label className="flex items-center gap-2 text-[10px] text-slate-400">
+            <span className="w-14 shrink-0">湿度 {humi.toFixed(0)}%</span>
+            <input
+              type="range" min={20} max={90} step={5} value={Math.round(humi)}
+              aria-label="设定目标环境湿度"
+              onChange={e => setDraftH(Number(e.target.value))}
+              onMouseUp={() => { if (draftH !== null) onTargets(temp, draftH); }}
+              onTouchEnd={() => { if (draftH !== null) onTargets(temp, draftH); }}
+              className="min-h-11 flex-1 accent-emerald-300"
+            />
+          </label>
+        </div>
+      )}
+
+      <p className="text-[10px] leading-4 text-slate-500">
+        切换工况后读数随时间趋近目标值；程序驱动 FAN(P3.3) 可将温度压回 ≤23.5°C。
+        温度 ≥30°C 触发报警验证（实验步骤19）。
+      </p>
+    </div>
+  );
+}
+
+// ─────────────────────────── 虚实对照面板（proj04 拓展） ───────────────────────────
+/** 实体套件串口遥测 vs 虚拟环境模型：粘贴串口 JSON 日志→统计+一致性判定。纯前端解析，不留痕不入库。 */
+function RealComparePanel({ env }: {
+  env: { temperature: number; humidity: number };
+}) {
+  const [open, setOpen] = useState(false);
+  const [raw, setRaw] = useState('');
+  const [useVirtualRef, setUseVirtualRef] = useState(true);
+  const [report, setReport] = useState<ReturnType<typeof compareWithVirtual> | null>(null);
+  const [badLines, setBadLines] = useState(0);
+
+  const runCompare = () => {
+    const { samples, badLines: bad } = parseRealTelemetry(raw);
+    setBadLines(bad);
+    setReport(compareWithVirtual(
+      samples,
+      useVirtualRef ? env.temperature : null,
+      useVirtualRef ? env.humidity : null,
+    ));
+  };
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex min-h-11 items-center gap-1.5 self-start rounded-lg border border-cyan-300/25 bg-cyan-300/[0.06] px-3 py-2 text-[11px] text-cyan-100 hover:border-cyan-300/40"
+      >
+        <Scale className="h-3.5 w-3.5" /> 虚实对照（实体套件数据比对）
+      </button>
+    );
+  }
+
+  const verdictStyle = {
+    good: 'border-emerald-300/40 bg-emerald-300/[0.1] text-emerald-100',
+    ok: 'border-amber-300/40 bg-amber-300/[0.1] text-amber-100',
+    poor: 'border-red-300/40 bg-red-300/[0.1] text-red-100',
+    none: 'border-white/[0.1] bg-white/[0.04] text-slate-300',
+  } as const;
+
+  return (
+    <div className="flex w-full max-w-[420px] flex-col gap-2 rounded-lg border border-cyan-300/25 bg-[#070b0d]/95 px-3 py-2.5">
+      <div className="flex items-center gap-2">
+        <Scale className="h-4 w-4 text-cyan-300" />
+        <span className="text-[12px] font-medium text-cyan-100">虚实对照</span>
+        <button type="button" onClick={() => setOpen(false)} className="ml-auto text-[10px] text-slate-500 hover:text-slate-300">收起</button>
+      </div>
+
+      <p className="text-[10px] leading-4 text-slate-500">
+        在实体套件（Arduino Uno + DHT11）上烧录配套固件，把串口日志粘贴到下方；
+        建议先把工况切到与实测环境相近的场景，再比对。
+        <a
+          href="/resources/experiments/proj04/greenhouse_uno_dht11.ino"
+          download
+          className="text-cyan-200 underline underline-offset-2 hover:text-cyan-100"
+        >下载配套固件 .ino</a>
+        <a
+          href="/resources/experiments/proj04/guide_proj04_greenhouse.docx"
+          download
+          className="ml-2 text-cyan-200 underline underline-offset-2 hover:text-cyan-100"
+        >实验指导书 .docx</a>
+      </p>
+
+      <textarea
+        value={raw}
+        onChange={(e) => setRaw(e.target.value)}
+        placeholder={'粘贴串口日志，每行一帧，如：\n{"temp":25.4,"humi":61,"alarm":0,"ts":2048}\n{"temp":25.6,"humi":60,"alarm":0,"ts":4072}'}
+        rows={4}
+        className="w-full rounded-md border border-white/[0.1] bg-black/30 px-2.5 py-2 font-mono text-[11px] text-slate-200 placeholder:text-slate-600 focus:border-cyan-300/40 focus:outline-none"
+      />
+
+      <label className="flex items-center gap-2 text-[10px] text-slate-400">
+        <input type="checkbox" checked={useVirtualRef} onChange={(e) => setUseVirtualRef(e.target.checked)} className="accent-cyan-300" />
+        与当前虚拟环境读数比对（{env.temperature.toFixed(1)}°C / {env.humidity.toFixed(0)}%）
+      </label>
+
+      <button
+        type="button"
+        onClick={runCompare}
+        disabled={!raw.trim()}
+        className="min-h-11 rounded-md bg-cyan-300 px-3 text-[12px] font-semibold text-[#001014] transition hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        生成对照报告
+      </button>
+
+      {report && (
+        <div className="space-y-2 rounded-md border border-white/[0.08] bg-black/25 p-2.5">
+          <div className="flex items-baseline justify-between text-[10px] text-slate-400">
+            <span>有效帧 {report.count} · 丢弃坏帧 {badLines} · 报警帧 {report.alarmCount}</span>
+          </div>
+          {report.count > 0 && (
+            <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
+              <div className="rounded border border-white/[0.08] px-2 py-1.5">
+                <div className="text-[9px] text-slate-500">实测温度</div>
+                <div className="text-slate-100">{report.tempAvg.toFixed(1)}°C（{report.tempMin.toFixed(1)}–{report.tempMax.toFixed(1)}）</div>
+                {report.tempDev !== null && <div className="text-[9px] text-slate-500">偏差 {report.tempDev.toFixed(1)}°C</div>}
+              </div>
+              <div className="rounded border border-white/[0.08] px-2 py-1.5">
+                <div className="text-[9px] text-slate-500">实测湿度</div>
+                <div className="text-slate-100">{report.humiAvg.toFixed(0)}%（{report.humiMin.toFixed(0)}–{report.humiMax.toFixed(0)}）</div>
+                {report.humiDev !== null && <div className="text-[9px] text-slate-500">偏差 {report.humiDev.toFixed(1)}%</div>}
+              </div>
+            </div>
+          )}
+          <div className={cn('rounded-md border px-2.5 py-2 text-[10px] leading-4', verdictStyle[report.verdict])}>
+            {report.verdictText}
+          </div>
+        </div>
       )}
     </div>
   );
 }
 
 // ─────────────────────────── 主组件 ───────────────────────────
-export function HyperExperimentCanvas({ simulatorState, isRunning = false, experimentId = null, onSetPortBit, onPulsePortBit }: {
+export function HyperExperimentCanvas({ simulatorState, isRunning = false, experimentId = null, inputEnabled = true, onSetPortBit: setPortBit, onPulsePortBit: pulsePortBit, onReceiveUartByte: receiveUartByte, onEnvironmentScenario, onEnvironmentTargets }: {
   simulatorState: SimulatorState | null;
   isRunning?: boolean;
   /** 当前加载的实验 ID：优先使用其 peripheral 声明，缺省回落端口启发式 */
@@ -784,7 +1051,16 @@ export function HyperExperimentCanvas({ simulatorState, isRunning = false, exper
   onSetPortBit?: (port: PortName, bit: number, level: boolean) => void;
   /** 瞬时按键回调（固定模型时长的低电平脉冲） */
   onPulsePortBit?: (port: PortName, bit: number) => void;
+  onReceiveUartByte?: (value: number) => boolean;
+  /** 大棚环境工况切换（proj04；未挂环境模型时不渲染对应面板） */
+  onEnvironmentScenario?: (scenarioId: string) => void;
+  onEnvironmentTargets?: (temperature: number, humidity: number) => void;
+  inputEnabled?: boolean;
 }) {
+  const allowInput = inputEnabled && !!simulatorState && !simulatorState.terminated;
+  const onSetPortBit = allowInput ? setPortBit : undefined;
+  const onPulsePortBit = allowInput ? pulsePortBit : undefined;
+  const onReceiveUartByte = allowInput ? receiveUartByte : undefined;
   const [mode, setMode] = useState<'schematic' | 'real'>('schematic');
   const [zoom, setZoom] = useState(1);
   const [history, setHistory] = useState<number[][]>([]);
@@ -846,7 +1122,7 @@ export function HyperExperimentCanvas({ simulatorState, isRunning = false, exper
           />
         );
       case 'serial':
-        return <SerialTerminal uart={simulatorState?.uart} />;
+        return <SerialTerminal uart={simulatorState?.uart} onReceiveUartByte={onReceiveUartByte} />;
       case 'keys':
         return peripheralCfg
           ? <KeysPanel state={simulatorState} cfg={peripheralCfg} onSetPortBit={onSetPortBit} onPulsePortBit={onPulsePortBit} />
@@ -858,6 +1134,8 @@ export function HyperExperimentCanvas({ simulatorState, isRunning = false, exper
                 state={simulatorState}
                 cfg={peripheralCfg}
                 active={isRunning || (simulatorState?.pc ?? 0) > 0 || simulatorState?.terminated === true}
+                editableAdcInput={experimentId === 'proj02'}
+                onSetPortBit={onSetPortBit}
               />
             )
           : null;
@@ -874,10 +1152,22 @@ export function HyperExperimentCanvas({ simulatorState, isRunning = false, exper
   return (
     <section
       id="experiment-live-canvas"
+      data-vlayout="simulation-canvas"
       aria-labelledby="experiment-live-canvas-title"
-      className="order-first flex h-[360px] min-h-[360px] w-full min-w-0 flex-shrink-0 scroll-mt-3 flex-col overflow-hidden border-b border-white/[0.08] bg-[#0b1014] lg:order-none lg:h-auto lg:min-h-[420px] lg:w-[360px] lg:min-w-[360px] lg:border-b-0 lg:border-l xl:flex-[1.05]"
+      className={cn(
+        'order-first flex w-full min-w-0 flex-shrink-0 scroll-mt-[var(--space-3)] flex-col overflow-hidden border-b border-white/[0.08] bg-[#0b1014] lg:order-none lg:h-auto lg:min-h-[420px] lg:w-[360px] lg:min-w-[360px] lg:border-b-0 lg:border-l xl:min-w-[380px] xl:flex-[1.05]',
+        experimentId === 'proj03'
+          ? 'h-[680px] min-h-[680px]'
+          : experimentId === 'exp09'
+            ? 'h-[640px] min-h-[640px]'
+            : experimentId === 'proj02'
+              ? 'h-[440px] min-h-[440px]'
+              : isLed
+                ? 'h-[580px] min-h-[580px]'
+                : 'h-[360px] min-h-[360px]',
+      )}
     >
-      <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#0e1317] px-3">
+      <div className="flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-[var(--space-2)] border-b border-white/[0.08] bg-[#0e1317] px-[var(--space-3)] py-[var(--space-2)]">
         <div className="flex items-center gap-2">
           <Waypoints className="h-4 w-4 text-cyan-200" />
           <div>
@@ -903,7 +1193,7 @@ export function HyperExperimentCanvas({ simulatorState, isRunning = false, exper
                   type="button"
                   onClick={() => setMode(key as 'real' | 'schematic')}
                   className={cn(
-                    'inline-flex h-7 items-center gap-1.5 rounded px-2 text-[11px]',
+                    'inline-flex min-h-11 items-center gap-1.5 rounded px-2.5 text-[12px]',
                     mode === key ? 'bg-cyan-300 text-[#001014]' : 'text-slate-400 hover:text-slate-100',
                   )}
                 >
@@ -916,60 +1206,88 @@ export function HyperExperimentCanvas({ simulatorState, isRunning = false, exper
         </div>
       </div>
 
-      <div className="relative flex-1 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="min-h-0 flex-1 overflow-auto overscroll-contain px-[var(--space-3)] py-[var(--space-3)]">
         {isLed ? (
-          <div
-            className="absolute inset-0"
-            style={{ transform: `scale(${zoom})`, transformOrigin: 'center center', transition: 'transform 0.2s ease-out' }}
-          >
-            <div className={cn('absolute inset-0 transition-opacity duration-300', mode === 'real' ? 'opacity-100' : 'opacity-0')}>
-              <RealisticBoard bits={bits} portName={ledPort} />
-            </div>
-            <div className={cn('absolute inset-0 transition-opacity duration-300', mode === 'schematic' ? 'opacity-100' : 'opacity-0')}>
-              <SchematicBoard bits={bits} portName={ledPort} />
-            </div>
+          <div className="mx-auto flex min-h-full min-w-full w-max flex-col items-center gap-[var(--space-4)]">
+            {experimentId === 'proj01' && (
+              <div className="w-full max-w-sm rounded-lg border border-cyan-300/25 bg-[#070b0d]/95 p-[var(--space-3)] text-center">
+                <div className="text-[10px] text-slate-400">P0 · 共阴数码管</div>
+                <output aria-label="项目一数码管显示" className="block font-mono text-3xl text-cyan-200">{simulatorState ? SEGMENT_MAP[p0] ?? '—' : '—'}</output>
+                <div className="font-mono text-[10px] text-slate-400">P0 = 0x{p0.toString(16).toUpperCase().padStart(2, '0')}</div>
+                <p className="mt-[var(--space-2)] text-[10px] leading-4 text-slate-500">8灯循环后显示0–9；可提高运行速度。</p>
+              </div>
+            )}
+            <LedHardwareDiagram
+              bits={bits}
+              portName={ledPort}
+              variant={mode === 'real' ? 'board' : 'schematic'}
+              width={Math.round(320 * zoom)}
+            />
           </div>
         ) : (
           <div
-            className="absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-y-auto p-4 pb-12"
-            style={{ transform: `scale(${zoom})`, transformOrigin: 'center center', transition: 'transform 0.2s ease-out' }}
+            className={cn(
+              'mx-auto flex min-h-full w-full flex-col items-center gap-[var(--space-4)]',
+              ['proj02', 'proj03', 'exp09'].includes(experimentId ?? '') ? 'justify-start' : 'justify-center',
+            )}
+            style={zoom === 1 ? undefined : ({ zoom } as CSSProperties)}
           >
+            {!inputEnabled && <p className="w-full text-[10px] leading-4 text-slate-400">外部输入暂不可用；停止或修改代码后，请重新运行。单步和断点暂停时可输入后继续执行。</p>}
+            {experimentId === 'proj03' && <CarInputs key={experimentId} state={simulatorState}
+              onReceiveUartByte={onReceiveUartByte} onSetPortBit={onSetPortBit} onPulsePortBit={onPulsePortBit} />}
             {renderPeripheral()}
             {extraKeys}
+            {simulatorState?.environment && typeof simulatorState.environment.temperature === 'number' && (
+              <>
+                <GreenhouseEnvPanel
+                  env={simulatorState.environment as { temperature: number; humidity: number; scenario: string; scenarioId: string; fanOn: boolean }}
+                  onScenario={onEnvironmentScenario}
+                  onTargets={onEnvironmentTargets}
+                />
+                <RealComparePanel env={simulatorState.environment as { temperature: number; humidity: number }} />
+              </>
+            )}
           </div>
         )}
-
-        <div className="absolute bottom-3 left-3 flex gap-2">
-          <span className="rounded-md border border-cyan-300/20 bg-cyan-300/[0.08] px-2 py-1 text-[11px] text-cyan-100">
-            <Cpu className="mr-1 inline h-3 w-3" />
-            {bottomLabel}
-          </span>
         </div>
-        <div className="absolute bottom-3 right-3 flex gap-1">
-          <button
-            onClick={() => setZoom(z => Math.min(2, +(z + 0.2).toFixed(2)))}
-            title="放大"
-            aria-label="放大接线画布"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-white/[0.08] bg-black/45 p-2 text-slate-300 transition-colors hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
-          >
-            <ZoomIn className="h-3.5 w-3.5" />
-          </button>
-          <button
-            onClick={() => setZoom(z => Math.max(0.6, +(z - 0.2).toFixed(2)))}
-            title="缩小"
-            aria-label="缩小接线画布"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-white/[0.08] bg-black/45 p-2 text-slate-300 transition-colors hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
-          >
-            <ZoomOut className="h-3.5 w-3.5" />
-          </button>
-          <button
-            onClick={() => setZoom(1)}
-            title="重置视图"
-            aria-label="重置接线画布视图"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-white/[0.08] bg-black/45 p-2 text-slate-300 transition-colors hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-          </button>
+
+        <div
+          className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--space-2)] border-t border-white/[0.08] bg-[#0e1317]/98 px-[var(--space-3)] py-[var(--space-2)]"
+          data-vlayout="simulation-canvas-controls"
+        >
+          <span className="inline-flex min-h-11 max-w-full items-center rounded-md border border-cyan-300/20 bg-cyan-300/[0.08] px-[var(--space-2)] text-[11px] text-cyan-100">
+            <Cpu className="mr-1 inline h-3 w-3 shrink-0" />
+            <span className="truncate">{bottomLabel}</span>
+          </span>
+          <div className="flex gap-[var(--space-2)]">
+            <button
+              onClick={() => setZoom(z => Math.min(2, +(z + 0.2).toFixed(2)))}
+              title="放大"
+              aria-label="放大接线画布"
+              disabled={zoom >= 2}
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.04] p-2 text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 disabled:opacity-40"
+            >
+              <ZoomIn className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => setZoom(z => Math.max(1, +(z - 0.2).toFixed(2)))}
+              title="缩小"
+              aria-label="缩小接线画布"
+              disabled={zoom <= 1}
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.04] p-2 text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 disabled:opacity-40"
+            >
+              <ZoomOut className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => setZoom(1)}
+              title="重置视图"
+              aria-label="重置接线画布视图"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.04] p-2 text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 

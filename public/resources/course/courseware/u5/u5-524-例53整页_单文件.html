@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5.2.4 例5-3 整页源码 · 80C51 课堂投影</title>
+<style>
+:root{
+  --bg-deep:#070a0d;--muted-fg:hsl(195 13% 62%);
+  --slate100:#f1f5f9;--slate300:#cbd5e1;--slate400:#94a3b8;
+  --cyan100:#cffafe;--cyan300:#67e8f9;--emerald200:#a7f3d0;--emerald300:#6ee7b7;
+  --amber200:#fde68a;--amber300:#fcd34d;--rose300:#fda4af;
+  --fs:Inter,"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Source Han Sans SC",sans-serif;
+  --fm:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;
+  --link:#fbbf24;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg-deep);background-image:radial-gradient(circle at 14% 10%,rgba(22,209,223,.10),transparent 28rem),radial-gradient(circle at 88% 18%,rgba(246,187,49,.08),transparent 26rem);background-attachment:fixed;color:var(--slate100);font-family:var(--fs);font-size:20px;line-height:1.55;-webkit-font-smoothing:antialiased}
+body.z1{zoom:1.12}body.z2{zoom:1.28}
+.wrap{max-width:1280px;margin:0 auto;padding:16px 18px 40px}
+.eyebrow{font-family:var(--fm);font-size:13px;letter-spacing:.14em;color:var(--muted-fg);margin-bottom:6px}
+.eyebrow b{color:var(--cyan300)}
+h1{font-size:28px;font-weight:600;background-image:linear-gradient(135deg,#4fe3ee,#51d69d 48%,#f8c859);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:4px}
+.top{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.top .grow{flex:1 1 420px}
+.zoom{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted-fg);flex-wrap:wrap}
+.btn{cursor:pointer;min-height:38px;padding:5px 14px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--slate100);font:600 15px var(--fs);transition:.15s;white-space:nowrap;user-select:none;text-decoration:none;display:inline-flex;align-items:center}
+.btn:hover{background:rgba(255,255,255,.1)}
+.btn.amb{background:hsl(42 92% 58% / .16);border-color:hsl(42 92% 58% / .55);color:var(--amber200)}
+.btn.on,.btn[aria-pressed=true]{background:hsl(42 92% 58% / .9);color:#141006;border-color:transparent}
+.btn.sm{min-height:30px;padding:3px 10px;font-size:13.5px}
+a{color:var(--link);text-decoration:none;border-bottom:1px dashed rgba(251,191,36,.45)}
+a:hover{border-bottom-style:solid}
+.card{border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(255,255,255,.03);padding:14px 18px;margin-bottom:12px}
+.key{font-size:22px;color:var(--amber200);font-weight:600;margin-bottom:8px}
+.sub{font-size:15px;color:var(--muted-fg)}
+.mono{font-family:var(--fm)}
+.note{font-size:16.5px;color:var(--slate300);line-height:1.7}
+.note b{color:var(--cyan100)}
+.gold{color:var(--amber300)}
+.ok{color:var(--emerald300)}
+
+/* 5 步条 */
+.steps5{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0 4px}
+@media(max-width:980px){.steps5{grid-template-columns:1fr 1fr}}
+.steps5 .s{border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:10px 12px;background:rgba(0,0,0,.22)}
+.steps5 .s .n{font:700 13px var(--fm);color:var(--amber300);letter-spacing:.04em;margin-bottom:4px}
+.steps5 .s .t{font-size:15.5px;font-weight:700;color:var(--slate100);line-height:1.35}
+.steps5 .s .d{font-size:13.5px;color:var(--slate400);margin-top:4px;line-height:1.4}
+
+/* 题干 */
+.stem{font-size:18.5px;line-height:1.7;color:var(--slate100);padding:12px 14px;border-radius:9px;border:1px solid hsl(42 92% 58% / .35);background:hsl(42 92% 58% / .08)}
+.stem .tag{display:inline-block;font:700 13px var(--fm);color:#141006;background:var(--amber300);border-radius:4px;padding:1px 8px;margin-right:8px;vertical-align:2px}
+
+/* 初始化小标签 */
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.tagpill{border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.28);padding:8px 12px;font-size:14.5px;line-height:1.45;max-width:100%}
+.tagpill .k{font:700 14px var(--fm);color:var(--cyan100)}
+.tagpill .v{font:700 15px var(--fm);color:var(--amber300);margin:0 4px}
+.tagpill .x{color:var(--slate400)}
+
+/* 旁注 */
+.callout{margin:10px 0 0;padding:10px 14px;border-radius:8px;border-left:3px solid var(--rose300);background:rgba(253,164,175,.08);font-size:15.5px;color:var(--slate300);line-height:1.65}
+.callout b{color:var(--rose300)}
+
+/* 源码墙 */
+.wall{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+@media(max-width:900px){.wall{grid-template-columns:1fr}}
+.blk{border:1px solid rgba(255,255,255,.12);border-radius:10px;overflow:hidden;background:rgba(0,0,0,.32)}
+.blk .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04)}
+.blk .hd .nm{font:700 15px var(--fs);color:var(--amber200)}
+.blk .hd .chip{font:700 12px var(--fm);padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.14);color:var(--slate400)}
+.blk.vec .hd{background:hsla(184,82%,48%,.14);border-bottom-color:hsla(184,82%,48%,.35)}
+.blk.vec .hd .nm{color:var(--cyan100)}
+.blk.init .hd{background:hsla(142,50%,45%,.12);border-bottom-color:hsla(142,50%,45%,.35)}
+.blk.init .hd .nm{color:var(--emerald300)}
+.blk.main .hd{background:hsla(42,92%,58%,.12);border-bottom-color:hsla(42,92%,58%,.4)}
+.blk.delay .hd{background:hsla(260,40%,55%,.14);border-bottom-color:hsla(260,40%,55%,.35)}
+.blk.delay .hd .nm{color:#c4b5fd}
+.blk.isr .hd{background:hsla(350,70%,65%,.12);border-bottom-color:hsla(350,70%,65%,.4)}
+.blk.isr .hd .nm{color:var(--rose300)}
+pre.src{margin:0;padding:10px 14px 14px;font:17.5px/1.55 var(--fm);color:var(--slate100);white-space:pre;overflow:auto;tab-size:4}
+pre.src .cmt{color:var(--slate400)}
+pre.src .lbl{color:var(--amber300);font-weight:700}
+pre.src .dir{color:var(--cyan300)}
+pre.src .op{color:var(--emerald200)}
+.foot{margin-top:14px;font-size:14.5px;color:var(--slate400);line-height:1.6}
+.foot a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="grow">
+      <div class="eyebrow"><b>0872</b> · 5.2.4 中断程序举例 · PPT 第25 + 27–29 页整页源码墙</div>
+      <h1>【例5-3】整页在一起 · 投影复习</h1>
+      <div class="sub">芯片口径 80C51 · 共阳灯 0=亮 · 源码按课件 28–29 原文 · 不改汇编指令</div>
+    </div>
+    <div class="zoom">字号
+      <button class="btn sm" data-z="0" aria-pressed="true" type="button">标准</button>
+      <button class="btn sm" data-z="1" type="button">大</button>
+      <button class="btn sm" data-z="2" type="button">特大</button>
+      <a class="btn sm amb" href="u5-interrupt-classroom.html#ex53">← ⑫ 交互演示</a>
+      <a class="btn sm amb" href="u5-interrupt-classroom.html#ex53-full">课堂页 ⑳</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="key">中断系统编程 · 5 步（课件第25页）</div>
+    <div class="steps5">
+      <div class="s"><div class="n">STEP 1</div><div class="t">开中断源</div><div class="d">写 IE（本例 EA+EX0 → #81H）</div></div>
+      <div class="s"><div class="n">STEP 2</div><div class="t">设优先级</div><div class="d">写 IP（本例 PX0=1 → #01H）</div></div>
+      <div class="s"><div class="n">STEP 3</div><div class="t">外中断触发</div><div class="d">写 TCON（本例 IT0=0 电平 → #00H）</div></div>
+      <div class="s"><div class="n">STEP 4</div><div class="t">入口写程序</div><div class="d">向量区 ORG 0003H → AJMP EXT0</div></div>
+      <div class="s"><div class="n">STEP 5</div><div class="t">末条 RETI</div><div class="d">中断子程序最后必须 RETI</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="key">【例5-3】题干（课件第27页）</div>
+    <div class="stem"><span class="tag">例5-3</span>外部中断的应用：8051 单片机的 P1 口控制 8 个 LED 灯，要求 8 个灯加 1 移位点亮，当中断来时，灯<strong>全灭后全亮</strong>，中断返回后灯继续加 1 移位点亮。</div>
+    <div class="tags" aria-label="初始化三枚标签">
+      <div class="tagpill"><span class="k">TCON</span><span class="v">#00H</span><span class="x">IT0=0 · 电平触发</span></div>
+      <div class="tagpill"><span class="k">IP</span><span class="v">#01H</span><span class="x">PX0=1 · 外0 高优先级</span></div>
+      <div class="tagpill"><span class="k">IE</span><span class="v">#81H</span><span class="x">EA+EX0 · 总开 + 外0</span></div>
+    </div>
+    <div class="callout"><b>口径旁注（证据）：</b>题干写「全灭→全亮」；本课件第29页源码为先 <span class="mono">MOV A,#00</span>（注释「全亮」）再 <span class="mono">CPL A</span>（注释「全灭」）。讲时可对照，勿擅自改指令。</div>
+  </div>
+
+  <div class="card">
+    <div class="key">完整源码 · 课件第28–29页（分区高亮，同一屏可滚）</div>
+    <div class="sub" style="margin-bottom:8px">向量 → 初始化 → 主循环 → 延时 · 旁列 ISR · 共阳教学板：引脚=0 灯亮</div>
+    <div class="wall">
+      <div>
+        <div class="blk vec">
+          <div class="hd"><span class="nm">① 向量区</span><span class="chip">ORG 00H / 0003H</span></div>
+          <pre class="src"><span class="dir">ORG</span> 00H
+<span class="op">AJMP</span> <span class="lbl">ST</span>
+<span class="dir">ORG</span> 0003H
+<span class="op">AJMP</span> <span class="lbl">EXT0</span>
+<span class="dir">ORG</span> 0030H</pre>
+        </div>
+        <div class="blk init" style="margin-top:10px">
+          <div class="hd"><span class="nm">② 初始化 ST</span><span class="chip">SP / TCON / IP / IE</span></div>
+          <pre class="src"><span class="lbl">ST：</span><span class="op">MOV</span> SP，#70H
+<span class="op">MOV</span> TCON，#00H<span class="cmt">；</span>
+<span class="op">MOV</span> IP，#01H
+<span class="op">MOV</span> IE，#81H</pre>
+        </div>
+        <div class="blk main" style="margin-top:10px">
+          <div class="hd"><span class="nm">③ 主循环</span><span class="chip">RES / Loop</span></div>
+          <pre class="src"><span class="lbl">RES：</span><span class="op">MOV</span> R1，#0FFH
+<span class="op">MOV</span> A，#0FFH
+<span class="lbl">Loop：</span><span class="op">MOV</span> P1，A
+<span class="op">DEC</span> A
+<span class="op">LCALL</span> <span class="lbl">Delay</span>
+<span class="op">LCALL</span> <span class="lbl">Delay</span>
+<span class="op">DJNZ</span> R1, <span class="lbl">Loop</span>
+<span class="op">SJMP</span> <span class="lbl">RES</span></pre>
+        </div>
+        <div class="blk delay" style="margin-top:10px">
+          <div class="hd"><span class="nm">④ 延时 Delay</span><span class="chip">双重 DJNZ</span></div>
+          <pre class="src"><span class="lbl">Delay:</span><span class="op">mov</span> r6,#0ffh
+<span class="op">mov</span> r7,#0ffh
+<span class="lbl">Delay1:</span><span class="op">Djnz</span> r6,<span class="lbl">Delay1</span>
+<span class="op">Djnz</span> r7,<span class="lbl">Delay1</span>
+<span class="op">RET</span></pre>
+        </div>
+      </div>
+      <div>
+        <div class="blk isr">
+          <div class="hd"><span class="nm">⑤ EXT0 服务程序</span><span class="chip">课件第29页原文</span></div>
+          <pre class="src"><span class="lbl">EXT0：</span><span class="op">PUSH</span> ACC<span class="cmt">；现场保护</span>
+<span class="op">PUSH</span> PSW
+<span class="op">setb</span> rs1<span class="cmt">；切换寄存器</span>
+<span class="op">MOV</span> A，#00<span class="cmt">；全亮</span>
+<span class="op">MOV</span> P1，A
+<span class="op">ACALL</span> <span class="lbl">Delay</span>
+<span class="op">ACALL</span> <span class="lbl">Delay</span>
+<span class="op">CPL</span> A<span class="cmt">；全灭</span>
+<span class="op">MOV</span> P1，A
+<span class="op">ACALL</span> <span class="lbl">Delay</span>
+<span class="op">ACALL</span> <span class="lbl">Delay</span>
+<span class="op">POP</span> PSW
+<span class="op">POP</span> ACC
+<span class="op">RETI</span></pre>
+        </div>
+        <div class="card" style="margin-top:10px;margin-bottom:0">
+          <div class="key" style="font-size:17px">讲台口播要点</div>
+          <div class="note">
+            <b>1.</b> 复位 → 00H 跳 ST；INT0 来 → 0003H 跳 EXT0。<br>
+            <b>2.</b> 主循环 A 从 #0FFH 递减写 P1（加1移位示意），R1=#0FFH 轮次后 SJMP RES。<br>
+            <b>3.</b> ISR 先保护 ACC/PSW，SETB RS1 切组，避免踩主程序 R6/R7。<br>
+            <b>4.</b> 末条必须 <span class="mono gold">RETI</span>（不是 RET），否则优先级触发器不还。<br>
+            <b>5.</b> 要看灯动：打开 <a href="u5-interrupt-classroom.html#ex53">⑫ 交互演示</a>。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">本地未上线 · 不改 PPT 原件 · 对应课堂页锚点 <span class="mono">#ex53-full</span> / <span class="mono">#p-524</span> / <span class="mono">#p20</span> · 源码标点（全角逗号、冒号）保留课件原文写法</div>
+</div>
+<script>
+(function(){
+  var btns=document.querySelectorAll('.zoom [data-z]');
+  btns.forEach(function(b){
+    b.onclick=function(){
+      document.body.className=b.dataset.z>0?'z'+b.dataset.z:'';
+      btns.forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});
+    };
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第1章 概述与数制｜总览 · 动手页（80C51）</title>
+<style>
+:root{
+  --bg:#0b1117;--fg:#e8f0f5;--muted:#8aa0b2;--card:#121a22;
+  --c1:#3dd6e0;--c2:#6ee7b7;--c3:#f4b740;--line:rgba(255,255,255,.1);
+  --fs:"PingFang SC","Microsoft YaHei",Inter,sans-serif;
+  --fm:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 420px at 12% -10%,rgba(61,214,224,.12),transparent),radial-gradient(800px 400px at 90% 0,rgba(244,183,64,.1),transparent),var(--bg);color:var(--fg);font:17px/1.55 var(--fs)}
+.wrap{max-width:1100px;margin:0 auto;padding:18px 18px 40px}
+.eyebrow{color:var(--muted);font-size:13px;letter-spacing:.04em}
+h1{font-size:26px;margin:4px 0 6px;background:linear-gradient(135deg,#4fe3ee,#51d69d 48%,#f8c859);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);margin-bottom:14px}
+.tabs{display:flex;gap:6px;padding:5px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.25);position:sticky;top:0;z-index:5;backdrop-filter:blur(8px)}
+.tab{flex:1;min-height:48px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);font:600 14px var(--fs);cursor:pointer}
+.tab small{display:block;font-weight:400;opacity:.85;font-size:12px}
+.tab[aria-selected=true]{background:rgba(61,214,224,.14);border-color:rgba(61,214,224,.4);color:var(--c1)}
+.pane{display:none;margin-top:16px}.pane.on{display:block}
+.card{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.h2{font-size:18px;font-weight:700;margin:0 0 8px}
+.talk{background:rgba(61,214,224,.08);border:1px solid rgba(61,214,224,.25);border-radius:9px;padding:10px 12px;color:#b8f4f8}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:800px){.grid2{grid-template-columns:1fr}.tabs{flex-wrap:wrap}}
+.btn{cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--fg);border-radius:8px;padding:8px 12px;font:600 14px var(--fs)}
+.btn.pri{background:rgba(61,214,224,.18);border-color:rgba(61,214,224,.45);color:#bff}
+.btn.on{background:var(--c3);color:#1a1200;border-color:transparent}
+.ob{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);font:600 15px var(--fs);cursor:pointer}
+.ob.ok{border-color:#3d9;background:rgba(60,160,100,.2)}.ob.no{border-color:#e55;background:rgba(180,40,40,.18)}.ob.pick{border-color:var(--c3)}
+input,select{background:#0a1016;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:600 15px var(--fm);width:100%}
+.bits{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0}
+.bit{width:56px;height:64px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.04);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-family:var(--fm)}
+.bit.on{background:rgba(244,183,64,.35);border-color:var(--c3);color:#fff}
+.bit .w{font-size:11px;color:var(--muted)}.bit .v{font-size:22px;font-weight:800}
+.mono{font-family:var(--fm)}.big{font-size:28px;font-weight:800;color:var(--c3)}
+.note{font-size:13px;color:var(--muted);margin-top:8px}
+.foot{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
+.res{min-height:28px;margin-top:8px;color:#b8f4f8}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.chip{padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.06);font:600 13px var(--fm);color:var(--c2)}
+</style></head><body>
+<div class="wrap">
+  <div class="eyebrow">第 1 章 · 单元 U1 · 芯片口径 80C51</div>
+  <h1>概述与数制 · 总览动手页</h1>
+  <div class="sub">少文字、多动手：先想「为什么要单片机」→ 再亲手换算数制与位权。整段说课视频：<span class="mono">第1章_概述与数制.mp4</span></div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-p="dz"><span>① 难题对比</span><small>为什么是单片机</small></button>
+    <button class="tab" role="tab" aria-selected="false" data-p="num"><span>② 数制换算</span><small>十↔二↔十六</small></button>
+    <button class="tab" role="tab" aria-selected="false" data-p="bit"><span>③ 位权点击</span><small>一字节怎么拼</small></button>
+    <button class="tab" role="tab" aria-selected="false" data-p="qz"><span>④ 一口一题</span><small>课前 3 分钟</small></button>
+  </div>
+
+  <section class="pane on" id="p-dz">
+    <div class="card">
+      <div class="h2">设计题：要让 8 盏灯按规律闪，三种做法比代价</div>
+      <div class="talk">先当设计者：用<strong>纯数字电路</strong>、用<strong>通用 PC + I/O 卡</strong>、还是用<strong>单片机（80C51 这一路）</strong>？点选项看取舍，不背定义。</div>
+      <div class="chips"><span class="chip">80C51</span><span class="chip">片内 ROM/RAM</span><span class="chip">并行口直接驱灯</span></div>
+      <button class="ob" data-k="a">A. 门电路 + 计数器搭一套</button>
+      <button class="ob" data-k="b">B. 电脑插板卡，软件写循环</button>
+      <button class="ob" data-k="c">C. 一块 80C51 最小系统</button>
+      <div class="res" id="dz-res">点上面任一方案。</div>
+      <div class="note">课堂口径：不是「单片机最先进」，而是体积、成本、实时、接口四件事里它最合适教、也最常见于嵌入式入门。</div>
+    </div>
+  </section>
+
+  <section class="pane" id="p-num">
+    <div class="grid2">
+      <div class="card">
+        <div class="h2">输入 → 三种写法</div>
+        <label class="note">十进制整数（0–255，对应一字节）</label>
+        <input id="decIn" type="number" min="0" max="255" value="165" />
+        <div style="height:8px"></div>
+        <button class="btn pri" id="btnConv">换算</button>
+        <button class="btn" id="btnRand">随机一题</button>
+        <div class="res" id="numOut"></div>
+      </div>
+      <div class="card">
+        <div class="h2">逆向：十六进制 → 十进制</div>
+        <label class="note">两位 hex，可写 0x 或 H 后缀，如 A5 / 0xA5 / 0A5H</label>
+        <input id="hexIn" value="A5H" />
+        <div style="height:8px"></div>
+        <button class="btn pri" id="btnHex">算出十进制</button>
+        <div class="res" id="hexOut"></div>
+        <div class="note">汇编里常见写法：<span class="mono">#0A5H</span>、<span class="mono">#165</span> 同一字节。口令：先问「几个 bit」，再问「进制」。</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pane" id="p-bit">
+    <div class="card">
+      <div class="h2">点亮位 → 看位权求和（一字节）</div>
+      <div class="talk">D7…D0：每位权是 128、64、32、16、8、4、2、1。点格子翻转 0/1，立刻看十进制与十六进制。</div>
+      <div class="bits" id="bits"></div>
+      <div>当前值：<span class="big mono" id="bitVal">0</span>
+        <span class="mono" id="bitHex" style="margin-left:12px;color:var(--c1)"></span>
+        <span class="mono" id="bitBin" style="margin-left:12px;color:var(--c2)"></span>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="bitClear">全 0</button>
+        <button class="btn" id="bitFF">全 1（FFH）</button>
+        <button class="btn" id="bitA5">放 A5H</button>
+        <button class="btn pri" id="bitQuiz">出题：凑出目标值</button>
+      </div>
+      <div class="res" id="bitAsk"></div>
+    </div>
+  </section>
+
+  <section class="pane" id="p-qz">
+    <div class="card">
+      <div class="h2">一口一题（点选立刻判）</div>
+      <div class="qz" id="qz"></div>
+    </div>
+  </section>
+
+  <div class="foot">单文件 · 不联网 · 口径 80C51 · 与成品视频《第1章_概述与数制》配套</div>
+</div>
+<script>
+(function(){
+  var tabs=document.querySelectorAll('.tab');
+  function show(p){
+    tabs.forEach(function(t){t.setAttribute('aria-selected',t.dataset.p===p?'true':'false');});
+    document.querySelectorAll('.pane').forEach(function(x){x.classList.toggle('on',x.id==='p-'+p);});
+    location.hash=p;
+  }
+  tabs.forEach(function(t){t.onclick=function(){show(t.dataset.p);};});
+  var h=(location.hash||'#dz').slice(1); if(['dz','num','bit','qz'].indexOf(h)>=0) show(h);
+
+  var dz={
+    a:'纯硬件：灯序一改就要改布线或换片子，灵活差；适合固定时序的成熟产品，不适合入门课「改一个数看现象」。',
+    b:'PC+板卡：算力强，但体积、功耗、成本高，课堂实验箱也不好人手一套。',
+    c:'80C51 最小系统：程序在片内（或外扩），并行口直接送灯，改指令就改现象——本课程主线。'
+  };
+  document.querySelectorAll('#p-dz .ob').forEach(function(b){
+    b.onclick=function(){
+      document.querySelectorAll('#p-dz .ob').forEach(function(x){x.classList.remove('pick');});
+      b.classList.add('pick');
+      document.getElementById('dz-res').innerHTML='<b>'+b.textContent.trim()+'</b><br>'+dz[b.dataset.k];
+    };
+  });
+
+  function toBin(n){return (n>>>0).toString(2).padStart(8,'0');}
+  function toHex(n){return (n>>>0).toString(16).toUpperCase().padStart(2,'0')+'H';}
+  function conv(){
+    var n=+document.getElementById('decIn').value;
+    if(isNaN(n)||n<0||n>255){document.getElementById('numOut').textContent='请输入 0–255。';return;}
+    document.getElementById('numOut').innerHTML='十进制 <b class="mono">'+n+'</b> → 二进制 <b class="mono">'+toBin(n)+'B</b> → 十六进制 <b class="mono">'+toHex(n)+'</b>';
+  }
+  document.getElementById('btnConv').onclick=conv;
+  document.getElementById('btnRand').onclick=function(){
+    document.getElementById('decIn').value=(Math.random()*256|0);
+    conv();
+  };
+  conv();
+
+  document.getElementById('btnHex').onclick=function(){
+    var s=document.getElementById('hexIn').value.trim().toUpperCase().replace(/^0X/,'').replace(/H$/,'');
+    if(!/^[0-9A-F]{1,2}$/.test(s)){document.getElementById('hexOut').textContent='格式不对，试 A5 或 0A5H。';return;}
+    var n=parseInt(s,16);
+    document.getElementById('hexOut').innerHTML='<b class="mono">'+s+'H</b> = 十进制 <b class="mono">'+n+'</b> = <b class="mono">'+toBin(n)+'B</b>';
+  };
+
+  var bitState=[0,0,0,0,0,0,0,0], target=null;
+  var weights=[128,64,32,16,8,4,2,1];
+  var bitsEl=document.getElementById('bits');
+  function renderBits(){
+    bitsEl.innerHTML='';
+    for(var i=0;i<8;i++){
+      var d=document.createElement('div');
+      d.className='bit'+(bitState[i]?' on':'');
+      d.innerHTML='<span class="w">D'+(7-i)+' · '+weights[i]+'</span><span class="v">'+(bitState[i]?1:0)+'</span>';
+      (function(i){d.onclick=function(){bitState[i]=bitState[i]?0:1;renderBits();};})(i);
+      bitsEl.appendChild(d);
+    }
+    var n=0; for(var j=0;j<8;j++) n+=bitState[j]*weights[j];
+    document.getElementById('bitVal').textContent=n;
+    document.getElementById('bitHex').textContent=toHex(n);
+    document.getElementById('bitBin').textContent=toBin(n)+'B';
+    if(target!=null){
+      document.getElementById('bitAsk').innerHTML = n===target
+        ? '对了：目标 <b class="mono">'+target+'</b> / '+toHex(target)
+        : '目标 <b class="mono">'+target+' ('+toHex(target)+')</b> · 当前差 '+(target-n);
+    }
+  }
+  function setByte(n){for(var i=0;i<8;i++) bitState[i]=(n & weights[i])?1:0; renderBits();}
+  document.getElementById('bitClear').onclick=function(){target=null;setByte(0);document.getElementById('bitAsk').textContent='';};
+  document.getElementById('bitFF').onclick=function(){setByte(255);};
+  document.getElementById('bitA5').onclick=function(){setByte(0xA5);};
+  document.getElementById('bitQuiz').onclick=function(){target=(Math.random()*200|0)+20;setByte(0);document.getElementById('bitAsk').textContent='请点出 = '+target+'（'+toHex(target)+'）';};
+  renderBits();
+
+  var qs=[
+    {t:'一字节最多表示多少个无符号整数？',o:['127','255','256','1024'],a:1,e:'0–255 共 256 个码；最大数值是 255。'},
+    {t:'0A5H 的十进制是？',o:['165','155','105','A5'],a:0,e:'10×16+5=165。'},
+    {t:'本课程主芯片口径写哪一个？',o:['8051（口语混称即可）','80C51','STM32','Arduino'],a:1,e:'教案与视频统一写 80C51；勿与未讲的 ARM 混进开场。'},
+    {t:'位权 2^7 是多少？',o:['64','128','256','7'],a:1,e:'D7 位权 128。'}
+  ];
+  var qz=document.getElementById('qz');
+  qs.forEach(function(q,qi){
+    var box=document.createElement('div'); box.className='card'; box.style.marginTop='8px';
+    box.innerHTML='<div class="h2">Q'+(qi+1)+'. '+q.t+'</div>';
+    q.o.forEach(function(opt,oi){
+      var b=document.createElement('button'); b.className='ob'; b.textContent=String.fromCharCode(65+oi)+'. '+opt;
+      b.onclick=function(){
+        box.querySelectorAll('.ob').forEach(function(x){x.classList.remove('ok','no'); x.disabled=true;});
+        b.classList.add(oi===q.a?'ok':'no');
+        box.querySelectorAll('.ob')[q.a].classList.add('ok');
+        var e=document.createElement('div'); e.className='res'; e.textContent=q.e; box.appendChild(e);
+      };
+      box.appendChild(b);
+    });
+    qz.appendChild(box);
+  });
+})();
+</script>
+</body></html>

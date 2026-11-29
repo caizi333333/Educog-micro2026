@@ -12,10 +12,13 @@ import {
   hasProj04TelemetryFrame,
   isProj04MilestoneEvidenceComplete,
   normalizeProj04CompletionEvidence,
+  validateExperimentObservation,
   PROJ04_MILESTONE_IDS,
   PROJ04_MIN_OBSERVATION_STEPS,
   type Proj04CompletionEvidence,
 } from '@/lib/experiment-config';
+import { maybeUploadToIlab } from '@/lib/ilab/service';
+import { compareAgainst, type SimilarityReport } from '@/lib/code-similarity';
 
 const OFFICIAL_EXPERIMENT_IDS = experimentCatalog.map((experiment) => experiment.id);
 
@@ -107,20 +110,32 @@ function validateCompletion(
 ): CompletionValidation {
   const result = isRecord(results) ? results : null;
   const execution = isRecord(result?.execution) ? result.execution : null;
+  if (typeof code !== 'string' || !code.trim() || execution?.executedCode !== code) {
+    return { ok: false, error: '提交代码与本轮实际运行代码不一致，请重新运行后保存记录' };
+  }
   const exp02ObservationComplete = experimentId === 'exp02' && execution?.observationComplete === true;
   const proj04ObservationComplete = experimentId === 'proj04' && execution?.observationComplete === true;
+  const usesOutputObservation = experimentId !== 'exp02' && experimentId !== 'proj04';
   if (result?.success !== true
-    || (execution?.terminated !== true && !exp02ObservationComplete && !proj04ObservationComplete)
+    || (!usesOutputObservation && execution?.terminated !== true && !exp02ObservationComplete && !proj04ObservationComplete)
     || execution?.faultFree !== true) {
     return {
       ok: false,
       error: experimentId === 'proj04'
         ? 'proj04 必须无故障运行并形成有效观测记录；持续循环无需执行到 END'
-        : '程序必须无故障运行至正常结束后才能完成实验',
+        : '程序必须无故障运行并形成有效观测记录后才能保存本轮结果',
     };
   }
   if (typeof execution.traceSteps !== 'number' || !Number.isInteger(execution.traceSteps) || execution.traceSteps < 1) {
     return { ok: false, error: '缺少可复核的指令执行记录' };
+  }
+  if (usesOutputObservation) {
+    const observation = isRecord(result.observation) ? result.observation : null;
+    if (observation?.steps !== execution.traceSteps) {
+      return { ok: false, error: '观测记录与本轮执行步数不一致，请重新运行后保存记录' };
+    }
+    const validation = validateExperimentObservation(experimentId, observation);
+    if (!validation.ok) return { ok: false, error: validation.error };
   }
   if (exp02ObservationComplete && execution.traceSteps < 20) {
     return { ok: false, error: 'exp02 至少执行 20 条指令后才能形成有效观察记录' };
@@ -214,6 +229,7 @@ const optionalTrimmedString = z.preprocess((value) => {
 
 const experimentSaveSchema = z.object({
   experimentId: optionalTrimmedString,
+  expectedUserId: z.string().trim().min(1).max(128).optional(),
   intent: z.enum(['SAVE', 'START', 'DRAFT', 'PROJECT_CHECKLIST']).optional().default('SAVE'),
   code: z.string().max(500_000).nullish(),
   results: z.unknown().optional(),
@@ -290,6 +306,12 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (status === 'COMPLETED' && !/^[A-Za-z0-9:_-]{12,200}$/.test(completionKey)) {
       return NextResponse.json({ error: '实验完成请求缺少有效的幂等编号' }, { status: 400 });
     }
+    if (data.expectedUserId !== payload.userId) {
+      return NextResponse.json({
+        error: '登录账号已变化或尚未确认，请重新确认当前账号后再保存实验记录',
+        code: 'ACCOUNT_CHANGED',
+      }, { status: 409 });
+    }
     const requestFingerprint = status === 'COMPLETED'
       ? completionRequestFingerprint({
           experimentId,
@@ -340,6 +362,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       if (experiment && unchanged) {
         return NextResponse.json({
           success: true,
+          ownerId: payload.userId,
           duplicate: true,
           experiment: {
             id: experiment.id,
@@ -396,6 +419,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       }
       return NextResponse.json({
         success: true,
+        ownerId: payload.userId,
         duplicate: false,
         experiment: {
           id: experiment.id,
@@ -417,6 +441,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       if (experiment?.status === 'COMPLETED') {
         return NextResponse.json({
           success: true,
+          ownerId: payload.userId,
           readOnly: true,
           experiment: {
             id: experiment.id,
@@ -472,6 +497,7 @@ export async function POST(request: Request): Promise<NextResponse> {
           if (current.status === 'COMPLETED') {
             return NextResponse.json({
               success: true,
+              ownerId: payload.userId,
               readOnly: true,
               experiment: { id: current.id, experimentId, status: current.status },
               draft: { code: current.lastCode ?? '', updatedAt: current.updatedAt.toISOString() },
@@ -500,6 +526,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         }
         return NextResponse.json({
           success: true,
+          ownerId: payload.userId,
           experiment: { id: saved.id, experimentId, status: saved.status },
           draft: { code: saved.lastCode ?? '', updatedAt: saved.updatedAt.toISOString() },
           message: '实验草稿已保存',
@@ -522,6 +549,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         });
         return NextResponse.json({
           success: true,
+          ownerId: payload.userId,
           experiment: { id: created.id, experimentId, status: created.status },
           draft: { code: created.lastCode ?? '', updatedAt: created.updatedAt.toISOString() },
           message: '实验草稿已保存',
@@ -549,6 +577,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (status === 'IN_PROGRESS' && experiment?.status === 'COMPLETED') {
       return NextResponse.json({
         success: true,
+        ownerId: payload.userId,
         duplicate: true,
         experiment: {
           id: experiment.id,
@@ -571,6 +600,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       if (experiment?.status === 'IN_PROGRESS') {
         return NextResponse.json({
           success: true,
+          ownerId: payload.userId,
           duplicate: true,
           experiment: {
             id: experiment.id,
@@ -648,8 +678,16 @@ export async function POST(request: Request): Promise<NextResponse> {
         }, { status: 503 });
       }
       if (experiment.status === 'COMPLETED') {
+        // 已完成记录的重复提交是回传重试窗口：上一次若失败（IlabUploadLog 留痕），
+        // 这里以相同 originId 幂等补传；已成功则内部直接返回。
+        try {
+          await maybeUploadToIlab(payload.userId, experimentId);
+        } catch (ilabError) {
+          console.error('实验空间补传异常（不影响学生回执）:', ilabError);
+        }
         return NextResponse.json({
           success: true,
+          ownerId: payload.userId,
           duplicate: true,
           experiment: {
             id: experiment.id,
@@ -704,6 +742,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       }
       return NextResponse.json({
         success: true,
+        ownerId: payload.userId,
         duplicate: !transitioned,
         experiment: {
           id: experiment.id,
@@ -762,6 +801,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       }
       return NextResponse.json({
         success: true,
+        ownerId: payload.userId,
         duplicate: true,
         experiment: {
           id: experiment?.id,
@@ -807,6 +847,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         }
         return NextResponse.json({
           success: true,
+          ownerId: payload.userId,
           duplicate: true,
           experiment: {
             id: experiment.id,
@@ -880,7 +921,14 @@ export async function POST(request: Request): Promise<NextResponse> {
               isRecord(results.projectObservation) ? results.projectObservation.uartTail : null,
             ),
           }
-        : null,
+        : isRecord(results) && isRecord(results.execution)
+          ? {
+              mode: experimentId === 'exp02' ? 'SOURCE_CHECK_AND_RUN_OBSERVATION' : 'OUTPUT_OBSERVATION',
+              evidenceOrigin: 'CLIENT_SIMULATION',
+              traceSteps: results.execution.traceSteps,
+              executedCodeMatched: results.execution.executedCode === code,
+            }
+          : null,
       requestFingerprint,
     } : null;
     const completionHistory = newCompletionContext
@@ -895,6 +943,32 @@ export async function POST(request: Request): Promise<NextResponse> {
       ...(newCompletionContext ? { completionContext: newCompletionContext } : {}),
       ...(completionHistory.length > 0 ? { completionHistory } : {}),
     } : null;
+
+    // 防抄袭：完成提交时与同实验他人代码做指令序列 n-gram 相似度检测，报告随 results 入库；
+    // 比对标识用 userId 哈希脱敏，教师侧可溯源、学生侧不暴露他人身份。检测失败不阻断保存。
+    let plagiarismCheck: SimilarityReport | null = null;
+    if (status === 'COMPLETED' && typeof code === 'string' && code.trim()) {
+      try {
+        const peers = await prisma.userExperiment.findMany({
+          where: { experimentId, userId: { not: payload.userId }, lastCode: { not: null } },
+          select: { userId: true, lastCode: true },
+          orderBy: { updatedAt: 'desc' },
+          take: 200,
+        });
+        plagiarismCheck = compareAgainst(
+          code,
+          peers.map((p) => ({
+            key: createHash('sha256').update(p.userId).digest('hex').slice(0, 12),
+            code: p.lastCode ?? '',
+          })),
+        );
+        if (storedResults) {
+          (storedResults as Record<string, unknown>).plagiarismCheck = plagiarismCheck;
+        }
+      } catch {
+        plagiarismCheck = null;
+      }
+    }
     
     if (status === 'COMPLETED') {
       // 完成活动使用确定性主键并与实验记录、任务推进放在同一事务中。
@@ -985,6 +1059,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         }
         return NextResponse.json({
           success: true,
+          ownerId: payload.userId,
           duplicate: true,
           experiment: {
             id: recoveredExperiment.id,
@@ -1070,6 +1145,16 @@ export async function POST(request: Request): Promise<NextResponse> {
       console.error('记录实验行为失败:', eventError);
     }
 
+    // 实验空间回传：仅当 ILAB_ENABLED 且该生为实验空间来源且实验完成时触发。
+    // 回传失败不阻塞学生回执，内部已写 IlabUploadLog 留痕。
+    if (status === 'COMPLETED') {
+      try {
+        await maybeUploadToIlab(payload.userId, experimentId);
+      } catch (ilabError) {
+        console.error('实验空间回传异常（不影响学生保存）:', ilabError);
+      }
+    }
+
     // 简化处理逻辑 - 保留积分/成就接口字段，避免破坏前端合约
     const basePoints = 0;
     const achievementPoints = 0;
@@ -1077,6 +1162,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     
     return NextResponse.json({
       success: true,
+      ownerId: payload.userId,
       experiment: {
         id: experiment.id,
         experimentId: experiment.experimentId,
@@ -1085,7 +1171,10 @@ export async function POST(request: Request): Promise<NextResponse> {
         timeSpent: experiment.timeSpent,
         completedAt: experiment.completedAt
       },
-      message: status === 'COMPLETED' ? '实验已完成' : '实验进度已保存',
+      message: status === 'COMPLETED' ? '本轮仿真运行记录已保存；课程目标是否达到仍需结合测评与教师评价' : '实验进度已保存',
+      ...(plagiarismCheck
+        ? { integrity: { flagged: plagiarismCheck.flagged, maxSimilarity: plagiarismCheck.maxSimilarity, checkedCount: plagiarismCheck.checkedCount } }
+        : {}),
       pointsEarned: basePoints,
       newAchievements: newAchievements.length > 0 ? newAchievements : null,
       totalPointsEarned: basePoints + achievementPoints
@@ -1139,6 +1228,7 @@ export async function GET(request: Request): Promise<NextResponse> {
 
     return NextResponse.json({
       success: true,
+      ownerId: payload.userId,
       experiments: experiments.map((exp) => {
         let parsed: unknown = null;
         if (exp.results) {

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第6章 串行通信 · 随堂小测 15 题（交互自测版）</title>
+<script>
+(function(){try{var t=localStorage.getItem("mcu-ui-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
+</script>
+<style>
+:root{
+  --bg:#070c14; --card:rgba(15,23,42,.88); --surface:rgba(30,41,59,.72); --line:rgba(148,163,184,.24);
+  --fg:#f1f5f9; --fg2:#cbd5e1; --muted:#94a3b8;
+  --cyan:#38bdf8; --cyan-bg:rgba(56,189,248,.14); --cyan-bd:rgba(56,189,248,.5);
+  --emerald:#34d399; --em-bg:rgba(52,211,153,.14); --em-bd:rgba(52,211,153,.48);
+  --amber:#fbbf24; --am-bg:rgba(251,191,36,.14); --am-bd:rgba(251,191,36,.48);
+  --rose:#fb7185; --ro-bg:rgba(251,113,133,.14); --ro-bd:rgba(251,113,133,.5);
+  --fs:Inter,"PingFang SC","Microsoft YaHei",sans-serif;
+  --fm:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+}
+html[data-theme="light"]{
+  --bg:#f4f7fb; --card:#ffffff; --surface:#f1f5f9; --line:#cbd5e1;
+  --fg:#0f172a; --fg2:#334155; --muted:#64748b;
+  --cyan:#0369a1; --cyan-bg:#e0f2fe; --cyan-bd:#38bdf8;
+  --emerald:#047857; --em-bg:#ecfdf5; --em-bd:#6ee7b7;
+  --amber:#b45309; --am-bg:#fffbeb; --am-bd:#fcd34d;
+  --rose:#be123c; --ro-bg:#fff1f2; --ro-bd:#fda4af;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--fs);min-height:100vh;padding-bottom:60px}
+.wrap{max-width:1040px;margin:0 auto;padding:18px 20px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.eyebrow{font:700 13px var(--fm);color:var(--cyan);letter-spacing:.06em;margin-bottom:4px}
+h1{font-size:25px;font-weight:700}
+.lead{color:var(--muted);font-size:14px;margin-top:4px}
+.bar{
+  position:sticky;top:8px;z-index:20;display:flex;gap:12px;align-items:center;flex-wrap:wrap;
+  justify-content:space-between;border:1px solid var(--line);border-radius:12px;
+  background:var(--card);backdrop-filter:blur(10px);padding:11px 16px;margin-bottom:16px;
+}
+.score{font:800 22px var(--fm);color:var(--cyan)}
+.btn{
+  cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--fg);
+  border-radius:8px;padding:7px 13px;font:600 14px var(--fs);min-height:38px;transition:.15s;
+}
+.btn:hover{border-color:var(--cyan-bd);background:var(--cyan-bg);color:var(--cyan)}
+.btn.pri{background:var(--cyan-bg);border-color:var(--cyan-bd);color:var(--cyan)}
+.btn.amb{background:var(--am-bg);border-color:var(--am-bd);color:var(--amber)}
+.qcard{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:16px 18px;margin-bottom:14px}
+.qcard.ok{border-color:var(--em-bd)}
+.qcard.bad{border-color:var(--ro-bd)}
+.qmeta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:12.5px}
+.tag{font:700 12px var(--fm);padding:2px 8px;border-radius:999px;border:1px solid var(--cyan-bd);background:var(--cyan-bg);color:var(--cyan)}
+.tag.am{border-color:var(--am-bd);background:var(--am-bg);color:var(--amber)}
+.qtitle{font-size:17px;font-weight:700;line-height:1.55;margin-bottom:10px}
+.choices{display:grid;gap:8px}
+.choice{
+  cursor:pointer;display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;
+  border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--fg);
+  padding:10px 14px;font:15px/1.5 var(--fs);transition:.15s;
+}
+.choice:hover:not(:disabled){border-color:var(--cyan-bd);background:var(--cyan-bg)}
+.choice.picked{border-color:var(--cyan);background:var(--cyan-bg)}
+.choice.right{border-color:var(--emerald);background:var(--em-bg)}
+.choice.wrong{border-color:var(--rose);background:var(--ro-bg)}
+.fill-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+input.fill{
+  font:700 16px var(--fm);padding:8px 12px;border-radius:8px;border:1px solid var(--line);
+  background:var(--surface);color:var(--fg);width:240px;
+}
+.explain{
+  display:none;margin-top:11px;padding:11px 14px;border-radius:9px;font-size:14.5px;line-height:1.65;
+  background:var(--em-bg);border:1px solid var(--em-bd);
+}
+.explain.bad{background:var(--ro-bg);border-color:var(--ro-bd)}
+.explain.show{display:block}
+code{font-family:var(--fm);background:var(--surface);padding:1px 6px;border-radius:4px;color:var(--amber)}
+.summary{display:none;border:1px solid var(--cyan-bd);border-radius:12px;background:var(--card);padding:16px 18px;margin-bottom:16px}
+.summary.show{display:block}
+.kp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
+.kp-pill{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--surface);font-size:13.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="eyebrow">0872 / 3084 · 第6章 串行通信技术 · 随堂小测（15 题 / 100 分）</div>
+      <h1>第6章 串口随堂小测与薄弱点自诊</h1>
+      <p class="lead">10 道单选（每题 6 分）+ 5 道数值/代码填空（每题 8 分），覆盖帧格式、SCON/PCON(87H)、波特率与 TH1、多机 SM2×RB8 及双机排错。</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn amb" onclick="toggleTheme()">明 / 暗主题</button>
+    </div>
+  </div>
+
+  <div class="bar">
+    <div>
+      <span class="score" id="scoreText">已答 0 / 15</span>
+      <span id="ptsText" style="margin-left:10px;color:var(--muted);font-size:14px">实时判定模式：提交后自动生成薄弱知识点诊断</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn pri" onclick="gradeAll()">一键交卷诊断</button>
+      <button class="btn amb" onclick="filterWrong()">只看错题</button>
+      <button class="btn" onclick="resetQuiz()">重置重做</button>
+    </div>
+  </div>
+
+  <div class="summary" id="summaryBox"></div>
+  <div id="quizList"></div>
+</div>
+
+<script>
+function toggleTheme(){
+  var cur=document.documentElement.getAttribute("data-theme");
+  var next=cur==="light"?"dark":"light";
+  document.documentElement.setAttribute("data-theme",next);
+  try{localStorage.setItem("mcu-ui-theme",next);}catch(e){}
+}
+
+var QUESTIONS=[
+  {id:1,type:"mc",pts:6,kp:"7.1 通信基础与帧格式",tag:"6.1 基础",
+   q:"80C51 异步串行通信方式 1（10 位帧）发送字符 'A'（ASCII = 41H = 0100 0001B）时，线上按时间先后紧跟起始位 0 之后发出的第 1 个数据位是？",
+   opts:["A. 最高位 D7 = 0","B. 最低位 D0 = 1","C. 奇偶校验位 P = 0","D. 停止位 1"],
+   ans:1,exp:"异步帧始终遵循“低位在前（LSB-First）”规则：起始位 0 之后先发 D0（41H 的最低位为 1），最后发 D7=0，再以停止位 1 结束。"},
+  {id:2,type:"mc",pts:6,kp:"7.1 通信基础与帧格式",tag:"6.1 波特率",
+   q:"若串口方式 1（每帧 10 位）以 9600 bps 连续发送数据，理论上每秒最多传输多少个字节？",
+   opts:["A. 9600 字节/秒","B. 1200 字节/秒","C. 960 字节/秒","D. 480 字节/秒"],
+   ans:2,exp:"波特率 9600 bps 表示每秒 9600 位；方式 1 每帧含 1 起始 + 8 数据 + 1 停止 = 10 位，故 9600 ÷ 10 = 960 字节/秒。"},
+  {id:3,type:"mc",pts:6,kp:"7.2 串口结构与寄存器",tag:"6.2.1 SBUF",
+   q:"关于 80C51 串行口数据缓冲器 SBUF（地址 99H），下列说法完全正确的是？",
+   opts:["A. 发送和接收共用同一个物理寄存器，因此只能半双工","B. 逻辑地址同名（99H）、物理上相互独立，且接收端为双缓冲结构","C. 读 SBUF 会启动发送，写 SBUF 会清除 RI","D. SBUF 支持位寻址，可直接访问 SBUF.0"],
+   ans:1,exp:"SBUF 逻辑同名（99H）但物理上分为发送 SBUF 和接收 SBUF，实现全双工；接收端具备移位寄存器 + 缓冲器双缓冲。"},
+  {id:4,type:"mc",pts:6,kp:"7.2 串口结构与寄存器",tag:"6.2.2 PCON 避坑",
+   q:"要将 80C51 串口波特率倍增位 SMOD 置 1，下列哪条指令是合法且正确的？",
+   opts:["A. SETB SMOD","B. SETB PCON.7","C. MOV PCON, #80H","D. MOV 97H, #80H"],
+   ans:2,exp:"★高频红线：PCON 字节地址为 87H（不是 97H！），末尾非 0/8 不可位寻址，不能写 SETB SMOD 或 SETB PCON.7；必须整字节操作 MOV PCON, #80H 或 ORL PCON, #80H。"},
+  {id:5,type:"mc",pts:6,kp:"7.2 串口结构与寄存器",tag:"6.2.2 TI/RI",
+   q:"当 80C51 串口响应中断进入入口地址 0023H 时，关于中断标志位 TI 和 RI，正确的做法是？",
+   opts:["A. 硬件已自动清零 TI 和 RI，无需软件干预","B. 必须由软件先判断是 TI 还是 RI 置 1，并由软件执行 CLR TI 或 CLR RI","C. 只有 TI 需要软件清零，RI 硬件自动清零","D. 读一次 SBUF 硬件即自动清零 RI"],
+   ans:1,exp:"TI 与 RI 共用同一个中断入口 0023H，且硬件绝不自动清零！无论查询法还是中断法，必须软件清零，否则反复重入死循环。"},
+  {id:6,type:"mc",pts:6,kp:"7.2 串口结构与寄存器",tag:"6.2.3 工作方式",
+   q:"利用 80C51 串行口外接 74LS164 扩展 8 位并行输出口时，串行口应设为哪种工作方式？哪根引脚输出移位脉冲？",
+   opts:["A. 方式 0；TXD 输出移位脉冲，RXD 输出数据","B. 方式 0；RXD 输出移位脉冲，TXD 输出数据","C. 方式 1；TXD 输出移位脉冲，RXD 输出数据","D. 方式 2；TXD 输出数据，P1.0 输出脉冲"],
+   ans:0,exp:"方式 0 为同步移位寄存器方式（固定 f_osc/12）：RXD 始终作为数据输入/输出脚，TXD 始终输出同步移位时钟脉冲。"},
+  {id:7,type:"mc",pts:6,kp:"7.3 波特率与编程",tag:"6.2.4 波特率",
+   q:"80C51 采用方式 1 串口通信时，选用 11.0592 MHz 晶振而非 12 MHz 晶振的根本原因是？",
+   opts:["A. 11.0592 MHz 功耗更低","B. 11.0592 MHz 能被 384×标准波特率整除，使 TH1 初值为精确整数、误差为 0%","C. 12 MHz 无法驱动定时器 T1 方式 2","D. 11.0592 MHz 的机器周期恰好是 1 μs"],
+   ans:1,exp:"11,059,200 ÷ 384 = 28,800，能精确整除 9600/4800/2400/1200，实现 0.00% 误差；12 MHz 配 9600 bps 误差高达 +8.51%（>2.5%），导致乱码。"},
+  {id:8,type:"mc",pts:6,kp:"7.3 波特率与编程",tag:"6.2.4 初始化",
+   q:"定时器 T1 工作在方式 2 用作串口波特率发生器时，关于 T1 中断允许位 ET1 的设置，正确的是？",
+   opts:["A. 必须置 ET1 = 1，否则波特率时钟不输出","B. 必须保证 ET1 = 0（禁止 T1 中断），防止 T1 高频溢出误触发 001BH 中断","C. ET1 与串口无关，置 0 置 1 均可","D. 只需关 EA，无需管 ET1"],
+   ans:1,exp:"T1 作波特率发生器时每秒溢出数万次，一旦 ET1=1 且开总中断，CPU 会不断跳入 001BH 导致系统死锁！务必 CLR ET1。"},
+  {id:9,type:"mc",pts:6,kp:"7.4 多机通信与接口",tag:"6.3.4 多机通信",
+   q:"在方式 3 多机通信中，当某从机处于待命状态（SM2 = 1）时，收到一帧第 9 位 RB8 = 0 的数据帧，硬件会如何处理？",
+   opts:["A. 装入 SBUF 并置 RI = 1 触发中断","B. 直接丢弃该帧，且保持 RI = 0 不触发中断","C. 自动把 SM2 清 0","D. 触发发送中断 TI = 1"],
+   ans:1,exp:"SM2=1 且 RB8=0 是多机通信的硬件屏蔽条件：表示主机发给别的从机的数据帧，本机直接丢弃且 RI=0，不打扰 CPU。"},
+  {id:10,type:"mc",pts:6,kp:"7.4 多机通信与接口",tag:"6.3.2 硬件电平",
+   q:"两台 80C51 单片机远程通信加入 MAX232 芯片的主要作用是？",
+   opts:["A. 把并行数据转成串行数据","B. 完成 TTL（0~5V）与 RS-232 负逻辑高压（±3V~±15V）之间的电平转换","C. 提供 11.0592 MHz 晶振时钟","D. 自动计算累加和校验字节"],
+   ans:1,exp:"MAX232 通过内部电荷泵完成 TTL（正逻辑 0/5V）与 RS-232（负逻辑：逻辑1为-3~-15V，逻辑0为+3~+15V）的双向电平转换。"},
+  {id:11,type:"fill",pts:8,kp:"7.2 串口结构与寄存器",tag:"填空 · SCON",
+   q:"要将 80C51 串口设为【方式 1、允许接收（REN=1）、不启用多机筛选】，SCON 应写入的十六进制值为？（例：50H）",
+   accept:["50H","0X50","50"],
+   exp:"高 4 位 SM0 SM1 SM2 REN = 0101B = 5H，低 4 位全 0 → <code>50H</code>。"},
+  {id:12,type:"fill",pts:8,kp:"7.3 波特率与编程",tag:"填空 · 波特率计算",
+   q:"晶振 f_osc = 11.0592 MHz，串口方式 1，T1 方式 2，SMOD = 0，目标波特率 2400 bps，则 TH1 = TL1 初值（十六进制）为？（注意别与 4800 混淆！）",
+   accept:["F4H","0F4H","0XF4","F4"],
+   exp:"N = 28800 ÷ 2400 = 12 → TH1 = 256 − 12 = 244 = <code>F4H</code>（注：FAH 对应 4800 bps，FDH 对应 9600 bps，E8H 对应 1200 bps）。"},
+  {id:13,type:"fill",pts:8,kp:"7.3 波特率与编程",tag:"填空 · 19200bps",
+   q:"接上题（11.0592 MHz、方式 1、T1 方式 2），若要产生 19200 bps，设 SMOD = 1（MOV PCON, #80H），则 TH1 初值（十六进制）应设为？",
+   accept:["FDH","0FDH","0XFD","FD"],
+   exp:"SMOD=1 时 9600 bps 翻倍即为 19200 bps，故保持 9600 的初值 <code>FDH</code>（256 − 3 = 253）不变即可！"},
+  {id:14,type:"fill",pts:8,kp:"7.4 多机通信与接口",tag:"填空 · 多机初始化",
+   q:"多机通信采用方式 3，所有从机初始化时需允许接收并仅监听地址帧（SM0=1, SM1=1, SM2=1, REN=1），SCON 应写入的十六进制值（带 H）是？",
+   accept:["F0H","0F0H","0XF0","F0"],
+   exp:"高 4 位 SM0 SM1 SM2 REN = 1111B = FH，低 4 位全 0 → <code>0F0H</code>（即 F0H）。"},
+  {id:15,type:"fill",pts:8,kp:"7.3 波特率与编程",tag:"填空 · 双机勘误",
+   q:"在课堂双机通信 B 机接收程序中，当数据块累加和校验出错、B 机发完 0FFH 请求重传后，必须重新装入数据首址 R0、字节数 R7 和校验和 R6。若未重置而直接跳回接收循环 BLOOP2，此时 R7=00H，执行 DJNZ R7, BLOOP2 会错误循环接收多少次？（填十进制数字）",
+   accept:["256"],
+   exp:"DJNZ 先将 R7 减 1（00H → FFH）再判非零，因此 R7=00H 会实际执行 <b>256</b> 次循环，把片内 RAM 全部写飞！这就是原教材/旧课件的经典暗坑。"}
+];
+
+var STORAGE_KEY="ch6_serial_quiz_20261120_v1";
+var state={picked:{},graded:false,onlyWrong:false};
+try{var saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"null");if(saved&&saved.picked)state=saved;}catch(e){}
+function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}catch(e){}}
+function normFill(s){return String(s||"").trim().toUpperCase().replace(/\s+/g,"");}
+function isCorrect(q){
+  var v=state.picked[q.id];
+  if(v===undefined||v==="") return false;
+  if(q.type==="mc") return Number(v)===q.ans;
+  return q.accept.indexOf(normFill(v))>=0;
+}
+
+function render(){
+  var list=document.getElementById("quizList");
+  var answered=0;
+  QUESTIONS.forEach(function(q){if(state.picked[q.id]!==undefined&&state.picked[q.id]!=="")answered++;});
+  document.getElementById("scoreText").textContent=state.graded
+    ? ("得分 "+calcScore()+" / 100")
+    : ("已答 "+answered+" / "+QUESTIONS.length);
+
+  var items=state.onlyWrong&&state.graded ? QUESTIONS.filter(function(q){return !isCorrect(q);}) : QUESTIONS;
+  if(items.length===0){
+    list.innerHTML='<div class="qcard ok"><div class="qtitle">🎉 太棒了！当前没有错题，全部 15 题已满分过关！</div></div>';
+    return;
+  }
+  list.innerHTML=items.map(function(q){
+    var v=state.picked[q.id];
+    var ok=isCorrect(q);
+    var cardCls=state.graded?(ok?"ok":"bad"):"";
+    var body="";
+    if(q.type==="mc"){
+      body='<div class="choices">'+q.opts.map(function(opt,idx){
+        var c="choice";
+        if(Number(v)===idx) c+=" picked";
+        if(state.graded){
+          if(idx===q.ans) c+=" right";
+          else if(Number(v)===idx) c+=" wrong";
+        }
+        return '<button class="'+c+'" onclick="pickMc('+q.id+','+idx+')">'+opt+'</button>';
+      }).join("")+'</div>';
+    }else{
+      body='<div class="fill-row"><input class="fill" value="'+(v||"")+'" placeholder="输入答案（如 50H / F4H）" oninput="pickFill('+q.id+',this.value)">'+
+        (state.graded?'<span style="font-weight:700;color:'+(ok?'var(--emerald)':'var(--rose)')+'">'+(ok?'✓ 正确':'✗ 正确答案：'+q.accept[0])+'</span>':'')+
+        '</div>';
+    }
+    return '<div class="qcard '+cardCls+'">'+
+      '<div class="qmeta"><span class="tag">Q'+q.id+'</span><span class="tag am">'+q.pts+' 分</span><span style="color:var(--muted)">'+q.kp+' · '+q.tag+'</span></div>'+
+      '<div class="qtitle">'+q.q+'</div>'+body+
+      '<div class="explain '+(state.graded?'show':'')+' '+(ok?'':'bad')+'"><b>'+(ok?'✅ 回答正确：':'❌ 解析与纠偏：')+'</b>'+q.exp+'</div>'+
+      '</div>';
+  }).join("");
+}
+
+function pickMc(id,idx){state.picked[id]=idx;save();render();}
+function pickFill(id,val){state.picked[id]=val;save();}
+function calcScore(){
+  var s=0; QUESTIONS.forEach(function(q){if(isCorrect(q))s+=q.pts;}); return s;
+}
+function gradeAll(){
+  state.graded=true; state.onlyWrong=false; save(); render();
+  var total=calcScore(), rightCnt=QUESTIONS.filter(isCorrect).length;
+  var byKp={};
+  QUESTIONS.forEach(function(q){
+    if(!byKp[q.kp]) byKp[q.kp]={ok:0,all:0};
+    byKp[q.kp].all++;
+    if(isCorrect(q)) byKp[q.kp].ok++;
+  });
+  var box=document.getElementById("summaryBox");
+  box.className="summary show";
+  box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">'+
+    '<div><b style="font-size:20px;color:var(--cyan)">诊断完成：'+total+' / 100 分</b>（答对 '+rightCnt+' / '+QUESTIONS.length+' 题）</div>'+
+    '<div style="font-size:14px;color:var(--amber)">'+(total>=90?'优秀！可直接进「大题特训」攻克 QS08/QS09':total>=70?'良好！点“只看错题”逐题清零薄弱项':'建议回看互动演示台【SCON拼字节】与【波特率精算器】再测一次')+'</div></div>'+
+    '<div class="kp-grid">'+Object.keys(byKp).map(function(k){
+      var d=byKp[k], pct=Math.round(d.ok/d.all*100);
+      return '<div class="kp-pill"><b>'+k+'</b><div style="margin-top:4px;color:'+(pct===100?'var(--emerald)':pct>=60?'var(--amber)':'var(--rose)')+'">掌握度 '+pct+'%（'+d.ok+'/'+d.all+'）</div></div>';
+    }).join("")+'</div>';
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function filterWrong(){if(!state.graded)gradeAll();state.onlyWrong=!state.onlyWrong;render();}
+function resetQuiz(){state={picked:{},graded:false,onlyWrong:false};save();document.getElementById("summaryBox").className="summary";render();}
+render();
+</script>
+</body>
+</html>

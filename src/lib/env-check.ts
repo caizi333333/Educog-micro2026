@@ -16,8 +16,8 @@ const envSchema = z.object({
   PEPPER: z.string().min(16, 'PEPPER must be at least 16 characters long').optional(),
   
   // AI 服务配置
-  GOOGLE_GENAI_API_KEY: z.string().optional(),
-  DEEPSEEK_API_KEY: z.string().optional(),
+  ZHIPU_API_KEY: z.string().optional(),
+  ZHIPU_MODEL: z.string().optional(),
   
   // 应用配置
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -51,7 +51,7 @@ export function validateEnv(): Env {
     return cachedEnv;
   } catch (error) {
     if (error instanceof z.ZodError) {
-      const missingVars = error.errors
+      const missingVars = error.issues
         .map(e => `${e.path.join('.')}: ${e.message}`)
         .join('\n');
       
@@ -60,7 +60,7 @@ export function validateEnv(): Env {
 ${missingVars}
 
 请检查以下环境变量的配置：
-${error.errors.map(e => `- ${e.path.join('.')}`).join('\n')}
+${error.issues.map(e => `- ${e.path.join('.')}`).join('\n')}
 
 运行以下命令生成安全密钥：
 node -e "console.log('JWT_SECRET:', require('crypto').randomBytes(32).toString('hex'))"
@@ -104,11 +104,6 @@ export function getJwtRefreshSecret(): string {
 export function getDatabaseUrl(): string {
   const env = validateEnv();
   return env.DATABASE_URL;
-}
-
-export function getGoogleAiKey(): string | undefined {
-  const env = validateEnv();
-  return env.GOOGLE_GENAI_API_KEY;
 }
 
 export function getPepper(): string {

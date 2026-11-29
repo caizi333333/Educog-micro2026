@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import { SHOW_DATA_PROVENANCE_NOTICE } from '@/lib/env';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { getStoredAccessToken } from '@/lib/auth-storage';
+import { formatCampusDate, formatCampusDateTime } from '@/lib/campus-time';
 import {
   Activity,
   AlertCircle,
@@ -56,6 +58,7 @@ import type { DataProvenance } from '@/lib/env';
 import { WelcomeOnboarding } from '@/components/onboarding/NextStepBanner';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { StatusBanner } from '@/components/shared/StatusBanner';
+import { CURRENT_TEACHING_FOCUS } from '@/lib/course-curriculum';
 
 type HyperDataSource = 'experimentRecords' | 'learningProgress' | 'userStats' | 'achievements' | 'teacherDashboard';
 type HyperSourceStatus = 'idle' | 'loading' | 'success' | 'error';
@@ -229,9 +232,8 @@ function formatSecondsAsHours(value: number): string {
 
 function formatDate(value: string | null): string {
   if (!value) return '暂无记录';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '暂无记录';
-  return date.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
+  const formatted = formatCampusDate(value);
+  return formatted === '时间待核实' ? '暂无记录' : formatted;
 }
 
 function stateTone(state: HyperExperimentCard['state']) {
@@ -546,9 +548,25 @@ function AchievementPanel({
       <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/[0.08]">
         <div className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-amber-300 transition-all duration-500" style={{ width: `${stats.completionRate}%` }} />
       </div>
-      <div className="mt-3 text-xs leading-5 text-slate-400">
-        最新：{stats.latestAchievement ? stats.latestAchievement.name : '暂无解锁记录'}
-      </div>
+      {stats.unlockedList.length > 0 ? (
+        <ul aria-label="已解锁成就" className="mt-3 space-y-1 text-xs leading-5 text-slate-300">
+          {stats.unlockedList.slice(0, 8).map((item) => (
+            <li key={`${item.id}:${item.unlockedAt ?? ''}`}>{item.name}</li>
+          ))}
+          {stats.unlockedList.length > 8 && (
+            <li className="text-slate-500">另有 {stats.unlockedList.length - 8} 项，见成就页</li>
+          )}
+        </ul>
+      ) : (
+        <div className="mt-3 text-xs leading-5 text-slate-400">
+          {stats.unlockedAchievements > 0
+            ? `已解锁 ${stats.unlockedAchievements} 项，解锁名单未随本次响应返回`
+            : '暂无解锁记录'}
+        </div>
+      )}
+      {stats.studyPointsNote && (
+        <p className="mt-2 text-xs leading-5 text-slate-500">{stats.studyPointsNote}</p>
+      )}
       </>}
     </div>
   );
@@ -566,12 +584,15 @@ function EducatorHyperDashboard({
   onRetry: () => void;
 }) {
   const shortcuts = [
+    { href: '/lesson-notes?unit=6', icon: BookOpen, title: '第6章串口互动讲义', desc: '课堂投影直达：帧动画、SCON/PCON(87H)、波特率与多机点名' },
     { href: '/teacher', icon: Shield, title: '教学仪表板', desc: '布置任务、查看学生并执行补充干预' },
-    { href: '/teacher/pushed', icon: Route, title: '任务回查', desc: '核对任务批次、学生步骤和实验结果' },
+    { href: '/teacher/daily', icon: Clock, title: '今日动态', desc: '一页查看四个正式班级的今日出勤、刷题与实验轨迹' },
+    { href: '/teacher/subjective', icon: Target, title: '大题薄弱看板', desc: '定位全班待巩固大题（含第6章串口双机排错与编程）' },
     { href: '/teacher/classes', icon: GraduationCap, title: '班级管理', desc: '管理班级范围、邀请码和学生名单' },
     { href: '/obe/teacher', icon: Trophy, title: '达成度看板', desc: '按班级与学期复核当前版本结果' },
     { href: '/analytics', icon: BarChart3, title: '学情分析', desc: '查看过程指标、数据身份和证据边界' },
     { href: '/knowledge-graph', icon: GitBranch, title: '知识图谱', desc: '核对课程节点、问题诊断和育人主题' },
+    { href: '/teacher/pushed', icon: Route, title: '任务回查', desc: '核对任务批次、学生步骤和实验结果' },
   ];
 
   return (
@@ -914,7 +935,7 @@ export function HyperDashboard() {
           </StatusBanner>
         )}
 
-        {state.dataProvenance && (
+        {SHOW_DATA_PROVENANCE_NOTICE && state.dataProvenance && (
           <div
             role="note"
             className={cn(
@@ -925,7 +946,7 @@ export function HyperDashboard() {
             )}
           >
             <div><span className="font-semibold">{state.dataProvenance.label}：</span>{state.dataProvenance.note}</div>
-            {state.asOf && <div className="mt-1 opacity-70">当前工作台数据核对截至 {new Date(state.asOf).toLocaleString('zh-CN', { hour12: false })}</div>}
+            {state.asOf && <div className="mt-1 opacity-70">当前工作台数据核对截至 {formatCampusDateTime(state.asOf)}（北京时间）</div>}
           </div>
         )}
 
@@ -938,6 +959,33 @@ export function HyperDashboard() {
         />
 
         <LearningLoopPanel />
+
+        <div className="mb-4 rounded-lg border border-cyan-300/20 bg-gradient-to-r from-[#0e1926] via-[#0c131d] to-[#11151d] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="font-mono text-[11px] text-amber-200">{CURRENT_TEACHING_FOCUS.eyebrow}</div>
+              <div className="mt-0.5 text-base font-semibold text-slate-50">{CURRENT_TEACHING_FOCUS.title}</div>
+            </div>
+            <Link
+              href="/lesson-notes?unit=6"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-cyan-300 px-3.5 text-xs font-semibold text-[#001014] hover:bg-cyan-200"
+            >
+              进入串口互动台 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {CURRENT_TEACHING_FOCUS.actions.map((action) => (
+              <Link
+                key={action.href}
+                href={action.href}
+                className="flex items-center justify-between gap-2 rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs text-slate-200 transition hover:border-cyan-300/35 hover:bg-cyan-300/[0.08]"
+              >
+                <span className="font-medium">{action.title}</span>
+                <span className="shrink-0 font-mono text-[10px] text-cyan-200">{action.badge} →</span>
+              </Link>
+            ))}
+          </div>
+        </div>
 
         <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
           <HeroVisual />

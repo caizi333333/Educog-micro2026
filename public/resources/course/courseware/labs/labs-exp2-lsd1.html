@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实验二 流水灯 · LSD1 仿真</title>
+<style>
+:root{
+  --bg-deep:#070a0d;--muted-fg:hsl(195 13% 62%);
+  --slate100:#f1f5f9;--slate300:#cbd5e1;--slate400:#94a3b8;
+  --cyan100:#cffafe;--cyan300:#67e8f9;--emerald300:#6ee7b7;
+  --amber200:#fde68a;--amber300:#fcd34d;--rose300:#fda4af;
+  --fs:Inter,"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Source Han Sans SC",sans-serif;
+  --fm:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg-deep);background-image:radial-gradient(circle at 14% 10%,rgba(22,209,223,.10),transparent 28rem),radial-gradient(circle at 88% 18%,rgba(246,187,49,.08),transparent 26rem);background-attachment:fixed;color:var(--slate100);font-family:var(--fs);font-size:18px;line-height:1.5;-webkit-font-smoothing:antialiased}
+body.z1{zoom:1.15}body.z2{zoom:1.3}
+.wrap{max-width:1360px;margin:0 auto;padding:18px 20px 48px}
+.eyebrow{font-family:var(--fm);font-size:13px;letter-spacing:.14em;color:var(--muted-fg);margin-bottom:6px}
+.eyebrow b{color:var(--cyan300)}
+h1{font-size:30px;font-weight:600;background-image:linear-gradient(135deg,#4fe3ee,#51d69d 48%,#f8c859);-webkit-background-clip:text;background-clip:text;color:transparent}
+.top{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}.top .grow{flex:1 1 520px}
+.zoom{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted-fg)}
+.btn{cursor:pointer;min-height:42px;padding:6px 16px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--slate100);font:600 16px var(--fs);transition:.15s;white-space:nowrap;user-select:none}
+.btn:hover{background:rgba(255,255,255,.1)}.btn:disabled{opacity:.4;cursor:default}
+.btn.pri{background:hsl(184 82% 48% / .18);border-color:hsl(184 82% 48% / .55);color:var(--cyan100)}
+.btn.amb{background:hsl(42 92% 58% / .16);border-color:hsl(42 92% 58% / .55);color:var(--amber200)}
+.btn.on,.btn[aria-pressed=true]{background:hsl(42 92% 58% / .9);color:#141006;border-color:transparent}
+.btn.sm{min-height:32px;padding:3px 10px;font-size:14px}
+.tabs{display:flex;gap:6px;margin:16px 0 14px;border:1px solid rgba(255,255,255,.08);border-radius:9px;padding:5px;position:sticky;top:0;z-index:20;background-color:rgba(7,10,13,.9);backdrop-filter:blur(8px)}
+.tab{flex:1;min-height:56px;border-radius:6px;cursor:pointer;border:1px solid transparent;background:rgba(255,255,255,.03);color:var(--slate300);font:600 16px var(--fs);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
+.tab small{font-weight:400;font-size:12.5px;opacity:.75}
+.tab:hover{background:rgba(255,255,255,.07)}
+.tab[aria-selected=true]{background:hsl(184 82% 48% / .16);border-color:hsl(184 82% 48% / .5);color:var(--cyan100)}
+.pane{display:none}.pane.on{display:block;animation:fade .3s ease-out both}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card{border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(255,255,255,.03);padding:14px 18px;margin-bottom:12px}
+.h2{font-size:22px;font-weight:700;margin-bottom:6px}
+.key{font-size:20px;color:var(--amber200);font-weight:600;margin-bottom:10px}
+.sub{font-size:15px;color:var(--muted-fg)}
+.mono{font-family:var(--fm)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.grow{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.note{font-size:15px;color:var(--slate300);line-height:1.7}
+.note b{color:var(--cyan100)}
+.ok{color:var(--emerald300)}.bad{color:var(--rose300)}.gold{color:var(--amber300)}
+.big{font:700 34px var(--fm);color:var(--amber300)}
+/* LED */
+.leds{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin:10px 0 4px;padding:14px 10px 10px;border-radius:10px;background:#0b0f14;border:1px solid rgba(255,255,255,.08)}
+.ledw{text-align:center;position:relative}
+.led{width:56px;height:56px;border-radius:50%;margin:0 auto 4px;background:#2a1515;border:2px solid #3f2626;transition:background .06s,box-shadow .06s}
+.led.on{background:#ff3b3b;border-color:#ffc9c9;box-shadow:0 0 24px #ff3b3b}
+.lb{font:600 14px var(--fm);color:var(--slate300)}.lb2{font:12px var(--fm);color:var(--muted-fg)}
+.badge{position:absolute;top:-8px;left:50%;transform:translateX(-50%);font:700 13px var(--fs);background:var(--amber300);color:#141006;border-radius:10px;padding:0 7px;display:none;white-space:nowrap}
+.badge.show{display:block;animation:pop .35s ease-out}
+@keyframes pop{from{transform:translateX(-50%) scale(.4)}to{transform:translateX(-50%) scale(1)}}
+.duty{font:600 13px var(--fm);color:var(--amber200)}
+/* 寄存器 */
+.regs{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;margin:8px 0}
+.regs .r{display:flex;flex-direction:column}
+.regs .r span{font-size:13px;color:var(--muted-fg)}
+.regs .r b{font:700 30px var(--fm);color:var(--amber300)}
+.regs .r.s b{font-size:20px;color:var(--slate100)}
+.dbar{height:22px;border-radius:6px;background:rgba(255,255,255,.05);position:relative;overflow:hidden;margin:6px 0;font-size:13px}
+.dbar i{position:absolute;left:0;top:0;bottom:0;width:0;background:hsl(184 82% 48% / .45)}
+.dbar span{position:relative;padding-left:8px;line-height:22px;color:var(--slate300)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;min-height:30px}
+.chips span{font:600 14px var(--fm);padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.chips span.dbl{background:hsl(42 92% 58% / .9);color:#141006}
+.chips span.last{outline:2px solid var(--cyan300)}
+.turn{font-size:17px;min-height:28px}
+.turn b{color:var(--amber300);font-size:20px}
+/* 代码 */
+.code{position:relative;font:15px/1.5 var(--fm);background:rgba(0,0,0,.35);border-radius:8px;padding:6px 0;max-height:640px;overflow:auto}
+.code .cl{padding:0 10px;white-space:pre;display:flex;gap:10px;border-left:3px solid transparent}
+.code .ad{color:var(--slate400);width:3.2em;flex:none}
+.code .bc{color:var(--slate400);width:4.6em;flex:none;font-size:12px;line-height:22px}
+.code .meta{color:var(--slate400)}
+.code .cl.chg{border-left-color:var(--amber300)}
+.code .cl.chg .src::after{content:"  ← 改了这里";color:var(--amber300);font-family:var(--fs);font-size:13px}
+.code .cl.dly{color:#bfe9f0}
+.code .cl.dlyon{background:hsl(184 82% 48% / .22)}
+.code .cl.hl{background:hsl(42 92% 58% / .9);color:#141006}
+.code .cl.hl .ad,.code .cl.hl .bc,.code .cl.hl .meta{color:#141006}
+.code .cl.off .src{text-decoration:line-through;opacity:.45}
+.simgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:12px;align-items:start}
+.bars .bar{height:30px;border-radius:6px;margin:6px 0;display:flex;align-items:center;padding-left:10px;font:700 15px var(--fm);color:#0b0f14;transition:width .4s}
+.inp{width:84px;font:700 20px var(--fm);padding:4px 8px;border-radius:6px;background:#111827;color:#fff;border:1px solid #475569}
+.formula{font:17px/1.8 var(--fm);background:rgba(0,0,0,.3);border-radius:8px;padding:10px 14px;margin:8px 0}
+.formula b{color:var(--amber300)}
+.pbits{display:flex;gap:8px;margin:8px 0}
+.pbits button{width:50px;height:50px;border-radius:50%;border:2px solid #475569;background:#1f2933;color:var(--slate300);font:700 13px var(--fm);cursor:pointer}
+.pbits button.on{background:#ff3b3b;border-color:#ffc9c9;color:#fff;box-shadow:0 0 14px #ff3b3b}
+.q{margin-bottom:14px}.q .qt{font-size:18px;font-weight:600;margin-bottom:6px}
+.q .opts{display:flex;gap:8px;flex-wrap:wrap}
+.q .opts button.right{background:rgba(110,231,183,.25);border-color:var(--emerald300)}
+.q .opts button.wrong{background:rgba(253,164,175,.2);border-color:var(--rose300)}
+.q .ex{font-size:15px;color:var(--slate300);margin-top:6px;display:none}
+.q.done .ex{display:block}
+svg text{font-family:var(--fs)}
+.flowline{stroke-dasharray:10 8;animation:flow .6s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-18}}
+.lbl{font-size:16px;font-weight:700;margin-top:8px}
+.foot{font-size:13px;color:var(--muted-fg);margin-top:18px}
+@media (max-width:1000px){.simgrid,.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top">
+  <div class="grow">
+    <div class="eyebrow"><a href="../u4/u4-classroom.html" style="color:inherit;text-decoration:none;border-bottom:1px dashed currentColor;margin-right:10px">← 第 4 章课堂互动台</a>微控制器原理及应用技术 · <b>实验二 流水灯 · 项目一 LSD1</b></div>
+    <h1>流水灯：一个“1”在八位里转圈</h1>
+  </div>
+  <div class="zoom">字号 <button class="btn sm" data-z="0" aria-pressed="true">标准</button><button class="btn sm" data-z="1">大</button><button class="btn sm" data-z="2">特大</button></div>
+</div>
+
+<div class="tabs" role="tablist" id="tabs">
+  <button class="tab" role="tab" data-p="1" aria-selected="true">① 难题与对比<small>不加延时会怎样</small></button>
+  <button class="tab" role="tab" data-p="2">② 揭晓与原理<small>程序 · 接线 · 为什么 1 亮</small></button>
+  <button class="tab" role="tab" data-p="3">③ 动手练<small>先猜下一拍，再运行</small></button>
+  <button class="tab" role="tab" data-p="4">④ 小测<small>7 题</small></button>
+</div>
+
+<!-- ① -->
+<section class="pane on" id="p1">
+  <div class="key">程序一条不少，只去掉 LCALL DELAY，灯会怎样？</div>
+  <div class="card">
+    <div class="row">
+      <button class="btn" id="ndWith" aria-pressed="true">有延时</button>
+      <button class="btn" id="ndWithout" aria-pressed="false">去掉 LCALL DELAY</button>
+      <span class="grow"></span>
+      <button class="btn sm" id="ndReal" aria-pressed="true">真实速度（12MHz）</button>
+      <button class="btn sm" id="ndSlow" aria-pressed="false">慢放：每条指令 0.15 秒</button>
+    </div>
+    <div class="leds" id="ndLeds"></div>
+    <div class="note" id="ndMsg"></div>
+    <div class="code" id="ndCode" style="max-height:300px;margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <div class="h2">同样走一圈：逐句写 MOV，还是用 RR A 循环？</div>
+    <div class="row">要走几步：
+      <button class="btn sm" data-n="8" aria-pressed="true">8 步</button>
+      <button class="btn sm" data-n="16" aria-pressed="false">16 步</button>
+      <button class="btn sm" data-n="32" aria-pressed="false">32 步</button>
+      <span class="grow"></span>
+      <button class="btn pri" id="cmpGo">▶ 两边一起跑</button>
+    </div>
+    <div class="bars" id="cmpBars"></div>
+    <div class="grid2">
+      <div><div class="lbl gold">写法一：逐句写</div><div class="leds" id="cmpLedA"></div><div class="code" id="cmpCodeA" style="max-height:330px"></div></div>
+      <div><div class="lbl gold">写法二：RR A + DJNZ</div><div class="leds" id="cmpLedB"></div><div class="code" id="cmpCodeB" style="max-height:330px"></div></div>
+    </div>
+    <div class="note">字节数按指令长度算：MOV direct,#data 3 字节，LCALL 3 字节，MOV A,#data、MOV Rn,#data、MOV direct,A、DJNZ 各 2 字节，RR A 1 字节。</div>
+  </div>
+</section>
+
+<!-- ② -->
+<section class="pane" id="p2">
+  <div class="key">图案放在 A 里：送 P2 → 延时 → 移一位 → 数到 8；右一圈、左一圈，做两遍，再熄灭、闪 5 次。</div>
+  <div id="simA"></div>
+  <div class="grid2">
+    <div class="card">
+      <div class="h2">延时子程序：改 R5、R6、R7，马上算</div>
+      <div class="row">R5 <input class="inp" id="dR5" type="number" min="0" max="255" value="2">
+        R6 <input class="inp" id="dR6" type="number" min="0" max="255" value="250">
+        R7 <input class="inp" id="dR7" type="number" min="0" max="255" value="250"></div>
+      <div class="row"><button class="btn sm" data-dp="2,250,250">默认</button><button class="btn sm" data-dp="4,250,250">R5 = 4</button><button class="btn sm" data-dp="1,200,250">约 100 ms</button><button class="btn sm" data-dp="2,250,0">R7 = 0</button></div>
+      <div class="formula" id="dF"></div>
+      <div class="note" id="dNote"></div>
+    </div>
+    <div class="card">
+      <div class="h2">为什么送 1 灯亮</div>
+      <div class="row">P2.0 <button class="btn sm" id="w1" aria-pressed="true">送 1</button><button class="btn sm" id="w0" aria-pressed="false">送 0</button></div>
+      <svg id="wire" viewBox="0 0 620 250" width="100%" style="max-width:640px"></svg>
+      <div class="note" id="wMsg"></div>
+      <div class="note sub">按实验箱 V2.2 原理图。随箱文字资料写的是“正极接 VCC、低电平亮”，两者对不上，以上机为准（待上机核对）。JP11 是 P2 口，1 脚 P2.7、8 脚 P2.0；P2.0 经 J12 接 D11（待上机核对）。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ③ -->
+<section class="pane" id="p3">
+  <div class="key">只改一处 → 先猜下一拍 P2 → 再运行，对不对一眼就知道。</div>
+  <div class="card">
+    <div class="row" id="chgBtns"></div>
+  </div>
+  <div class="card">
+    <div class="row"><span class="h2" style="margin:0">我猜下一拍 P2 =</span><span class="big" id="pHex">00H</span>
+      <span class="sub">点圆圈设定亮灭（按“送 1 亮”记）</span><span class="grow"></span>
+      <button class="btn pri" id="pGo">运行到下一拍 ▸</button><button class="btn sm" id="pCopy">照上一拍填</button></div>
+    <div class="pbits" id="pBits"></div>
+    <div class="turn" id="pRes"></div>
+  </div>
+  <div id="simB"></div>
+</section>
+
+<!-- ④ -->
+<section class="pane" id="p4">
+  <div class="key">点选答案，马上看对错和理由。</div>
+  <div class="card" id="quiz"></div>
+  <div class="row"><span class="h2" style="margin:0">得分：</span><span class="big" id="qScore">0 / 7</span><button class="btn sm" id="qReset">⟲ 重做</button></div>
+</section>
+
+<div class="foot">← → 键切换页签 · 依据：实验二课堂版指导书（2026）、实验工程 LSD1.asm、仿真核对记录（2026-10-17）· 晶振按 12MHz，1 个机器周期 = 1 µs · 灯的左右顺序、电平极性以实验箱为准</div>
+</div>
+<script>
+/* ===== LSD1 程序与执行（按 LSD1.asm 逐条，周期、字节按 80C51 指令表） ===== */
+var LSD1=(function(){
+function asmHex(n){var s=(n&255).toString(16).toUpperCase();if(s.length<2)s='0'+s;if(/^[A-F]/.test(s))s='0'+s;return s+'H'}
+function cnt(v){v=v&255;return v===0?256:v}
+function TD(r5,r6,r7){return 1+cnt(r5)*(1+cnt(r6)*(1+2*cnt(r7)+2)+2)+2}
+function rr(v){return ((v>>1)|((v&1)<<7))&255}
+function rl(v){return ((v<<1)|(v>>7))&255}
+var DEF={r5:2,r6:250,r7:250,r2:2,r3:5,swap:false,noDouble:false,low:false,noDelay:false};
+function build(o){
+  var k,p={};for(k in DEF)p[k]=DEF[k];if(o)for(k in o)p[k]=o[k];o=p;
+  var P=[];
+  function M(t,x){var l={meta:1,txt:t};if(x)for(var q in x)l[q]=x[q];P.push(l);return l}
+  function I(lbl,ins,cmt,b,c,ex,x){var l={lbl:lbl,ins:ins,cmt:cmt||'',b:b,c:c,ex:ex};if(x)for(var q in x)l[q]=x[q];P.push(l);return l}
+  function dj(n,lab){return function(s){s.R[n]=(s.R[n]-1)&255;return s.R[n]!==0?lab:null}}
+  var PR=o.low?0x7F:0x80,PL=o.low?0xFE:0x01,OFF=o.low?0xFF:0x00,ON=o.low?0x00:0xFF;
+  M('LEDP    EQU   0A0H        ; P2 口的直接地址');
+  M('PAT_R   EQU   '+asmHex(PR)+'         ; 右移起点',{chg:o.low});
+  M('PAT_L   EQU   '+asmHex(PL)+'         ; 左移起点',{chg:o.low});
+  M('ALL_OFF EQU   '+asmHex(OFF),{chg:o.low});
+  M('ALL_ON  EQU   '+asmHex(ON),{chg:o.low});
+  M('        ORG   0000H',{org:0});
+  I('','LJMP  MAIN','',3,2,function(){return 'MAIN'});
+  M('        ORG   0030H       ; 跳过中断入口区',{org:0x30});
+  I('MAIN','MOV   SP,#60H','堆栈放到 60H 以上',3,2,function(s){s.SP=0x60});
+  I('START','MOV   R2,#'+o.r2,'右移+左移，做 '+o.r2+' 遍',2,1,function(s){s.R[2]=o.r2&255},{chg:o.r2!==2});
+  var v1=o.swap?PL:PR,sh1=o.swap?'RL':'RR';
+  I('ROUND','MOV   A,#'+(o.swap?'PAT_L':'PAT_R'),'',2,1,function(s){s.A=v1},{chg:o.swap});
+  I('','MOV   R4,#8','一圈 8 步',2,1,function(s){s.R[4]=8});
+  I('RSTEP','MOV   LEDP,A','送出当前图案',2,1,function(s){s.P2=s.A});
+  I('','LCALL DELAY','',3,2,null,{call:'DELAY',off:o.noDelay});
+  I('',sh1+'    A','只有累加器 A 能循环移位',1,1,o.swap?function(s){s.A=rl(s.A)}:function(s){s.A=rr(s.A)},{chg:o.swap});
+  I('','DJNZ  R4,RSTEP','',2,2,dj(4,'RSTEP'));
+  var v2=o.swap?PR:PL,t2=o.swap?'#PAT_R':'#PAT_L',n2=8,sh2=o.swap?'RR':'RL';
+  if(o.noDouble){v2=o.swap?rr(PR):rl(PL);t2='#'+asmHex(v2);n2=7}
+  I('','MOV   A,'+t2,'',2,1,function(s){s.A=v2},{chg:o.swap||o.noDouble});
+  I('','MOV   R4,#'+n2,'',2,1,function(s){s.R[4]=n2},{chg:o.noDouble});
+  I('LSTEP','MOV   LEDP,A','',2,1,function(s){s.P2=s.A});
+  I('','LCALL DELAY','',3,2,null,{call:'DELAY',off:o.noDelay});
+  I('',sh2+'    A','',1,1,o.swap?function(s){s.A=rr(s.A)}:function(s){s.A=rl(s.A)},{chg:o.swap});
+  I('','DJNZ  R4,LSTEP','',2,2,dj(4,'LSTEP'));
+  I('','DJNZ  R2,ROUND','',2,2,dj(2,'ROUND'));
+  I('','MOV   LEDP,#ALL_OFF','全部熄灭，停一拍',3,2,function(s){s.P2=OFF});
+  I('','LCALL DELAY','',3,2,null,{call:'DELAY',off:o.noDelay});
+  I('','MOV   R3,#'+o.r3,'全部闪烁 '+o.r3+' 次',2,1,function(s){s.R[3]=o.r3&255},{chg:o.r3!==5});
+  I('FLASH','MOV   LEDP,#ALL_ON','',3,2,function(s){s.P2=ON});
+  I('','LCALL DELAY','',3,2,null,{call:'DELAY',off:o.noDelay});
+  I('','MOV   LEDP,#ALL_OFF','',3,2,function(s){s.P2=OFF});
+  I('','LCALL DELAY','',3,2,null,{call:'DELAY',off:o.noDelay});
+  I('','DJNZ  R3,FLASH','',2,2,dj(3,'FLASH'));
+  I('','SJMP  START','回到开头',2,2,function(){return 'START'});
+  I('DELAY','MOV   R5,#'+o.r5,'1 周期',2,1,function(s){s.R[5]=o.r5&255},{dly:1,chg:o.r5!==2});
+  I('DLY1','MOV   R6,#'+o.r6,'1 周期',2,1,function(s){s.R[6]=o.r6&255},{dly:1,chg:o.r6!==250});
+  I('DLY2','MOV   R7,#'+o.r7,'1 周期',2,1,function(s){s.R[7]=o.r7&255},{dly:1,chg:o.r7!==250});
+  I('DLY3','DJNZ  R7,DLY3','2 周期',2,2,dj(7,'DLY3'),{dly:1});
+  I('','DJNZ  R6,DLY2','2 周期',2,2,dj(6,'DLY2'),{dly:1});
+  I('','DJNZ  R5,DLY1','2 周期',2,2,dj(5,'DLY1'),{dly:1});
+  I('','RET','2 周期',1,2,null,{dly:1,ret:1});
+  M('        END');
+  /* 去掉的 LCALL 不占地址，也不执行 */
+  var V=P.slice();V.forEach(function(l,i){l.vi=i});
+  P=P.filter(function(l){return !(l.off)});
+  var a=0;P.forEach(function(l){if(l.org!=null)a=l.org;if(l.b){l.addr=a;a+=l.b}});
+  P.o=o;P.V=V;P.T=TD(o.r5,o.r6,o.r7);
+  return P;
+}
+function Eng(P){this.setProg(P)}
+Eng.prototype.setProg=function(P){this.P=P;this.L={};for(var i=0;i<P.length;i++)if(P[i].lbl&&P[i].b)this.L[P[i].lbl]=i;this.reset()};
+Eng.prototype.nx=function(i){i++;while(i<this.P.length&&!this.P[i].b)i++;return i};
+Eng.prototype.reset=function(){this.pc=this.nx(-1);this.A=0;this.R=[0,0,0,0,0,0,0,0];this.SP=7;this.P2=0xFF;this.cyc=0;this.stk=[];this.nb=0;this.last=null;this.lastBeat=null;this.depth=0};
+Eng.prototype.entry=function(){var b={p2:this.P2,at:this.cyc,gap:this.last==null?this.cyc:this.cyc-this.last,n:++this.nb};this.last=this.cyc;this.lastBeat=b;return b};
+/* macro=true：LCALL DELAY 一步走完（R5～R7 结束时都为 0，周期按公式加） */
+Eng.prototype.step=function(macro){
+  var l=this.P[this.pc],r={i:this.pc,l:l,c:l.c};
+  if(l.call){this.cyc+=2;r.beat=this.entry();
+    if(macro){this.cyc+=this.P.T;this.R[5]=this.R[6]=this.R[7]=0;r.c=2+this.P.T;r.delay=true;this.pc=this.nx(this.pc)}
+    else{this.stk.push(this.nx(this.pc));this.SP+=2;this.pc=this.L[l.call]}
+    return r}
+  if(l.ret){this.cyc+=2;this.pc=this.stk.pop();this.SP-=2;return r}
+  var j=l.ex?l.ex(this):null;this.cyc+=l.c;this.pc=(j!=null)?this.L[j]:this.nx(this.pc);return r};
+return {asmHex:asmHex,TD:TD,build:build,Eng:Eng,DEF:DEF,rr:rr,rl:rl,cnt:cnt};
+})();
+if(typeof module!=='undefined')module.exports=LSD1;
+(function(){
+'use strict';
+var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+function hx(n){var s=(n&255).toString(16).toUpperCase();return (s.length<2?'0':'')+s+'H'}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function pad(s,n){s=String(s);while(s.length<n)s+=' ';return s}
+function srcText(l){if(l.meta)return l.txt;return pad(l.lbl?l.lbl+':':'',8)+pad(l.ins,20)+(l.cmt?'; '+l.cmt:'')}
+function a4(n){var s=n.toString(16).toUpperCase();while(s.length<4)s='0'+s;return s}
+function codeHTML(V){return V.map(function(l,i){var cls='cl'+(l.chg?' chg':'')+(l.dly?' dly':'')+(l.off?' off':'');
+  return '<div class="'+cls+'" data-v="'+i+'"><span class="ad">'+(l.addr!=null&&!l.off?a4(l.addr):'')+'</span><span class="bc">'+(l.b&&!l.off?l.b+'B '+l.c+'周期':'')+'</span><span class="src'+(l.meta?' meta':'')+'">'+esc(srcText(l))+'</span></div>'}).join('')}
+function ledsHTML(duty){var h='';for(var b=7;b>=0;b--)h+='<div class="ledw"><div class="badge"></div><div class="led" data-b="'+b+'"></div><div class="lb">P2.'+b+'</div><div class="lb2">D'+(11+b)+'</div>'+(duty?'<div class="duty">—</div>':'')+'</div>';return h}
+function lit(p2,b1){return b1?(p2&255):((~p2)&255)}
+function setLeds(root,p2,b1){$$('.led',root).forEach(function(d){var b=+d.dataset.b;d.classList.toggle('on',((lit(p2,b1)>>b)&1)===1);d.style.background='';d.style.boxShadow=''})}
+function pop(m){var c=0;while(m){c+=m&1;m>>=1}return c}
+function scrollTo(box,el){if(!el)return;var t=el.offsetTop,h=box.clientHeight;if(t<box.scrollTop+20||t>box.scrollTop+h-40)box.scrollTop=Math.max(0,t-h/2)}
+function press(group,btn){$$(group).forEach(function(x){x.setAttribute('aria-pressed',x===btn)})}
+
+/* ---------- 页签 ---------- */
+var cur=1;
+function show(n){cur=n;$$('.tab').forEach(function(t){t.setAttribute('aria-selected',t.dataset.p==n)});$$('.pane').forEach(function(p){p.classList.toggle('on',p.id==='p'+n)});
+  if(n!==2&&SA)SA.stop();if(n!==3&&SB)SB.stop();if(n!==1){ND.stopSlow();CMP.stop()}}
+$$('.tab').forEach(function(t){t.onclick=function(){show(+t.dataset.p)}});
+document.addEventListener('keydown',function(e){var tg=e.target;if(tg.tagName==='INPUT'||tg.tagName==='SELECT')return;
+  if(e.key==='ArrowRight'){show(cur%4+1);e.preventDefault()}else if(e.key==='ArrowLeft'){show((cur+2)%4+1);e.preventDefault()}
+  else if(e.key===' '&&(cur===2||cur===3)){e.preventDefault();(cur===2?SA:SB).step()}});
+$$('.zoom .btn').forEach(function(b){b.onclick=function(){document.body.className=b.dataset.z>0?'z'+b.dataset.z:'';press('.zoom .btn',b)}});
+
+/* ---------- 仿真器 ---------- */
+function Sim(root,opt){
+  var S=this;S.root=root;S.opt=opt||{};S.board1=true;S.par={};S.tm=null;S.raf=null;S.mode='';
+  root.innerHTML='<div class="simgrid"><div class="card">'+
+   '<div class="row"><button class="btn pri" data-a="step">单步 ▸</button><button class="btn pri" data-a="run">▶ 连续</button><button class="btn amb" data-a="fast">⏩ 实时（真实速度）</button><button class="btn" data-a="pause">⏸ 暂停</button><button class="btn" data-a="reset">⟲ 复位</button></div>'+
+   '<div class="row sub">实验箱：<button class="btn sm" data-pol="1" aria-pressed="true">送 1 亮</button><button class="btn sm" data-pol="0" aria-pressed="false">送 0 亮</button><span class="grow"></span><span class="mode sub"></span></div>'+
+   '<div class="leds">'+ledsHTML(false)+'</div>'+
+   '<div class="dbar"><i></i><span>延时子程序</span></div>'+
+   '<div class="regs"><div class="r"><span>A</span><b class="vA"></b></div><div class="r"><span>R2（遍数）</span><b class="vR2"></b></div><div class="r"><span>P2</span><b class="vP2"></b></div>'+
+   '<div class="r s"><span>R4（步数）</span><b class="vR4"></b></div><div class="r s"><span>R3（闪烁）</span><b class="vR3"></b></div><div class="r s"><span>第几拍</span><b class="vNb"></b></div><div class="r s"><span>这一拍机器周期</span><b class="vGap"></b></div><div class="r s"><span>已运行</span><b class="vT"></b></div></div>'+
+   '<div class="sub">最近 18 拍送出的 P2（黄色：和上一拍相同）</div><div class="chips"></div>'+
+   '<div class="turn"></div>'+
+   '</div><div class="card"><div class="h2">LSD1.asm <span class="sub">地址 · 字节 · 周期</span></div><div class="code"></div></div></div>';
+  $$('[data-a]',root).forEach(function(b){b.onclick=function(){S[b.dataset.a]()}});
+  $$('[data-pol]',root).forEach(function(b){b.onclick=function(){S.setBoard(b.dataset.pol==='1')}});
+}
+Sim.prototype.load=function(par){this.stop();this.par=par||{};this.P=LSD1.build(this.par);this.e=new LSD1.Eng(this.P);
+  $('.code',this.root).innerHTML=codeHTML(this.P.V);this.resetState()};
+Sim.prototype.setParams=function(par){for(var k in par)this.par[k]=par[k];var pc=this.e.pc;this.P=LSD1.build(this.par);this.e.P=this.P;
+  $('.code',this.root).innerHTML=codeHTML(this.P.V);this.e.pc=pc;this.render()};
+Sim.prototype.setBoard=function(b1){this.board1=b1;$$('[data-pol]',this.root).forEach(function(x){x.setAttribute('aria-pressed',(x.dataset.pol==='1')===b1)});this.runLed=-1;this.runLen=0;this.render()};
+Sim.prototype.resetState=function(){this.e.reset();this.hist=[];this.runLed=-1;this.runLen=0;this.turns=0;this.turnMsg='';this.busy=0;this.dly=false;this.render()};
+Sim.prototype.reset=function(){this.stop();this.resetState()};
+Sim.prototype.exec=function(){var r=this.e.step(true);if(r.beat)this.onBeat(r.beat);return r};
+Sim.prototype.onBeat=function(b){var prev=this.hist.length?this.hist[this.hist.length-1].v:null;this.hist.push({v:b.p2,d:prev===b.p2,n:b.n});if(this.hist.length>18)this.hist.shift();
+  var m=lit(b.p2,this.board1);
+  if(pop(m)===1){var led=0;while(!((m>>led)&1))led++;if(led===this.runLed)this.runLen++;else{this.runLed=led;this.runLen=1}
+    if(this.runLen===2){this.turns++;this.turnMsg='第 '+(b.n-1)+'、'+b.n+' 拍：<b>D'+(11+led)+'（P2.'+led+'）连亮 2 拍</b>，这是拐点'}}
+  else{this.runLed=-1;this.runLen=0}};
+Sim.prototype.render=function(){var e=this.e,R=this.root;
+  setLeds(R,e.P2,this.board1);
+  $$('.badge',R).forEach(function(x){x.classList.remove('show')});
+  if(this.runLen>=2){var w=$$('.ledw',R)[7-this.runLed];var bd=$('.badge',w);bd.textContent='连亮 '+this.runLen+' 拍';bd.classList.add('show')}
+  $('.vA',R).textContent=hx(e.A);$('.vR2',R).textContent=e.R[2];$('.vP2',R).textContent=hx(e.P2);$('.vR4',R).textContent=e.R[4];$('.vR3',R).textContent=e.R[3];
+  $('.vNb',R).textContent=e.nb;$('.vGap',R).textContent=e.lastBeat?(e.lastBeat.n===1?'（从复位起）'+e.lastBeat.gap:e.lastBeat.gap):'—';
+  $('.vT',R).textContent=(e.cyc/1e6).toFixed(3)+' s';
+  $('.chips',R).innerHTML=this.hist.map(function(h,i,a){return '<span class="'+(h.d?'dbl':'')+(i===a.length-1?' last':'')+'">'+hx(h.v).slice(0,2)+'</span>'}).join('');
+  $('.turn',R).innerHTML=(this.turnMsg?this.turnMsg+' · ':'')+'拐点出现 <b>'+this.turns+'</b> 次';
+  var box=$('.code',R);$$('.cl',box).forEach(function(d){d.classList.remove('hl');d.classList.remove('dlyon')});
+  var l=e.P[e.pc];var el=l?box.children[l.vi]:null;if(el)el.classList.add('hl');
+  if(this.dly)$$('.cl.dly',box).forEach(function(d){d.classList.add('dlyon')});
+  if(this.mode!=='fast'||!this._sc||performance.now()-this._sc>300){scrollTo(box,el);this._sc=performance.now()}
+  $('.mode',R).textContent={run:'连续运行中',fast:'实时运行中：每拍约 '+((this.P.T+6)/1000).toFixed(1)+' ms',beat:'运行到下一拍…','':''}[this.mode]};
+Sim.prototype.bar=function(ms){var i=$('.dbar i',this.root);i.style.transition='none';i.style.width='0';void i.offsetWidth;if(ms>0){i.style.transition='width '+ms+'ms linear';i.style.width='100%'}};
+Sim.prototype.stop=function(){clearTimeout(this.tm);this.tm=null;if(this.raf)cancelAnimationFrame(this.raf);this.raf=null;this.mode='';this.dly=false;this.bar(0);if(this.e)this.render()};
+Sim.prototype.pause=function(){this.stop()};
+Sim.prototype.step=function(){this.stop();var S=this,r=this.exec();if(r.delay){S.dly=true;S.bar(300);S.render();S.tm=setTimeout(function(){S.dly=false;S.bar(0);S.render()},320)}else S.render()};
+Sim.prototype.run=function(untilBeat,cb){this.stop();var S=this;S.mode=untilBeat?'beat':'run';var ins=untilBeat?140:(S.opt.insMs||380),dl=untilBeat?420:(S.opt.dlyMs||700);
+  (function tick(){var r=S.exec();
+    if(r.delay){S.dly=true;S.bar(dl);S.render();S.tm=setTimeout(function(){S.dly=false;S.bar(0);
+        if(untilBeat){S.mode='';S.render();if(cb)cb(r.beat);return}
+        S.render();S.tm=setTimeout(tick,120)},dl)}
+    else{S.render();S.tm=setTimeout(tick,ins)}})()};
+Sim.prototype.fast=function(){this.stop();var S=this;S.mode='fast';var last=performance.now(),tot=1;
+  function fr(t){var dt=Math.min(60,t-last);last=t;var bud=dt*1000;
+    while(bud>0){if(S.busy>0){var u=Math.min(S.busy,bud);S.busy-=u;bud-=u;if(S.busy<=0)S.dly=false}else{var r=S.exec();S.busy=r.c;tot=r.c;S.dly=!!r.delay}}
+    var i=$('.dbar i',S.root);i.style.transition='none';i.style.width=(S.dly?(100*(1-S.busy/tot)):0)+'%';
+    S.render();S.raf=requestAnimationFrame(fr)}
+  S.raf=requestAnimationFrame(fr)};
+
+var SA=new Sim($('#simA'));SA.load({});
+var SB=new Sim($('#simB'),{insMs:220,dlyMs:500});SB.load({});
+
+/* ---------- ② 延时计算 ---------- */
+function dUpd(){var r5=+$('#dR5').value&255,r6=+$('#dR6').value&255,r7=+$('#dR7').value&255;
+  var c=LSD1.cnt,T=LSD1.TD(r5,r6,r7),mid=1+2*c(r7)+2,out=1+c(r6)*mid+2;
+  $('#dF').innerHTML='T = 1 + R5×[1 + R6×(1 + 2×R7 + 2) + 2] + 2<br>&nbsp; = 1 + '+c(r5)+'×[1 + '+c(r6)+'×(1 + 2×'+c(r7)+' + 2) + 2] + 2<br>&nbsp; = 1 + '+c(r5)+'×[1 + '+c(r6)+'×'+mid+' + 2] + 2 = 1 + '+c(r5)+'×'+out+' + 2<br>&nbsp; = <b>'+T+'</b> 个机器周期 ≈ <b>'+(T/1000).toFixed(3)+' ms</b>';
+  $('#dNote').innerHTML=((r5===0||r6===0||r7===0)?'<span class="gold">初值 0 按 256 次算：DJNZ 先减 1，0 减 1 得 FFH。</span><br>':'')+
+    '加上调用它的 LCALL（2 周期）：<b>'+(T+2)+'</b>。右移、左移中间每一拍：<b>'+(T+6)+'</b>（再加 MOV LEDP,A 1、RR A 1、DJNZ R4 2）。拐点和闪烁处多几条或少几条指令，每拍在 '+(T+4)+'～'+(T+10)+' 之间。默认值 251509 / 251515 和仿真核对记录逐拍一致。';
+  SA.setParams({r5:r5,r6:r6,r7:r7})}
+['#dR5','#dR6','#dR7'].forEach(function(s){$(s).addEventListener('input',dUpd)});
+$$('[data-dp]').forEach(function(b){b.onclick=function(){var v=b.dataset.dp.split(',');$('#dR5').value=v[0];$('#dR6').value=v[1];$('#dR7').value=v[2];dUpd()}});
+dUpd();
+
+/* ---------- ② 接线 ---------- */
+function wire(on){var hot=on?'#fcd34d':'#475569';
+  $('#wire').innerHTML='<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#fcd34d"/></marker></defs>'+
+  '<rect x="10" y="80" width="100" height="70" rx="8" fill="#0f172a" stroke="#64748b"/><text x="60" y="108" fill="#e2e8f0" font-size="15" text-anchor="middle">80C51</text><text x="60" y="132" fill="#fcd34d" font-size="17" text-anchor="middle" font-weight="700">P2.0 = '+(on?1:0)+'</text>'+
+  '<text x="155" y="104" fill="#94a3b8" font-size="12" text-anchor="middle">JP11 → J12</text>'+
+  '<rect x="200" y="80" width="100" height="70" rx="8" fill="#0f172a" stroke="#64748b"/><text x="250" y="110" fill="#e2e8f0" font-size="15" text-anchor="middle">锁存器 U13</text><text x="250" y="132" fill="#94a3b8" font-size="12" text-anchor="middle">LE 接 VCC 直通</text>'+
+  '<rect x="335" y="105" width="56" height="30" rx="4" fill="none" stroke="#94a3b8"/><text x="363" y="96" fill="#94a3b8" font-size="13" text-anchor="middle">100Ω</text>'+
+  '<polygon points="430,100 430,140 466,120" fill="'+(on?'#ff3b3b':'#3f2626')+'" stroke="#ffc9c9" stroke-width="1.5" '+(on?'style="filter:drop-shadow(0 0 10px #ff3b3b)"':'')+'/><line x1="468" y1="100" x2="468" y2="140" stroke="#ffc9c9" stroke-width="2"/><text x="448" y="92" fill="#e2e8f0" font-size="13" text-anchor="middle">D11</text>'+
+  '<rect x="530" y="150" width="30" height="50" rx="4" fill="none" stroke="#94a3b8"/><text x="575" y="180" fill="#94a3b8" font-size="13">470Ω</text><text x="575" y="196" fill="#64748b" font-size="11">8 盏共用</text>'+
+  '<line x1="525" y1="222" x2="565" y2="222" stroke="#94a3b8" stroke-width="2"/><line x1="533" y1="229" x2="557" y2="229" stroke="#94a3b8" stroke-width="2"/><line x1="540" y1="236" x2="550" y2="236" stroke="#94a3b8" stroke-width="2"/><text x="545" y="250" fill="#94a3b8" font-size="12" text-anchor="middle">地</text>'+
+  '<path d="M110 120 H200 M300 120 H335 M391 120 H430 M468 120 H545 V150 M545 200 V222" stroke="#475569" stroke-width="3" fill="none"/>'+
+  (on?'<path class="flowline" d="M110 120 H200 M300 120 H335 M391 120 H430 M468 120 H545 V150 M545 200 V222" stroke="'+hot+'" stroke-width="4" fill="none"/>':'');
+  $('#wMsg').innerHTML=on?'<b>送 1</b>：锁存器输出高电平，电流经 100Ω、LED、公共 470Ω 到地，<b class="gold">灯亮</b>。所以本程序 PAT_R = 80H、ALL_ON = 0FFH。':'<b>送 0</b>：锁存器输出低电平，LED 两端没有电压差，<b>灯灭</b>。';}
+$('#w1').onclick=function(){press('#w1,#w0',this);wire(true)};$('#w0').onclick=function(){press('#w1,#w0',this);wire(false)};wire(true);
+
+/* ---------- ③ 只改一处 + 预测 ---------- */
+var CH=[['原程序',{}],['换方向：先左后右',{swap:true}],['R5：2 → 4',{r5:4}],['R2：2 → 3 遍',{r2:3}],['R3：5 → 2 次',{r3:2}],['去掉左移开头的双拍',{noDouble:true}],['低电平点亮：改 4 个常数',{low:true}]];
+$('#chgBtns').innerHTML='<span class="h2" style="margin:0 8px 0 0">只改一处：</span>'+CH.map(function(c,i){return '<button class="btn sm" data-ch="'+i+'" aria-pressed="'+(i===0)+'">'+c[0]+'</button>'}).join('');
+var PV=0x80,score=0,tries=0;
+function drawP(){var h='';for(var b=7;b>=0;b--)h+='<button data-pb="'+b+'" class="'+((PV>>b)&1?'on':'')+'">P2.'+b+'</button>';$('#pBits').innerHTML=h;$('#pHex').textContent=hx(PV);
+  $$('#pBits button').forEach(function(x){x.onclick=function(){PV^=1<<(+x.dataset.pb);drawP()}})}
+$$('[data-ch]').forEach(function(b){b.onclick=function(){press('[data-ch]',b);var c=CH[+b.dataset.ch];SB.load(c[1]);SB.setBoard(!c[1].low);score=0;tries=0;PV=c[1].low?0x7F:(c[1].swap?0x01:0x80);drawP();
+  $('#pRes').innerHTML='程序改好了（代码里黄色竖线标出改动的行）'+(c[1].low?'，实验箱已切到“送 0 亮”':'')+'。先猜第 1 拍。'}});
+$('#pGo').onclick=function(){if(SB.mode)return;var btn=this;btn.disabled=true;SB.run(true,function(b){btn.disabled=false;tries++;var ok=b.p2===PV;if(ok)score++;
+  var h=SB.hist,dbl=h.length>1&&h[h.length-1].d;
+  $('#pRes').innerHTML=(ok?'<span class="ok">✓ 猜对了</span>':'<span class="bad">✗ 实际是 '+hx(b.p2)+'，你猜的是 '+hx(PV)+'</span>')+'　第 '+b.n+' 拍'+(dbl?'，<span class="gold">和上一拍相同（拐点）</span>':'')+'　· 猜对 <b>'+score+' / '+tries+'</b>'})};
+$('#pCopy').onclick=function(){PV=SB.e.lastBeat?SB.e.lastBeat.p2:0xFF;drawP()};
+drawP();
+
+/* ---------- ① 去掉延时 ---------- */
+var ND={noDelay:false,slow:false,br:[0,0,0,0,0,0,0,0],du:[0,0,0,0,0,0,0,0],busy:0,last:0,tm:null};
+$('#ndLeds').innerHTML=ledsHTML(true);
+function ndLoad(){ND.P=LSD1.build({noDelay:ND.noDelay});ND.e=new LSD1.Eng(ND.P);ND.busy=0;$('#ndCode').innerHTML=codeHTML(ND.P.V);
+  var e=new LSD1.Eng(LSD1.build({noDelay:true})),st=e.L.START,seen=0,c0=0;for(var k=0;k<5000;k++){e.step(true);if(e.pc===st){seen++;if(seen===1)c0=e.cyc;else{ND.loop=e.cyc-c0;break}}}
+  ND.msg()}
+ND.msg=function(){$('#ndMsg').innerHTML=ND.noDelay?
+  '去掉延时后，每拍只剩 <b>4 个机器周期（4 µs）</b>，整个程序转一轮只要 <b>'+ND.loop+' µs</b>，1 秒能转 <b>'+Math.round(1e6/ND.loop)+'</b> 轮。每盏灯都在飞快地亮灭，眼睛分不出来，看到的是 <b class="gold">8 盏一起微亮</b>，亮度差不多就是灯下面的百分比。点“慢放”看它其实还在走。':
+  '每拍约 <b>'+((ND.P.T+6)/1000).toFixed(1)+' ms</b>，灯一盏一盏地走，眼睛跟得上。'};
+ND.stopSlow=function(){clearTimeout(ND.tm);ND.tm=null};
+function ndPaint(fr){$$('#ndLeds .ledw').forEach(function(w,i){var b=7-i,d=$('.led',w),v=fr[b];d.classList.remove('on');
+  d.style.background='rgba(255,59,59,'+(0.1+0.9*v).toFixed(3)+')';d.style.boxShadow=v>0.02?'0 0 '+(4+22*v).toFixed(1)+'px rgba(255,59,59,'+v.toFixed(2)+')':'none';
+  $('.duty',w).textContent=ND.noDelay?Math.round(ND.du[b]*100)+'%':(v>0.5?'亮':'灭')})}
+function ndFrame(t){requestAnimationFrame(ndFrame);var dt=Math.min(60,t-(ND.last||t));ND.last=t;if(cur!==1||ND.slow||dt<=0)return;
+  var bud=dt*1000,tot=bud,L=[0,0,0,0,0,0,0,0];
+  while(bud>0){if(ND.busy>0){var u=Math.min(ND.busy,bud),m=ND.e.P2;for(var b=0;b<8;b++)if((m>>b)&1)L[b]+=u;ND.busy-=u;bud-=u}else{var r=ND.e.step(true);ND.busy=r.c}}
+  var k1=1-Math.exp(-dt/30),k2=1-Math.exp(-dt/700),fr=[];
+  for(var b2=0;b2<8;b2++){var f=L[b2]/tot;ND.br[b2]+=(f-ND.br[b2])*k1;ND.du[b2]+=(f-ND.du[b2])*k2;fr.push(ND.br[b2])}
+  ndPaint(fr)}
+requestAnimationFrame(ndFrame);
+function ndSlowTick(){if(cur!==1){ND.tm=setTimeout(ndSlowTick,300);return}var r=ND.e.step(true),m=ND.e.P2,fr=[];for(var b=0;b<8;b++){fr.push((m>>b)&1);ND.du[b]+=(((m>>b)&1)-ND.du[b])*0.05}
+  ndPaint(fr);var box=$('#ndCode');$$('.cl',box).forEach(function(d){d.classList.remove('hl')});var el=box.children[ND.e.P[ND.e.pc].vi];if(el){el.classList.add('hl');scrollTo(box,el)}
+  ND.tm=setTimeout(ndSlowTick,r.delay?600:150)}
+$('#ndWith').onclick=function(){press('#ndWith,#ndWithout',this);ND.noDelay=false;ndLoad();if(ND.slow){ND.stopSlow();ndSlowTick()}};
+$('#ndWithout').onclick=function(){press('#ndWith,#ndWithout',this);ND.noDelay=true;ndLoad();if(ND.slow){ND.stopSlow();ndSlowTick()}};
+$('#ndReal').onclick=function(){press('#ndReal,#ndSlow',this);ND.slow=false;ND.stopSlow();$$('#ndCode .cl').forEach(function(d){d.classList.remove('hl')})};
+$('#ndSlow').onclick=function(){press('#ndReal,#ndSlow',this);ND.slow=true;ND.stopSlow();ndSlowTick()};
+ndLoad();
+
+/* ---------- ① 字节对比 ---------- */
+var CMP={n:8,tm:null};
+CMP.stop=function(){clearTimeout(CMP.tm);CMP.tm=null};
+function seqv(k){var v=0x80;for(var i=0;i<k;i++)v=LSD1.rr(v);return v}
+function cmpDraw(){var n=CMP.n,A=6*n,B=12,mx=192;
+  $('#cmpBars').innerHTML='<div class="bar" style="width:'+(100*A/mx)+'%;background:#fda4af">写法一 '+A+' 字节</div><div class="bar" style="width:'+Math.max(14,100*B/mx)+'%;background:#6ee7b7">写法二 '+B+' 字节</div>';
+  var la=[];for(var k=0;k<Math.min(n,8);k++){la.push('MOV   LEDP,#'+LSD1.asmHex(seqv(k))+'   ; 3 字节');la.push('LCALL DELAY          ; 3 字节')}
+  if(n>8)la.push('……再写 '+(n-8)+' 组，每组 6 字节');la.push('; 合计 '+n+' × 6 = '+A+' 字节');
+  $('#cmpCodeA').innerHTML=la.map(function(s,i){return '<div class="cl" data-k="'+i+'"><span class="src">'+esc(s)+'</span></div>'}).join('');
+  var lb=['        MOV   A,#80H       ; 2 字节','        MOV   R4,#'+n+(n<10?' ':'')+'       ; 2 字节','STEP:   MOV   LEDP,A       ; 2 字节','        LCALL DELAY        ; 3 字节','        RR    A            ; 1 字节','        DJNZ  R4,STEP      ; 2 字节','; 合计 12 字节，走多少步都一样'];
+  $('#cmpCodeB').innerHTML=lb.map(function(s,i){return '<div class="cl" data-k="'+i+'"><span class="src">'+esc(s)+'</span></div>'}).join('');
+  setLeds($('#cmpLedA'),0,true);setLeds($('#cmpLedB'),0,true)}
+$('#cmpLedA').innerHTML=ledsHTML(false);$('#cmpLedB').innerHTML=ledsHTML(false);
+$$('[data-n]').forEach(function(b){b.onclick=function(){press('[data-n]',b);CMP.stop();CMP.n=+b.dataset.n;cmpDraw()}});
+function hlk(box,k){$$('.cl',box).forEach(function(d){d.classList.toggle('hl',+d.dataset.k===k)});var el=$('[data-k="'+k+'"]',box);if(el)scrollTo(box,el)}
+$('#cmpGo').onclick=function(){CMP.stop();var k=0,n=CMP.n;(function t(){if(k>=n){hlk($('#cmpCodeA'),-1);hlk($('#cmpCodeB'),-1);return}var v=seqv(k);
+  setLeds($('#cmpLedA'),v,true);setLeds($('#cmpLedB'),v,true);hlk($('#cmpCodeA'),k<8?2*k:16);hlk($('#cmpCodeB'),2);k++;CMP.tm=setTimeout(t,320)})()};
+cmpDraw();
+
+/* ---------- ④ 小测 ---------- */
+var QZ=[
+ ['右移一圈送出 80、40、20、10、08、04、02、01 之后，下一拍 P2 是？',['02H','01H','80H','00H'],1,'左移那一段从 PAT_L = 01H 开始，01H 又送一次，最右那盏连亮两拍。'],
+ ['R5 改成 4，R6、R7 仍是 250，延时子程序 T 是多少个机器周期？',['251509','503015','1006027','125753'],1,'T = 1 + 4×125753 + 2 = 503015，约 503 ms。'],
+ ['为什么不能写 RL P2？',['P2 是只读的','循环移位指令的操作数只能是 A','RL 一次只能移 1 位','P2 不能直接寻址'],1,'RL、RR、RLC、RRC 的对象只有累加器 A，所以图案放在 A 里，移好再 MOV 到 P2。'],
+ ['实验箱是送 0 亮，想让灯照原样走，PAT_R 应改成？',['7FH','80H','0FEH','01H'],0,'让一个“0”在 8 个“1”里转：右移起点 0111 1111B = 7FH。另外 PAT_L 改 0FEH，ALL_OFF 改 0FFH，ALL_ON 改 00H。'],
+ ['去掉 LCALL DELAY，其余不变，看到的是？',['灯走得飞快但看得清','8 盏一起微亮','全灭','只亮最高位那盏'],1,'每拍只有几微秒，眼睛只能看到平均亮度。'],
+ ['DJNZ R7,DLY3 里 R7 初值为 0，这一层转几次？',['0 次','1 次','255 次','256 次'],3,'DJNZ 先减 1 再判断，0 减 1 得 FFH，要转 256 次。'],
+ ['主程序能不能用 R5 来数圈数？',['能，没有影响','不能，延时子程序会把 R5 改掉'],1,'DELAY 用了 R5、R6、R7，每次调用回来它们都是 0，主程序数的数就乱了。']];
+function qDraw(){$('#quiz').innerHTML=QZ.map(function(q,i){return '<div class="q" data-q="'+i+'"><div class="qt">'+(i+1)+'. '+q[0]+'</div><div class="opts">'+q[1].map(function(o,j){return '<button class="btn sm" data-o="'+j+'">'+o+'</button>'}).join('')+'</div><div class="ex">'+q[3]+'</div></div>'}).join('');
+  $$('#quiz .q').forEach(function(d){$$('button',d).forEach(function(b){b.onclick=function(){if(d.classList.contains('done'))return;var q=QZ[+d.dataset.q],j=+b.dataset.o;d.classList.add('done');
+    b.classList.add(j===q[2]?'right':'wrong');$$('button',d)[q[2]].classList.add('right');d.dataset.ok=j===q[2]?1:0;qScore()}})});qScore()}
+function qScore(){var s=$$('#quiz .q').filter(function(d){return d.dataset.ok==='1'}).length;$('#qScore').textContent=s+' / '+QZ.length}
+$('#qReset').onclick=qDraw;qDraw();
+
+window.LSD1UI={SA:SA,SB:SB,ND:ND,show:show};
+})();
+</script>
+</body>
+</html>

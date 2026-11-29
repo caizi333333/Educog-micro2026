@@ -1,11 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import { SHOW_DATA_PROVENANCE_NOTICE } from '@/lib/env';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { z } from 'zod';
 import { getStoredAccessToken } from '@/lib/auth-storage';
 import {
+  Activity,
   AlertTriangle,
   ArrowRight,
   Award,
@@ -30,12 +32,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { experiments as experimentCatalog } from '@/lib/experiment-config';
+import { experiments as experimentCatalog, PROJ04_MIN_OBSERVATION_STEPS } from '@/lib/experiment-config';
 import { getPointsByLevel } from '@/lib/knowledge-points';
 import { ADDRESSING_TASK_PRESET, ADDRESSING_TOPIC_ID } from '@/lib/lesson-tasks';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { ACHIEVEMENTS_V2, type Achievement } from '@/lib/achievements-v2';
+import { CURRENT_CLASS_CODES, CURRENT_SEMESTER, parseTeachingScope, type TeachingScope } from '@/lib/current-term';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { EvidenceReadiness, StatusBanner } from '@/components/shared/StatusBanner';
@@ -251,6 +254,9 @@ const dataProvenanceSchema = z.object({
 const teacherScopeSchema = z.object({
   asOf: z.string().datetime(),
   basis: z.enum(['ACTIVE_CLASS_ENROLLMENT', 'ACTIVE_STUDENT_ACCOUNT']),
+  teachingScope: z.enum(['current', 'history']).optional(),
+  semester: z.string().optional(),
+  omittedSmokeTestCount: z.number().int().nonnegative().optional(),
   accessibleClassCount: z.number().int().nonnegative(),
   enrolledStudentCount: z.number().int().nonnegative(),
   includedStudentCount: z.number().int().nonnegative(),
@@ -284,6 +290,7 @@ const teacherStudentSchema = z.object({
   chapterMastery: z.record(z.string(), z.number()).optional(),
   classes: z.array(classSummarySchema.pick({ id: true, name: true })).optional(),
   analysisEligible: z.boolean().optional(),
+  isSmokeTest: z.boolean().optional(),
 });
 const dashboardSchema = z.object({
   dataProvenance: dataProvenanceSchema,
@@ -591,6 +598,7 @@ function hasLearningTimeRecord(student: TeacherStudent): boolean {
 }
 
 function studentQuizLabel(student: TeacherStudent, compact = false): string {
+  if (student.analysisEligible === false) return compact ? '演示账号' : '演示账号 · 不纳入分析';
   if (!hasQuizRecord(student)) return compact ? '未作答' : '暂无记录';
   return `${Math.round(student.avgScore ?? student.avgQuizScore ?? 0)}%`;
 }
@@ -616,6 +624,27 @@ export function HyperTeacherPage(): JSX.Element {
   const requestedStudentAction = searchParams?.get('action')?.trim() || null;
   const requestedTopicId = searchParams?.get('topic')?.trim() || null;
   const requestedReturnTo = safeOBETeacherReturnPath(searchParams?.get('returnTo') ?? null);
+  const teachingScope = parseTeachingScope(searchParams?.get('scope'));
+  const requestedTeachingClassId = searchParams?.get('classId')?.trim() || null;
+  const teachingQuery = (() => {
+    const params = new URLSearchParams();
+    if (teachingScope === 'history') params.set('scope', 'history');
+    if (requestedTeachingClassId) params.set('classId', requestedTeachingClassId);
+    const query = params.toString();
+    return query ? `?${query}` : '';
+  })();
+
+  const openTeachingScope = (scope: TeachingScope, classId?: string | null): void => {
+    const params = new URLSearchParams();
+    for (const key of ['batchId', 'student', 'action', 'topic', 'returnTo']) {
+      const value = searchParams?.get(key)?.trim();
+      if (value) params.set(key, value);
+    }
+    if (scope === 'history') params.set('scope', 'history');
+    if (classId) params.set('classId', classId);
+    const query = params.toString();
+    router.replace(query ? `/teacher?${query}` : '/teacher');
+  };
   const [data, setData] = useState<TeacherDashboardData | null>(null);
   const [interventionData, setInterventionData] = useState<InterventionData | null>(null);
   const [interventionError, setInterventionError] = useState<string | null>(null);
@@ -798,7 +827,7 @@ export function HyperTeacherPage(): JSX.Element {
         }
         const token = getTeacherAccessToken();
         if (!token) throw new Error('登录已过期，无法读取教学周期数据');
-        const res = await fetchTeacherRead('/api/teacher/teaching-cycle', {
+        const res = await fetchTeacherRead(`/api/teacher/teaching-cycle${teachingQuery}`, {
           headers: { Authorization: `Bearer ${token}` },
         }, controller.signal);
         const raw: unknown = await res.json().catch((): null => null);
@@ -845,7 +874,7 @@ export function HyperTeacherPage(): JSX.Element {
       active = false;
       controller.abort();
     };
-  }, [cycleReloadToken, user]);
+  }, [cycleReloadToken, teachingQuery, user]);
 
   useEffect(() => {
     let active = true;
@@ -863,7 +892,7 @@ export function HyperTeacherPage(): JSX.Element {
         setError(null);
         const token = getTeacherAccessToken();
         if (!token) throw new Error('登录已过期，请重新登录后继续');
-        const response = await fetchTeacherRead('/api/teacher/dashboard', {
+        const response = await fetchTeacherRead(`/api/teacher/dashboard${teachingQuery}`, {
           headers: { Authorization: `Bearer ${token}` },
         }, controller.signal);
         if (!response.ok) {
@@ -889,7 +918,7 @@ export function HyperTeacherPage(): JSX.Element {
       active = false;
       controller.abort();
     };
-  }, [dashboardReloadToken, user]);
+  }, [dashboardReloadToken, teachingQuery, user]);
 
   useEffect(() => {
     let active = true;
@@ -1647,6 +1676,7 @@ export function HyperTeacherPage(): JSX.Element {
       const token = getTeacherAccessToken();
       const params = new URLSearchParams({ type: exportType, mode: exportMode });
       if (exportClassId && exportClassId !== 'all') params.set('classId', exportClassId);
+      else if (teachingScope === 'history') params.set('scope', 'history');
       const response = await fetch(`/api/teacher/export?${params}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
@@ -1743,7 +1773,7 @@ export function HyperTeacherPage(): JSX.Element {
     <div className="-m-4 grid min-h-[calc(100vh-3.5rem)] animate-fade-in bg-[#070a0d] text-slate-100 sm:-m-6 xl:grid-cols-[240px_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,1fr)_360px]">
       <aside aria-label="学生列表" className="order-2 hidden border-b border-white/[0.08] bg-[#0c1117] xl:sticky xl:top-0 xl:order-1 xl:block xl:h-[calc(100dvh-3.5rem)] xl:self-start xl:overflow-hidden xl:border-b-0 xl:border-r">
         <div className="border-b border-white/[0.08] p-4">
-          <div className="mb-3 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500">学生 · {data?.dataProvenance.label}</div>
+          <div className="mb-3 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500">学生</div>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <Input
@@ -1782,7 +1812,10 @@ export function HyperTeacherPage(): JSX.Element {
                   {initialOf(student.name)}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold text-slate-100">{student.name}</div>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <div className="truncate text-sm font-semibold text-slate-100">{student.name}</div>
+                    {student.isSmokeTest ? <span className="shrink-0 rounded bg-amber-300/15 px-1 text-[10px] leading-4 text-amber-100">自测</span> : null}
+                  </div>
                   <div className="truncate font-mono text-[10px] text-slate-500">{student.studentId ?? student.class ?? '未登记'}</div>
                 </div>
                 <div
@@ -1808,7 +1841,55 @@ export function HyperTeacherPage(): JSX.Element {
             </div>
             <h1 id="teacher-workspace-title" className="text-2xl font-semibold tracking-tight text-slate-50 md:text-3xl">教师工作台</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-              汇聚班级学情、预警干预与任务推送；所有统计均保留数据身份与样本边界。
+              汇聚班级学情、预警干预与任务推送；各项统计标明事件窗口与样本量。
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <div role="group" aria-label="学情范围" className="inline-flex rounded-md border border-white/10 p-0.5">
+                <button
+                  type="button"
+                  aria-pressed={teachingScope === 'current'}
+                  onClick={() => openTeachingScope('current')}
+                  className={cn(
+                    'min-h-11 rounded px-3 text-sm',
+                    teachingScope === 'current' ? 'bg-cyan-300 text-[#001014]' : 'text-slate-300 hover:bg-white/[0.06]',
+                  )}
+                >
+                  本学期
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={teachingScope === 'history'}
+                  onClick={() => openTeachingScope('history')}
+                  className={cn(
+                    'min-h-11 rounded px-3 text-sm',
+                    teachingScope === 'history' ? 'bg-cyan-300 text-[#001014]' : 'text-slate-300 hover:bg-white/[0.06]',
+                  )}
+                >
+                  往期班级
+                </button>
+              </div>
+              <label className="text-xs text-slate-400">
+                班级
+                <select
+                  aria-label="教学班级"
+                  value={(data?.classes ?? []).some((classGroup) => classGroup.id === requestedTeachingClassId) ? requestedTeachingClassId ?? '' : ''}
+                  onChange={(event) => openTeachingScope(teachingScope, event.target.value || null)}
+                  className="ml-2 min-h-11 rounded-md border border-white/10 bg-black/30 px-2 text-sm text-slate-100"
+                >
+                  <option value="">{teachingScope === 'history' ? '全部往期班级' : '全部本学期班级'}</option>
+                  {(data?.classes ?? []).map((classGroup) => (
+                    <option key={classGroup.id} value={classGroup.id}>{classGroup.name}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <p className="mt-2 max-w-2xl text-xs leading-5 text-slate-500">
+              {teachingScope === 'history'
+                ? '正在查看往期班级。机电2401、机电2402 和空壳智工班仍可打开，不计入本学期均分与学时。'
+                : `本学期 ${CURRENT_SEMESTER} 只统计 ${CURRENT_CLASS_CODES.join('、')}。每个班保留一个 TEST 自测账号。`}
+              {(data?.scope.omittedSmokeTestCount ?? 0) > 0
+                ? ` 另有 ${data?.scope.omittedSmokeTestCount} 个多余自测账号未计入。`
+                : ''}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -1878,7 +1959,10 @@ export function HyperTeacherPage(): JSX.Element {
                           {initialOf(student.name)}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold text-slate-100">{student.name}</div>
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <div className="truncate text-sm font-semibold text-slate-100">{student.name}</div>
+                            {student.isSmokeTest ? <span className="shrink-0 rounded bg-amber-300/15 px-1 text-[10px] leading-4 text-amber-100">自测</span> : null}
+                          </div>
                           <div className="truncate font-mono text-[10px] text-slate-500">{student.studentId ?? student.class ?? '未登记'}</div>
                         </div>
                         <div className={cn('shrink-0 font-mono', hasQuizRecord(student) ? 'text-sm text-cyan-100' : 'text-[10px] text-slate-500')}>
@@ -1941,6 +2025,10 @@ export function HyperTeacherPage(): JSX.Element {
               <Award className="h-4 w-4" />
               课堂表彰
             </a>
+            <Link href="/teacher/daily" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-white/[0.1] bg-white/[0.04] px-3 text-sm text-slate-200 hover:bg-white/[0.08]">
+              <Activity className="h-4 w-4" />
+              今日动态
+            </Link>
             <Link href="/teacher/classes" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-white/[0.1] bg-white/[0.04] px-3 text-sm text-slate-200 hover:bg-white/[0.08]">
               <Users className="h-4 w-4" />
               班级管理
@@ -1960,6 +2048,7 @@ export function HyperTeacherPage(): JSX.Element {
           </div>
         </div>
 
+        {SHOW_DATA_PROVENANCE_NOTICE && (
         <div
           role="note"
           aria-label="教师看板数据范围"
@@ -2001,6 +2090,7 @@ export function HyperTeacherPage(): JSX.Element {
             </p>
           )}
         </div>
+        )}
 
         {selectedStudent && (
           <section aria-label="当前复核对象" className="mb-5 overflow-hidden rounded-md border border-cyan-300/20 bg-gradient-to-r from-cyan-300/[0.08] via-white/[0.035] to-transparent">
@@ -2119,7 +2209,7 @@ export function HyperTeacherPage(): JSX.Element {
         <section className="stagger-children mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           {([
             ['学生总数', data?.overview?.totalStudents ?? 0, Users],
-            ['今日活跃', data?.overview?.activeToday ?? 0, CheckCircle2],
+            ['24小时内有学习事件', data?.overview?.activeToday ?? 0, CheckCircle2],
             ['平均测验', overviewHasQuizRecords ? `${Math.round(data?.overview?.avgQuizScore ?? 0)}%` : '暂无记录', BarChart3],
             ['实验完成', overviewHasExperimentRecords ? `${Math.round(data?.overview?.avgExpCompletion ?? 0)}%` : '暂无记录', Target],
             ['平均时长', overviewHasLearningTimeRecords ? formatSecondsAsHours(data?.overview?.avgTimeSpent) : '暂无记录', Clock],
@@ -2208,7 +2298,7 @@ export function HyperTeacherPage(): JSX.Element {
                       <span className="font-mono text-emerald-100">{cycleData.inClass.totalEvents}</span>
                     </div>
                     <div className="flex justify-between text-xs">
-                      <span className="text-slate-400">近7日活跃学生</span>
+                      <span className="text-slate-400">近7日有学习事件的学生</span>
                       <span className="font-mono text-emerald-100">{cycleData.inClass.recentActiveStudents}</span>
                     </div>
                     <div className="flex justify-between text-xs">
@@ -2288,7 +2378,7 @@ export function HyperTeacherPage(): JSX.Element {
                   )}
                   {cycleData.postClass.topStudents.length > 0 && (
                     <div className="mt-3 space-y-1">
-                      <div className="text-[10px] uppercase tracking-wider text-slate-500">已作答学生排名</div>
+                      <div className="text-[10px] uppercase tracking-wider text-slate-500">已作答学生排名（按全部作答均分；报告页按各测验最高分均值，两者口径不同）</div>
                       {cycleData.postClass.topStudents.map((s, i) => (
                         <div key={s.name} className="flex items-center justify-between text-xs">
                           <span className="text-slate-300">{i + 1}. {s.name}</span>
@@ -2340,7 +2430,7 @@ export function HyperTeacherPage(): JSX.Element {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="border-white/[0.12] bg-[#161b22] text-slate-100">
-                  <SelectItem value="all" className="focus:bg-cyan-300/10 focus:text-cyan-100">全部班级</SelectItem>
+                  <SelectItem value="all" className="focus:bg-cyan-300/10 focus:text-cyan-100">{teachingScope === 'history' ? '全部往期班级' : '全部本学期班级'}</SelectItem>
                   {(data?.classes ?? []).map((c) => (
                     <SelectItem key={c.id} value={c.id} className="focus:bg-cyan-300/10 focus:text-cyan-100">
                       {c.name}
@@ -2398,7 +2488,7 @@ export function HyperTeacherPage(): JSX.Element {
             {/* 打开报告页自动唤起浏览器打印，另存为 PDF 中文不乱码 */}
             <button
               type="button"
-              onClick={() => window.open('/teacher/report?print=1', '_blank', 'noopener,noreferrer')}
+              onClick={() => window.open(`/teacher/report?print=1${teachingQuery ? `&${teachingQuery.slice(1)}` : ''}`, '_blank', 'noopener,noreferrer')}
               className="inline-flex min-h-11 items-center gap-2 rounded-md bg-emerald-300 px-5 text-sm font-semibold text-[#001014] hover:bg-emerald-200"
             >
               <FileText className="h-4 w-4" />
@@ -2498,7 +2588,7 @@ export function HyperTeacherPage(): JSX.Element {
                       </div>
                       {student.weakChapters && student.weakChapters.length > 0 && (
                         <div className="border-t border-red-300/10 px-3 py-2">
-                          <div className="mb-1 text-[10px] uppercase tracking-wider text-slate-500">薄弱章节</div>
+                          <div className="mb-1 text-[10px] uppercase tracking-wider text-slate-500">学习进度不足60%的单元</div>
                           <div className="flex flex-wrap gap-2">
                             {student.weakChapters.map((ch) => (
                               <div key={ch.chapter} className="flex items-center gap-1.5 rounded-md border border-red-300/15 bg-red-300/[0.08] px-2 py-1">
@@ -2688,7 +2778,8 @@ export function HyperTeacherPage(): JSX.Element {
             </div>
             {Object.keys(selectedStudent.chapterMastery ?? {}).length > 0 && (
               <div className="border-t border-white/[0.06] p-4">
-                <div className="mb-2 text-xs font-semibold text-slate-400">章节掌握度</div>
+                <div className="mb-1 text-xs font-semibold text-slate-400">单元学习进度</div>
+                <p className="mb-3 text-xs leading-5 text-slate-500">按已保存的学习进度显示；100%表示进度完成，知识掌握情况仍需结合测验与教师评价判断。</p>
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                   {Object.entries(selectedStudent.chapterMastery ?? {}).map(([ch, progress]) => (
                     <div key={ch} className="rounded-md border border-white/[0.06] bg-black/20 px-3 py-2">
@@ -3204,11 +3295,14 @@ export function HyperTeacherPage(): JSX.Element {
                   我的任务 → 课前实验任务 → {selectedAssignExperiment?.title ?? assignExpId}
                 </div>
                 <div>
-                  <span className="text-slate-500">完成条件：</span>
+                  <span className="text-slate-500">运行记录条件：</span>
                   {assignExpId === 'exp02'
-                    ? '无故障执行至少 20 条指令并覆盖规定的五种数据寻址方式，再点击“完成实验”；以服务端保存结果为准。'
-                    : '程序无故障运行至正常结束后点击“完成实验”；以服务端保存结果为准。'}
+                    ? '代码需包含规定的五种数据寻址形式，并无故障执行至少 20 条指令，停止后点击“保存运行记录”；代码包含这些形式不代表已执行或掌握全部形式。'
+                    : assignExpId === 'proj04'
+                      ? `无故障运行至少 ${PROJ04_MIN_OBSERVATION_STEPS} 条指令并观察完整 temp/humi 遥测帧，停止运行，确认草稿与五项里程碑自检均已保存，再点击“保存运行记录”。`
+                      : '无故障运行当前代码，满足所选实验的对应输出观测条件后停止，再点击“保存运行记录”；持续循环程序无需运行至结束。'}
                 </div>
+                <p className="text-slate-400">以服务端保存回执为准；记录表示本轮运行满足观测条件，学习目标与实物性能需另行评价。</p>
                 <div>
                   <span className="text-slate-500">教师回查：</span>
                   推送回查 → 本教师布置的实验任务

@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>3084《微控制器原理及应用技术》 · 第1～6章复习测试</title>
+<style>:root{--ink:#1a1a1a;--muted:#5c5346;--paper:#f7f3eb;--paper2:#fffdf8;--line:#d9d0c0;--amber:#8b5a00;--amber-deep:#6b4500;--ok:#1f6b3a;--bad:#9b1c1c;--warn:#8a6d1d;--chip:#e8dfd0}
+*{box-sizing:border-box}html{font-size:18px}
+body{margin:0;color:var(--ink);background:var(--paper);font-family:"Source Han Serif SC","Noto Serif CJK SC","Songti SC","SimSun",Georgia,serif;line-height:1.65}
+code,pre,.mono,input[type=text],.choice-key,select{font-family:"IBM Plex Mono","Source Code Pro",Menlo,Consolas,monospace;font-size:.95em}
+pre.codeblock{background:#fff;border:1px solid var(--line);padding:.65rem .75rem;overflow:auto;line-height:1.4;margin:.45rem 0 .65rem;white-space:pre}
+a,.linkish{color:var(--amber-deep)}
+.wrap{max-width:880px;margin:0 auto;padding:1.2rem 1.1rem 3rem}
+header.app-head{border-bottom:2px solid var(--ink);padding-bottom:.8rem;margin-bottom:1.1rem}
+header.app-head h1{font-size:1.4rem;margin:0 0 .3rem}
+.meta-row{color:var(--muted);font-size:.9rem}
+.badge{display:inline-block;border:1px solid var(--ink);padding:.08rem .4rem;margin:.1rem .25rem .1rem 0;font-size:.75rem;background:var(--chip)}
+.card{background:var(--paper2);border:1px solid var(--line);padding:.95rem 1rem;margin:.85rem 0}
+.q-head{display:flex;flex-wrap:wrap;gap:.35rem .7rem;align-items:baseline;margin-bottom:.35rem}
+.q-id{font-weight:700}.q-sec{color:var(--muted);font-size:.86rem}.q-pts{margin-left:auto;color:var(--amber-deep);font-size:.86rem}
+.stem{margin:.25rem 0 .55rem;font-size:1.02rem}
+.choices{list-style:none;padding:0;margin:0}.choices li{margin:.28rem 0}
+.choices label{display:flex;gap:.5rem;align-items:flex-start;padding:.35rem .45rem;cursor:pointer}
+.choices label:hover{background:#f3eee4}
+.choice-key{font-weight:700;min-width:1.3rem;color:var(--amber-deep)}
+input[type=text],select{width:min(100%,18rem);padding:.4rem .5rem;border:1px solid #b7aa94;background:#fff}
+.toolbar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid var(--line);padding:.55rem 0;margin:0 0 .7rem}
+button{font-family:inherit;font-size:.95rem;border:1.5px solid var(--ink);background:var(--paper2);color:var(--ink);padding:.42rem .8rem;cursor:pointer}
+button.primary{background:var(--ink);color:var(--paper)}
+.note{font-size:.9rem;color:var(--muted);border-left:3px solid var(--amber);padding-left:.65rem;margin:.7rem 0}
+.warnbox{background:#fff3f0;border:1px solid #e0a090;padding:.6rem .75rem;margin:.6rem 0;color:var(--bad)}
+.config-box{border:1px dashed var(--amber);padding:.65rem;background:#fffaf0;margin:.7rem 0}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}.warn{color:var(--warn)}
+.score-box{border:2px solid var(--ink);padding:.9rem;margin:.9rem 0;background:#fff}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+.teacher-box{background:#fff8e8;border:1px solid #e0c88a;padding:.65rem .75rem;margin-top:.5rem}
+.ans-block{margin-top:.55rem;padding-top:.5rem;border-top:1px dashed var(--line)}
+.small{font-size:.86rem;color:var(--muted)}
+#login,#gate,#exam,#result,#reviewMode{display:none}
+#login.show,#gate.show,#exam.show,#result.show,#reviewMode.show{display:block}
+.rev-banner{margin-top:.95rem;padding:.8rem .9rem;background:#fffaf0;border:1px solid var(--amber);border-left-width:4px}
+.rev-banner h3{margin:0 0 .25rem;font-size:1.05rem;color:var(--amber-deep)}
+.pill-row{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}
+.pill{font-size:.85rem;border:1px solid var(--line);background:var(--paper2);color:var(--ink);padding:.26rem .6rem;cursor:pointer}
+.pill.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.pill.wb{border-color:#c98888;color:var(--bad)}.pill.wb.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+.q-acts{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-top:.55rem}
+.q-acts button{font-size:.86rem;padding:.28rem .65rem}
+.wb-tag{display:inline-block;font-size:.75rem;padding:.05rem .38rem;border:1px solid #c98888;color:var(--bad);background:#fff5f5;margin-left:.35rem}
+.lvl-tag{display:inline-block;font-size:.74rem;padding:.04rem .36rem;border:1px solid var(--line);background:var(--chip);color:var(--amber-deep);margin-left:.3rem}
+.lvl-tag.syn{border-color:var(--amber);background:#fff3d6}
+.rev-fb{margin-top:.6rem;padding:.55rem .7rem;border-left:4px solid var(--line);background:#fff;font-size:.93rem;display:none}
+.rev-fb.show{display:block}
+.rev-fb.ok{border-left-color:var(--ok);background:#f3fbf6}
+.rev-fb.bad{border-left-color:var(--bad);background:#fff5f5}
+.rev-fb.warn{border-left-color:var(--warn);background:#fffaf0}
+.rev-stats{font-size:.88rem;color:var(--muted)}
+.rev-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:.45rem;margin-top:.55rem}
+.ch-stat{border:1px solid var(--line);background:var(--paper2);padding:.35rem .5rem;cursor:pointer;text-align:left;font-size:.82rem}
+.ch-stat:hover{border-color:var(--amber)}
+.ch-stat.on{border-color:var(--ink);border-width:2px;background:#fffaf0}
+.ch-bar{height:5px;background:var(--chip);margin-top:.28rem;overflow:hidden}
+.ch-bar>i{display:block;height:100%;background:var(--ok)}
+.rev-pager{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.6rem 0;padding:.5rem .75rem;background:var(--paper2);border:1px solid var(--line)}
+.rev-pager .pos{font-weight:700;margin-right:auto}
+.exam-nav{background:var(--paper2);border:1px solid var(--line);padding:.55rem .7rem;margin:.55rem 0 .8rem}
+.exam-nav-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.35rem;align-items:center;font-size:.86rem;color:var(--muted);margin-bottom:.4rem}
+.exam-nav-grid{display:flex;flex-wrap:wrap;gap:.3rem}
+.nav-pill{min-width:2rem;height:1.72rem;padding:0 .35rem;font-size:.82rem;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.nav-pill:hover{border-color:var(--amber)}
+.nav-pill.done{background:var(--ok);color:#fff;border-color:var(--ok)}
+@media(max-width:640px){html{font-size:17px}.grid2{grid-template-columns:1fr}.q-pts{margin-left:0}}
+#printArea{display:none}
+@media print{
+  .toolbar,.no-print{display:none!important}
+  .wrap{display:none!important}
+  #printArea{display:block!important;color:#000;font-family:"Songti SC","SimSun",serif;padding:8px 4px}
+  #printArea h1{font-size:15pt;margin:0 0 2px}
+  #printArea h2{font-size:12pt;margin:0 0 8px;font-weight:400}
+  #printArea h3{font-size:11pt;margin:12px 0 4px}
+  #printArea .big{font-size:16pt;font-weight:700;margin:6px 0}
+  #printArea table{border-collapse:collapse;width:100%;font-size:9.5pt}
+  #printArea td,#printArea th{border:1px solid #999;padding:2px 6px;text-align:left}
+  #printArea .muted{color:#555;font-size:8.5pt;margin-top:10px}
+  #printArea .pq{break-inside:avoid;border:1px solid #ccc;border-left-width:4px;margin:6px 0;padding:5px 9px}
+  #printArea .pq.ok{border-left-color:#2e7d32}
+  #printArea .pq.bad{border-left-color:#c62828}
+  #printArea .pqh{margin:0 0 4px}
+  #printArea .pqh .m{font-weight:700}
+  #printArea .pq.bad .m{color:#c62828}
+  #printArea .pq.ok .m{color:#2e7d32}
+  #printArea .stem{white-space:pre-wrap;font-family:Consolas,monospace;font-size:9pt;background:#f6f6f6;border:1px solid #ddd;padding:4px 7px;margin:3px 0}
+  #printArea .ex{color:#444;font-size:9.5pt}
+  #printArea p{margin:3px 0}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="app-head">
+  <h1>3084《微控制器原理及应用技术》 · 第1～6章复习测试</h1>
+  <div class="meta-row">
+    <span class="badge">3084班</span>
+    <span class="badge">80C51（12T）</span>
+    <span class="badge">做题 45 分钟</span>
+    <span class="badge">50 题 / 100 分</span>
+  </div>
+</header>
+<div class="note">请先填写姓名、班级、学号，再开始作答。答题过程会保存在本机，提交后可导出本人答卷。十六进制可写成 5EH 或 5E。</div>
+<div id="storageWarn" class="warnbox" style="display:none">本机暂时无法自动保存，请及时导出答卷，以免刷新后进度丢失。</div>
+
+<section id="login" class="show card">
+  <h2>填写身份后开始作答</h2>
+  <p class="small">姓名、班级、学号都要填写。做完请退出，换下一位同学重新填写，不要共用同一身份。</p>
+  <div class="grid2">
+    <label>姓名<br/><input id="name" maxlength="40" placeholder="必填"/></label>
+    <label>班级<br/><input id="klass" maxlength="40" placeholder="如 机电24-1班 / 3084班"/></label>
+    <label>学号<br/><input id="sid" maxlength="32" placeholder="必填"/></label>
+    <label>计时<br/>
+      <select id="timerMode"><option value="45">建议 45 分钟</option><option value="off">不限时</option></select>
+    </label>
+  </div>
+  <div class="config-box" style="display:none">
+    <label><input type="checkbox" id="includeOptional"/> 附加题（默认关闭）</label>
+  </div>
+  <p>
+    <button class="primary" type="button" id="btnLoginContinue">继续上次进度</button>
+    <button class="primary" type="button" id="btnLoginStart">开始作答</button>
+    <button type="button" id="btnImport">导入答卷</button>
+    <input type="file" id="importFile" accept="application/json,.json" style="display:none"/>
+  </p>
+  <p id="loginMsg" class="small"></p>
+  <div id="localRecords"></div>
+  <div class="rev-banner">
+    <h3>复习刷题模式（免登录 · 按章筛选 · 即时解析 · 自动错题本）</h3>
+    <p class="small" style="margin:.15rem 0 .55rem">不影响正式测试成绩与本机身份存档；支持按第1～6章、高频易错点与错题本专项练习，作答后即时批改并给出解析。</p>
+    <button type="button" id="btnEnterReview">进入复习刷题模式</button>
+  </div>
+</section>
+
+<section id="gate" class="card">
+  <h2>即将开始</h2>
+  <p id="gateWho"></p>
+  <p class="small">共 50 题，满分 100 分，建议 45 分钟独立作答。</p>
+  <button class="primary" type="button" id="btnGateStart">进入答题</button>
+  <button type="button" id="btnLogoutGate">退出当前学生</button>
+</section>
+
+<section id="exam">
+  <div class="toolbar">
+    <span id="timerLabel">—</span>
+    <button type="button" id="btnPause">暂停计时</button>
+    <button type="button" id="btnSave">保存</button>
+    <button class="primary" type="button" id="btnSubmit">提交并评分</button>
+    <button type="button" id="btnExportDraft">导出草稿</button>
+    <button type="button" id="btnLogoutExam">退出</button>
+    <span class="small" id="saveMsg"></span>
+  </div>
+  <div id="examMeta" class="small"></div>
+  <div id="examNav" class="exam-nav"></div>
+  <div id="questionMount"></div>
+  <p><button class="primary" type="button" id="btnSubmit2">提交并评分</button></p>
+</section>
+
+<section id="result">
+  <div class="score-box" id="scoreBox"></div>
+  <div class="toolbar no-print">
+    <button class="primary" type="button" id="btnPdf">导出答卷分析（PDF）</button>
+    <button type="button" id="btnExport">导出答卷（HTML+JSON）</button>
+    <button type="button" id="btnLogoutResult">退出当前学生</button>
+  </div>
+  <p class="small no-print">「导出答卷分析（PDF）」生成逐题对错对照卷——每题含题干、我的答案、标准答案、判定与解析；弹出的打印对话框里选「另存为 PDF」即可。</p>
+  <div id="reviewMount"></div>
+</section>
+
+<section id="reviewMode">
+  <div class="toolbar">
+    <button type="button" id="btnRevBack">← 返回正式机考</button>
+    <span class="rev-stats" id="revStats">—</span>
+    <label class="small" style="display:inline-flex;align-items:center;gap:.25rem;cursor:pointer;margin-left:auto"><input type="checkbox" id="revAutoCheck" checked/> 选完即判</label>
+    <button type="button" id="btnRevViewMode">切至单题卡片</button>
+    <button type="button" id="btnRevRevealAll">全部核对</button>
+    <button type="button" id="btnRevReset">重置当前</button>
+    <button type="button" id="btnRevClearWb">清空错题本</button>
+  </div>
+  <div class="card" style="padding:.65rem .85rem">
+    <div class="small" style="margin-bottom:.25rem">按章节 / 题库范围筛选（免登录、不计时、自动记录错题到本机错题本；点下方分章进度卡片可直接跳练对应章节）：</div>
+    <div class="pill-row" id="revFilters"></div>
+    <div class="rev-board" id="revBoard"></div>
+  </div>
+  <div class="rev-pager" id="revPager" style="display:none">
+    <span class="pos" id="revPagerPos">1 / 1</span>
+    <button type="button" id="btnRevPrev">← 上一题</button>
+    <button type="button" id="btnRevNext">下一题 →</button>
+    <button type="button" id="btnRevNextUnchecked">下一道未核对</button>
+  </div>
+  <div id="revMount"></div>
+</section>
+</div>
+<div id="printArea"></div>
+<script>
+window.__QUIZ__ = {"meta": {"course": "3084《微控制器原理及应用技术》", "audience": "3084班", "title": "第1～6章复习测试（期中）", "durationMin": 45, "explainMin": 0, "chip": "80C51（12T）", "defaultTotal": 100, "quizVersion": "3084-midterm-ch1-6-v2", "note": "请先填写姓名、班级、学号，再开始作答。答题时间 45 分钟，共 50 题 / 100 分。勾选「附加题」可再追加 12 题 / 24 分（附加题不占 45 分钟限时，供学有余力者加练）。"}, "quizVersion": "3084-midterm-ch1-6-v2", "maxLen": {"name": 40, "klass": 40, "sid": 32, "answer": 64}, "defaultQuestions": [{"id": "Q01", "section": "第1章·数制", "kp": "无符号换算", "type": "fill_decimal", "points": 2, "stem": "二进制数 10110110B 转换为十进制数=？只填整数。", "code": null, "choices": null, "accept": ["182"], "answer": null, "explain": "128+32+16+4+2=182。从高位逐位权值相加。", "level": "基础"}, {"id": "Q02", "section": "第1章·编码", "kp": "补码", "type": "mc", "points": 2, "stem": "−16 的 8 位补码（十六进制）是：", "code": null, "choices": [{"key": "A", "text": "F0H"}, {"key": "B", "text": "10H"}, {"key": "C", "text": "EFH"}, {"key": "D", "text": "90H"}], "accept": null, "answer": "A", "explain": "16=10H→按位取反 EFH→＋1=F0H。10H 是 +16，EFH 忘了 +1。", "level": "基础"}, {"id": "Q03", "section": "第2章·结构", "kp": "哈佛结构", "type": "mc", "points": 2, "stem": "80C51 采用哈佛结构，指的是：", "code": null, "choices": [{"key": "A", "text": "程序与数据共用同一存储器"}, {"key": "B", "text": "程序存储器与数据存储器分开编址"}, {"key": "C", "text": "指令与数据分时复用总线"}, {"key": "D", "text": "片内片外存储器统一编址"}], "accept": null, "answer": "B", "explain": "程序/数据分开编址是哈佛要点。PC 只走程序空间，MOVX 走片外数据空间。【高频易错点】", "level": "基础"}, {"id": "Q04", "section": "第2章·存储器", "kp": "工作寄存器组", "type": "mc", "points": 2, "stem": "工作寄存器选择第 3 组时，R7 的片内 RAM 地址是：", "code": null, "choices": [{"key": "A", "text": "0FH"}, {"key": "B", "text": "07H"}, {"key": "C", "text": "1FH"}, {"key": "D", "text": "17H"}], "accept": null, "answer": "C", "explain": "组号×8：0 组 00H~07H、1 组 08H~0FH、2 组 10H~17H、3 组 18H~1FH，R7 是该组最后一个 → 1FH。", "level": "基础"}, {"id": "Q05", "section": "第2章·SFR", "kp": "位寻址判据", "type": "mc", "points": 2, "stem": "下列特殊功能寄存器中，可以位寻址的是：", "code": null, "choices": [{"key": "A", "text": "TMOD（89H）"}, {"key": "B", "text": "TH1（8DH）"}, {"key": "C", "text": "DPL（82H）"}, {"key": "D", "text": "TCON（88H）"}], "accept": null, "answer": "D", "explain": "字节地址能被 8 整除（低 3 位=0）的 SFR 才可位寻址：88H 可以，89H/8DH/82H 不行。", "level": "基础"}, {"id": "Q06", "section": "第2章·时序", "kp": "12T机器周期", "type": "fill_decimal", "points": 2, "stem": "传统 80C51：1 个机器周期等于几个振荡周期？只填整数。", "code": null, "choices": null, "accept": ["12"], "answer": null, "explain": "1 机器周期=12 振荡周期=6 状态（S1~S6 各 2 拍）。", "level": "基础"}, {"id": "Q07", "section": "第2章·并行I/O", "kp": "P0口", "type": "mc", "points": 2, "stem": "关于 P0 口，正确的是：", "code": null, "choices": [{"key": "A", "text": "P0 是漏极开路输出，作通用 I/O 时需外接上拉电阻"}, {"key": "B", "text": "P0 作输入口前应先把锁存器该位写 0"}, {"key": "C", "text": "P0 内部带上拉电阻，驱动能力四个口中最强"}, {"key": "D", "text": "P0 只能作片外存储器的地址总线，不能作 I/O 口"}], "accept": null, "answer": "A", "explain": "P0 开漏无上拉：作 I/O 需外接上拉、输入前先写 1。B 说反了（写 0 会钳低），C 错（P1~P3 才有上拉），D 太绝对。", "level": "基础"}, {"id": "Q08", "section": "第2章·复位", "kp": "复位状态", "type": "mc", "points": 2, "stem": "80C51 复位后，正确的初始状态是：", "code": null, "choices": [{"key": "A", "text": "PC=0003H，SP=07H"}, {"key": "B", "text": "P0~P3 口锁存器全为 00H"}, {"key": "C", "text": "PC=0000H，从 0000H 开始取指"}, {"key": "D", "text": "PC 的值由复位前 SP 的值决定"}], "accept": null, "answer": "C", "explain": "复位后 PC=0000H、SP=07H、P0~P3=FFH。0003H 是 INT0 中断入口不是复位入口。", "level": "基础"}, {"id": "Q09", "section": "第3章·寻址", "kp": "寄存器间接寻址", "type": "mc", "points": 2, "stem": "下列指令中，采用寄存器间接寻址的是：", "code": null, "choices": [{"key": "A", "text": "MOV A, #40H"}, {"key": "B", "text": "MOV A, @R1"}, {"key": "C", "text": "MOV A, 40H"}, {"key": "D", "text": "MOV A, R1"}], "accept": null, "answer": "B", "explain": "@Rn 才是间接寻址：R1 里放的是地址，取 (R1) 单元内容。A 立即数、C 直接寻址、D 寄存器寻址。", "level": "基础"}, {"id": "Q10", "section": "第3章·寻址", "kp": "直接寻址", "type": "fill_hex", "points": 2, "stem": "已知 (40H)=5EH，执行 MOV A, 40H 后 A=？（填十六进制）", "code": null, "choices": null, "accept": ["5E"], "answer": null, "explain": "直接寻址：40H 是地址不是数据，取该单元内容 5EH。与 #40H 对照。", "level": "基础"}, {"id": "Q11", "section": "第3章·传送", "kp": "MOVX", "type": "mc", "points": 2, "stem": "下列指令写法正确的是：", "code": null, "choices": [{"key": "A", "text": "MOVX A, #30H"}, {"key": "B", "text": "MOVX @R0, #30H"}, {"key": "C", "text": "MOVX 30H, A"}, {"key": "D", "text": "MOVX @R1, A"}], "accept": null, "answer": "D", "explain": "MOVX 只有 A↔片外两种方向：MOVX A,@Ri/@DPTR 读入，MOVX @Ri/@DPTR,A 写出。无立即数形式、无片内地址形式。", "level": "基础"}, {"id": "Q12", "section": "第3章·算术", "kp": "加法结果", "type": "fill_hex", "points": 2, "stem": "A=8FH，执行 ADD A, #7FH 后 A=？（填两位十六进制）", "code": null, "choices": null, "accept": ["0E"], "answer": null, "explain": "8FH+7FH=10EH，A 是 8 位寄存器只保留低 8 位 0EH，进位到 CY。【高频易错点】", "level": "进阶"}, {"id": "Q13", "section": "第3章·算术", "kp": "CY与OV辨析", "type": "mc", "points": 2, "stem": "A=7FH（+127），执行 ADD A, #02H 后，进位标志 CY 与有符号溢出标志 OV 分别是：", "code": null, "choices": [{"key": "A", "text": "CY=0，OV=0"}, {"key": "B", "text": "CY=1，OV=0"}, {"key": "C", "text": "CY=0，OV=1"}, {"key": "D", "text": "CY=1，OV=1"}], "accept": null, "answer": "C", "explain": "7FH+02H=81H：最高位未向外进位故 CY=0；但两个正数相加结果 81H(−127) 变负，有符号数超出 −128～+127，故 OV=1。【避坑】不要把“有进位才叫溢出”混为一谈！", "level": "进阶"}, {"id": "Q14", "section": "第3章·算术", "kp": "OV含义", "type": "mc", "points": 2, "stem": "OV（溢出标志）置位表示：", "code": null, "choices": [{"key": "A", "text": "无符号数加法结果大于 255 从而向前产生进位"}, {"key": "B", "text": "加法运算中低半字节向高半字节进位"}, {"key": "C", "text": "累加器 A 中 1 的个数为奇数"}, {"key": "D", "text": "有符号数运算结果超出 −128～+127 的范围"}], "accept": null, "answer": "D", "explain": "OV 只管有符号溢出；A 描述的是 CY，B 描述的是 AC，C 描述的是 P。【高频易错点】", "level": "进阶"}, {"id": "Q15", "section": "第3章·算术", "kp": "DIV标志", "type": "mc", "points": 2, "stem": "执行 DIV AB 时，哪种情况会使 OV=1：", "code": null, "choices": [{"key": "A", "text": "商大于 FFH"}, {"key": "B", "text": "余数不为 0"}, {"key": "C", "text": "被除数 A 大于除数 B"}, {"key": "D", "text": "除数 B=0"}], "accept": null, "answer": "D", "explain": "除数为零无商可言，硬件置 OV=1 报警，A/B 内容不定。【高频易错点·极易失分】", "level": "进阶"}, {"id": "Q16", "section": "第3章·逻辑", "kp": "SWAP", "type": "fill_hex", "points": 2, "stem": "执行 MOV A,#6AH 后执行 SWAP A，A=？（填十六进制）", "code": null, "choices": null, "accept": ["A6"], "answer": null, "explain": "SWAP 高低半字节互换：6AH→A6H，不经过任何标志位。【高频易错点】", "level": "基础"}, {"id": "Q17", "section": "第3章·转移", "kp": "JZ对象", "type": "mc", "points": 2, "stem": "JZ rel 指令的判断对象是：", "code": null, "choices": [{"key": "A", "text": "CY 是否为 0"}, {"key": "B", "text": "指定位 bit 是否为 0"}, {"key": "C", "text": "A 是否为 0"}, {"key": "D", "text": "B 寄存器是否为 0"}], "accept": null, "answer": "C", "explain": "JZ/JNZ 只认累加器 A；判 CY 用 JC/JNC，判位用 JB/JNB。【高频易错点】", "level": "基础"}, {"id": "Q18", "section": "第3章·转移", "kp": "CJNE+JNC分支追踪", "type": "fill_hex", "points": 2, "stem": "运行下面与第 8 章闭环判定同型的程序段后，累加器 A=？（填两位十六进制）", "code": "      MOV  A, #9AH\n      CJNE A, #0B4H, CHK\nCHK:  JNC  FULL\n      MOV  A, #80H\n      SJMP DONE\nFULL: MOV  A, #0FFH\nDONE: SJMP $", "choices": null, "accept": ["80"], "answer": null, "explain": "9AH(154) < 0B4H(180)，CJNE 比较不相等且因 A<数据 硬件置 CY=1；JNC（CY=0 才跳）不跳转，顺序落入 MOV A,#80H。【关联】今晚第 8 章恒温闭环压轴大题就考这一步！", "level": "综合"}, {"id": "Q19", "section": "第3章·位操作", "kp": "位累加器", "type": "mc", "points": 2, "stem": "位传送、位逻辑运算中，充当「位累加器」的是 PSW 中的：", "code": null, "choices": [{"key": "A", "text": "PSW.0（P 标志位）"}, {"key": "B", "text": "PSW.7（CY 进位位）"}, {"key": "C", "text": "PSW.2（OV 溢出位）"}, {"key": "D", "text": "PSW.6（AC 辅助进位）"}], "accept": null, "answer": "B", "explain": "所有位操作（MOV C,bit / ANL C,bit / JB/JNB/JBC）都以 CY 为位累加器。", "level": "基础"}, {"id": "Q20", "section": "第3章·堆栈", "kp": "PUSH与SP", "type": "fill_hex", "points": 2, "stem": "SP=07H，执行一条 PUSH 指令后，SP=？（填十六进制）", "code": null, "choices": null, "accept": ["08"], "answer": null, "explain": "80C51 堆栈向上生长：先 SP+1 再写入，07H→08H。", "level": "基础"}, {"id": "Q21", "section": "第3章·读程序", "kp": "MOVC查表偏移", "type": "fill_hex", "points": 2, "stem": "已知 ROM 表区 TAB 处依次存放 DB 11H, 22H, 33H, 44H, 55H, 66H。执行下列查表程序后 A=？（填两位十六进制）", "code": "MOV  DPTR, #TAB\nMOV  A, #04H\nMOVC A, @A+DPTR\n...\nTAB: DB 11H,22H,33H,44H,55H,66H", "choices": null, "accept": ["55"], "answer": null, "explain": "MOVC A,@A+DPTR 取 ROM[TAB+4]：表第 1 个数偏移量为 0（11H），偏移 +4 正好取出第 5 个数 55H。【常见错】误从偏移 1 数起写成 44H。", "level": "综合"}, {"id": "Q22", "section": "第3章·堆栈", "kp": "LCALL压栈深度", "type": "fill_hex", "points": 2, "stem": "设 SP=60H，主程序在 ROM 地址 0120H 处执行 3 字节指令 LCALL DELAY。刚进入 DELAY 子程序第一条指令时，SP=？（填两位十六进制）", "code": null, "choices": null, "accept": ["62"], "answer": null, "explain": "LCALL 先把 16 位返回地址（下条指令 0123H 的低字节 23H、高字节 01H）分两步压入堆栈 61H、62H，故 SP=60H+2=62H。【常见错】记成和单字节 PUSH 一样只加 1。", "level": "进阶"}, {"id": "Q23", "section": "第3章·指令辨析", "kp": "合法指令", "type": "mc", "points": 2, "stem": "下列指令中合法（能被汇编）的是：", "code": null, "choices": [{"key": "A", "text": "MOV R2, R3"}, {"key": "B", "text": "MOV #30H, A"}, {"key": "C", "text": "MOVX A, @R2"}, {"key": "D", "text": "MOV 40H, 30H"}], "accept": null, "answer": "D", "explain": "寄存器不能直接互传（A）；立即数不能作目的（B）；间址只有 @R0/@R1（C）。D 直接地址互传合法。", "level": "基础"}, {"id": "Q24", "section": "第4章·伪指令", "kp": "DB", "type": "mc", "points": 2, "stem": "在程序存储器中定义一张字节常数表，应使用的伪指令是：", "code": null, "choices": [{"key": "A", "text": "ORG"}, {"key": "B", "text": "EQU"}, {"key": "C", "text": "DB"}, {"key": "D", "text": "END"}], "accept": null, "answer": "C", "explain": "DB=Define Byte 定义字节常数表（DW 字、DS 预留 RAM、EQU 赋符号值、ORG 定汇编起始地址、END 结束汇编）。", "level": "基础"}, {"id": "Q25", "section": "第4章·程序分析", "kp": "压缩BCD-中", "type": "fill_hex", "points": 2, "stem": "压缩 BCD 程序：21H 存十位 ASCII、22H 存个位 ASCII。已知 (21H)=34H、(22H)=39H。执行完前 4 条指令（含 MOV 20H,A）后 (20H)=？（填十六进制）", "code": "START: MOV  A, 21H\n       ANL  A, #0FH\n       SWAP A\n       MOV  20H, A\n       MOV  A, 22H\n       ANL  A, #0FH\n       ORL  20H, A\n       SJMP $", "choices": null, "accept": ["40"], "answer": null, "explain": "34H→ANL #0FH→04H→SWAP→40H 存入 20H（高半字节是十位 4，低半字节暂为 0）。", "level": "综合"}, {"id": "Q26", "section": "第4章·程序分析", "kp": "压缩BCD-终", "type": "fill_hex", "points": 2, "stem": "接上题，程序全部执行完后 (20H)=？（填十六进制）", "code": "START: MOV  A, 21H\n       ANL  A, #0FH\n       SWAP A\n       MOV  20H, A\n       MOV  A, 22H\n       ANL  A, #0FH\n       ORL  20H, A\n       SJMP $", "choices": null, "accept": ["49"], "answer": null, "explain": "39H→ANL #0FH→09H→ORL 并入低半字节→49H，即十进制 49 的压缩 BCD。【高频易错点】", "level": "综合"}, {"id": "Q27", "section": "第4章·循环", "kp": "DJNZ指针", "type": "fill_hex", "points": 2, "stem": "执行下列程序后 R0=？（填十六进制）", "code": "MOV  R0, #30H\nMOV  R7, #08H\nLOOP: MOV @R0, #00H\n      INC R0\n      DJNZ R7, LOOP", "choices": null, "accept": ["38"], "answer": null, "explain": "循环 8 次、每次 INC R0：30H+8=38H。注意 R7 是 08H 不是 80H。【高频易错点】", "level": "进阶"}, {"id": "Q28", "section": "第4章·流程图", "kp": "分支汇拢", "type": "mc", "points": 2, "stem": "x>0 时 y=x；x=0 时 y=20H；x<0 时 y=x+5。该三分支程序至少需要几个判断框：", "code": null, "choices": [{"key": "A", "text": "1 个"}, {"key": "B", "text": "3 个"}, {"key": "C", "text": "4 个"}, {"key": "D", "text": "2 个"}], "accept": null, "answer": "D", "explain": "先判是否为 0、再判正负（符号位），两个判断框串联出三条支路，支路最后汇拢同一出口。", "level": "基础"}, {"id": "Q29", "section": "第4章·延时", "kp": "非12MHz晶振延时", "type": "fill_decimal", "points": 2, "stem": "6MHz 晶振下（注意不是 12MHz！）执行 MOV R7,#50 / LOOP: DJNZ R7,LOOP（DJNZ 占 2 机器周期），循环部分耗时约多少 μs？只填整数。", "code": null, "choices": null, "accept": ["200"], "answer": null, "explain": "6MHz 下 1 机器周期 = 12 / 6MHz = 2μs！50 次 × 2 机器周期 × 2μs = 200μs。【避坑】不审晶振频率直接按 1μs 算成 100 就掉坑了。", "level": "进阶"}, {"id": "Q30", "section": "第5章·中断", "kp": "IE允许字拼装", "type": "fill_hex", "points": 2, "stem": "中断允许寄存器 IE 位顺序（D7→D0）为：EA、—、ET2、ES、ET1、EX1、ET0、EX0。现要开总中断，且只允许外中断 1（INT1）和 T0 溢出中断，则 MOV IE,#__H 应填？（填两位十六进制）", "code": null, "choices": null, "accept": ["86"], "answer": null, "explain": "EA=1(D7=1)、EX1=1(D2=1)、ET0=1(D1=1)，其余清 0 → 1000 0110B = 86H。顺记入口地址：INT1=0013H、T0=000BH。", "level": "综合"}, {"id": "Q31", "section": "第5章·中断", "kp": "触发方式", "type": "mc", "points": 2, "stem": "要使外部中断 0 按下降沿触发，应将 TCON 中哪一位置 1：", "code": null, "choices": [{"key": "A", "text": "IE0"}, {"key": "B", "text": "IT0"}, {"key": "C", "text": "EA"}, {"key": "D", "text": "EX0"}], "accept": null, "answer": "B", "explain": "IT0=1 边沿触发、=0 电平触发。IE0 是请求标志（结果位），EA/EX0 是允许位。", "level": "基础"}, {"id": "Q32", "section": "第5章·中断", "kp": "两级允许", "type": "mc", "points": 2, "stem": "关于 80C51 中断允许控制，正确的是：", "code": null, "choices": [{"key": "A", "text": "总开关 EA 与各中断分开关都置 1，该中断才能被响应"}, {"key": "B", "text": "只要总开关 EA=1，五个中断源任何一个都能被响应"}, {"key": "C", "text": "某个中断的分开关置 1 即可，与总开关 EA 无关"}, {"key": "D", "text": "中断的允许与否由优先级寄存器 IP 统一管理"}], "accept": null, "answer": "A", "explain": "EA 是总闸，EX0/ET0/EX1/ET1/ES 是各分闸，两级串联都通才响应；IP 管优先级不管允许。", "level": "基础"}, {"id": "Q33", "section": "第5章·中断", "kp": "RETI", "type": "mc", "points": 2, "stem": "中断服务程序的最后一条指令必须是：", "code": null, "choices": [{"key": "A", "text": "RET"}, {"key": "B", "text": "SJMP $"}, {"key": "C", "text": "RETI"}, {"key": "D", "text": "END"}], "accept": null, "answer": "C", "explain": "RETI 除弹栈返回外还恢复中断优先级触发器状态，同级中断才能再次响应；用 RET 程序会「卡死」在该中断级。", "level": "基础"}, {"id": "Q34", "section": "第5章·定时", "kp": "C/T位", "type": "mc", "points": 2, "stem": "TMOD 中 C/T 位为 1 时，定时/计数器工作于：", "code": null, "choices": [{"key": "A", "text": "定时方式，对内部机器周期计数"}, {"key": "B", "text": "定时方式，对内部振荡周期计数"}, {"key": "C", "text": "串行口波特率方式"}, {"key": "D", "text": "计数方式，对外部引脚脉冲计数"}], "accept": null, "answer": "D", "explain": "C=Count：=1 数 Tx 引脚外部脉冲作计数器；=0 数机器周期作定时器。", "level": "基础"}, {"id": "Q35", "section": "第5章·定时", "kp": "方式2", "type": "mc", "points": 2, "stem": "常用作串行口波特率发生器的定时器工作方式是：", "code": null, "choices": [{"key": "A", "text": "方式 0"}, {"key": "B", "text": "方式 2"}, {"key": "C", "text": "方式 1"}, {"key": "D", "text": "方式 3"}], "accept": null, "answer": "B", "explain": "方式 2＝8 位自动重装：溢出后 TH 中初值自动送回 TL，波特率稳定不需软件重装。", "level": "基础"}, {"id": "Q36", "section": "第5章·定时计算", "kp": "计数次数N", "type": "fill_decimal", "points": 2, "stem": "12MHz 晶振，T0 方式 1 定时 10ms。先求计数次数 N（1 机器周期=1μs）：N=？只填整数。", "code": null, "choices": null, "accept": ["10000"], "answer": null, "explain": "10ms÷1μs=10000，即要数 10000 个机器周期。", "level": "基础"}, {"id": "Q37", "section": "第5章·定时计算", "kp": "初值X", "type": "fill_hex", "points": 2, "stem": "接上题，方式 1 为 16 位计数器，应装入的初值 X=？（填十六进制）", "code": null, "choices": null, "accept": ["D8F0"], "answer": null, "explain": "X=65536−10000=55536=D8F0H（TH0=D8H、TL0=F0H）。常错写成 10000 的十六进制。", "level": "进阶"}, {"id": "Q38", "section": "第5章·定时", "kp": "GATE", "type": "mc", "points": 2, "stem": "TMOD 中 GATE=1 时，定时器开始计数还需要：", "code": null, "choices": [{"key": "A", "text": "仅 TRx 置 1 即可，INTx 引脚状态无关"}, {"key": "B", "text": "TRx 置 1 且对应 INTx 引脚为高电平"}, {"key": "C", "text": "仅 INTx 引脚为高电平即可，TRx 无关"}, {"key": "D", "text": "GATE=1 时硬件禁止该定时器工作"}], "accept": null, "answer": "B", "explain": "GATE=1：TRx 与 INTx「与」控制，外部高电平期间才计数——经典用途是测量外部脉冲宽度。", "level": "基础"}, {"id": "Q39", "section": "第5章·定时", "kp": "TMOD双通道配置", "type": "fill_hex", "points": 2, "stem": "TMOD 高 4 位管 T1、低 4 位管 T0（每 4 位均为 GATE C/T M1 M0）。现设 T1 工作于方式 2 定时（作波特率发生器）、T0 工作于方式 1 定时（均 GATE=0），则 MOV TMOD,#__H 应填？（填两位十六进制）", "code": null, "choices": null, "accept": ["21"], "answer": null, "explain": "高 4 位 T1（方式 2，定时）：0010B=2；低 4 位 T0（方式 1，定时）：0001B=1 → TMOD=21H。【期末关联】15 分定时/串口综合大题第一问必考拼 TMOD！", "level": "综合"}, {"id": "Q40", "section": "第5章·中断", "kp": "自然优先级", "type": "mc", "points": 2, "stem": "各中断优先级设置相同时，按自然优先级响应，最高的是：", "code": null, "choices": [{"key": "A", "text": "定时器 0"}, {"key": "B", "text": "串行口中断"}, {"key": "C", "text": "外部中断 0"}, {"key": "D", "text": "外部中断 1"}], "accept": null, "answer": "C", "explain": "自然序：INT0>T0>INT1>T1>串口。", "level": "基础"}, {"id": "Q41", "section": "第6章·帧格式", "kp": "一帧位数", "type": "fill_decimal", "points": 2, "stem": "80C51 串口方式 1 传送一个字节数据，一帧共多少位（含起始位、停止位）？只填整数。", "code": null, "choices": null, "accept": ["10"], "answer": null, "explain": "方式 1 帧格式：1 起始位+8 数据位+1 停止位=10 位。所以 9600 波特实际每秒最多传 960 字节。", "level": "基础"}, {"id": "Q42", "section": "第6章·工作方式", "kp": "SM0SM1", "type": "mc", "points": 2, "stem": "SCON 中 SM0=0、SM1=1 时，串行口工作于：", "code": null, "choices": [{"key": "A", "text": "方式 1：8 位 UART，波特率可变"}, {"key": "B", "text": "方式 0：同步移位寄存器"}, {"key": "C", "text": "方式 2：9 位 UART，波特率固定"}, {"key": "D", "text": "方式 3：9 位 UART，波特率可变"}], "accept": null, "answer": "A", "explain": "SM0SM1=00→方式0、01→方式1、10→方式2、11→方式3。", "level": "基础"}, {"id": "Q43", "section": "第6章·波特率", "kp": "T1溢出率", "type": "mc", "points": 2, "stem": "方式 1 的波特率由哪个定时器的溢出率决定：", "code": null, "choices": [{"key": "A", "text": "T0 工作于方式 2"}, {"key": "B", "text": "T0 工作于方式 1"}, {"key": "C", "text": "T1 工作于方式 0"}, {"key": "D", "text": "T1 工作于方式 2"}], "accept": null, "answer": "D", "explain": "波特率=(2^SMOD/32)×T1 溢出率；T1 用方式 2 自动重装保证波特率稳定，且此时 T1 中断应关闭。", "level": "基础"}, {"id": "Q44", "section": "第6章·波特率", "kp": "TH1初值", "type": "fill_hex", "points": 2, "stem": "11.0592MHz 晶振，方式 1 波特率 9600、SMOD=0、T1 方式 2，TH1 初值=？（填十六进制）", "code": null, "choices": null, "accept": ["FD"], "answer": null, "explain": "溢出率=9600×32=307200Hz；分频数=921600/307200=3；TH1=256−3=253=FDH。", "level": "进阶"}, {"id": "Q45", "section": "第6章·控制", "kp": "SCON控制字拼装", "type": "fill_hex", "points": 2, "stem": "SCON 位顺序（D7→D0）为：SM0、SM1、SM2、REN、TB8、RB8、TI、RI。现要令串口工作于方式 1（8 位 UART）且允许接收数据，其余位清零，则 SCON 应赋值为？（填两位十六进制）", "code": null, "choices": null, "accept": ["50"], "answer": null, "explain": "SM0SM1=01（方式 1）、REN=1（允许接收）→ 0101 0000B = 50H。【高频大坑】写成 40H 忘了第 4 位 REN=1，串口将死活收不到数据！", "level": "综合"}, {"id": "Q46", "section": "第6章·标志", "kp": "TI/RI清零", "type": "mc", "points": 2, "stem": "关于发送中断标志 TI 和接收中断标志 RI，正确的是：", "code": null, "choices": [{"key": "A", "text": "TI/RI 都必须由软件（CLR 指令）清零"}, {"key": "B", "text": "TI/RI 在下一帧开始时由硬件自动清零"}, {"key": "C", "text": "响应串口中断后 TI/RI 由硬件自动清零"}, {"key": "D", "text": "仅 RI 需软件清零，TI 会由硬件清零"}], "accept": null, "answer": "A", "explain": "TI/RI 都不会自动清零，ISR 里必须 CLR TI/CLR RI，否则一返回又立刻再进中断。", "level": "基础"}, {"id": "Q47", "section": "第6章·工作方式", "kp": "方式0", "type": "mc", "points": 2, "stem": "串行口方式 0 的典型用途和特点是：", "code": null, "choices": [{"key": "A", "text": "同步移位寄存器方式，波特率 fosc/12，常扩展并行口"}, {"key": "B", "text": "8 位异步通信方式，波特率由 T1 决定，用于双机通信"}, {"key": "C", "text": "9 位异步通信方式，波特率固定，常用于多机通信"}, {"key": "D", "text": "差分串行通信方式，抗干扰强，用于远距离传输"}], "accept": null, "answer": "A", "explain": "方式 0 是移位寄存器：RXD 出数据、TXD 出移位时钟，接 164/165 扩 I/O。B 是方式 1，C 是方式 2/3。", "level": "基础"}, {"id": "Q48", "section": "第6章·多机", "kp": "SM2", "type": "mc", "points": 2, "stem": "多机通信中，从机令 SM2=1 的作用是：", "code": null, "choices": [{"key": "A", "text": "收到 RB8=1 的地址帧才置位 RI，数据帧不打扰"}, {"key": "B", "text": "使该机的接收波特率自动提高一倍"}, {"key": "C", "text": "无论地址帧还是数据帧，收到都置位 RI 请求中断"}, {"key": "D", "text": "收到地址后自动向主机回送本机地址作应答"}], "accept": null, "answer": "A", "explain": "SM2=1：RB8=0 的数据帧不置 RI、不中断，只有地址帧唤醒从机比对地址，命中后清 SM2 收数据。", "level": "进阶"}, {"id": "Q49", "section": "第6章·缓冲", "kp": "SBUF", "type": "mc", "points": 2, "stem": "关于发送/接收缓冲器 SBUF，正确的是：", "code": null, "choices": [{"key": "A", "text": "收发共用同一个物理寄存器，不能同时收发"}, {"key": "B", "text": "发送与接收各有一个 SBUF，共用同一名字和地址"}, {"key": "C", "text": "SBUF 是既可字节又可位寻址的寄存器"}, {"key": "D", "text": "接收到的数据必须在中断服务程序中写入 SBUF"}], "accept": null, "answer": "B", "explain": "MOV SBUF,A 写发送缓冲、MOV A,SBUF 读接收缓冲——同名两个物理单元，是全双工同时收发的硬件基础。", "level": "基础"}, {"id": "Q50", "section": "第6章·波特率", "kp": "SMOD=1与TH1重算", "type": "fill_hex", "points": 2, "stem": "11.0592MHz 晶振，串口方式 1，T1 方式 2。若先执行 MOV PCON,#80H（令 SMOD=1 波特率加倍），欲获得 9600 bps，TH1 初值应改为？（填两位十六进制）", "code": null, "choices": null, "accept": ["FA"], "answer": null, "explain": "SMOD=1 时公式：波特率=(2/32)×(921600/N)，故 N=921600/(16×9600)=6 → TH1=256−6=250=FAH！（对比：SMOD=0 时 N=3，TH1=FDH）", "level": "进阶"}], "optionalQuestions": [{"id": "Q51", "section": "第1章·编码", "kp": "补码反求真值", "type": "mc", "points": 2, "stem": "某 8 位寄存器中存放的补码为 9CH，它表示的十进制真值是：", "code": null, "choices": [{"key": "A", "text": "−28"}, {"key": "B", "text": "−100"}, {"key": "C", "text": "+156"}, {"key": "D", "text": "−156"}], "accept": null, "answer": "B", "explain": "9CH = 1001 1100B，最高位 1 为负数：按位取反 63H 再 +1 = 64H = 100，故真值 −100。【高频易错点】直接把 9CH 当无符号数 156 会错选 C；忘 +1 停在 63H 会算错。", "level": "进阶"}, {"id": "Q52", "section": "第1章·数制", "kp": "压缩BCD码", "type": "fill_decimal", "points": 2, "stem": "某字节存放压缩 BCD 码 1001 0101B，它表示的十进制数是？只填整数。", "code": null, "choices": null, "accept": ["95"], "answer": null, "explain": "高 4 位 1001=9、低 4 位 0101=5 → 95。BCD 每 4 位表示一个十进制数字（只能 0～9），不是按二进制换算（按二进制读是 149）。", "level": "基础"}, {"id": "Q53", "section": "第2章·SFR", "kp": "PSW选工作寄存器组", "type": "mc", "points": 2, "stem": "执行某指令后 PSW = 18H，此时 CPU 使用的工作寄存器组是：", "code": null, "choices": [{"key": "A", "text": "第 0 组（R0 地址 00H）"}, {"key": "B", "text": "第 1 组（R0 地址 08H）"}, {"key": "C", "text": "第 2 组（R0 地址 10H）"}, {"key": "D", "text": "第 3 组（R0 地址 18H）"}], "accept": null, "answer": "D", "explain": "PSW 中 RS1(D4)、RS0(D3) 选组：18H = 0001 1000B → RS1=1、RS0=1 → 第 3 组，R0~R7 地址 18H～1FH。组号 = RS1×2 + RS0。", "level": "基础"}, {"id": "Q54", "section": "第2章·标志", "kp": "奇偶标志P", "type": "fill_bit", "points": 2, "stem": "已知 A = 55H，则 PSW 中奇偶标志位 P = ？只填 0 或 1。", "code": null, "choices": null, "accept": ["0"], "answer": null, "explain": "P 反映 A 中 1 的个数奇偶：55H = 0101 0101B 共 4 个 1（偶数）→ P=0。注意 P 是奇校验标志，偶数个 1 时为 0。【高频易错点】与 OV（溢出）混淆——P 只看 1 的个数，与运算无关。", "level": "基础"}, {"id": "Q55", "section": "第3章·寻址", "kp": "rel相对寻址范围", "type": "mc", "points": 2, "stem": "SJMP rel、DJNZ Rn,rel 等相对转移指令中，偏移量 rel 的寻址范围是：", "code": null, "choices": [{"key": "A", "text": "以本条指令首址为中心 −128～+127"}, {"key": "B", "text": "以下一条指令首址为中心 −128～+127"}, {"key": "C", "text": "以下一条指令首址为中心 −256～+255"}, {"key": "D", "text": "全程序存储器 64KB 任意地址"}], "accept": null, "answer": "B", "explain": "rel 是带符号 8 位偏移（补码 −128～+127），基准是取出 rel 之后 PC 已指向的下一条指令首址。【高频易错点】基准是“下一条”不是“本条”；2KB 是 AJMP 页内范围、64KB 是 LJMP，别混。", "level": "基础"}, {"id": "Q56", "section": "第3章·逻辑", "kp": "RRC带进位右移", "type": "fill_hex", "points": 2, "stem": "已知 CY=1、A=81H，执行 RRC A 后 A=？（填两位十六进制）", "code": null, "choices": null, "accept": ["C0"], "answer": null, "explain": "RRC 把 CY 补到最高位、最低位转出到 CY：A=1000 0001B 右移，CY=1 进 D7 → A=1100 0000B=C0H，新 CY=原 D0=1。【高频易错点】RR A（不带进位）才会得 40H；RRC 一定要先把 CY 顶进 D7。", "level": "进阶"}, {"id": "Q57", "section": "第3章·传送", "kp": "XCHD半字节交换", "type": "fill_hex", "points": 2, "stem": "已知 R0=40H、(40H)=25H、A=3FH，执行 XCHD A, @R0 后 A=？（填两位十六进制）", "code": null, "choices": null, "accept": ["35"], "answer": null, "explain": "XCHD 只交换低半字节：A 低 4 位(F) 与 (40H) 低 4 位(5) 互换 → A=35H、(40H)=2FH。高 4 位都保持不动。", "level": "进阶"}, {"id": "Q58", "section": "第4章·伪指令", "kp": "DS保留空间", "type": "mc", "points": 2, "stem": "在程序存储器中为数据表保留 20H 个连续字节单元（只占位置、不写初值），应使用的伪指令是：", "code": null, "choices": [{"key": "A", "text": "DB 20H"}, {"key": "B", "text": "DW 20H"}, {"key": "C", "text": "DS 20H"}, {"key": "D", "text": "EQU 20H"}], "accept": null, "answer": "C", "explain": "DS（Define Space）只保留空间不赋初值：DS 20H 留出 32 字节。DB/DW 是按列表逐项定值、EQU 是给符号赋常数，都不开辟存储区。【高频易错点】想给表填初值才用 DB/DW。", "level": "基础"}, {"id": "Q59", "section": "第4章·散转", "kp": "JMP @A+DPTR用法", "type": "mc", "points": 2, "stem": "多分支散转程序使用 JMP @A+DPTR 实现按序号转移，此时累加器 A 中存放的是：", "code": null, "choices": [{"key": "A", "text": "目标分支的完整 16 位入口地址"}, {"key": "B", "text": "散转表中的分支序号（或对应偏移量）"}, {"key": "C", "text": "分支入口所在的程序存储器页号"}, {"key": "D", "text": "DPTR 需修正的进位标志"}], "accept": null, "answer": "B", "explain": "JMP @A+DPTR = 转移到 (A+DPTR) 指向的地址执行：DPTR 先指向散转表首址，A 放序号（常乘转移指令字节数作偏移），实现 A→PC 的查表跳转。【高频易错点】A 里是“第几号分支”不是目标地址本身。", "level": "进阶"}, {"id": "Q60", "section": "第5章·中断", "kp": "中断向量入口", "type": "mc", "points": 2, "stem": "外部中断 1（INT1）的中断服务程序入口地址是：", "code": null, "choices": [{"key": "A", "text": "0003H"}, {"key": "B", "text": "000BH"}, {"key": "C", "text": "0013H"}, {"key": "D", "text": "001BH"}], "accept": null, "answer": "C", "explain": "向量表隔 8 字节排布：INT0=0003H、T0=000BH、INT1=0013H、T1=001BH、串口=0023H。记忆：外中断占 3、计数/定时占 B，0 号在前 1 号在后。【高频易错点】0003H 是 INT0，001BH 是 T1，别错位。", "level": "基础"}, {"id": "Q61", "section": "第5章·定时计算", "kp": "方式2自动重装初值", "type": "fill_hex", "points": 2, "stem": "12MHz 晶振下用 T1 方式 2（8 位自动重装）定时 250μs。应装入 TH1/TL1 的初值 X=？（填两位十六进制）", "code": null, "choices": null, "accept": ["06"], "answer": null, "explain": "12MHz → 1 机器周期 1μs，需计 250 次；方式 2 是 8 位计数（模 256）：X = 256 − 250 = 6 = 06H。【高频易错点】方式 2 别按 16 位 65536 减；自动重装时初值要同时写进 TH1 与 TL1。", "level": "进阶"}, {"id": "Q62", "section": "第6章·工作方式", "kp": "方式0波特率固定", "type": "mc", "points": 2, "stem": "关于 80C51 串行口方式 0，正确的说法是：", "code": null, "choices": [{"key": "A", "text": "波特率可变，由 T1 溢出率决定"}, {"key": "B", "text": "波特率固定为 fosc/12，作同步移位寄存器用"}, {"key": "C", "text": "波特率固定为 fosc/64，传送 9 位数据"}, {"key": "D", "text": "波特率可变，由 SMOD 和 T2 共同决定"}], "accept": null, "answer": "B", "explain": "方式 0 是同步移位寄存器方式：RXD 收发数据、TXD 出同步移位脉冲，波特率固定 fosc/12，常用于外接 74LS164/165 扩 I/O。【高频易错点】方式 2/3 才传 9 位、fosc/64 或 /32；方式 1/3 才由 T1 溢出率定波特率。", "level": "基础"}]};
+/* 3084 student app — plain JS, embedded by builder. Expects window.__QUIZ__. */
+(function () {
+  "use strict";
+  var Q = window.__QUIZ__;
+  var META = Q.meta;
+  var QUIZ_VERSION = Q.quizVersion;
+  var DEFAULT_QUESTIONS = Q.defaultQuestions;
+  var OPTIONAL_QUESTIONS = Q.optionalQuestions || [];
+  var MAX_LEN = Q.maxLen || { name: 40, klass: 40, sid: 32, answer: 64 };
+
+  function clampStr(s, max) {
+    s = String(s == null ? "" : s).trim();
+    if (s.length > max) s = s.slice(0, max);
+    return s;
+  }
+  function escapeHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+  function safeFilenamePart(s) {
+    return (
+      String(s == null ? "" : s)
+        .trim()
+        .replace(/[\\/:*?"<>|\s]+/g, "_")
+        .replace(/_+/g, "_")
+        .replace(/^_|_$/g, "")
+        .slice(0, 40) || "x"
+    );
+  }
+  function storageKey(klass, sid) {
+    return "3084_midterm_v1::" + clampStr(klass, MAX_LEN.klass) + "::" + clampStr(sid, MAX_LEN.sid);
+  }
+  function indexKey() {
+    return "3084_midterm_v1_index";
+  }
+  function formatMs(ms) {
+    ms = Math.max(0, Math.floor(ms || 0));
+    var s = Math.floor(ms / 1000);
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return m + ":" + String(r).padStart(2, "0");
+  }
+  function beijingStamp(d) {
+    d = d || new Date();
+    try {
+      return (
+        new Intl.DateTimeFormat("zh-CN", {
+          timeZone: "Asia/Shanghai",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false,
+        }).format(d) + "（北京时间）"
+      );
+    } catch (e) {
+      return d.toISOString() + "（UTC）";
+    }
+  }
+
+  function normalizeHex(raw) {
+    if (raw == null) return null;
+    var s = String(raw).trim();
+    if (s === "") return null;
+    s = s.replace(/\s+/g, "").replace(/^0x/i, "").replace(/[Hh]$/i, "").toUpperCase();
+    if (!/^[0-9A-F]+$/.test(s)) return { invalid: true };
+    s = s.replace(/^0+(?=[0-9A-F])/, "") || "0";
+    return s;
+  }
+  function canonHex(h) {
+    var t = String(h).replace(/^0+(?=[0-9A-F])/, "") || "0";
+    if (t.length % 2 === 1) t = "0" + t;
+    return t;
+  }
+  function gradeOne(q, raw) {
+    if (q.type === "mc") {
+      if (raw == null || String(raw).trim() === "") return { blank: true, ok: false, points: q.points };
+      return { blank: false, ok: String(raw).trim().toUpperCase() === String(q.answer).toUpperCase(), points: q.points };
+    }
+    if (q.type === "fill_hex") {
+      var n = normalizeHex(raw);
+      if (n == null) return { blank: true, ok: false, points: q.points };
+      if (n.invalid) return { blank: false, ok: false, invalid: true, points: q.points };
+      var acc = (q.accept || []).map(normalizeHex).filter(function (x) { return typeof x === "string"; }).map(canonHex);
+      return { blank: false, ok: acc.indexOf(canonHex(n)) >= 0, points: q.points };
+    }
+    if (q.type === "fill_bit") {
+      if (raw == null || String(raw).trim() === "") return { blank: true, ok: false, points: q.points };
+      var b = String(raw).trim().replace(/\s+/g, "");
+      if (!/^(0|1)$/.test(b)) return { blank: false, ok: false, invalid: true, points: q.points };
+      return { blank: false, ok: (q.accept || []).map(String).indexOf(b) >= 0, points: q.points };
+    }
+    if (q.type === "fill_decimal") {
+      if (raw == null || String(raw).trim() === "") return { blank: true, ok: false, points: q.points };
+      var num = Number(String(raw).trim().replace(/\s+/g, ""));
+      if (!isFinite(num)) return { blank: false, ok: false, invalid: true, points: q.points };
+      return { blank: false, ok: (q.accept || []).some(function (a) { return Number(a) === num; }), points: q.points };
+    }
+    return { blank: true, ok: false, points: q.points };
+  }
+  function scoreFromAnswers(answers, list) {
+    var earned = 0, total = 0, blank = 0, wrong = 0, right = 0;
+    var details = [];
+    var bySection = {};
+    (list || activeQuestions()).forEach(function (q) {
+      total += q.points;
+      var r = gradeOne(q, answers[q.id]);
+      if (!bySection[q.section]) bySection[q.section] = { earned: 0, total: 0, right: 0, wrong: 0, blank: 0 };
+      bySection[q.section].total += q.points;
+      if (r.blank) { blank++; bySection[q.section].blank++; }
+      else if (r.ok) { right++; earned += q.points; bySection[q.section].right++; bySection[q.section].earned += q.points; }
+      else { wrong++; bySection[q.section].wrong++; }
+      details.push(Object.assign({
+        id: q.id, section: q.section, kp: q.kp || q.section, stem: q.stem, code: q.code || null,
+        explain: q.explain, type: q.type, answer: q.answer || null, accept: q.accept || null, choices: q.choices || null
+      }, r));
+    });
+    return { earned: earned, total: total, blank: blank, wrong: wrong, right: right, details: details, bySection: bySection };
+  }
+
+  var state = {
+    profile: null,
+    answers: {},
+    submitted: false,
+    includeOptional: false,
+    startedAt: null,
+    pausedMs: 0,
+    pauseStarted: null,
+    frozenElapsedMs: null,
+    lastKnownElapsedMs: 0,
+    storageOk: true,
+    durationSec: 45 * 60,
+    unlimited: false
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function now() { return Date.now(); }
+  function activeQuestions() {
+    return state.includeOptional ? DEFAULT_QUESTIONS.concat(OPTIONAL_QUESTIONS) : DEFAULT_QUESTIONS.slice();
+  }
+  function liveElapsedMs() {
+    if (!state.startedAt) return 0;
+    var extra = state.pausedMs;
+    if (state.pauseStarted) extra += now() - state.pauseStarted;
+    return Math.max(0, now() - state.startedAt - extra);
+  }
+  function displayElapsed() {
+    if (state.submitted) {
+      if (typeof state.frozenElapsedMs === "number" && state.frozenElapsedMs >= 0) return state.frozenElapsedMs;
+      return state.lastKnownElapsedMs || 0;
+    }
+    return liveElapsedMs();
+  }
+
+  function readIndex() {
+    try {
+      var raw = localStorage.getItem(indexKey());
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function writeIndex(list) {
+    try {
+      localStorage.setItem(indexKey(), JSON.stringify(list));
+      return true;
+    } catch (e) {
+      state.storageOk = false;
+      return false;
+    }
+  }
+  function upsertIndex(profile) {
+    var list = readIndex().filter(function (x) {
+      return !(x.klass === profile.klass && x.sid === profile.sid);
+    });
+    list.unshift({ name: profile.name, klass: profile.klass, sid: profile.sid, updatedAt: new Date().toISOString() });
+    writeIndex(list.slice(0, 50));
+  }
+
+  function persist() {
+    if (!state.profile) return false;
+    if (!state.submitted) {
+      state.lastKnownElapsedMs = liveElapsedMs();
+    }
+    var payload = {
+      v: 5,
+      quizVersion: QUIZ_VERSION,
+      state: {
+        profile: state.profile,
+        answers: state.answers,
+        submitted: state.submitted,
+        includeOptional: state.includeOptional,
+        startedAt: state.startedAt,
+        pausedMs: state.pausedMs + (state.pauseStarted ? now() - state.pauseStarted : 0),
+        pauseStarted: null,
+        frozenElapsedMs: state.frozenElapsedMs,
+        lastKnownElapsedMs: state.lastKnownElapsedMs,
+        durationSec: state.durationSec,
+        unlimited: state.unlimited,
+        savedAt: new Date().toISOString()
+      }
+    };
+    try {
+      localStorage.setItem(storageKey(state.profile.klass, state.profile.sid), JSON.stringify(payload));
+      upsertIndex(state.profile);
+      state.storageOk = true;
+      if ($("saveMsg")) $("saveMsg").textContent = "已自动保存到本机（" + state.profile.klass + "/" + state.profile.sid + "）";
+      return true;
+    } catch (e) {
+      state.storageOk = false;
+      window.__QUIZ_MEM__ = payload;
+      if ($("saveMsg")) $("saveMsg").textContent = "警告：localStorage 不可用，进度仅在本页内存。请尽快导出备份！";
+      if ($("storageWarn")) $("storageWarn").style.display = "block";
+      return false;
+    }
+  }
+
+  function loadForProfile(profile) {
+    var key = storageKey(profile.klass, profile.sid);
+    try {
+      var raw = localStorage.getItem(key);
+      if (!raw && window.__QUIZ_MEM__ && window.__QUIZ_MEM__.state && window.__QUIZ_MEM__.state.profile) {
+        var mp = window.__QUIZ_MEM__.state.profile;
+        if (mp.klass === profile.klass && mp.sid === profile.sid) raw = JSON.stringify(window.__QUIZ_MEM__);
+      }
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      if (!data.state || !data.state.profile) return null;
+      if (data.quizVersion && data.quizVersion !== QUIZ_VERSION) return { mismatchVersion: true };
+      var sp = data.state.profile;
+      if (clampStr(sp.name, MAX_LEN.name) !== profile.name) return { nameConflict: true, savedName: sp.name };
+      return data.state;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function showPanel(name) {
+    ["login", "gate", "exam", "result", "reviewMode"].forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      if (id === name) el.classList.add("show");
+      else el.classList.remove("show");
+    });
+  }
+
+  function collectFromDomIfEditable() {
+    if (state.submitted) return state.answers;
+    if (!$("exam") || !$("exam").classList.contains("show")) return state.answers;
+    var list = activeQuestions();
+    var ans = {};
+    list.forEach(function (q) {
+      if (q.type === "mc") {
+        var el = document.querySelector('input[name="' + q.id + '"]:checked');
+        ans[q.id] = el ? clampStr(el.value, MAX_LEN.answer) : "";
+      } else {
+        var inp = document.querySelector('input[name="' + q.id + '"]');
+        ans[q.id] = inp ? clampStr(inp.value, MAX_LEN.answer) : "";
+      }
+    });
+    state.answers = ans;
+    updateExamNav();
+    return ans;
+  }
+
+  function updateExamNav() {
+    var box = $("examNav");
+    if (!box) return;
+    var list = activeQuestions();
+    var done = 0;
+    list.forEach(function (q) {
+      if (state.answers[q.id] != null && String(state.answers[q.id]).trim() !== "") done++;
+    });
+    var left = list.length - done;
+    var pills = box.querySelectorAll(".nav-pill");
+    if (pills.length !== list.length) {
+      box.innerHTML =
+        '<div class="exam-nav-head"><strong id="examNavStat"></strong><span>点击题号快速跳转（绿色＝已作答）</span></div>' +
+        '<div class="exam-nav-grid">' +
+        list.map(function (q, i) {
+          var isDone = state.answers[q.id] != null && String(state.answers[q.id]).trim() !== "";
+          return '<button type="button" class="nav-pill' + (isDone ? " done" : "") + '" data-nav-qid="' + q.id + '">' + (i + 1) + "</button>";
+        }).join("") +
+        "</div>";
+      box.querySelectorAll(".nav-pill").forEach(function (btn) {
+        btn.onclick = function () {
+          var el = $("exam_q_" + btn.getAttribute("data-nav-qid"));
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+        };
+      });
+    } else {
+      pills.forEach(function (btn) {
+        var qid = btn.getAttribute("data-nav-qid");
+        var isDone = state.answers[qid] != null && String(state.answers[qid]).trim() !== "";
+        btn.classList.toggle("done", isDone);
+      });
+    }
+    var stEl = $("examNavStat");
+    if (stEl) {
+      stEl.textContent = "答题卡进度：已答 " + done + " / " + list.length + " 题" + (left ? "（尚有 " + left + " 题未填）" : "（已全部作答）");
+    }
+  }
+
+  function renderQuestions() {
+    var mount = $("questionMount");
+    mount.innerHTML = "";
+    var list = activeQuestions();
+    list.forEach(function (q, idx) {
+      var sec = document.createElement("section");
+      sec.className = "card q";
+      sec.id = "exam_q_" + q.id;
+      var body = '<div class="q-head"><span class="q-id">' + (idx + 1) + '.</span><span class="q-sec">' + escapeHtml(q.section) + '</span><span class="q-pts">' + q.points + " 分</span></div>";
+      body += '<div class="stem">' + escapeHtml(q.stem) + "</div>";
+      if (q.code) body += '<pre class="codeblock mono">' + escapeHtml(q.code) + "</pre>";
+      if (q.type === "mc") {
+        body += '<ul class="choices">';
+        (q.choices || []).forEach(function (c) {
+          var checked = state.answers[q.id] === c.key ? " checked" : "";
+          var dis = state.submitted ? " disabled" : "";
+          body += '<li><label><input type="radio" name="' + q.id + '" value="' + escapeHtml(c.key) + '"' + checked + dis + '/><span class="choice-key">' + escapeHtml(c.key) + '.</span><span>' + escapeHtml(c.text) + "</span></label></li>";
+        });
+        body += "</ul>";
+      } else {
+        var ph = q.type === "fill_bit" ? "只填 0 或 1" : q.type === "fill_decimal" ? "填十进制整数" : "填十六进制，如 5EH";
+        var val = state.answers[q.id] ? escapeHtml(String(state.answers[q.id])) : "";
+        var dis = state.submitted ? " disabled" : "";
+        body += '<label class="small">作答</label><br/><input type="text" name="' + q.id + '" maxlength="' + MAX_LEN.answer + '" placeholder="' + escapeHtml(ph) + '" value="' + val + '" autocomplete="off"' + dis + "/>";
+      }
+      sec.innerHTML = body;
+      mount.appendChild(sec);
+    });
+    if (!state.submitted) {
+      mount.querySelectorAll("input").forEach(function (inp) {
+        inp.addEventListener("change", function () { collectFromDomIfEditable(); persist(); });
+        inp.addEventListener("input", function () { collectFromDomIfEditable(); persist(); });
+      });
+    }
+    $("examMeta").textContent =
+      "题量 " + list.length + " · 满分 " + list.reduce(function (s, q) { return s + q.points; }, 0) +
+      (state.includeOptional ? " · 含附加题" : "");
+    updateExamNav();
+  }
+
+  function tick() {
+    var label = $("timerLabel");
+    if (!label) return;
+    var used = displayElapsed();
+    if (state.submitted) {
+      label.textContent = "已提交 · 冻结用时 " + formatMs(used);
+      return;
+    }
+    if (state.unlimited) label.textContent = "已用 " + formatMs(used) + "（不限时）";
+    else {
+      var left = Math.max(0, state.durationSec * 1000 - used);
+      label.textContent = left === 0
+        ? "建议时间已到（仍可继续）· 已用 " + formatMs(used)
+        : "剩余 " + formatMs(left) + " / 已用 " + formatMs(used);
+    }
+  }
+  setInterval(tick, 400);
+
+  function enterExam(fromRestore) {
+    showPanel("exam");
+    if (!fromRestore) {
+      state.startedAt = now();
+      state.pausedMs = 0;
+      state.pauseStarted = null;
+      state.submitted = false;
+      state.frozenElapsedMs = null;
+      state.answers = state.answers || {};
+    } else {
+      state.pauseStarted = null;
+    }
+    renderQuestions();
+    tick();
+    persist();
+  }
+
+  function showResult(scored) {
+    showPanel("result");
+    var p = state.profile;
+    $("scoreBox").innerHTML =
+      "<h2 style='margin:0 0 .4rem;font-size:1.2rem'>提交结果（已锁定）</h2>" +
+      "<p><strong>" + scored.earned + "</strong> / " + scored.total + " 分　对 " + scored.right +
+      "　错 " + scored.wrong + "　未作答 " + scored.blank +
+      "　冻结用时 " + formatMs(state.frozenElapsedMs || 0) + "</p>" +
+      "<p class='small'>" + escapeHtml(p.klass) + "　" + escapeHtml(p.name) + "　" + escapeHtml(p.sid) + "</p>";
+    var mount = $("reviewMount");
+    mount.innerHTML = "";
+    scored.details.forEach(function (d, idx) {
+      var div = document.createElement("section");
+      div.className = "card";
+      var mark = d.blank ? "<span class='warn'>未作答</span>" : d.ok ? "<span class='ok'>正确</span>" : "<span class='bad'>错误</span>";
+      var yours = d.blank ? "（空）" : String(state.answers[d.id] || "");
+      var std = d.type === "mc" ? d.answer : (d.accept || []).join(" / ");
+      div.innerHTML =
+        '<div class="q-head"><span class="q-id">' + (idx + 1) + '.</span><span class="q-sec">' + escapeHtml(d.section) +
+        '</span><span class="q-pts">' + mark + " · " + (d.ok ? d.points : 0) + "/" + d.points + " 分</span></div>" +
+        '<div class="stem">' + escapeHtml(d.stem) + "</div>" +
+        (d.code ? '<pre class="codeblock mono">' + escapeHtml(d.code) + "</pre>" : "") +
+        '<div class="ans-block"><div class="mono">你的答案：' + escapeHtml(yours) + "　标准答案：<strong>" + escapeHtml(String(std)) +
+        "</strong></div><p>" + escapeHtml(d.explain || "") + "</p></div>";
+      mount.appendChild(div);
+    });
+  }
+
+  function downloadText(filename, text, mime) {
+    var blob = new Blob([text], { type: mime || "text/plain;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function exportBundle(asDraftForce) {
+    var submitted = state.submitted && !asDraftForce;
+    if (!submitted) collectFromDomIfEditable();
+    var answers = state.answers;
+    var list = activeQuestions();
+    var scored = scoreFromAnswers(answers, list);
+    var base =
+      "3084答卷_" +
+      safeFilenamePart(state.profile.klass) + "_" +
+      safeFilenamePart(state.profile.sid) + "_" +
+      safeFilenamePart(state.profile.name);
+
+    var jsonObj = {
+      quizVersion: QUIZ_VERSION,
+      meta: META,
+      profile: state.profile,
+      submitted: !!submitted,
+      includeOptional: !!state.includeOptional,
+      frozenElapsedMs: submitted ? state.frozenElapsedMs : null,
+      lastKnownElapsedMs: state.lastKnownElapsedMs,
+      startedAt: state.startedAt,
+      exportedAt: new Date().toISOString(),
+      score: submitted
+        ? { earned: scored.earned, total: scored.total, right: scored.right, wrong: scored.wrong, blank: scored.blank, bySection: scored.bySection }
+        : { draft: true, note: "未提交草稿，不含得分与标准答案" },
+      answers: answers
+    };
+    downloadText(base + (submitted ? "" : "_草稿") + ".json", JSON.stringify(jsonObj, null, 2), "application/json");
+
+    // HTML sheet
+    var rows = "";
+    scored.details.forEach(function (d) {
+      var yours = answers[d.id] == null || String(answers[d.id]).trim() === "" ? "（空）" : String(answers[d.id]);
+      var std = "—", mark = "草稿", pts = "—", explain = "提交后显示解析";
+      if (submitted) {
+        std = d.type === "mc" ? String(d.answer) : (d.accept || []).join(" / ");
+        mark = d.blank ? "未作答" : d.ok ? "正确" : "错误";
+        pts = (d.ok ? d.points : 0) + "/" + d.points;
+        explain = d.explain || "";
+      }
+      rows +=
+        '<section class="q"><h3>' + (scored.details.indexOf(d) + 1) + ". " + escapeHtml(d.section) + "</h3>" +
+        '<pre class="stem">' + escapeHtml(d.stem) + (d.code ? "\n" + escapeHtml(d.code) : "") + "</pre>" +
+        "<p>你的答案：<code>" + escapeHtml(yours) + "</code></p>" +
+        "<p>标准答案：<code>" + escapeHtml(std) + "</code>　判定：<strong>" + escapeHtml(mark) + "</strong>　分值：" + escapeHtml(pts) + "</p>" +
+        '<p class="ex">' + escapeHtml(explain) + "</p></section>";
+    });
+    var sec = "";
+    if (submitted) {
+      Object.keys(scored.bySection).forEach(function (k) {
+        var v = scored.bySection[k];
+        sec += "<li>" + escapeHtml(k) + "：" + v.earned + "/" + v.total + "（对" + v.right + " 错" + v.wrong + " 空" + v.blank + "）</li>";
+      });
+    }
+    var html =
+      "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"UTF-8\"/><title>" +
+      escapeHtml((submitted ? "正式答卷" : "草稿答卷") + "-" + state.profile.klass + "-" + state.profile.sid + "-" + state.profile.name) +
+      "</title><style>body{font-family:serif;max-width:860px;margin:1rem auto;padding:0 1rem;line-height:1.55;color:#1a1a1a;background:#f7f3eb}h1{font-size:1.25rem;border-bottom:2px solid #1a1a1a;padding-bottom:.4rem}.meta{color:#5c5346;font-size:.95rem}.q{background:#fffdf8;border:1px solid #d9d0c0;padding:.7rem .8rem;margin:.7rem 0}.stem{white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92rem;background:#fff;border:1px solid #e5dccb;padding:.5rem}.ex{color:#5c5346;font-size:.92rem}code{font-family:ui-monospace,Menlo,Consolas,monospace}.pbtn{position:fixed;top:12px;right:12px;padding:.5rem 1rem;background:#2f4bd7;color:#fff;border:0;border-radius:6px;cursor:pointer}@media print{body{background:#fff}.q{break-inside:avoid}.pbtn{display:none}}</style></head><body>" +
+      '<button class="pbtn" onclick="window.print()">打印 / 另存为 PDF</button>' +
+      "<h1>" + escapeHtml(META.course) + " · " + (submitted ? "正式答卷（已提交）" : "草稿答卷（未提交·无标准答案）") + "</h1>" +
+      '<p class="meta">姓名：' + escapeHtml(state.profile.name) + "　班级：" + escapeHtml(state.profile.klass) + "　学号：" + escapeHtml(state.profile.sid) +
+      "<br/>导出时间：" + escapeHtml(beijingStamp()) + "<br/>" +
+      (submitted
+        ? "得分：<strong>" + scored.earned + "</strong> / " + scored.total + "　冻结用时：" + formatMs(state.frozenElapsedMs || 0)
+        : "状态：草稿（未提交；不含标准答案与得分）") +
+      "</p>" +
+      (submitted ? "<h2>知识点分项</h2><ul>" + sec + "</ul>" : "") +
+      "<h2>逐题</h2>" + rows +
+      '<p class="meta">离线导出；个人信息仅存本机/本文件。</p></body></html>';
+    downloadText(base + (submitted ? "" : "_草稿") + ".html", html, "text/html;charset=utf-8");
+  }
+
+  function printReport() {
+    if (!state.submitted) { window.alert("请先「提交并评分」后再导出答卷分析。"); return; }
+    var scored = scoreFromAnswers(state.answers, activeQuestions());
+    var secRows = Object.keys(scored.bySection).map(function (k) {
+      var v = scored.bySection[k];
+      return "<tr><td>" + escapeHtml(k) + "</td><td>" + v.earned + " / " + v.total + "</td><td>对 " + v.right + "　错 " + v.wrong + "　空 " + v.blank + "</td></tr>";
+    }).join("");
+    var wrongList = scored.details.filter(function (d) { return !d.ok; }).map(function (d, i) {
+      return "#" + (scored.details.indexOf(d) + 1) + "（" + d.kp + "）";
+    }).join("、");
+    var rows = scored.details.map(function (d, i) {
+      var yours = state.answers[d.id] == null || String(state.answers[d.id]).trim() === "" ? "（空）" : String(state.answers[d.id]);
+      var std = d.type === "mc" ? String(d.answer) : (d.accept || []).join(" / ");
+      var mark = d.blank ? "未作答" : d.ok ? "✓ 正确" : "✗ 错误";
+      var cls = d.ok ? "ok" : "bad";
+      return '<div class="pq ' + cls + '">' +
+        "<p class='pqh'><b>第 " + (i + 1) + " 题</b>　" + escapeHtml(d.section) + " · " + escapeHtml(d.kp || "") +
+        "　<span class='m'>" + mark + "</span>　" + (d.ok ? d.points : 0) + "/" + d.points + " 分</p>" +
+        '<pre class="stem">' + escapeHtml(d.stem) + (d.code ? "\n" + escapeHtml(d.code) : "") + "</pre>" +
+        "<p>我的答案：<b>" + escapeHtml(yours) + "</b>　　标准答案：<b>" + escapeHtml(std) + "</b></p>" +
+        (d.explain ? "<p class='ex'>解析：" + escapeHtml(d.explain) + "</p>" : "") +
+        "</div>";
+    }).join("");
+    $("printArea").innerHTML =
+      "<h1>" + escapeHtml(META.course) + "</h1><h2>" + escapeHtml(META.title) + " · 答卷逐题分析</h2>" +
+      "<p>姓名：" + escapeHtml(state.profile.name) + "　　班级：" + escapeHtml(state.profile.klass) + "　　学号：" + escapeHtml(state.profile.sid) + "</p>" +
+      "<p class='big'>得分：" + scored.earned + " / " + scored.total + "　<span style='font-size:10pt;font-weight:400'>对 " + scored.right + "　错 " + scored.wrong + "　空 " + scored.blank + "　用时 " + formatMs(state.frozenElapsedMs || 0) + "</span></p>" +
+      "<h3>分章得分</h3><table><tr><th>章节</th><th>得分 / 满分</th><th>答题情况</th></tr>" + secRows + "</table>" +
+      (wrongList ? "<h3>失分题一览</h3><p>" + escapeHtml(wrongList) + "</p>" : "<h3>失分题一览</h3><p>全部答对。</p>") +
+      "<h3>逐题对照（题干 · 我的答案 · 标准答案 · 解析）</h3>" + rows +
+      "<p class='muted'>打印时间：" + escapeHtml(beijingStamp()) + "　3084 期中复习测试 · 机考页面生成</p>";
+    window.print();
+  }
+
+  function validateLogin() {
+    var name = clampStr($("name").value, MAX_LEN.name);
+    var klass = clampStr($("klass").value, MAX_LEN.klass);
+    var sid = clampStr($("sid").value, MAX_LEN.sid);
+    var msg = [];
+    if (!name) msg.push("请填写姓名");
+    if (!klass) msg.push("请填写班级");
+    if (!sid) msg.push("请填写学号");
+    if (msg.length) {
+      $("loginMsg").textContent = msg.join("；");
+      return null;
+    }
+    return { name: name, klass: klass, sid: sid };
+  }
+
+  function refreshIndexUI() {
+    var box = $("localRecords");
+    if (!box) return;
+    var list = readIndex();
+    if (!list.length) {
+      box.innerHTML = '<p class="small">本机暂无已保存个人记录。</p>';
+      return;
+    }
+    box.innerHTML =
+      '<p class="small">本机已有记录（点选填入身份，再选继续或新开）：</p><ul>' +
+      list
+        .map(function (x, i) {
+          return (
+            '<li><button type="button" data-i="' + i + '" class="linkish">' +
+            escapeHtml(x.klass) + " / " + escapeHtml(x.sid) + " / " + escapeHtml(x.name) +
+            "</button></li>"
+          );
+        })
+        .join("") +
+      "</ul>";
+    box.querySelectorAll("button[data-i]").forEach(function (btn) {
+      btn.onclick = function () {
+        var x = list[Number(btn.getAttribute("data-i"))];
+        $("name").value = x.name;
+        $("klass").value = x.klass;
+        $("sid").value = x.sid;
+        $("loginMsg").textContent = "已填入该身份，请点「继续本机进度」或「开始/重新进入」。";
+      };
+    });
+  }
+
+  // ---- wire UI ----
+  $("btnLoginContinue").onclick = function () {
+    var profile = validateLogin();
+    if (!profile) return;
+    var loaded = loadForProfile(profile);
+    if (loaded && loaded.mismatchVersion) {
+      $("loginMsg").textContent = "本机有一份以前的作答记录，但和现在这一套题目不是同一套，不能用来继续或评分。旧记录还在，没有删除。请在本页重新作答；若要查看旧记录，请打开当时的测试页面。";
+      return;
+    }
+    if (loaded && loaded.nameConflict) {
+      $("loginMsg").textContent = "学号已有存档，但姓名是「" + loaded.savedName + "」，与当前填写不一致，已拒绝串答。";
+      return;
+    }
+    if (!loaded) {
+      $("loginMsg").textContent = "未找到该身份的本机进度，请点「开始/重新进入」。";
+      return;
+    }
+    state.profile = profile;
+    state.answers = loaded.answers || {};
+    state.submitted = !!loaded.submitted;
+    state.includeOptional = !!loaded.includeOptional;
+    state.startedAt = loaded.startedAt || now();
+    state.pausedMs = loaded.pausedMs || 0;
+    state.pauseStarted = null;
+    state.frozenElapsedMs = loaded.frozenElapsedMs;
+    state.lastKnownElapsedMs = loaded.lastKnownElapsedMs || 0;
+    state.durationSec = loaded.durationSec != null ? loaded.durationSec : 45 * 60;
+    state.unlimited = !!loaded.unlimited;
+    $("includeOptional").checked = state.includeOptional;
+    if (state.submitted) {
+      var scored = scoreFromAnswers(state.answers, activeQuestions());
+      showResult(scored);
+      $("loginMsg").textContent = "已恢复已提交结果（冻结用时，不重读空表单）。";
+      return;
+    }
+    enterExam(true);
+    $("loginMsg").textContent = "已继续未交卷进度。";
+  };
+
+  $("btnLoginStart").onclick = function () {
+    var profile = validateLogin();
+    if (!profile) return;
+    var existing = loadForProfile(profile);
+    if (existing && !existing.mismatchVersion && !existing.nameConflict) {
+      if (!window.confirm("本机已有该学号进度。确定重新进入？未导出的未提交内容可能被覆盖。已提交记录仍可先「继续本机进度」查看。")) return;
+    }
+    state.profile = profile;
+    state.answers = {};
+    state.submitted = false;
+    state.frozenElapsedMs = null;
+    state.lastKnownElapsedMs = 0;
+    state.includeOptional = $("includeOptional").checked;
+    state.unlimited = $("timerMode").value === "off";
+    state.durationSec = state.unlimited ? 0 : 45 * 60;
+    showPanel("gate");
+    $("gateWho").textContent = profile.klass + " · " + profile.name + " · " + profile.sid;
+  };
+
+  $("btnGateStart").onclick = function () {
+    state.includeOptional = $("includeOptional").checked;
+    state.unlimited = $("timerMode").value === "off";
+    state.durationSec = state.unlimited ? 0 : 45 * 60;
+    enterExam(false);
+  };
+
+  function doLogout() {
+    if (!window.confirm("退出当前学生视图？不会删除本机存档，换人请重新填写身份。")) return;
+    state.profile = null;
+    state.answers = {};
+    state.submitted = false;
+    state.startedAt = null;
+    state.frozenElapsedMs = null;
+    showPanel("login");
+    refreshIndexUI();
+  }
+  ["btnLogoutGate","btnLogoutExam","btnLogoutResult"].forEach(function(id){
+    if ($(id)) $(id).onclick = doLogout;
+  });
+
+  $("btnSave").onclick = function () {
+    collectFromDomIfEditable();
+    persist();
+  };
+  var paused = false;
+  $("btnPause").onclick = function () {
+    if (state.submitted) return;
+    if (!paused) {
+      state.pauseStarted = now();
+      paused = true;
+      this.textContent = "继续计时";
+    } else {
+      if (state.pauseStarted) {
+        state.pausedMs += now() - state.pauseStarted;
+        state.pauseStarted = null;
+      }
+      paused = false;
+      this.textContent = "暂停计时";
+    }
+    persist();
+  };
+
+  function confirmSubmit() {
+    if (state.submitted) return;
+    collectFromDomIfEditable();
+    var blanks = activeQuestions().filter(function (q) {
+      return !state.answers[q.id] || String(state.answers[q.id]).trim() === "";
+    }).length;
+    var msg = "确认提交？提交后锁定不可改，用时将冻结。" + (blanks ? " 当前仍有 " + blanks + " 题未作答。" : "");
+    if (!window.confirm(msg)) return;
+    state.lastKnownElapsedMs = liveElapsedMs();
+    state.frozenElapsedMs = state.lastKnownElapsedMs;
+    state.submitted = true;
+    if (state.pauseStarted) {
+      state.pausedMs += now() - state.pauseStarted;
+      state.pauseStarted = null;
+    }
+    var scored = scoreFromAnswers(state.answers, activeQuestions());
+    persist();
+    showResult(scored);
+  }
+  $("btnSubmit").onclick = confirmSubmit;
+  $("btnSubmit2").onclick = confirmSubmit;
+
+  $("btnExport").onclick = function () { exportBundle(false); };
+  $("btnPdf").onclick = printReport;
+  $("btnExportDraft").onclick = function () {
+    if (state.submitted) {
+      window.alert("已提交，请用「导出 HTML+JSON 答卷」。");
+      return;
+    }
+    collectFromDomIfEditable();
+    persist();
+    exportBundle(true);
+  };
+
+  $("btnImport").onclick = function () {
+    $("importFile").click();
+  };
+  $("importFile").onchange = function () {
+    var f = this.files && this.files[0];
+    this.value = "";
+    if (!f) return;
+    var profile = state.profile || validateLogin();
+    if (!profile) {
+      window.alert("请先在登录页填写身份。");
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var payload = JSON.parse(String(reader.result));
+        // strict validate — no eval
+        if (payload.quizVersion !== QUIZ_VERSION) throw new Error("这份答卷和现在这一套题目不是同一套，不能用来评分。旧文件没有删除，请用当时的测试页面打开，或在本页重新作答。");
+        if (!payload.profile) throw new Error("缺身份");
+        if (clampStr(payload.profile.klass, MAX_LEN.klass) !== profile.klass) throw new Error("班级不匹配");
+        if (clampStr(payload.profile.sid, MAX_LEN.sid) !== profile.sid) throw new Error("学号不匹配");
+        if (clampStr(payload.profile.name, MAX_LEN.name) !== profile.name) throw new Error("姓名不匹配");
+        if (!payload.answers || typeof payload.answers !== "object") throw new Error("缺答案");
+        var answers = {};
+        Object.keys(payload.answers).forEach(function (k) {
+          if (!/^Q\d{2}$|^O\d{2}$/.test(k)) return;
+          answers[k] = clampStr(payload.answers[k], MAX_LEN.answer);
+        });
+        state.profile = profile;
+        state.answers = answers;
+        state.submitted = !!payload.submitted;
+        state.includeOptional = !!payload.includeOptional;
+        state.frozenElapsedMs = payload.submitted ? Number(payload.frozenElapsedMs) || 0 : null;
+        state.lastKnownElapsedMs = Number(payload.lastKnownElapsedMs) || 0;
+        state.startedAt = payload.startedAt || now();
+        persist();
+        if (state.submitted) showResult(scoreFromAnswers(state.answers, activeQuestions()));
+        else enterExam(true);
+        window.alert("导入成功。");
+      } catch (e) {
+        window.alert("导入拒绝：" + (e && e.message ? e.message : e));
+      }
+    };
+    reader.readAsText(f);
+  };
+
+  // ---- Review / Drill Mode (isolated from formal exam state & storageKey) ----
+  var REV_WB_KEY = "3084_midterm_v1_wrongbook";
+  var REV_STATE_KEY = "3084_midterm_v1_revanswers";
+  var revMemWb = {};
+  var revMemState = null;
+  var revState = { filter: "all", answers: {}, checked: {}, wrongbook: {}, autoCheck: true, viewMode: "list", cardIndex: 0 };
+  var REV_FILTERS = [
+    { key: "all", label: "全部" },
+    { key: "ch1", label: "第1章" },
+    { key: "ch2", label: "第2章" },
+    { key: "ch3", label: "第3章" },
+    { key: "ch4", label: "第4章" },
+    { key: "ch5", label: "第5章" },
+    { key: "ch6", label: "第6章" },
+    { key: "adv", label: "进阶与综合" },
+    { key: "err", label: "高频易错" },
+    { key: "wb", label: "错题本" }
+  ];
+
+  function loadRevStorage() {
+    var wb = {}, st = null;
+    try {
+      var rawWb = localStorage.getItem(REV_WB_KEY);
+      if (rawWb) wb = JSON.parse(rawWb) || {};
+    } catch (e) {
+      wb = Object.assign({}, revMemWb);
+    }
+    try {
+      var rawSt = localStorage.getItem(REV_STATE_KEY);
+      if (rawSt) st = JSON.parse(rawSt);
+    } catch (e) {
+      st = revMemState;
+    }
+    revState.wrongbook = wb && typeof wb === "object" ? wb : {};
+    if (st && typeof st === "object") {
+      revState.filter = st.filter || "all";
+      revState.answers = st.answers && typeof st.answers === "object" ? st.answers : {};
+      revState.checked = st.checked && typeof st.checked === "object" ? st.checked : {};
+      revState.autoCheck = st.autoCheck !== false;
+      revState.viewMode = st.viewMode === "card" ? "card" : "list";
+      revState.cardIndex = Number(st.cardIndex) || 0;
+    }
+    if ($("revAutoCheck")) $("revAutoCheck").checked = !!revState.autoCheck;
+  }
+
+  function saveRevStorage() {
+    revMemWb = Object.assign({}, revState.wrongbook);
+    revMemState = {
+      filter: revState.filter,
+      answers: revState.answers,
+      checked: revState.checked,
+      autoCheck: revState.autoCheck,
+      viewMode: revState.viewMode,
+      cardIndex: revState.cardIndex
+    };
+    try { localStorage.setItem(REV_WB_KEY, JSON.stringify(revState.wrongbook)); } catch (e) {}
+    try { localStorage.setItem(REV_STATE_KEY, JSON.stringify(revMemState)); } catch (e) {}
+  }
+
+  function revMatchesFilter(q, key) {
+    if (key === "all") return true;
+    if (key === "adv") return q.level === "进阶" || q.level === "综合";
+    if (key === "err") return String(q.explain || "").indexOf("高频易错") >= 0;
+    if (key === "wb") return !!revState.wrongbook[q.id];
+    if (/^ch[1-6]$/.test(key)) return String(q.section || "").indexOf("第" + key.slice(2) + "章") === 0;
+    return true;
+  }
+
+  function revFilteredList() {
+    return DEFAULT_QUESTIONS.filter(function (q) { return revMatchesFilter(q, revState.filter); });
+  }
+
+  function formatStdAnswer(q) {
+    if (q.type === "mc") {
+      var hit = (q.choices || []).filter(function (c) { return c.key === q.answer; })[0];
+      return String(q.answer) + (hit ? "（" + hit.text + "）" : "");
+    }
+    return (q.accept || []).join(" / ");
+  }
+
+  function renderRevFiltersAndStats() {
+    var fBox = $("revFilters");
+    if (fBox) {
+      fBox.innerHTML = "";
+      REV_FILTERS.forEach(function (f) {
+        var cnt = DEFAULT_QUESTIONS.filter(function (q) { return revMatchesFilter(q, f.key); }).length;
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pill" + (f.key === "wb" ? " wb" : "") + (revState.filter === f.key ? " on" : "");
+        btn.textContent = f.label + " (" + cnt + ")";
+        btn.onclick = function () {
+          revState.filter = f.key;
+          revState.cardIndex = 0;
+          saveRevStorage();
+          renderReviewMode();
+        };
+        fBox.appendChild(btn);
+      });
+    }
+    var bBox = $("revBoard");
+    if (bBox) {
+      bBox.innerHTML = "";
+      [1, 2, 3, 4, 5, 6].forEach(function (ch) {
+        var key = "ch" + ch;
+        var qs = DEFAULT_QUESTIONS.filter(function (q) { return revMatchesFilter(q, key); });
+        var chk = 0, ok = 0;
+        qs.forEach(function (q) {
+          if (!revState.checked[q.id]) return;
+          chk++;
+          if (gradeOne(q, revState.answers[q.id]).ok) ok++;
+        });
+        var pct = qs.length ? Math.round((ok * 100) / qs.length) : 0;
+        var cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "ch-stat" + (revState.filter === key ? " on" : "");
+        cell.innerHTML =
+          "<div><strong>第" + ch + "章</strong> <span class='small'>(" + ok + "/" + qs.length + " 对)</span></div>" +
+          "<div class='small'>已核对 " + chk + " 题 · 掌握 " + pct + "%</div>" +
+          '<div class="ch-bar"><i style="width:' + pct + '%"></i></div>';
+        cell.onclick = function () {
+          revState.filter = key;
+          revState.cardIndex = 0;
+          saveRevStorage();
+          renderReviewMode();
+        };
+        bBox.appendChild(cell);
+      });
+    }
+    if ($("btnRevViewMode")) {
+      $("btnRevViewMode").textContent = revState.viewMode === "card" ? "切回全部列表" : "切至单题卡片";
+    }
+    var list = revFilteredList();
+    var checkedCnt = 0, rightCnt = 0, wrongCnt = 0;
+    list.forEach(function (q) {
+      if (!revState.checked[q.id]) return;
+      checkedCnt++;
+      var r = gradeOne(q, revState.answers[q.id]);
+      if (r.ok) rightCnt++;
+      else wrongCnt++;
+    });
+    var wbCnt = Object.keys(revState.wrongbook).filter(function (k) { return !!revState.wrongbook[k]; }).length;
+    var accText = checkedCnt ? " · 正确率 " + Math.round((rightCnt * 100) / checkedCnt) + "%" : "";
+    if ($("revStats")) {
+      $("revStats").textContent =
+        "本组 " + list.length + " 题 · 已核对 " + checkedCnt + "（对 " + rightCnt + " / 错或空 " + wrongCnt + accText + "）· 错题本 " + wbCnt + " 题";
+    }
+  }
+
+  function revUpdateCard(q, cardEl) {
+    if (!cardEl) return;
+    var tag = cardEl.querySelector('[data-role="wb-tag"]');
+    var wbBtn = cardEl.querySelector('[data-role="wb-btn"]');
+    var fb = cardEl.querySelector('[data-role="fb"]');
+    var inWb = !!revState.wrongbook[q.id];
+    if (tag) tag.style.display = inWb ? "inline-block" : "none";
+    if (wbBtn) wbBtn.textContent = inWb ? "✓ 移出错题本" : "☆ 加入错题本";
+    if (!fb) return;
+    if (!revState.checked[q.id]) {
+      fb.className = "rev-fb";
+      fb.innerHTML = "";
+      return;
+    }
+    var r = gradeOne(q, revState.answers[q.id]);
+    var std = formatStdAnswer(q);
+    var headHtml;
+    if (r.blank) {
+      fb.className = "rev-fb show warn";
+      headHtml = '<span class="warn">未作答（可先自测后再看下列答案）</span>';
+    } else if (r.ok) {
+      fb.className = "rev-fb show ok";
+      headHtml = '<span class="ok">✓ 回答正确</span>' + (inWb ? ' <span class="small">（仍在错题本中，掌握后可点「移出错题本」）</span>' : "");
+    } else {
+      fb.className = "rev-fb show bad";
+      headHtml = '<span class="bad">' + (r.invalid ? "✗ 输入格式有误" : "✗ 回答错误") + " · 已自动记入错题本</span>";
+    }
+    fb.innerHTML =
+      "<div>" + headHtml + "</div>" +
+      '<div style="margin:.25rem 0"><strong>标准答案：</strong><code>' + escapeHtml(std) + "</code>" +
+      (q.kp ? '　<span class="small">考点：' + escapeHtml(q.kp) + "</span>" : "") + "</div>" +
+      (q.explain ? '<div class="small" style="color:var(--ink)"><strong>解析：</strong>' + escapeHtml(q.explain) + "</div>" : "");
+  }
+
+  function revReadCardInput(q, cardEl) {
+    if (q.type === "mc") {
+      var el = cardEl.querySelector('input[name="rev_' + q.id + '"]:checked');
+      return el ? clampStr(el.value, MAX_LEN.answer) : "";
+    }
+    var inp = cardEl.querySelector('input[name="rev_' + q.id + '"]');
+    return inp ? clampStr(inp.value, MAX_LEN.answer) : "";
+  }
+
+  function revEvaluate(q, cardEl, forceCheck) {
+    revState.answers[q.id] = revReadCardInput(q, cardEl);
+    if (forceCheck || revState.autoCheck) {
+      var res = gradeOne(q, revState.answers[q.id]);
+      revState.checked[q.id] = true;
+      if (!res.blank && !res.ok) revState.wrongbook[q.id] = true;
+    }
+    saveRevStorage();
+    revUpdateCard(q, cardEl);
+    renderRevFiltersAndStats();
+  }
+
+  function renderReviewMode() {
+    renderRevFiltersAndStats();
+    var mount = $("revMount");
+    var pager = $("revPager");
+    if (!mount) return;
+    mount.innerHTML = "";
+    var allFiltered = revFilteredList();
+    if (!allFiltered.length) {
+      if (pager) pager.style.display = "none";
+      mount.innerHTML =
+        '<div class="card"><p style="margin:0">当前筛选下暂无题目。' +
+        (revState.filter === "wb" ? "刷题时答错的题目会自动收入错题本，也可手动点击任意题目下方的「☆ 加入错题本」。" : "") +
+        "</p></div>";
+      return;
+    }
+    var isCard = revState.viewMode === "card";
+    var listToRender = allFiltered;
+    var startOffset = 0;
+    if (isCard) {
+      if (revState.cardIndex < 0) revState.cardIndex = 0;
+      if (revState.cardIndex >= allFiltered.length) revState.cardIndex = allFiltered.length - 1;
+      startOffset = revState.cardIndex;
+      listToRender = [allFiltered[revState.cardIndex]];
+      if (pager) {
+        pager.style.display = "flex";
+        if ($("revPagerPos")) {
+          $("revPagerPos").textContent = "单题专注卡片 · 第 " + (revState.cardIndex + 1) + " / " + allFiltered.length + " 题（支持 ← / → 翻题）";
+        }
+        if ($("btnRevPrev")) $("btnRevPrev").disabled = (revState.cardIndex <= 0);
+        if ($("btnRevNext")) $("btnRevNext").disabled = (revState.cardIndex >= allFiltered.length - 1);
+      }
+    } else if (pager) {
+      pager.style.display = "none";
+    }
+    listToRender.forEach(function (q, idx) {
+      var showNum = startOffset + idx + 1;
+      var sec = document.createElement("section");
+      sec.className = "card q";
+      sec.setAttribute("data-qid", q.id);
+      var body =
+        '<div class="q-head"><span class="q-id">' + showNum + '.</span>' +
+        '<span class="q-sec">[' + escapeHtml(q.id) + "] " + escapeHtml(q.section) +
+        (q.kp ? " · " + escapeHtml(q.kp) : "") + "</span>" +
+        '<span class="lvl-tag' + (q.level === "综合" ? " syn" : "") + '">' + escapeHtml(q.level || "基础") + '</span>' +
+        '<span class="wb-tag" data-role="wb-tag" style="display:none">在错题本中</span>' +
+        '<span class="q-pts">' + q.points + " 分</span></div>" +
+        '<div class="stem">' + escapeHtml(q.stem) + "</div>";
+      if (q.code) body += '<pre class="codeblock mono">' + escapeHtml(q.code) + "</pre>";
+      if (q.type === "mc") {
+        body += '<ul class="choices">';
+        (q.choices || []).forEach(function (c) {
+          var checked = revState.answers[q.id] === c.key ? " checked" : "";
+          body +=
+            '<li><label><input type="radio" name="rev_' + q.id + '" value="' + escapeHtml(c.key) + '"' + checked +
+            '/><span class="choice-key">' + escapeHtml(c.key) + '.</span><span>' + escapeHtml(c.text) + "</span></label></li>";
+        });
+        body += "</ul>";
+      } else {
+        var ph = q.type === "fill_bit" ? "只填 0 或 1（回车核对）" : q.type === "fill_decimal" ? "填十进制整数（回车核对）" : "填十六进制，如 5EH（回车核对）";
+        var val = revState.answers[q.id] ? escapeHtml(String(revState.answers[q.id])) : "";
+        body +=
+          '<label class="small">练习作答</label><br/><input type="text" name="rev_' + q.id +
+          '" maxlength="' + MAX_LEN.answer + '" placeholder="' + escapeHtml(ph) + '" value="' + val + '" autocomplete="off"/>';
+      }
+      body +=
+        '<div class="q-acts">' +
+        '<button type="button" class="primary" data-role="chk-btn">核对本题</button>' +
+        '<button type="button" data-role="wb-btn">☆ 加入错题本</button>' +
+        '</div>' +
+        '<div class="rev-fb" data-role="fb"></div>';
+      sec.innerHTML = body;
+      mount.appendChild(sec);
+
+      if (q.type === "mc") {
+        sec.querySelectorAll('input[type="radio"]').forEach(function (r) {
+          r.addEventListener("change", function () {
+            revEvaluate(q, sec, false);
+          });
+        });
+      } else {
+        var inp = sec.querySelector('input[type="text"]');
+        inp.addEventListener("input", function () {
+          revState.answers[q.id] = clampStr(inp.value, MAX_LEN.answer);
+          saveRevStorage();
+        });
+        inp.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            revEvaluate(q, sec, true);
+          }
+        });
+        inp.addEventListener("change", function () {
+          revState.answers[q.id] = clampStr(inp.value, MAX_LEN.answer);
+          if (revState.autoCheck && revState.answers[q.id].trim() !== "") {
+            revEvaluate(q, sec, true);
+          } else {
+            saveRevStorage();
+          }
+        });
+      }
+      sec.querySelector('[data-role="chk-btn"]').onclick = function () {
+        revEvaluate(q, sec, true);
+      };
+      sec.querySelector('[data-role="wb-btn"]').onclick = function () {
+        if (revState.wrongbook[q.id]) delete revState.wrongbook[q.id];
+        else revState.wrongbook[q.id] = true;
+        saveRevStorage();
+        if (revState.filter === "wb" && !revState.wrongbook[q.id]) {
+          renderReviewMode();
+          return;
+        }
+        revUpdateCard(q, sec);
+        renderRevFiltersAndStats();
+      };
+      revUpdateCard(q, sec);
+    });
+  }
+
+  if ($("btnEnterReview")) {
+    $("btnEnterReview").onclick = function () {
+      loadRevStorage();
+      showPanel("reviewMode");
+      renderReviewMode();
+    };
+  }
+  if ($("btnRevBack")) {
+    $("btnRevBack").onclick = function () {
+      showPanel("login");
+      refreshIndexUI();
+    };
+  }
+  if ($("btnRevViewMode")) {
+    $("btnRevViewMode").onclick = function () {
+      revState.viewMode = (revState.viewMode === "card") ? "list" : "card";
+      saveRevStorage();
+      renderReviewMode();
+    };
+  }
+  if ($("btnRevPrev")) {
+    $("btnRevPrev").onclick = function () {
+      if (revState.cardIndex > 0) { revState.cardIndex--; saveRevStorage(); renderReviewMode(); }
+    };
+  }
+  if ($("btnRevNext")) {
+    $("btnRevNext").onclick = function () {
+      var n = revFilteredList().length;
+      if (revState.cardIndex < n - 1) { revState.cardIndex++; saveRevStorage(); renderReviewMode(); }
+    };
+  }
+  if ($("btnRevNextUnchecked")) {
+    $("btnRevNextUnchecked").onclick = function () {
+      var list = revFilteredList();
+      for (var step = 1; step <= list.length; step++) {
+        var idx = (revState.cardIndex + step) % list.length;
+        if (!revState.checked[list[idx].id]) {
+          revState.cardIndex = idx;
+          saveRevStorage();
+          renderReviewMode();
+          return;
+        }
+      }
+      window.alert("当前组内所有题目都已核对过！");
+    };
+  }
+  document.addEventListener("keydown", function (ev) {
+    if (!$("reviewMode") || !$("reviewMode").classList.contains("show")) return;
+    if (revState.viewMode !== "card") return;
+    if (ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA")) return;
+    if (ev.key === "ArrowLeft" && $("btnRevPrev")) $("btnRevPrev").click();
+    else if (ev.key === "ArrowRight" && $("btnRevNext")) $("btnRevNext").click();
+  });
+  if ($("revAutoCheck")) {
+    $("revAutoCheck").onchange = function () {
+      revState.autoCheck = !!this.checked;
+      saveRevStorage();
+    };
+  }
+  if ($("btnRevRevealAll")) {
+    $("btnRevRevealAll").onclick = function () {
+      var list = revFilteredList();
+      var cards = $("revMount").querySelectorAll("section[data-qid]");
+      var byId = {};
+      cards.forEach(function (c) { byId[c.getAttribute("data-qid")] = c; });
+      list.forEach(function (q) {
+        var cardEl = byId[q.id];
+        if (cardEl) revState.answers[q.id] = revReadCardInput(q, cardEl);
+        var res = gradeOne(q, revState.answers[q.id]);
+        revState.checked[q.id] = true;
+        if (!res.blank && !res.ok) revState.wrongbook[q.id] = true;
+        if (cardEl) revUpdateCard(q, cardEl);
+      });
+      saveRevStorage();
+      renderRevFiltersAndStats();
+    };
+  }
+  if ($("btnRevReset")) {
+    $("btnRevReset").onclick = function () {
+      revFilteredList().forEach(function (q) {
+        delete revState.answers[q.id];
+        delete revState.checked[q.id];
+      });
+      saveRevStorage();
+      renderReviewMode();
+    };
+  }
+  if ($("btnRevClearWb")) {
+    $("btnRevClearWb").onclick = function () {
+      if (!window.confirm("确认清空本机错题本吗？（不会影响正式机考记录）")) return;
+      revState.wrongbook = {};
+      saveRevStorage();
+      renderReviewMode();
+    };
+  }
+
+  // init
+  showPanel("login");
+  refreshIndexUI();
+  if ($("verLabel")) $("verLabel").textContent = "";
+
+  window.__QUIZ_API__ = {
+    getState: function () {
+      return JSON.parse(JSON.stringify({
+        profile: state.profile,
+        answers: state.answers,
+        submitted: state.submitted,
+        frozenElapsedMs: state.frozenElapsedMs,
+        lastKnownElapsedMs: state.lastKnownElapsedMs,
+        storageOk: state.storageOk
+      }));
+    },
+    scoreFromAnswers: function (ans) { return scoreFromAnswers(ans || state.answers, activeQuestions()); },
+    persist: persist,
+    displayElapsed: displayElapsed,
+    storageKey: storageKey
+  };
+})();
+
+</script>
+<script>
+/* 考核身份桥+成绩落库（同一文件两态）：平台已登录 → 自动带入姓名/班级/学号并锁定 + 身份徽标，
+   提交后按 __QUIZ__ 逐题回评并 POST /api/quiz/static-attempt（成功回执"已计入平台档案"，
+   失败提示"仅本机存档"）；本地双击/未登录 → 静默兜底，手工表单与本机存档行为不变。 */
+(function () {
+  if (!window.__QUIZ__ && (window.DEFAULT_QUESTIONS || window.META)) {
+    window.__QUIZ__ = { meta: window.META || {}, questions: window.DEFAULT_QUESTIONS || [], quizVersion: (window.META && window.META.quizVersion) || "" };
+  }
+  function chip(id, css) {
+    var b = document.getElementById(id) || document.createElement("div");
+    b.id = id; b.style.cssText = css;
+    (document.body || document.documentElement).appendChild(b);
+    return b;
+  }
+  var CHIP = "position:fixed;z-index:9999;padding:6px 12px;border-radius:8px;font-size:12.5px;line-height:1.4;box-shadow:0 2px 10px rgba(0,0,0,.25);font-family:inherit;";
+  function fill(u) {
+    var v = { name: u.name || u.username, klass: u["class"] || "", sid: u.studentId || u.username };
+    [["name", ["name", "mkName"]], ["klass", ["klass", "mkKlass"]], ["sid", ["sid", "mkSid"]]].forEach(function (p) {
+      if (!v[p[0]]) return;
+      p[1].forEach(function (id) {
+        var e = document.getElementById(id);
+        if (e) { e.value = v[p[0]]; e.readOnly = true; e.style.opacity = ".75"; }
+      });
+    });
+    curSid = v.sid || "";
+    var h = document.querySelector("#login h2");
+    if (h) h.textContent = "已登录 · 身份自动带入";
+    var tip = document.querySelector("#login .small");
+    if (tip) tip.textContent = "身份来自平台账号，确认无误后直接「开始作答」。";
+    var note = document.querySelector(".note");
+    if (note && note.textContent.indexOf("请先填写") === 0)
+      note.textContent = note.textContent.replace("请先填写姓名、班级、学号，再开始作答。", "已登录平台，身份自动带入，无需再填。");
+    chip("__quiz_idchip", CHIP + "top:12px;right:12px;background:#0f172ae6;color:#e2e8f0;border:1px solid #334155;")
+      .textContent = "已登录 · " + (v.name || "") + (v.sid ? " · " + v.sid : "");
+  }
+  function metaBadge() {
+    var Q = window.__QUIZ__, n = Q && (Q.defaultQuestions || Q.questions || []).length;
+    var meta = Q && Q.meta || {};
+    var bits = [];
+    if (meta.paperTitle || meta.title) bits.push(meta.paperTitle || meta.title);
+    if (n) bits.push(n + "题");
+    if (meta.durationMin) bits.push("建议" + meta.durationMin + "分钟");
+    if (!bits.length) return;
+    chip("__quiz_metachip", CHIP + "top:12px;left:12px;background:#0f172ae6;color:#cbd5e1;border:1px solid #334155;")
+      .textContent = bits.join(" · ");
+  }
+  function receipt(text, ok) {
+    chip("__quiz_rcpt", CHIP + "bottom:12px;right:12px;border:1px solid " +
+      (ok ? "#34d399;background:#064e3be8;color:#d1fae5" : "#f59e0b;background:#78350fe8;color:#fef3c7"))
+      .textContent = text;
+  }
+  function hidePdf() {
+    var f = window.__QUIZ_PDF_FONTS__;
+    if (f && f.serif) return;
+    document.querySelectorAll("button,a,input[type=button]").forEach(function (b) {
+      if (/PDF/i.test(b.textContent || b.value || "")) b.style.display = "none";
+    });
+  }
+  /* —— 成绩落库 —— */
+  var inFlight = {};
+  function slug() {
+    var m = /([^\/]+)\.html?/i.exec(location.pathname);
+    return m ? decodeURIComponent(m[1]) : "page";
+  }
+  function norm(x) {
+    return String(x == null ? "" : x).trim().toUpperCase()
+      .replace(/\s+/g, "").replace(/^0X/, "").replace(/H$/, "");
+  }
+  function numOk(a, acc, tol) {
+    var na = Number(a), nc = Number(acc);
+    return isFinite(na) && isFinite(nc) && Math.abs(na - nc) <= (Number(tol) || 0);
+  }
+  function scalarOk(spec, a) {
+    if (a == null || a === "") return false;
+    if (spec.type === "mc") return norm(a) === norm(spec.answer);
+    if (Array.isArray(spec.accept) && spec.accept.length)
+      return spec.accept.some(function (acc) {
+        return norm(acc) === norm(a) || numOk(a, acc, spec.tol);
+      });
+    return spec.answer != null && norm(a) === norm(spec.answer);
+  }
+  function grade(answers, items) {
+    var Qz = window.__QUIZ__ || {};
+    var Q = items || Qz.defaultQuestions || Qz.questions;
+    if (Q && Q.length && !Qz.answersHidden && answers) {
+      var total = 0, got = 0, correct = 0;
+      Q.forEach(function (q) {
+        var pts = Number(q.points) || 0;
+        total += pts;
+        var a = answers[q.id];
+        if (Array.isArray(q.steps) && q.steps.length) {
+          var all = true;
+          q.steps.forEach(function (st) {
+            var sa = a && a[st.key];
+            if (scalarOk(st, sa)) got += Number(st.points) || 0;
+            else all = false;
+          });
+          if (all) correct++;
+          return;
+        }
+        if (a == null || a === "") return;
+        if (scalarOk(q, a)) { correct++; got += pts; }
+      });
+      return { score: got, correct: correct, count: Q.length };
+    }
+    var box = document.getElementById("scoreBox") ||
+      document.querySelector("[id*=score],[id*=Score],[class*=score],[class*=Score]");
+    if (box) {
+      var m = /(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*分/.exec(box.textContent || "");
+      var c = /对\s*(\d+)/.exec(box.textContent || ""),
+          w = /错\s*(\d+)/.exec(box.textContent || ""),
+          b = /(?:未作答|空)\s*(\d+)/.exec(box.textContent || "");
+      if (m) return { score: Number(m[1]),
+        correct: c ? +c[1] : 0,
+        count: (c && w && b) ? +c[1] + +w[1] + +b[1] : (Q && Q.length) || 0 };
+    }
+    return null;
+  }
+  var curSid = "";
+  function tryPost(raw, k0) {
+    if (typeof raw !== "string" || !/^https?:$/.test(location.protocol)) return;
+    var p; try { p = JSON.parse(raw); } catch (e) { return; }
+    var st = p && p.state;
+    if (!st || st.submitted !== true || !st.answers) return;
+    var _qv = window.__QUIZ__ && window.__QUIZ__.quizVersion;
+    var _rv = st.quizVersion || p.quizVersion || "";
+    if (_qv && _rv && _rv !== _qv) return;
+    var rsid = st.profile && st.profile.sid;
+    if (rsid && curSid && rsid !== curSid) return;
+    var flag = "quiz_attempt_posted::" + (k0 || slug());
+    try { if (localStorage.getItem(flag) || inFlight[flag]) { inFlight[flag] = 1; return; } } catch (e) {}
+    inFlight[flag] = 1;
+    var ms = st.frozenElapsedMs || st.lastKnownElapsedMs || (st.durationSec ? st.durationSec * 1000 : 0);
+    setTimeout(function () { send(st, p, ms, flag); }, 60);
+  }
+  function send(st, p, ms, flag) {
+    var g = grade(st.answers, st.items || p.items) || { score: 0, correct: 0, count: 0 };
+    fetch("/api/quiz/static-attempt", {
+      method: "POST", credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        quizId: "static:" + slug(),
+        quizVersion: p.quizVersion || (window.__QUIZ__ && window.__QUIZ__.quizVersion) || "",
+        score: g.score, totalQuestions: g.count, correctAnswers: g.correct,
+        timeSpentSec: Math.round((Number(ms) || 0) / 1000),
+        startedAt: st.startedAt || null,
+        payload: p
+      })
+    }).then(function (r) {
+      if (r && r.ok) {
+        try { localStorage.setItem(flag, "1"); } catch (e) {}
+        delete inFlight[flag];
+        var t = new Date();
+        receipt("已计入平台档案 ✓ " + ("0" + t.getHours()).slice(-2) + ":" + ("0" + t.getMinutes()).slice(-2) + " · " + g.score + " 分", true);
+      } else {
+        delete inFlight[flag];
+        receipt("提交未达平台（" + (r ? r.status : "网络") + "），本次仅本机存档", false);
+      }
+    }).catch(function () {
+      delete inFlight[flag];
+      receipt("提交未达平台，本次仅本机存档", false);
+    });
+  }
+  try {
+    var _set = localStorage.setItem;
+    localStorage.setItem = function (k, v) {
+      _set.call(localStorage, k, v);
+      try { tryPost(v, k); } catch (e) {}
+    };
+    for (var i = 0; i < localStorage.length; i++) {
+      var k0 = localStorage.key(i);
+      if (k0 && k0.indexOf("quiz_attempt_posted") !== 0) tryPost(localStorage.getItem(k0), k0);
+    }
+  } catch (e) {}
+  try {
+    if (document.readyState === "loading")
+      document.addEventListener("DOMContentLoaded", function () { hidePdf(); metaBadge(); });
+    else { hidePdf(); metaBadge(); }
+    if (!/^https?:$/.test(location.protocol)) return;
+    fetch("/api/auth/me", { credentials: "include" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.user) fill(d.user); })
+      .catch(function () {});
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第 3 章 指令系统｜交互总览</title>
+<style>
+:root{--bg:hsl(220 18% 7%);--fg:hsl(190 32% 94%);--card:hsl(220 15% 11%);--muted:hsl(195 13% 62%);--primary:hsl(184 82% 48%);--accent:hsl(42 92% 58%);--border:hsl(205 16% 18%)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+body{min-height:100%}
+.wrap{max-width:800px;margin:0 auto;padding:22px 16px 48px}
+.eyebrow{color:var(--muted);font-size:14px;letter-spacing:.04em}
+h1{margin:6px 0 8px;font-size:1.7rem;line-height:1.25}
+.lead{margin:0;color:var(--muted);font-size:15px;line-height:1.6;max-width:68ch}
+.lessons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.lesson{min-width:0;max-width:100%;padding:12px 12px 10px;border:1px solid var(--border);border-radius:14px;background:var(--card)}
+.lesson.on{border-color:hsl(42 92% 58% / .7);background:hsl(42 92% 58% / .1)}
+.lesson h2{margin:0 0 4px;font-size:1.05rem;line-height:1.35}
+.lesson p{margin:0 0 8px;color:var(--muted);font-size:14px;line-height:1.5}
+.subs{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.subs a{flex:1 1 100%;min-width:0;max-width:100%;min-height:44px;display:flex;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;font:600 14px inherit;line-height:1.35;text-decoration:none}
+.subs a:hover,.subs a:focus-visible{border-color:var(--primary)}
+.tag{display:inline-block;margin-left:6px;font-size:12px;font-weight:600;color:#141006;background:var(--accent);border-radius:4px;padding:0 5px;vertical-align:1px}
+.bak{margin-top:14px;border:1px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--card)}
+.bak summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--muted)}
+.bak ul{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:0;list-style:none}
+.bak a{flex:1 1 220px;min-width:0;max-width:100%;min-height:44px;display:flex;align-items:center;color:var(--fg);text-decoration:none}
+.note{margin:14px 0 0;color:var(--muted);font-size:14px;line-height:1.55}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+@media(min-width:960px){
+  .lessons{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  html,body{overflow-x:hidden;max-width:100%}
+  .wrap{padding:16px 12px 36px}
+  h1{font-size:1.4rem}
+  .lessons{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lesson,.subs a,.bak a{min-width:0;max-width:100%}
+}
+@media(max-width:420px){
+  .lessons{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+<script id="u3-lesson-redirect">
+(function(){
+  var PAGE={
+    "isa-map":"u3-isa-design.html#isa-map",
+    "addressing":"u3-addressing-design.html#addressing",
+    "transfer":"u3-mov-design.html#transfer",
+    "movx-movc":"u3-movx-movc.html#movx-movc",
+    "stack":"u3-stack-push-pop.html#stack",
+    "xch":"u3-xch.html#xch",
+    "arith":"u3-arith-design.html#arith",
+    "logic":"u3-logic-design.html#logic",
+    "jump":"u3-jump-design.html#jump",
+    "bit":"u3-bit.html#bit",
+    "bak-isa":"u3-isa-map.html#bak-isa",
+    "bak-addressing":"u3-addressing.html#bak-addressing",
+    "bak-classroom":"u3-classroom.html#bak-classroom",
+    "bak-machine-cycle":"u3-machine-cycle.html#beat",
+    "bak-transfer":"u3-transfer.html#bak-transfer",
+    "bak-arith":"u3-arith.html#bak-arith",
+    "bak-logic":"u3-logic.html#bak-logic",
+    "bak-jump":"u3-jump.html#bak-jump"
+  };
+  var REDIR={"machine-cycle": "addressing","classroom": "addressing","transfer-all": "transfer","beat": "bak-machine-cycle"};
+  var FILE_ALIAS={"u3-isa-map": "isa-map","u3-addressing": "addressing","u3-classroom": "addressing","u3-machine-cycle": "addressing","u3-transfer": "transfer","u3-arith": "arith","u3-logic": "logic","u3-jump": "jump","u3-isa-design": "isa-map","u3-addressing-design": "addressing","u3-mov-design": "transfer","u3-movx-movc": "movx-movc","u3-stack-push-pop": "stack","u3-xch": "xch","u3-arith-design": "arith","u3-logic-design": "logic","u3-jump-design": "jump","u3-bit": "bit"};
+  var LESSON_ALIAS={"lesson-a":"a","lesson-1":"a","l1":"a","la":"a","u3-lesson-a":"a","u3-l1":"a","lesson-b":"b","lesson-2":"b","l2":"b","lb":"b","u3-lesson-b":"b","u3-l2":"b","lesson-c":"c","lesson-3":"c","l3":"c","lc":"c","u3-lesson-c":"c","u3-l3":"c","lesson-d":"d","lesson-4":"d","l4":"d","ld":"d","u3-lesson-d":"d","u3-l4":"d"};
+  function target(hash){
+    var token=String(hash||"").replace(/^#/,"");
+    if(!token||token==="home") return "";
+    if(LESSON_ALIAS[token]) return "";
+    if(REDIR[token]) token=REDIR[token];
+    if(FILE_ALIAS[token]) token=FILE_ALIAS[token];
+    return PAGE[token]||"";
+  }
+  function lessonFromHash(hash){
+    return LESSON_ALIAS[String(hash||"").replace(/^#/,"")]||"";
+  }
+  try{ window.u3OverviewTarget=target; window.u3LessonFromHash=lessonFromHash; }catch(e){}
+  function go(){
+    var next=target(location.hash||"");
+    if(next) location.replace(next);
+  }
+  go();
+  if(window.addEventListener) window.addEventListener('hashchange', go);
+})();
+</script>
+<link rel="stylesheet" href="../lib/vlayout-density.css" data-vlayout="density">
+<script src="../lib/vlayout-tabs.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">微控制器原理及应用技术 · 第 3 章 指令系统 · 80C51</p>
+  <h1>先选第几次课</h1>
+  <p class="lead">知识点都还在各原子页里，总览不再把全文嵌进来。先选一次课，再进这一课的小节。每节仍是：先当设计者，比字节、周期、副作用，再看 80C51 怎么做。</p>
+  <div class="lessons" id="lessons" role="group" aria-label="第几次课">
+    <article class="lesson" id="u3-lesson-a" data-lesson="a">
+      <h2>第 1 次课 · 数在哪</h2>
+      <p>111 条怎么分，接着讲寻址方式与机器周期。</p>
+      <ul class="subs" aria-label="本次课小节">
+        <li><a href="u3-isa-design.html#isa-map">指令全景：111 条怎么分</a></li>
+        <li><a href="u3-addressing-design.html#addressing">寻址方式与机器周期</a></li>
+      </ul>
+    </article>
+    <article class="lesson" id="u3-lesson-b" data-lesson="b">
+      <h2>第 2 次课 · 怎么搬</h2>
+      <p>数从哪来、到哪去，再去片外或程序存储器，然后是堆栈和交换。</p>
+      <ul class="subs" aria-label="本次课小节">
+        <li><a href="u3-mov-design.html#transfer">MOV：数从哪来，到哪去</a></li>
+        <li><a href="u3-movx-movc.html#movx-movc">MOVX / MOVC：去哪一块存储器</a></li>
+        <li><a href="u3-stack-push-pop.html#stack">堆栈 PUSH / POP</a></li>
+        <li><a href="u3-xch.html#xch">交换 XCH / XCHD / SWAP</a></li>
+      </ul>
+    </article>
+    <article class="lesson" id="u3-lesson-c" data-lesson="c">
+      <h2>第 3 次课 · 怎么算</h2>
+      <p>加法结果超过 FFH，进位放哪？只想清掉 P1 的低 4 位，高 4 位不动，怎么设计？</p>
+      <ul class="subs" aria-label="本次课小节">
+        <li><a href="u3-arith-design.html#arith">算术运算：进位、溢出、十进制调整</a></li>
+        <li><a href="u3-logic-design.html#logic">逻辑运算：清零、置 1、翻转</a></li>
+      </ul>
+    </article>
+    <article class="lesson" id="u3-lesson-d" data-lesson="d">
+      <h2>第 4 次课 · 怎么跳</h2>
+      <p>程序要按结果改道，改的是哪个寄存器？位操作仍是后续课：只看一个开关、只控制一盏灯，非得整字节读写吗？</p>
+      <ul class="subs" aria-label="本次课小节">
+        <li><a href="u3-jump-design.html#jump">控制转移：跳转的地址怎么给</a></li>
+        <li><a href="u3-bit.html#bit">位操作<span class="tag">后续课</span></a></li>
+      </ul>
+    </article>
+  </div>
+  <details class="bak">
+    <summary>备用资料</summary>
+    <ul>
+      <li><a href="u3-isa-map.html#bak-isa">原·指令全景图（111 条逐条查）</a></li>
+      <li><a href="u3-addressing.html#bak-addressing">原·七种寻址（同一个 30H）</a></li>
+      <li><a href="u3-classroom.html#bak-classroom">原·课堂互动台（变址·相对·位）</a></li>
+      <li><a href="u3-machine-cycle.html#beat">原·机器周期（含逐拍时序）</a></li>
+      <li><a href="u3-transfer.html#bak-transfer">29 条传送指令总表</a></li>
+      <li><a href="u3-arith.html#bak-arith">原·算术运算（9/23 版）</a></li>
+      <li><a href="u3-logic.html#bak-logic">原·逻辑运算（9/23 版）</a></li>
+      <li><a href="u3-jump.html#bak-jump">原·控制转移（单页版）</a></li>
+    </ul>
+  </details>
+  <p class="note">旧锚点 <a href="#addressing">#addressing</a>、<a href="#jump">#jump</a>、<a href="#stack">#stack</a>、<a href="#u3-lesson-a">#u3-lesson-a</a> 以及讲解笔记 ?note=u3-jump 仍打开原来的课次或原子页。寻址这一节的练一练仍挂在 #addressing。口径 80C51。</p>
+</div>
+<script id="u3-lesson-paint">
+(function(){
+  function paint(){
+    var id=window.u3LessonFromHash?window.u3LessonFromHash(location.hash):"";
+    var cards=document.querySelectorAll(".lesson[data-lesson]");
+    for(var i=0;i<cards.length;i++){
+      var on=!!id && cards[i].getAttribute("data-lesson")===id;
+      cards[i].classList.toggle("on", on);
+      if(on) cards[i].setAttribute("aria-current","true");
+      else cards[i].removeAttribute("aria-current");
+    }
+  }
+  paint();
+  window.addEventListener('hashchange', paint);
+})();
+</script>
+</body>
+</html>

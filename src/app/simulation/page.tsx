@@ -7,6 +7,8 @@ import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/comp
 import {
   PanelLeftClose,
   PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Play,
   Square,
   SkipForward,
@@ -36,12 +38,14 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { emitIlabStep } from '@/lib/ilab/beacon-client';
 import { useSimulator } from '@/hooks/useSimulator';
 import {
   experiments as staticExperiments,
   hasProj04TelemetryFrame,
   isProj04MilestoneEvidenceComplete,
   PROJ04_MIN_OBSERVATION_STEPS,
+  validateExperimentObservation,
   type ExperimentConfig,
 } from '@/lib/experiment-config';
 
@@ -54,6 +58,9 @@ import ExecutionTrace from '@/components/simulation/ExecutionTrace';
 import ExperimentGuide from '@/components/simulation/ExperimentGuide';
 import AiDiagnostics from '@/components/simulation/AiDiagnostics';
 import { HyperExperimentCanvas } from '@/components/hyper/HyperExperimentCanvas';
+import { useSimulationAdmission } from '@/hooks/useSimulationAdmission';
+import { useAuth } from '@/contexts/AuthContext';
+import { StudentFeedbackLauncher } from '@/components/site/site-chrome';
 
 // 实验分类 → 顶栏徽章小图标（与实验配置的 category 一一对应）
 const CATEGORY_ICONS: Record<string, LucideIcon> = {
@@ -104,8 +111,9 @@ function isExperimentsResponse(value: unknown): value is { success: true; data: 
 }
 
 export default function SimulationPage(): React.JSX.Element {
+  const { user } = useAuth();
   const {
-    code, setCode, simulatorState, previousState, traceLog, executionCount, isRunning, isCompletingExperiment, fault, result,
+    code, setCode, simulatorState, previousState, traceLog, executionCount, observation, executedCode, ownerId, identityBlocked, isRunning, isCompletingExperiment, fault, result,
     selectedExperiment, experimentStatus, isLoadingStatus, experimentStatusError,
     draftState,
     projectCompletion, isLoadingProjectCompletion, isSavingProjectCompletion, projectCompletionError,
@@ -113,7 +121,8 @@ export default function SimulationPage(): React.JSX.Element {
     loadExperiment, loadExperimentStatus, loadExperimentDraft, saveExperimentDraft,
     useServerDraft, keepLocalDraft, saveProj04Milestone, startExperiment, completeExperiment, stop,
     speed, setSpeed, speedPresets,
-    breakpoints, toggleBreakpoint, paused, setPortBit, pulsePortBit,
+    breakpoints, toggleBreakpoint, paused, setPortBit, pulsePortBit, receiveUartByte, canAcceptInput,
+    setEnvironmentScenario, setEnvironmentTargets,
   } = useSimulator();
 
   const breakpointLines = React.useMemo(() => Array.from(breakpoints), [breakpoints]);
@@ -125,6 +134,7 @@ export default function SimulationPage(): React.JSX.Element {
   const [selectedDifficulty, setSelectedDifficulty] = useState('all');
   const [localSelectedExperiment, setLocalSelectedExperiment] = useState<string | null>(selectedExperiment ?? null);
   const [activeRightTab, setActiveRightTab] = useState<'registers' | 'memory' | 'console' | 'trace' | 'guide' | 'ai'>('registers');
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [experiments, setExperiments] = useState<ExperimentConfig[]>(staticExperiments);
   const [guideDismissed, setGuideDismissed] = useState<boolean>(
     () => typeof window !== 'undefined' && localStorage.getItem('sim_guide_dismissed') === '1',
@@ -250,6 +260,8 @@ export default function SimulationPage(): React.JSX.Element {
       loadExperiment(expId);
       // 默认切到教学指南，让用户先看到课前测试
       setActiveRightTab('guide');
+      setInspectorOpen(true);
+      if (params.get('from') === 'ilab') emitIlabStep('intro');
       if (params.get('from') === 'preclass') {
         setPreclassExperimentId(expId);
         // 开始状态会更新同一实验记录的 updatedAt；先确认开始、再读取草稿，
@@ -311,13 +323,29 @@ export default function SimulationPage(): React.JSX.Element {
   const proj04ChecklistReady = isProj04MilestoneEvidenceComplete(projectCompletion);
   const proj04TelemetryObserved = hasProj04TelemetryFrame(simulatorState?.uart?.transmitBuffer);
   const proj04ObservationReady = executionCount >= PROJ04_MIN_OBSERVATION_STEPS && proj04TelemetryObserved;
+
+  // 实验空间来源会话：遥测帧首次核验成功时上报步骤信标（服务端去重计时）。
+  const telemetryBeaconSentRef = React.useRef(false);
+  const aiTabBeaconSentRef = React.useRef(false);
+  useEffect(() => {
+    if (proj04TelemetryObserved && !telemetryBeaconSentRef.current) {
+      telemetryBeaconSentRef.current = true;
+      emitIlabStep('telemetry_verify');
+    }
+    if (!proj04TelemetryObserved) telemetryBeaconSentRef.current = false;
+  }, [proj04TelemetryObserved]);
   const proj04DraftReady = !draftState.hasUnsavedChanges
     && !['SAVING', 'SYNCING', 'CONFLICT', 'ERROR', 'LOADING'].includes(draftState.status);
   const projectCompletionBlockedReason = selectedExperiment === 'proj04' && !proj04DraftReady
     ? '代码草稿正在同步或需要处理，请先完成代码保存，再确认项目证据。'
     : null;
+  const currentCodeExecuted = Boolean(executedCode && executedCode === code);
+  const outputObservation = validateExperimentObservation(selectedExperiment, observation);
   const canCompleteExperiment = Boolean(
     selectedExperiment
+      && ownerId
+      && !identityBlocked
+      && currentCodeExecuted
       && !preclassStartBlocked
       && !isRunning
       && simulatorState
@@ -330,20 +358,24 @@ export default function SimulationPage(): React.JSX.Element {
           && !isSavingProjectCompletion
           && !projectCompletionError
           && proj04DraftReady)
-        : (simulatorState?.terminated === true
-          || (selectedExperiment === 'exp02' && executionCount >= 20))),
+        : selectedExperiment === 'exp02'
+          ? (simulatorState?.terminated === true || executionCount >= 20)
+          : outputObservation.ok),
   );
   const completionGuidance = (() => {
     if (!selectedExperiment) return '请先选择实验';
+    if (identityBlocked) return '账号已变化，请刷新页面后重新运行；当前不能写入实验记录';
+    if (!ownerId) return '当前可进行仿真观测，登录并确认账号后可保存本轮记录';
     if (preclassStartBlocked) return '等待服务端确认实验开始状态';
     if (isRunning) return '先停止运行，再核对并提交本次结果';
     if (fault) return '先修复执行错误并重新运行';
+    if (!currentCodeExecuted) return '请运行当前代码；修改代码后需重新形成本轮观测';
     if (!result?.success) {
       if (selectedExperiment === 'exp02') return '先成功运行，并累计执行至少 20 条指令';
       if (selectedExperiment === 'proj04') {
         return `先运行至少 ${PROJ04_MIN_OBSERVATION_STEPS} 步并观察完整 temp/humi 遥测帧`;
       }
-      return '先无故障运行到程序正常结束';
+      return outputObservation.ok ? '请先停止运行，再核对并保存本轮观测' : outputObservation.error;
     }
     if (selectedExperiment === 'proj04') {
       if (isLoadingProjectCompletion) return '正在读取项目里程碑证据';
@@ -355,27 +387,51 @@ export default function SimulationPage(): React.JSX.Element {
       }
       if (!proj04ChecklistReady) return '打开教程，完成并保存五项里程碑证据自检';
     }
-    if (selectedExperiment === 'exp02' && executionCount < 20) {
-      return `还需执行 ${20 - executionCount} 条指令`;
+    if (selectedExperiment === 'exp02') {
+      if (!simulatorState?.terminated && executionCount < 20) return `还需执行 ${20 - executionCount} 条指令`;
+      return '运行观察已形成；保存时将核对代码是否包含五种指定寻址形式，不代表已执行或掌握全部形式';
     }
-    if (selectedExperiment !== 'proj04' && simulatorState?.terminated !== true) {
-      return '继续运行到程序正常结束';
-    }
-    return '完成条件已满足，可以提交';
+    if (selectedExperiment !== 'proj04') return outputObservation.ok ? outputObservation.summary : outputObservation.error;
+    return '本轮运行观测和项目自检已满足，可保存记录；不替代教师评价';
   })();
   const showCompleteExperiment = Boolean(selectedExperiment);
   const selectedExperimentCompleted = Boolean(
     selectedExperiment && experimentStatus[selectedExperiment] === 'COMPLETED',
   );
 
+  // 并发准入：进入实验工作台前取入场券，满员进入排队（自动重试放行）。
+  // 申报承诺"超并发排队提示服务"的兑现路径；检查不可达时降级放行并提示。
+  const admission = useSimulationAdmission(
+    selectedExperiment || null,
+    Boolean(selectedExperiment) && !identityBlocked,
+  );
+
   return (
     <TooltipProvider delayDuration={300}>
-      <section aria-labelledby="simulation-page-title" className="circuit-grid animate-fade-in -m-4 flex h-[calc(100dvh-3.5rem)] min-w-0 flex-col overflow-x-hidden bg-[#080a0d] text-[#d8f3f2] sm:-m-6 sm:-mt-4">
+      {/* The fixed shell header and version footer each need reserved viewport space. */}
+      <section aria-labelledby="simulation-page-title" data-vlayout="simulation" className="circuit-grid animate-fade-in -m-4 relative flex h-[calc(100dvh-3.5rem-3.375rem)] min-w-0 flex-col overflow-x-hidden bg-[#080a0d] text-[#d8f3f2] sm:-m-6 sm:-mt-4">
         <h1 id="simulation-page-title" className="sr-only">实验仿真工作台</h1>
+        {admission.status === 'queued' && (
+          <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#080a0d]/95 px-6 text-center" role="alert" aria-live="assertive">
+            <span className="pulse-dot h-3 w-3 rounded-full bg-amber-300 shadow-[0_0_10px_rgba(252,211,77,0.6)]" />
+            <div>
+              <p className="text-lg font-semibold text-amber-100">当前实验人数已满，已为您自动排队</p>
+              <p className="mt-2 font-mono text-3xl font-bold text-amber-200">第 {admission.position ?? 1} 位</p>
+              <p className="mt-3 max-w-md text-sm leading-6 text-slate-400">
+                平台承诺并发容量内的实验请求即时进入；超出容量时按位次放行，页面将自动为您进入实验，请勿关闭或刷新本页。
+              </p>
+            </div>
+          </div>
+        )}
+        {admission.status === 'unavailable' && (
+          <div className="flex w-full flex-shrink-0 items-center gap-2 border-b border-amber-300/20 bg-amber-300/[0.07] px-3 py-1.5 text-[11px] text-amber-100" role="status">
+            并发准入检查暂时不可达，已降级放行；如高峰时段响应缓慢请稍后再试。
+          </div>
+        )}
         {/* ── Top Toolbar ── */}
-        <div className="flex w-full min-w-0 flex-shrink-0 flex-wrap items-center gap-1 overflow-hidden border-b border-white/[0.08] bg-[#0e1317]/95 px-2 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.22)] backdrop-blur-xl sm:flex-nowrap sm:overflow-x-auto">
+        <div className="flex w-full min-w-0 flex-shrink-0 flex-wrap items-center gap-[var(--space-2)] border-b border-white/[0.08] bg-[#0e1317]/95 px-[var(--space-3)] py-[var(--space-2)] shadow-[0_10px_28px_rgba(0,0,0,0.22)] backdrop-blur-xl">
           {/* Left section */}
-          <div className="flex w-full flex-none flex-wrap items-center gap-1 overflow-visible sm:w-auto sm:flex-nowrap">
+          <div className="flex w-full max-w-full flex-none flex-wrap items-center gap-[var(--space-2)] sm:w-auto">
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
@@ -395,20 +451,21 @@ export default function SimulationPage(): React.JSX.Element {
 
             <a
               href="#experiment-live-canvas"
+              aria-label="查看动态画布"
               className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-cyan-300/20 bg-cyan-300/[0.08] px-3 py-2 text-xs font-semibold text-cyan-100 transition-colors hover:bg-cyan-300/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 lg:hidden"
             >
               <Waypoints className="h-3.5 w-3.5" aria-hidden="true" />
-              查看动态画布
+              <span className="sm:hidden">画布</span><span className="hidden sm:inline">查看动态画布</span>
             </a>
 
-            <div className="mx-1 h-5 w-px bg-white/[0.09]" />
+            <div className="mx-[var(--space-2)] h-5 w-px bg-white/[0.09]" />
 
             {/* Run controls */}
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
-                  onClick={isRunning ? stop : runSimulation}
-                  disabled={isCompletingExperiment || preclassStartBlocked}
+                  onClick={() => { if (!isRunning) emitIlabStep('sim_run'); (isRunning ? stop : runSimulation)(); }}
+                  disabled={identityBlocked || isCompletingExperiment || preclassStartBlocked}
                   aria-label={isRunning ? '停止执行' : paused ? '从断点继续运行' : '运行程序'}
                   className={cn(
                     "flex min-h-11 items-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 disabled:cursor-not-allowed disabled:opacity-40",
@@ -430,7 +487,7 @@ export default function SimulationPage(): React.JSX.Element {
               <TooltipTrigger asChild>
                 <button
                 onClick={stepSimulation}
-                disabled={isRunning || isCompletingExperiment || preclassStartBlocked}
+                disabled={identityBlocked || isRunning || isCompletingExperiment || preclassStartBlocked}
                   className="flex min-h-11 items-center gap-1 rounded-md px-2.5 py-2 text-xs font-medium text-[#9db3b5] transition-all hover:bg-white/[0.07] hover:text-[#d8f3f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 disabled:opacity-30"
                 >
                   <SkipForward className="w-3.5 h-3.5" />
@@ -454,7 +511,7 @@ export default function SimulationPage(): React.JSX.Element {
               <TooltipContent side="bottom" className="text-xs">重置模拟器</TooltipContent>
             </Tooltip>
 
-            <div className="mx-1 h-5 w-px bg-white/[0.09]" />
+            <div className="mx-[var(--space-2)] h-5 w-px bg-white/[0.09]" />
 
             {/* Speed control */}
             <div className="ml-auto flex basis-full items-center justify-end gap-1 pt-1 sm:ml-0 sm:basis-auto sm:justify-start sm:pt-0">
@@ -482,8 +539,8 @@ export default function SimulationPage(): React.JSX.Element {
           </div>
 
           {/* Center: Status + experiment */}
-          <div className="flex w-full min-w-0 flex-none items-center justify-start gap-3 border-t border-white/[0.06] px-1 pt-1 sm:w-auto sm:min-w-max sm:justify-center sm:border-0 sm:p-0">
-            <div className="flex items-center gap-1.5">
+          <div className="flex w-full min-w-0 max-w-full flex-none items-center justify-start gap-[var(--space-3)] border-t border-white/[0.06] px-[var(--space-2)] pt-[var(--space-2)] sm:w-auto sm:min-w-[17rem] sm:flex-1 sm:border-0 sm:p-0">
+            <div className="flex shrink-0 items-center gap-1.5">
               <div className={cn(
                 "w-2 h-2 rounded-full transition-all",
                 isRunning || isCompletingExperiment
@@ -502,18 +559,21 @@ export default function SimulationPage(): React.JSX.Element {
                       : simulatorState?.terminated
                         ? '执行完毕'
                         : selectedExperiment === 'proj04' && proj04ObservationReady
-                          ? '观测已记录'
+                          ? '观测已形成'
                           : simulatorState ? '调试中' : '就绪'}
               </span>
             </div>
 
+            <span className="sr-only" role="status" aria-live="polite" aria-label={currentExp ? `已加载：${currentExp.title}` : undefined}>
+              {currentExp ? `已加载：${currentExp.title}` : ''}
+            </span>
             {currentExp && ((): React.JSX.Element => {
               // 按实验分类显示对应小图标，找不到分类时回落 Cpu
               const CategoryIcon = CATEGORY_ICONS[currentExp.category] ?? Cpu;
               return (
-                <Badge variant="outline" className="max-w-[15rem] truncate border-white/[0.10] bg-white/[0.04] text-[10px] font-medium text-[#9db3b5]">
-                  <CategoryIcon className="mr-1 h-3 w-3 text-cyan-300" />
-                  {currentExp.title}
+                <Badge variant="outline" title={`已加载：${currentExp.title}`} className="min-w-0 max-w-[15rem] border-white/[0.10] bg-white/[0.04] text-[10px] font-medium text-[#9db3b5]">
+                  <CategoryIcon className="mr-1 h-3 w-3 shrink-0 text-cyan-300" />
+                  <span className="truncate">已加载：{currentExp.title}</span>
                 </Badge>
               );
             })()}
@@ -523,15 +583,16 @@ export default function SimulationPage(): React.JSX.Element {
                 PC: 0x{stepCount.toString(16).toUpperCase().padStart(4, '0')}
               </span>
             )}
+            {user?.role === 'STUDENT' && <div className="ml-auto shrink-0"><StudentFeedbackLauncher variant="inline" /></div>}
           </div>
 
           {/* Right: Complete button */}
           {showCompleteExperiment && (
-            <div className="flex w-full flex-none flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap">
+            <div className="flex w-full max-w-full flex-none flex-wrap items-center justify-end gap-2 sm:ml-auto sm:w-auto">
               {selectedExperiment === 'proj04' && (
                 <button
                   type="button"
-                  onClick={() => setActiveRightTab('guide')}
+                  onClick={() => { setActiveRightTab('guide'); setInspectorOpen(true); }}
                   className="min-h-11 rounded-md px-2 py-1 text-left text-[10px] leading-4 text-[#9db3b5] transition-colors hover:bg-white/[0.06] hover:text-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
                   aria-label="打开教程核对项目完成条件"
                 >
@@ -556,7 +617,7 @@ export default function SimulationPage(): React.JSX.Element {
                 className="flex min-h-11 items-center gap-1.5 rounded-md bg-emerald-400/15 px-3 py-2 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-300/20 transition-all hover:bg-emerald-400/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isCompletingExperiment ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                {isCompletingExperiment ? '正在保存…' : selectedExperiment === 'proj04' ? '完成项目' : '完成实验'}
+                {isCompletingExperiment ? '正在保存…' : '保存运行记录'}
               </button>
             </div>
           )}
@@ -639,18 +700,18 @@ export default function SimulationPage(): React.JSX.Element {
           </div>
         )}
 
-        {/* ── 评委速览（首次显示·可关闭） ── */}
+        {/* ── 操作提示（首次显示·可关闭） ── */}
         {!guideDismissed && (
           <div className="flex w-full min-w-0 flex-shrink-0 items-center gap-2 border-b border-cyan-300/15 bg-cyan-300/[0.06] px-3 py-1.5 text-[11px] text-[#a6c8ca]">
             <Lightbulb className="h-3.5 w-3.5 flex-shrink-0 text-cyan-300" />
-            <div className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap">
-              <span className="font-medium text-cyan-200">评委速览：</span>
-              点 <b className="text-[#d8f3f2]">运行</b> 看实时动画（速度可调）· 点代码行号或 <b className="text-[#d8f3f2]">F9</b> 设断点、支持运行到断点 · <b className="text-[#d8f3f2]">教程</b> 页含完整教学设计（三维目标·重难点·课程思政）· <b className="text-[#d8f3f2]">AI助教</b> 诊断代码
+            <div className="min-w-0 flex-1 leading-5">
+              <span className="font-medium text-cyan-200">操作提示：</span>
+              点 <b className="text-[#d8f3f2]">运行</b> 观察程序与外设状态；点代码行号或 <b className="text-[#d8f3f2]">F9</b> 设置断点。<b className="text-[#d8f3f2]">教程</b> 提供原理、步骤与动画，<b className="text-[#d8f3f2]">AI助教</b> 可辅助检查代码。
             </div>
             <button
               onClick={dismissGuide}
               title="不再显示"
-              aria-label="关闭评委速览并不再显示"
+              aria-label="关闭操作提示并不再显示"
               className="flex min-h-11 min-w-11 flex-shrink-0 items-center justify-center rounded p-1 text-[#7f9698] transition-colors hover:bg-white/[0.07] hover:text-[#d8f3f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
             >
               <X className="h-3.5 w-3.5" />
@@ -691,9 +752,9 @@ export default function SimulationPage(): React.JSX.Element {
           </div>
 
           {/* Center: Code editor */}
-          {/* min-w-[320px]（而非0）：容器可横向滚动后，编辑器压到此宽度即停止收缩、改为触发滚动，
+          {/* min-w-[264px]（而非0；1440 宽侧栏展开时三栏恰好放得下）：容器可横向滚动后，编辑器压到此宽度即停止收缩、改为触发滚动，
               保证代码始终可读，不会被压成一条缝 */}
-          <div className="flex min-h-[420px] w-full min-w-0 max-w-full flex-col lg:min-w-[320px] lg:flex-1">
+          <div className="flex min-h-[420px] w-full min-w-0 max-w-full flex-col lg:min-w-[264px] lg:flex-1">
             {selectedExperiment && draftState.status !== 'IDLE' && (
               <div
                 className={cn(
@@ -739,9 +800,9 @@ export default function SimulationPage(): React.JSX.Element {
                               ? draftState.error ?? '另一个页面已更新此实验，请选择要保留的版本。'
                               : draftState.status === 'READ_ONLY'
                                 ? draftState.hasLocalBackup
-                                  ? draftState.error ?? '该实验已完成；当前显示的是本机未提交副本，仅供查看和复制。'
+                                  ? draftState.error ?? '该实验已有保存的运行记录；当前显示的是本机未提交副本，仅供查看和复制。'
                                   : taskExperimentContext
-                                    ? '你曾完成过该实验，已提交代码保持只读；本次任务仍需点击运行，exp02 执行至少 20 条指令后再点“完成实验”，平台会生成本任务的新回执。'
+                                    ? '该实验已有保存的运行记录，已提交代码保持只读；本次任务仍需重新运行并满足对应观测条件，再点“保存运行记录”，平台会生成本任务的新回执。'
                                     : '该实验已有完成回执；当前编辑不会改写已提交代码。'
                                 : '已核对当前版本；修改后将自动保存。'}
                 </span>
@@ -774,7 +835,7 @@ export default function SimulationPage(): React.JSX.Element {
                     <button
                       type="button"
                       onClick={() => {
-                        if (window.confirm('确认把当前页面的本机代码同步为新的服务端草稿吗？此操作不会改写已完成实验的提交记录。')) {
+                        if (window.confirm('确认把当前页面的本机代码同步为新的服务端草稿吗？此操作不会改写既有实验的提交记录。')) {
                           void keepLocalDraft();
                         }
                       }}
@@ -793,12 +854,12 @@ export default function SimulationPage(): React.JSX.Element {
               onBreakpointToggle={toggleBreakpoint}
               currentLine={currentLine}
               isRunning={isRunning}
-              onRun={runSimulation}
+              onRun={() => { emitIlabStep('sim_run'); runSimulation(); }}
               onStep={stepSimulation}
               onReset={resetSimulation}
               onStop={stop}
               selectedExperiment={selectedExperiment || null}
-              readOnly={draftState.status === 'READ_ONLY'}
+              readOnly={identityBlocked || isCompletingExperiment || draftState.status === 'READ_ONLY'}
             />
           </div>
 
@@ -808,78 +869,95 @@ export default function SimulationPage(): React.JSX.Element {
             experimentId={selectedExperiment || null}
             onSetPortBit={setPortBit}
             onPulsePortBit={pulsePortBit}
+            onReceiveUartByte={receiveUartByte}
+            onEnvironmentScenario={setEnvironmentScenario}
+            onEnvironmentTargets={setEnvironmentTargets}
+            inputEnabled={canAcceptInput}
           />
 
           {/* Right: Status panel */}
-          <div className="flex min-h-[420px] w-full min-w-0 max-w-full flex-shrink-0 flex-col overflow-hidden border-l border-white/[0.08] bg-[#0c1014]/96 shadow-[inset_1px_0_0_rgba(255,255,255,0.025)] lg:w-[260px] xl:w-[300px]">
-            {/* Tab bar */}
-            <div className="flex flex-shrink-0 border-b border-white/[0.08] bg-[#0e1317]">
-              {([
-                { key: 'registers' as const, label: '寄存器', icon: Activity },
-                { key: 'memory' as const, label: '内存', icon: MemoryStick },
-                { key: 'trace' as const, label: '追踪', icon: ScrollText },
-                { key: 'guide' as const, label: '教程', icon: Cpu },
-                { key: 'ai' as const, label: 'AI助教', icon: Sparkles },
-                { key: 'console' as const, label: '控制台', icon: Terminal },
-              ]).map(tab => (
-                <button
-                  key={tab.key}
-                  onClick={() => setActiveRightTab(tab.key)}
-                  aria-label={`切换到${tab.label}面板`}
-                  aria-pressed={activeRightTab === tab.key}
-                  className={cn(
-                    "flex min-h-11 flex-1 items-center justify-center gap-1.5 border-b-2 py-2 text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-200",
-                    activeRightTab === tab.key
-                      ? "border-cyan-300 bg-cyan-300/[0.07] text-cyan-200"
-                      : "border-transparent text-[#7f9698] hover:bg-white/[0.05] hover:text-[#c0dcde]"
-                  )}
-                >
-                  <tab.icon className="w-3.5 h-3.5" />
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+          <div className={cn('flex min-h-[420px] w-full min-w-0 max-w-full flex-shrink-0 flex-col overflow-hidden border-l border-white/[0.08] bg-[#0c1014]/96 shadow-[inset_1px_0_0_rgba(255,255,255,0.025)]', inspectorOpen ? 'lg:w-[240px] 2xl:w-[300px]' : 'lg:w-12')}>
+            <button
+              type="button"
+              onClick={() => setInspectorOpen(open => !open)}
+              aria-label={inspectorOpen ? '收起状态面板' : '展开状态面板'}
+              aria-expanded={inspectorOpen}
+              aria-controls="simulation-status-panel"
+              className={cn('hidden min-h-11 w-full shrink-0 items-center justify-center gap-1 border-b border-white/[0.08] text-xs text-[#9db3b5] hover:text-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-200 lg:flex', !inspectorOpen && 'flex-col py-2')}
+            >
+              {inspectorOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
+              <span>{inspectorOpen ? '收起状态' : '状态'}</span>
+            </button>
+            <div id="simulation-status-panel" className={cn('flex min-h-0 flex-1 flex-col', !inspectorOpen && 'lg:hidden')}>
+              {/* Tab bar */}
+              <div className="flex flex-shrink-0 flex-wrap border-b border-white/[0.08] bg-[#0e1317]">
+                {([
+                  { key: 'registers' as const, label: '寄存器', icon: Activity },
+                  { key: 'memory' as const, label: '内存', icon: MemoryStick },
+                  { key: 'trace' as const, label: '追踪', icon: ScrollText },
+                  { key: 'guide' as const, label: '教程', icon: Cpu },
+                  { key: 'ai' as const, label: 'AI助教', icon: Sparkles },
+                  { key: 'console' as const, label: '控制台', icon: Terminal },
+                ]).map(tab => (
+                  <button
+                    key={tab.key}
+                    onClick={() => { setActiveRightTab(tab.key); if (tab.key === 'ai' && !aiTabBeaconSentRef.current) { aiTabBeaconSentRef.current = true; emitIlabStep('ai_fix'); } }}
+                    aria-label={`切换到${tab.label}面板`}
+                    aria-pressed={activeRightTab === tab.key}
+                    className={cn(
+                      "flex min-h-11 basis-1/3 items-center justify-center gap-1 border-b-2 px-1 py-2 text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-200 2xl:basis-1/6",
+                      activeRightTab === tab.key
+                        ? "border-cyan-300 bg-cyan-300/[0.07] text-cyan-200"
+                        : "border-transparent text-[#7f9698] hover:bg-white/[0.05] hover:text-[#c0dcde]"
+                    )}
+                  >
+                    <tab.icon className="w-3.5 h-3.5" />
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
 
-            <div className="flex-1 min-h-0 overflow-auto transition-all duration-200">
-              {activeRightTab === 'registers' ? (
-                <StatusMonitor
-                  simulatorState={simulatorState}
-                  previousState={previousState}
-                  result={result}
-                  currentLine={currentLine}
-                  isRunning={isRunning}
-                />
-              ) : activeRightTab === 'memory' ? (
-                <MemoryViewer simulatorState={simulatorState} changedAddresses={changedMemoryAddresses} />
-              ) : activeRightTab === 'trace' ? (
-                <ExecutionTrace traceLog={traceLog} totalExecuted={executionCount} />
-              ) : activeRightTab === 'guide' ? (
-                <ExperimentGuide
-                  experiment={currentExp ?? null}
-                  projectCompletion={projectCompletion}
-                  isLoadingProjectCompletion={isLoadingProjectCompletion}
-                  isSavingProjectCompletion={isSavingProjectCompletion}
-                  projectCompletionError={projectCompletionError}
-                  projectCompletionBlockedReason={projectCompletionBlockedReason}
-                  onProjectMilestoneChange={saveProj04Milestone}
-                />
-              ) : activeRightTab === 'ai' ? (
-                <AiDiagnostics code={code} fault={fault} experimentTitle={currentExp?.title} />
-              ) : (
-                <ControlPanel
-                  error={error}
-                  result={result}
-                  simulatorState={simulatorState}
-                  isRunning={isRunning}
-                  progress={simulatorState ? (Math.max(0, simulatorState.currentLine) / Math.max(code.split('\n').length, 1)) * 100 : 0}
-                  currentInstruction={
-                    simulatorState && simulatorState.currentLine >= 0
-                      ? code.split('\n')[simulatorState.currentLine]?.trim() || ''
-                      : ''
-                  }
-                  lastTrace={lastTrace}
-                />
-              )}
+              <div className="flex-1 min-h-0 overflow-auto transition-all duration-200">
+                {activeRightTab === 'registers' ? (
+                  <StatusMonitor
+                    simulatorState={simulatorState}
+                    previousState={previousState}
+                    result={result}
+                    currentLine={currentLine}
+                    isRunning={isRunning}
+                  />
+                ) : activeRightTab === 'memory' ? (
+                  <MemoryViewer simulatorState={simulatorState} changedAddresses={changedMemoryAddresses} />
+                ) : activeRightTab === 'trace' ? (
+                  <ExecutionTrace traceLog={traceLog} totalExecuted={executionCount} />
+                ) : activeRightTab === 'guide' ? (
+                  <ExperimentGuide
+                    experiment={currentExp ?? null}
+                    projectCompletion={projectCompletion}
+                    isLoadingProjectCompletion={isLoadingProjectCompletion}
+                    isSavingProjectCompletion={isSavingProjectCompletion}
+                    projectCompletionError={projectCompletionError}
+                    projectCompletionBlockedReason={projectCompletionBlockedReason}
+                    onProjectMilestoneChange={saveProj04Milestone}
+                  />
+                ) : activeRightTab === 'ai' ? (
+                  <AiDiagnostics code={code} fault={fault} experimentTitle={currentExp?.title} experimentId={currentExp?.id ?? null} simulatorState={simulatorState} />
+                ) : (
+                  <ControlPanel
+                    error={error}
+                    result={result}
+                    simulatorState={simulatorState}
+                    isRunning={isRunning}
+                    progress={simulatorState ? (Math.max(0, simulatorState.currentLine) / Math.max(code.split('\n').length, 1)) * 100 : 0}
+                    currentInstruction={
+                      simulatorState && simulatorState.currentLine >= 0
+                        ? code.split('\n')[simulatorState.currentLine]?.trim() || ''
+                        : ''
+                    }
+                    lastTrace={lastTrace}
+                  />
+                )}
+              </div>
             </div>
           </div>
         </div>

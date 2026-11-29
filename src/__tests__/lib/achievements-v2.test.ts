@@ -17,6 +17,212 @@ describe('成就系统 V2', () => {
       expect(ACHIEVEMENTS_V2.length).toBeGreaterThan(0);
     });
 
+    it('keeps the student wall on 73 rules, with 3 feedback medals and 5 hidden until their display rule', () => {
+      expect(ACHIEVEMENTS_V2).toHaveLength(73);
+      expect(ACHIEVEMENTS_V2.filter((achievement) => achievement.hidden)).toHaveLength(5);
+      expect(ACHIEVEMENTS_V2.filter((achievement) => achievement.criteria.type === 'valid_feedbacks')).toHaveLength(3);
+      expect(new Set(ACHIEVEMENTS_V2.map((achievement) => achievement.id)).size).toBe(73);
+    });
+
+    it('unlocks the interrupt-flag medal from that board’s clear count', () => {
+      const medal = ACHIEVEMENTS_V2.find((achievement) => achievement.id === 'interrupt_source_flags');
+      expect(medal).toMatchObject({
+        title: '中断标志对上了',
+        category: 'practice',
+        points: 10,
+        criteria: { type: 'practice_clears:u5-interrupt-source-flags', target: 1 },
+      });
+      expect(checkAchievementUnlock(medal!, {}).unlocked).toBe(false);
+      expect(checkAchievementUnlock(medal!, { practice_clears: 4 }).unlocked).toBe(false);
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u5-interrupt-source-flags': 1 })).toMatchObject({
+        unlocked: true,
+        progress: 100,
+      });
+    });
+
+    it('unlocks 连对三次 from the same-board clear count, not from a mix of boards', () => {
+      const medal = ACHIEVEMENTS_V2.find((achievement) => achievement.id === 'practice_streak_3');
+      expect(medal).toMatchObject({
+        title: '连对三次',
+        category: 'practice',
+        points: 20,
+        criteria: { type: 'practice_same_board_clears', target: 3 },
+      });
+      expect(medal?.description).toContain('80C51');
+      expect(checkAchievementUnlock(medal!, { practice_same_board_clears: 2 }).unlocked).toBe(false);
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u5-interrupt-source-flags': 2, 'practice_clears:u3-addressing-modes': 1 }).unlocked).toBe(false);
+      expect(checkAchievementUnlock(medal!, { practice_same_board_clears: 3 })).toMatchObject({
+        unlocked: true,
+        progress: 100,
+      });
+    });
+
+    it('unlocks 今天练过了 once the campus day already has a recorded clear', () => {
+      const medal = ACHIEVEMENTS_V2.find((achievement) => achievement.id === 'practice_daily');
+      expect(medal).toMatchObject({
+        title: '今天练过了',
+        category: 'practice',
+        points: 5,
+        criteria: { type: 'practice_daily_participation', target: 1 },
+      });
+      expect(medal?.description).toContain('北京时间');
+      expect(checkAchievementUnlock(medal!, {}).unlocked).toBe(false);
+      expect(checkAchievementUnlock(medal!, { practice_daily_participation: 1 })).toMatchObject({
+        unlocked: true,
+        progress: 100,
+      });
+    });
+
+    it('unlocks CPU 结构归位 only from the structure puzzle clear count', () => {
+      const medal = ACHIEVEMENTS_V2.find((achievement) => achievement.id === 'cpu_structure_home');
+      expect(medal).toMatchObject({
+        title: 'CPU 结构归位',
+        category: 'practice',
+        points: 10,
+        criteria: { type: 'practice_clears:u2-cpu-structure', target: 1 },
+      });
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u3-addressing-modes': 1 }).unlocked).toBe(false);
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u2-cpu-structure': 1 })).toMatchObject({
+        unlocked: true,
+        progress: 100,
+      });
+    });
+
+    it('unlocks 总线对上了 only from the external-bus clear count', () => {
+      const medal = ACHIEVEMENTS_V2.find((achievement) => achievement.id === 'external_bus');
+      expect(medal).toMatchObject({
+        title: '总线对上了',
+        category: 'practice',
+        points: 10,
+        criteria: { type: 'practice_clears:u2-external-bus', target: 1 },
+      });
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u2-memory-regions': 1 }).unlocked).toBe(false);
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u2-external-bus': 1 })).toMatchObject({
+        unlocked: true,
+        progress: 100,
+      });
+    });
+
+    it('unlocks 存储区分清了 only from the memory-region clear count', () => {
+      const medal = ACHIEVEMENTS_V2.find((achievement) => achievement.id === 'memory_regions');
+      expect(medal).toMatchObject({
+        title: '存储区分清了',
+        category: 'practice',
+        points: 10,
+        criteria: { type: 'practice_clears:u2-memory-regions', target: 1 },
+      });
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u2-cpu-structure': 1 }).unlocked).toBe(false);
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u2-memory-regions': 1 })).toMatchObject({
+        unlocked: true,
+        progress: 100,
+      });
+    });
+
+    it('unlocks 向量地址对上了 only from the vector-address clear count', () => {
+      const medal = ACHIEVEMENTS_V2.find((achievement) => achievement.id === 'interrupt_vectors');
+      expect(medal).toMatchObject({
+        title: '向量地址对上了',
+        category: 'practice',
+        points: 10,
+        criteria: { type: 'practice_clears:u5-interrupt-vectors', target: 1 },
+      });
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u5-interrupt-source-flags': 1 }).unlocked).toBe(false);
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u5-interrupt-vectors': 1 })).toMatchObject({
+        unlocked: true,
+        progress: 100,
+      });
+    });
+
+    it('unlocks 允许位对上了 only from the IE enable clear count', () => {
+      const medal = ACHIEVEMENTS_V2.find((achievement) => achievement.id === 'interrupt_ie_enables');
+      expect(medal).toMatchObject({
+        title: '允许位对上了',
+        category: 'practice',
+        points: 10,
+        criteria: { type: 'practice_clears:u5-interrupt-ie-enables', target: 1 },
+      });
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u5-interrupt-vectors': 1 }).unlocked).toBe(false);
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u5-interrupt-ie-enables': 1 })).toMatchObject({
+        unlocked: true,
+        progress: 100,
+      });
+    });
+
+    it('unlocks TCON 对上了 only from the TCON control-bit clear count', () => {
+      const medal = ACHIEVEMENTS_V2.find((achievement) => achievement.id === 'tcon_control_bits');
+      expect(medal).toMatchObject({
+        title: 'TCON 对上了',
+        category: 'practice',
+        points: 10,
+        criteria: { type: 'practice_clears:u5-tcon-control-bits', target: 1 },
+      });
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u5-interrupt-ie-enables': 1 }).unlocked).toBe(false);
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u5-tcon-control-bits': 1 })).toMatchObject({
+        unlocked: true,
+        progress: 100,
+      });
+    });
+
+    it('unlocks 优先级对上了 only from the IP priority clear count', () => {
+      const medal = ACHIEVEMENTS_V2.find((achievement) => achievement.id === 'interrupt_priority');
+      expect(medal).toMatchObject({
+        title: '优先级对上了',
+        category: 'practice',
+        points: 10,
+        criteria: { type: 'practice_clears:u5-interrupt-priority', target: 1 },
+      });
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u5-tcon-control-bits': 1 }).unlocked).toBe(false);
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u5-interrupt-priority': 1 })).toMatchObject({
+        unlocked: true,
+        progress: 100,
+      });
+    });
+
+    it('unlocks TMOD 对上了 only from the timer-mode clear count', () => {
+      const medal = ACHIEVEMENTS_V2.find((achievement) => achievement.id === 'timer_tmod_modes');
+      expect(medal).toMatchObject({
+        title: 'TMOD 对上了',
+        category: 'practice',
+        points: 10,
+        criteria: { type: 'practice_clears:u5-timer-tmod-modes', target: 1 },
+      });
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u5-interrupt-source-flags': 1 }).unlocked).toBe(false);
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u5-timer-tmod-modes': 1 })).toMatchObject({
+        unlocked: true,
+        progress: 100,
+      });
+    });
+
+    it('unlocks 指令大类对上了 only from the instruction-team clear count', () => {
+      const medal = ACHIEVEMENTS_V2.find((achievement) => achievement.id === 'instruction_teams');
+      expect(medal).toMatchObject({
+        title: '指令大类对上了',
+        category: 'practice',
+        points: 10,
+        criteria: { type: 'practice_clears:u4-instruction-teams', target: 1 },
+      });
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u3-addressing-modes': 1 }).unlocked).toBe(false);
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u4-instruction-teams': 1 })).toMatchObject({
+        unlocked: true,
+        progress: 100,
+      });
+    });
+
+    it('unlocks the addressing-mode medal only from that board’s clear count', () => {
+      const medal = ACHIEVEMENTS_V2.find((achievement) => achievement.id === 'addressing_modes');
+      expect(medal).toMatchObject({
+        title: '寻址方式对上了',
+        category: 'practice',
+        points: 10,
+        criteria: { type: 'practice_clears:u3-addressing-modes', target: 1 },
+      });
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u5-interrupt-source-flags': 1 }).unlocked).toBe(false);
+      expect(checkAchievementUnlock(medal!, { 'practice_clears:u3-addressing-modes': 1 })).toMatchObject({
+        unlocked: true,
+        progress: 100,
+      });
+    });
+
     it('每个成就应该有必需的属性', () => {
       ACHIEVEMENTS_V2.forEach(achievement => {
         expect(achievement).toHaveProperty('id');

@@ -257,8 +257,7 @@ describe('useTrackProgress Hook', () => {
       expect(result.current.interactions.codeExecutions).toBe(2);
     });
 
-    it.skip('应该响应鼠标和键盘活动', () => {
-      // 跳过此测试，因为活动跟踪的时间逻辑在测试环境中难以准确模拟
+    it('应该响应鼠标和键盘活动', async () => {
       renderHook(() => useTrackProgress(defaultOptions));
 
       act(() => {
@@ -267,11 +266,18 @@ describe('useTrackProgress Hook', () => {
         document.dispatchEvent(new Event('touchstart'));
       });
 
-      act(() => {
-        jest.advanceTimersByTime(2100);
+      // 活动事件进入队列，60s 定时器触发批量上报
+      await act(async () => {
+        jest.advanceTimersByTime(61000);
       });
 
-      // 测试逻辑被跳过
+      const batchCalls = mockFetch.mock.calls.filter(
+        (c) => c[0] === '/api/learning-events/batch',
+      );
+      expect(batchCalls.length).toBeGreaterThan(0);
+      const body = JSON.parse((batchCalls[0][1] as RequestInit).body as string);
+      const types = body.events.map((e: { eventType: string }) => e.eventType);
+      expect(types).toContain('USER_MOUSEDOWN');
     });
   });
 
@@ -467,54 +473,82 @@ describe('useTrackProgress Hook', () => {
   });
 
   describe('错误处理', () => {
-    it.skip('应该处理API错误', () => {
-      // 跳过此测试，因为涉及复杂的异步错误处理
+    it('应该处理API错误', async () => {
       mockFetch.mockRejectedValueOnce(new Error('Network error'));
 
-      const { result } = renderHook(() => useTrackProgress(defaultOptions));
+      const { result } = renderHook(() =>
+        useTrackProgress({ ...defaultOptions, minReadingTime: 500 }),
+      );
 
       act(() => {
         document.dispatchEvent(new Event('mousedown'));
-        jest.advanceTimersByTime(2100);
+        jest.advanceTimersByTime(600);
       });
 
-      // 测试逻辑被跳过
+      await act(async () => {
+        await result.current.forceSync(false);
+      });
+
+      expect(result.current.isSaving).toBe(false);
+      expect(result.current.error).toBeTruthy();
+      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({
+        variant: 'destructive',
+      }));
     });
 
-    it.skip('应该处理未登录状态', () => {
-      // 跳过此测试，因为涉及复杂的异步状态管理
+    it('应该处理未登录状态', async () => {
       mockLocalStorage.getItem.mockReturnValue(null);
-      const { result } = renderHook(() => useTrackProgress(defaultOptions));
-      
+      const { result } = renderHook(() =>
+        useTrackProgress({ ...defaultOptions, minReadingTime: 500 }),
+      );
+
       act(() => {
         document.dispatchEvent(new Event('mousedown'));
-        jest.advanceTimersByTime(2100);
+        jest.advanceTimersByTime(600);
       });
 
-      // 测试逻辑被跳过
+      await act(async () => {
+        await result.current.forceSync(false);
+      });
+
+      const progressCalls = mockFetch.mock.calls.filter(
+        (c) => c[0] === '/api/learning-progress',
+      );
+      expect(progressCalls).toHaveLength(0);
+      expect(result.current.isSaving).toBe(false);
+      expect(result.current.error).toBeNull();
     });
 
-    it.skip('应该处理API响应错误', () => {
-      // 跳过此测试，因为涉及复杂的异步错误处理
+    it('应该处理API响应错误', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
         json: async () => ({ error: '服务器错误' }),
       } as Response);
 
-      const { result } = renderHook(() => useTrackProgress(defaultOptions));
+      const { result } = renderHook(() =>
+        useTrackProgress({ ...defaultOptions, minReadingTime: 500 }),
+      );
 
       act(() => {
         document.dispatchEvent(new Event('mousedown'));
-        jest.advanceTimersByTime(2100);
+        jest.advanceTimersByTime(600);
       });
 
-      // 测试逻辑被跳过
+      await act(async () => {
+        await result.current.forceSync(false);
+      });
+
+      expect(result.current.isSaving).toBe(false);
+      expect(result.current.error).toBeTruthy();
+      expect(result.current.error!.message).toBe('服务器错误');
+      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({
+        variant: 'destructive',
+      }));
     });
   });
 
   describe('成就处理', () => {
-    it.skip('应该处理成就响应', () => {
-      // 跳过此测试，因为hook初始化在测试环境中存在问题
+    it('应该处理成就响应', async () => {
       const mockResponse = {
         success: true,
         progress: 100,
@@ -528,38 +562,53 @@ describe('useTrackProgress Hook', () => {
         json: async () => mockResponse,
       } as Response);
 
-      const { result } = renderHook(() => useTrackProgress(defaultOptions));
-
-      // 测试逻辑被跳过
-    });
-  });
-
-  describe('页面卸载处理', () => {
-    it.skip('应该在页面卸载时保存进度', () => {
-      // 跳过此测试，因为beforeunload事件在测试环境中难以准确模拟
-      const options = {
-        ...defaultOptions,
-        minReadingTime: 500,
-      };
-      
-      const { result } = renderHook(() => useTrackProgress(options));
+      const { result } = renderHook(() =>
+        useTrackProgress({ ...defaultOptions, minReadingTime: 500 }),
+      );
 
       act(() => {
         document.dispatchEvent(new Event('mousedown'));
         jest.advanceTimersByTime(600);
       });
 
-      mockFetch.mockClear();
+      await act(async () => {
+        await result.current.forceSync(false);
+      });
+
+      expect(mockProcessAchievementResponse).toHaveBeenCalledWith(
+        expect.objectContaining({ achievements: mockResponse.achievements }),
+      );
+      expect(result.current.error).toBeNull();
+    });
+  });
+
+  describe('页面卸载处理', () => {
+    it('应该在页面卸载时保存进度', () => {
+      const options = {
+        ...defaultOptions,
+        minReadingTime: 500,
+      };
+
+      renderHook(() => useTrackProgress(options));
+
+      act(() => {
+        document.dispatchEvent(new Event('mousedown'));
+        jest.advanceTimersByTime(600);
+      });
+
+      const mockSendBeacon = navigator.sendBeacon as jest.MockedFunction<typeof navigator.sendBeacon>;
+      mockSendBeacon.mockClear();
+      mockSendBeacon.mockReturnValue(true);
 
       act(() => {
         const event = new Event('beforeunload') as BeforeUnloadEvent;
         window.dispatchEvent(event);
       });
 
-      expect(mockFetch).toHaveBeenCalledWith('/api/learning-progress', expect.objectContaining({
-        method: 'POST',
-        keepalive: true,
-      }));
+      expect(mockSendBeacon).toHaveBeenCalledWith(
+        '/api/learning-progress',
+        expect.any(Blob),
+      );
     });
 
     it('应该在fetch失败时使用sendBeacon作为后备', () => {

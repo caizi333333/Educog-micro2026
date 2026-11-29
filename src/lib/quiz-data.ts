@@ -1,5 +1,44 @@
+import { selectComprehensiveQuestions } from '@/lib/comprehensive-sample';
+import { selectFinalObjectivePaper } from '@/lib/final-objective-sample';
 
-export type MultipleChoiceQuestion = {
+export type QuestionSource = {
+  kind?: 'slide';
+  title: string;
+  page: number; // 合并课件 PDF 的物理页码，从 1 开始
+  url: string;
+} | {
+  kind: 'guide';
+  title: string;
+  experimentId: string;
+  section: string; // 现有网页指导中的准确章节标题
+  url: string;
+  page?: never;
+};
+
+/** Accept only the two implemented, local teaching-source routes. */
+export function isQuestionSource(value: unknown): value is QuestionSource {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const source = value as Record<string, unknown>;
+  if (typeof source.title !== 'string' || !source.title.trim()) return false;
+  if (source.kind === 'guide') {
+    return typeof source.experimentId === 'string'
+      && /^(exp0[1-9]|proj0[1-4])$/.test(source.experimentId)
+      && typeof source.section === 'string' && Boolean(source.section.trim())
+      && source.page === undefined
+      && source.url === `/simulation?experiment=${source.experimentId}&view=guide`;
+  }
+  return (source.kind === undefined || source.kind === 'slide')
+    && typeof source.page === 'number' && Number.isInteger(source.page)
+    && source.page >= 1 && source.page <= 167
+    && source.url === `/resources/course/course-slides.pdf#page=${source.page}`;
+}
+
+type QuestionSupplement = {
+  explanation?: string;
+  source?: QuestionSource;
+};
+
+export type MultipleChoiceQuestion = QuestionSupplement & {
   id: number;
   type: 'multiple-choice';
   questionText: string;
@@ -9,7 +48,7 @@ export type MultipleChoiceQuestion = {
   chapter: number;
 };
 
-export type CodeCompletionQuestion = {
+export type CodeCompletionQuestion = QuestionSupplement & {
   id: number;
   type: 'code-completion';
   questionText: string;
@@ -21,11 +60,13 @@ export type CodeCompletionQuestion = {
 
 export type Question = MultipleChoiceQuestion | CodeCompletionQuestion;
 export type PublicQuestion =
-  | Omit<MultipleChoiceQuestion, 'correctAnswer'>
-  | Omit<CodeCompletionQuestion, 'correctAnswer'>;
+  | Omit<MultipleChoiceQuestion, 'correctAnswer' | 'explanation'>
+  | Omit<CodeCompletionQuestion, 'correctAnswer' | 'explanation'>;
 
 export function toPublicQuestion(question: Question): PublicQuestion {
-  const { correctAnswer: _correctAnswer, ...publicQuestion } = question;
+  const { correctAnswer: _correctAnswer, explanation: _explanation, ...publicQuestion } = question;
+  void _correctAnswer;
+  void _explanation;
   return publicQuestion;
 }
 
@@ -392,16 +433,17 @@ ___
   {
     id: 38,
     type: 'multiple-choice',
-    questionText: '对P1口执行“读-修改-写”操作时，可能会引发什么问题？',
-    options: ['端口被烧毁', '引脚状态被意外锁存', '系统复位', '程序跑飞'],
-    correctAnswer: '引脚状态被意外锁存',
+    questionText: '8051执行读-修改-写指令（如 ANL P1,#0FH、CPL P1.0）时，读取的是端口的哪一部分？',
+    options: ['引脚上的外部电平', '端口锁存器的内容', '累加器A的内容', 'SBUF缓冲器'],
+    correctAnswer: '端口锁存器的内容',
     ka: '2.3',
     chapter: 2,
+    explanation: '读-修改-写指令先读端口锁存器、修改后再写回锁存器，不读引脚，可避免引脚被外部负载钳位时把错误电平写回；只有 MOV A,P1 这类读端口指令才读引脚。',
   },
   {
     id: 39,
     type: 'code-completion',
-    questionText: '补全代码，将P3口设置为高阻态输入，以读取外部信号。',
+    questionText: '补全代码：P3为带内部上拉的准双向口，作输入前须先向锁存器写1（引脚由上拉保持高电平、可被外部拉低），以便读取外部信号。',
     code: `INIT_P3:
     ___
     RET`,
@@ -638,11 +680,12 @@ ___`,
   {
     id: 63,
     type: 'multiple-choice',
-    questionText: '提高动态扫描的刷新频率，会如何影响显示亮度？',
-    options: ['亮度降低', '亮度增加', '亮度不变', '显示乱码'],
-    correctAnswer: '亮度增加',
+    questionText: '数码管动态扫描显示中，决定每位数码管平均亮度的主要因素是什么？',
+    options: ['刷新频率越高亮度越高', '每位点亮时间占比（占空比）与段驱动电流', '段码数值的大小', '晶振频率'],
+    correctAnswer: '每位点亮时间占比（占空比）与段驱动电流',
     ka: '8.1',
     chapter: 8,
+    explanation: '动态扫描中每位平均电流≈峰值电流×占空比(1/N)，与刷新频率无关；提高刷新频率的作用是消除闪烁，换位消隐开销增大时亮度还会略降。',
   },
   {
     id: 64,
@@ -726,10 +769,11 @@ ___`,
     id: 72,
     type: 'multiple-choice',
     questionText: '波特率的单位是什么？',
-    options: ['Hz', 'Bps', 'bps', 'B/s'],
+    options: ['Hz', 'ms', 'bps', 'B/s'],
     correctAnswer: 'bps',
     ka: '7.1',
     chapter: 7,
+    explanation: '波特率是每秒传送的二进制位数，单位 bps（位/秒）；B/s 是字节/秒，Hz 是频率单位。',
   },
   {
     id: 73,
@@ -1017,25 +1061,29 @@ MOV P1, #___  ; P1.7-P1.4控制行，P1.3-P1.0读取列`,
   {
     id: 103,
     type: 'multiple-choice',
-    questionText: '矩阵键盘扫描中，如果检测到P1口为0EEH（11101110B），表示什么？',
+    questionText: '矩阵键盘扫描中（行线接P1.7–P1.4、第1行接P1.4；列线接P1.3–P1.0、第1列接P1.0），若扫描第1行时读到P1口为0EEH（11101110B），表示什么？',
     options: ['第1行第2列按键被按下', '第1行第1列按键被按下', '第2行第2列按键被按下', '没有按键按下'],
-    correctAnswer: '第1行第2列按键被按下',
+    correctAnswer: '第1行第1列按键被按下',
     ka: '8.2',
     chapter: 8,
+    explanation: '0EEH=1110 1110B，P1.4=0 表示当前扫描的是第1行，P1.0=0 表示第1列被拉低，即第1行第1列按键按下。',
   },
   {
     id: 104,
     type: 'code-completion',
-    questionText: '补全代码，消除按键抖动的延时子程序（约10ms）。',
+    questionText: '补全代码，消除按键抖动的延时子程序（约10ms，12MHz晶振）。',
     code: `DELAY_10MS:
     MOV R6, #10    ; 外层循环
 D1: MOV R7, #___   ; 内层循环，约1ms
-D2: DJNZ R7, D2
+D2: NOP
+    NOP
+    DJNZ R7, D2    ; NOP+NOP+DJNZ 共4个机器周期=4μs
     DJNZ R6, D1
     RET`,
-    correctAnswer: '200',
+    correctAnswer: '250',
     ka: '8.2',
     chapter: 8,
+    explanation: '12MHz 下 1 机器周期=1μs，内层每轮 NOP(1)+NOP(1)+DJNZ(2)=4μs，250×4μs=1ms，外层10次约10ms。',
   },
   {
     id: 105,
@@ -1051,7 +1099,7 @@ D2: DJNZ R7, D2
     type: 'code-completion',
     questionText: '补全代码，等待按键释放的检测循环。',
     code: `WAIT_RELEASE:
-    MOV P1, #0F0H    ; 所有行输出低电平
+    MOV P1, #0FH     ; 行线(P1.7-P1.4)全输出低电平，列线(P1.3-P1.0)置1准备读入
     MOV A, P1        ; 读取按键状态
     ANL A, #0FH      ; 只保留列信息
     CJNE A, #___, WAIT_RELEASE  ; 等待所有按键释放
@@ -1059,6 +1107,7 @@ D2: DJNZ R7, D2
     correctAnswer: '0FH',
     ka: '8.2',
     chapter: 8,
+    explanation: '准双向口读引脚前须先写1；列线全为1即 0FH 表示无键按下，按键释放后退出循环。',
   },
   {
     id: 107,
@@ -1125,15 +1174,17 @@ CLR P2.3`,
     id: 112,
     type: 'code-completion',
     questionText: '补全代码，等待ADC转换完成的检测循环。',
-    code: `WAIT_ADC:
-    JNB P2.4, WAIT_ADC  ; 等待EOC变高
-    MOV P0, #___        ; 输出使能信号
+    code: `; P0: 接ADC0809的OE（高电平有效）
+WAIT_ADC:
+    JNB P2.4, WAIT_ADC  ; 等待EOC变高（转换结束）
+    MOV P0, #___        ; OE=1，允许输出
     MOV A, P1           ; 读取转换结果
-    MOV P0, #0FFH       ; 禁止输出
+    MOV P0, #00H        ; OE=0，输出高阻
     RET`,
-    correctAnswer: '00H',
+    correctAnswer: '0FFH',
     ka: '8.3',
     chapter: 8,
+    explanation: 'ADC0809 的 OE 为高电平有效：OE=1 时输出锁存器数据送到 D0–D7，读完后拉低 OE 使数据线回到高阻。',
   },
   {
     id: 113,
@@ -1229,7 +1280,7 @@ PUSH PSW`,
   {
     id: 121,
     type: 'code-completion',
-    questionText: '补全代码，设置PSW寄存器选择第2组工作寄存器（R16-R23）。',
+    questionText: '补全代码，设置PSW寄存器选择第2组工作寄存器（内部RAM 10H–17H）。',
     code: `; 选择第2组工作寄存器
 MOV PSW, #___   ; RS1=1, RS0=0`,
     correctAnswer: '10H',
@@ -1250,12 +1301,13 @@ MOV PSW, #___   ; RS1=1, RS0=0`,
   {
     id: 123,
     type: 'code-completion',
-    questionText: '补全代码，直接操作位地址22H的第3位（对应字节地址24H的bit3）。',
+    questionText: '补全代码，用位操作指令将内部RAM字节地址24H单元的bit3置1（提示：位地址=(24H−20H)×8+3）。',
     code: `; 设置24H单元的bit3为1
 SETB ___`,
     correctAnswer: '23H',
     ka: '3.6',
     chapter: 3,
+    explanation: '位寻址区 20H–2FH 每字节8个位地址，字节24H 对应位地址20H–27H，bit3 即 23H。',
   },
 
   // === I/O端口 (补充题) ===
@@ -1274,9 +1326,10 @@ MOV P1, #___`,
     type: 'multiple-choice',
     questionText: 'P0口作为地址/数据复用总线时，需要外接什么器件？',
     options: ['上拉电阻', '锁存器', '缓冲器', '锁存器和上拉电阻'],
-    correctAnswer: '锁存器和上拉电阻',
+    correctAnswer: '锁存器',
     ka: '2.6',
     chapter: 2,
+    explanation: 'P0 作地址/数据复用总线时输出级为推挽，不需外接上拉电阻，只需地址锁存器（如74LS373）在 ALE 下降沿锁存低8位地址；作通用 I/O 时因漏极开路才需上拉。',
   },
 
   // === 指令系统 (补充代码题) ===
@@ -1382,8 +1435,7 @@ CHECK_PASSWORD:
     MOV R2, #4       ; 比较4位
 LOOP:
     MOV A, @R0
-    ___              ; 比较当前位
-    JNZ WRONG        ; 不相等跳转
+    ___              ; 比较当前位，不相等则跳转WRONG
     INC R0
     INC R1
     DJNZ R2, LOOP
@@ -1395,6 +1447,7 @@ WRONG:
     correctAnswer: 'CJNE A, @R1, WRONG',
     ka: '8.2',
     chapter: 8,
+    explanation: 'CJNE A,@R1,rel 直接比较并在不相等时转移，无需再用 JNZ；若用 XRL A,@R1 做比较则相等时A=0，才配 JNZ。',
   },
   {
     id: 134,
@@ -1466,10 +1519,11 @@ ___          ; 执行乘法
     type: 'code-completion',
     questionText: '补全代码，将累加器A的内容压入堆栈。',
     code: `; 保存A寄存器到堆栈
-___  A`,
+___  ACC`,
     correctAnswer: 'PUSH',
     ka: '3.2',
     chapter: 3,
+    explanation: 'PUSH direct 只接受直接地址，累加器作直接地址须写 ACC（地址E0H），PUSH A 不是合法写法。',
   },
   {
     id: 140,
@@ -1763,11 +1817,12 @@ MOV P0, #___H   ; 7段数码管段码`,
     id: 169,
     type: 'code-completion',
     questionText: '补全代码，实现8位数码管全部熄灭。',
-    code: `; 熄灭所有数码管
+    code: `; 熄灭所有数码管（共阴极，位选低电平有效，与第4位选通0F7H的约定一致）
 MOV P2, #___H   ; 位选全部关闭`,
-    correctAnswer: '00',
+    correctAnswer: 'FF',
     ka: '8.1',
     chapter: 8,
+    explanation: '共阴极数码管位选低电平有效，全部置1即全部熄灭；若经反相驱动则极性相反，题目已注明直接驱动。',
   },
   {
     id: 170,
@@ -1813,12 +1868,16 @@ MOV P1, #___H   ; 第一行输出低电平，其他行高电平`,
     type: 'code-completion',
     questionText: '补全代码，检测矩阵键盘是否有按键按下。',
     code: `; 检测是否有按键按下
-MOV P1, #0F0H   ; 行线输出0，列线输入
+MOV P1, #0F0H   ; 行线(P1.3-P1.0)输出0，列线(P1.7-P1.4)置1输入
 MOV A, P1
-___  A, #0F0H   ; 检查列线状态`,
+___  A, #0F0H, KEY_DOWN   ; 列线不全为1则有键按下
+; 无键按下
+RET
+KEY_DOWN:`,
     correctAnswer: 'CJNE',
     ka: '8.2',
     chapter: 8,
+    explanation: 'CJNE A,#data,rel 为三操作数指令，A≠0F0H 说明有列线被拉低，即有键按下。',
   },
   {
     id: 175,
@@ -1867,11 +1926,12 @@ CLR TI`,
     id: 179,
     type: 'code-completion',
     questionText: '补全代码，设置串口工作在模式3。',
-    code: `; 串口模式3设置
-MOV SCON, #___H   ; SM0=1, SM1=1`,
+    code: `; 串口模式3设置（多机通信从机，允许接收）
+MOV SCON, #___H   ; SM0=1, SM1=1, SM2=1, REN=1，其余位为0`,
     correctAnswer: 'F0',
     ka: '7.2',
     chapter: 7,
+    explanation: 'SCON 位序 SM0 SM1 SM2 REN TB8 RB8 TI RI，1111 0000B=F0H。',
   },
   {
     id: 180,
@@ -1950,8 +2010,8 @@ SJMP WAIT_EOC`,
   {
     id: 187,
     type: 'code-completion',
-    questionText: '补全代码，实现简单的看门狗功能。',
-    code: `; 看门狗喂狗
+    questionText: '经典8051片内没有看门狗，需外接看门狗芯片（如MAX813L，WDI接WDT_PIN）。补全代码，输出一个喂狗脉冲。',
+    code: `; 外部看门狗喂狗
 WATCHDOG_FEED:
 ___  WDT_PIN   ; 输出脉冲喂狗
 CALL DELAY_1MS
@@ -1973,15 +2033,15 @@ RET`,
   {
     id: 189,
     type: 'code-completion',
-    questionText: '补全代码，实现系统复位功能。',
-    code: `; 软件复位
-SOFT_RESET:
-MOV SP, #07H     ; 重置堆栈指针
-MOV PSW, #00H    ; 清除状态字
-___  MAIN        ; 跳转到主程序`,
-    correctAnswer: 'LJMP',
+    questionText: '8051复位后PC=0000H。补全复位入口的伪指令地址，使复位后先跳过中断向量区再进入主程序。',
+    code: `ORG ___H        ; 复位入口
+    LJMP MAIN
+ORG 0030H       ; 主程序避开 0003H–0023H 中断向量区
+MAIN:`,
+    correctAnswer: '0000',
     ka: '2.5',
     chapter: 2,
+    explanation: '复位使PC=0000H、SP=07H、各SFR回到初值。注意：在程序里执行 LJMP 0000H 并不等同于硬件复位——SFR不会恢复初值，若在中断服务程序中跳转，中断优先级状态也不会被清除。',
   },
   {
     id: 190,
@@ -2078,13 +2138,14 @@ TASK_SWITCH:
 PUSH ACC
 PUSH PSW
 ; 保存当前任务状态
-___  CURRENT_TASK  ; 调用任务调度器
+___  SCHEDULER     ; 长调用任务调度器
 POP PSW
 POP ACC
 RET`,
-    correctAnswer: 'CALL',
+    correctAnswer: 'LCALL',
     ka: '9.1.4',
     chapter: 9,
+    explanation: '8051 子程序调用只有 ACALL（2KB页内）和 LCALL（64KB全程），CALL 不是指令集中的指令。',
   },
   {
     id: 199,
@@ -2099,20 +2160,24 @@ RET`,
     id: 200,
     type: 'code-completion',
     questionText: '补全代码，实现系统自检功能。',
-    code: `; 系统自检
+    code: `; 系统自检（约定：各测试子程序通过时 SETB C，失败时 CLR C）
 SELF_TEST:
-CALL RAM_TEST     ; RAM测试
-CALL ROM_TEST     ; ROM测试
-CALL IO_TEST      ; I/O测试
-___  TEST_OK      ; 所有测试通过
-MOV A, #0FFH      ; 测试失败标志
+LCALL RAM_TEST     ; RAM测试
+JNC TEST_FAIL
+LCALL ROM_TEST     ; ROM测试
+JNC TEST_FAIL
+LCALL IO_TEST      ; I/O测试
+___  TEST_OK       ; C=1 说明最后一项也通过
+TEST_FAIL:
+MOV A, #0FFH       ; 测试失败标志
 RET
 TEST_OK:
-MOV A, #00H       ; 测试成功标志
+MOV A, #00H        ; 测试成功标志
 RET`,
     correctAnswer: 'JC',
     ka: '9.3.5',
     chapter: 9,
+    explanation: '按约定子程序通过时 C=1，JC rel 在 CY=1 时转移到 TEST_OK。',
   },
 
   // ---- CH7 串行通信 (扩充) ----------------------------------------------
@@ -2473,11 +2538,12 @@ RET`,
   {
     id: 239,
     type: 'multiple-choice',
-    questionText: '8051 共有几个中断源？',
-    options: ['3 个', '4 个', '5 个', '8 个'],
-    correctAnswer: '5 个',
+    questionText: '8051 的 5 个中断源中，哪一个的中断请求标志在 CPU 响应后不会被硬件自动清除，必须由服务程序软件清除？',
+    options: ['定时器0溢出（TF0）', '定时器1溢出（TF1）', '边沿触发的外部中断0（IE0）', '串行口中断（TI/RI）'],
+    correctAnswer: '串行口中断（TI/RI）',
     ka: '5.2',
     chapter: 5,
+    explanation: 'TF0、TF1 与边沿触发的 IE0/IE1 在转向中断入口时由硬件清除；TI、RI 共用一个中断入口，硬件无法判断是哪个事件，必须由软件判别并清除，否则退出后会再次进入中断。',
   },
   {
     id: 240,
@@ -3152,23 +3218,5543 @@ RET`,
     ka: '5.1.2',
     chapter: 5,
   },
+
+  // 基于第6章、第10章课件编写的补充练习；页码指向合并PDF物理页。
+  {
+    id: 314,
+    type: "multiple-choice",
+    questionText: "只统计从甲设备到乙设备的数据线，不计地线与控制线。一次传送8位数据时，8位并行传输与逐位串行传输分别至少使用几根数据线？",
+    options: ["1根、8根", "8根、1根", "8根、8根", "1根、1根"],
+    correctAnswer: "8根、1根",
+    ka: "7.1.1",
+    chapter: 7,
+    explanation: "8位并行传输让8位同时占用8根数据线；单方向串行传输让各位依次复用1根数据线。这里的数据线数量不包括信号地和握手线。",
+    source: {
+      title: "第6章 串行口（课件第4页）",
+      page: 4,
+      url: "/resources/course/course-slides.pdf#page=4",
+    },
+  },
+  {
+    id: 315,
+    type: "multiple-choice",
+    questionText: "假设每根数据线传送一位均需2 μs，忽略帧头、校验和握手开销。传送同一字节，单线串行与8位并行分别需要多久？",
+    options: ["2 μs、2 μs", "16 μs、16 μs", "2 μs、16 μs", "16 μs、2 μs"],
+    correctAnswer: "16 μs、2 μs",
+    ka: "7.1.1",
+    chapter: 7,
+    explanation: "一字节为8位，串行依次发送需8×2=16 μs；8位并行同时发送只需一个2 μs时段。结论只适用于题设的相同单线速率与无额外开销条件。",
+    source: {
+      title: "第6章 串行口（课件第4页）",
+      page: 4,
+      url: "/resources/course/course-slides.pdf#page=4",
+    },
+  },
+  {
+    id: 316,
+    type: "multiple-choice",
+    questionText: "某采集节点的数据量很小，但需要减少设备之间的电缆芯数。仅从串行与并行的数据线组织方式比较，串行传输的哪项特点直接符合需求？",
+    options: ["多位数据依次复用数据线", "每个数据位占用一根独立数据线", "不需要任何信号参考地", "在所有实现中都比并行传输更快"],
+    correctAnswer: "多位数据依次复用数据线",
+    ka: "7.1.1",
+    chapter: 7,
+    explanation: "串行传输让不同位依次使用数据线，因此通常可减少数据线数量。它并不自动免除参考地，也不能据此断言任何串行接口都更快。",
+    source: {
+      title: "第6章 串行口（课件第5页）",
+      page: 5,
+      url: "/resources/course/course-slides.pdf#page=5",
+    },
+  },
+  {
+    id: 317,
+    type: "multiple-choice",
+    questionText: "两个设备使用各自的时钟，按“起始位—数据位—停止位”逐帧传输字符。这最符合哪种通信方式？",
+    options: ["8位并行通信", "同步字符块传输", "异步串行通信", "仅能单向传输的通信"],
+    correctAnswer: "异步串行通信",
+    ka: "7.1.2",
+    chapter: 7,
+    explanation: "课件中的异步串行通信由双方独立计时，并通过字符帧中的起始位识别接收起点；是否可双向通信是另一个分类维度。",
+    source: {
+      title: "第6章 串行口（课件第7页）",
+      page: 7,
+      url: "/resources/course/course-slides.pdf#page=7",
+    },
+  },
+  {
+    id: 318,
+    type: "multiple-choice",
+    questionText: "按课件给出的同步字符块格式，一批字符连续发送时，哪种组织方式符合该格式？",
+    options: ["每个字符前后都必须附加独立的起始位和停止位", "同步字符后连续安排数据字符及校验字符", "仅发送数据，接收端不需要任何同步信息", "相邻两个数据字符之间必须空闲一个字符时间"],
+    correctAnswer: "同步字符后连续安排数据字符及校验字符",
+    ka: "7.1.2",
+    chapter: 7,
+    explanation: "该页以同步字符开头，随后连续传送数据和校验字符。它与每个字符均采用起始位、停止位的异步帧不同。",
+    source: {
+      title: "第6章 串行口（课件第9页）",
+      page: 9,
+      url: "/resources/course/course-slides.pdf#page=9",
+    },
+  },
+  {
+    id: 319,
+    type: "multiple-choice",
+    questionText: "异步串口的两帧之间存在不定长空闲。接收下一帧时，哪一事件用于确定本帧开始，而无需把上一帧后的空闲时长预先约定为固定值？",
+    options: ["检测新的起始位", "等待固定数量的空闲字符", "等待每一位都附带的同步字符", "根据上一帧数据值直接推算"],
+    correctAnswer: "检测新的起始位",
+    ka: "7.1.2",
+    chapter: 7,
+    explanation: "异步帧包含起始位。接收端识别新帧的起始位后，按已约定的波特率采样本帧；空闲间隔不必固定，但双方仍须约定波特率和帧格式。",
+    source: {
+      title: "第6章 串行口（课件第7页）",
+      page: 7,
+      url: "/resources/course/course-slides.pdf#page=7",
+    },
+  },
+  {
+    id: 320,
+    type: "multiple-choice",
+    questionText: "二进制异步串口每个字符含1位起始位、8位数据和1位停止位。若连续发送1920个字符/秒，且无帧间空闲，所需波特率是多少？",
+    options: ["15360 Baud", "1920 Baud", "38400 Baud", "19200 Baud"],
+    correctAnswer: "19200 Baud",
+    ka: "7.1.3",
+    chapter: 7,
+    explanation: "每字符共10位，1920×10=19200 bit/s。题设为每个码元携带1位的二进制串口，因此码元速率为19200 Baud。",
+    source: {
+      title: "第6章 串行口（课件第11页）",
+      page: 11,
+      url: "/resources/course/course-slides.pdf#page=11",
+    },
+  },
+  {
+    id: 321,
+    type: "multiple-choice",
+    questionText: "二进制串口每个码元携带1位，以4800 Baud发送时，一个数据位的持续时间约为多少？",
+    options: ["20.83 μs", "208.33 μs", "4800 μs", "2.083 ms"],
+    correctAnswer: "208.33 μs",
+    ka: "7.1.3",
+    chapter: 7,
+    explanation: "位时间为1/4800 s≈0.00020833 s，即208.33 μs。题设的一位一码元条件使波特率与比特率数值相同。",
+    source: {
+      title: "第6章 串行口（课件第11页）",
+      page: 11,
+      url: "/resources/course/course-slides.pdf#page=11",
+    },
+  },
+  {
+    id: 322,
+    type: "multiple-choice",
+    questionText: "二进制串口采用9600 Baud和8N1格式，即8位数据、无校验、1位停止位，另有1位起始位。连续发送240字节且无帧间空闲，线路传输时间是多少？",
+    options: ["0.20 s", "2.50 s", "0.25 s", "0.025 s"],
+    correctAnswer: "0.25 s",
+    ka: "7.1.3",
+    chapter: 7,
+    explanation: "每字节占10个位时间，总共240×10=2400位；2400/9600=0.25 s。结果不包括软件准备时间或额外协议开销。",
+    source: {
+      title: "第6章 串行口（课件第11页）",
+      page: 11,
+      url: "/resources/course/course-slides.pdf#page=11",
+    },
+  },
+  {
+    id: 323,
+    type: "multiple-choice",
+    questionText: "按8051异步串口低位先发的规则，发送96H时，仅观察8个数据位，线路上的先后顺序是？",
+    options: ["0、1、1、0、1、0、0、1", "1、0、0、1、0、1、1、0", "0、1、0、1、1、0、0、1", "1、0、1、0、0、1、1、0"],
+    correctAnswer: "0、1、1、0、1、0、0、1",
+    ka: "7.1.4",
+    chapter: 7,
+    explanation: "96H写成D7到D0为10010110；按D0到D7发送得到0、1、1、0、1、0、0、1。题目不包含起始位和停止位。",
+    source: {
+      title: "第6章 串行口（课件第7页）",
+      page: 7,
+      url: "/resources/course/course-slides.pdf#page=7",
+    },
+  },
+  {
+    id: 324,
+    type: "multiple-choice",
+    questionText: "8051串口方式1发送8位数据，帧中还有1位起始位和1位停止位。若所有数据位均为有效载荷且无帧间空闲，有效数据位占总传输位数的比例是多少？",
+    options: ["100%", "87.5%", "72.7%", "80%"],
+    correctAnswer: "80%",
+    ka: "7.1.4",
+    chapter: 7,
+    explanation: "方式1一帧共10位，其中8位为题设有效数据，比例为8/10=80%。额外的上层协议字段会进一步改变实际应用的有效载荷比例。",
+    source: {
+      title: "第6章 串行口（课件第32页）",
+      page: 32,
+      url: "/resources/course/course-slides.pdf#page=32",
+    },
+  },
+  {
+    id: 325,
+    type: "multiple-choice",
+    questionText: "课件用串口方式1发送7位ASCII码，并由软件把奇校验位写入ACC.7。此时一个完整串口帧包含多少位？",
+    options: ["9位", "10位", "11位", "12位"],
+    correctAnswer: "10位",
+    ka: "7.1.4",
+    chapter: 7,
+    explanation: "方式1的数据字段固定为8位：其中7位放ASCII码，D7放软件生成的校验位；再加起始位和停止位，共1+8+1=10位。校验位没有额外增加在方式1帧之外。",
+    source: {
+      title: "第6章 串行口（课件第56页）",
+      page: 56,
+      url: "/resources/course/course-slides.pdf#page=56",
+    },
+  },
+  {
+    id: 326,
+    type: "multiple-choice",
+    questionText: "单向广播装置只允许主机向显示终端发送内容，终端没有向主机发送数据的通道。按传输方向分类，这属于？",
+    options: ["全双工", "半双工", "单工", "同步"],
+    correctAnswer: "单工",
+    ka: "7.1.5",
+    chapter: 7,
+    explanation: "单工通信只允许固定方向的数据传送。同步与异步描述同步方式，不是单向或双向的分类。",
+    source: {
+      title: "第6章 串行口（课件第6页）",
+      page: 6,
+      url: "/resources/course/course-slides.pdf#page=6",
+    },
+  },
+  {
+    id: 327,
+    type: "multiple-choice",
+    questionText: "两台设备共用一条传输通道，双方均能发送，但必须轮流占用通道，不能同时发送。这属于？",
+    options: ["半双工", "单工", "全双工", "仅接收模式"],
+    correctAnswer: "半双工",
+    ka: "7.1.5",
+    chapter: 7,
+    explanation: "半双工允许双向传输，但两个方向不能同时进行。题设的轮流占用通道正是这一限制。",
+    source: {
+      title: "第6章 串行口（课件第6页）",
+      page: 6,
+      url: "/resources/course/course-slides.pdf#page=6",
+    },
+  },
+  {
+    id: 328,
+    type: "multiple-choice",
+    questionText: "两个串行终端使用各自的发送和接收通道，甲向乙发送时，乙也能同时向甲发送。这属于？",
+    options: ["单工", "半双工", "单向广播", "全双工"],
+    correctAnswer: "全双工",
+    ka: "7.1.5",
+    chapter: 7,
+    explanation: "全双工允许两个方向同时传送数据；能双向但必须轮流传输才是半双工。",
+    source: {
+      title: "第6章 串行口（课件第6页）",
+      page: 6,
+      url: "/resources/course/course-slides.pdf#page=6",
+    },
+  },
+  {
+    id: 329,
+    type: "multiple-choice",
+    questionText: "标准8051执行MOV SCON,#90H后，SM0、SM1和REN分别为1、0、1。串口处于什么状态？",
+    options: ["方式1，允许接收", "方式2，允许接收", "方式3，禁止接收", "方式0，禁止接收"],
+    correctAnswer: "方式2，允许接收",
+    ka: "7.2.1",
+    chapter: 7,
+    explanation: "90H=10010000B，SM0/SM1=10选择方式2，D4即REN=1允许接收。能否实际接收到一帧还取决于波特率、输入信号及接收标志状态。",
+    source: {
+      title: "第6章 串行口（课件第23页）",
+      page: 23,
+      url: "/resources/course/course-slides.pdf#page=23",
+    },
+  },
+  {
+    id: 330,
+    type: "multiple-choice",
+    questionText: "已正确配置串口方式和波特率，但SCON中的REN仍为0。若要允许串口接收，应修改哪个控制位？",
+    options: ["将TI置1", "将TB8置1", "将REN置1", "将RI置1"],
+    correctAnswer: "将REN置1",
+    ka: "7.2.1",
+    chapter: 7,
+    explanation: "REN是允许接收位，置1才允许串行接收。TI和RI是收发标志，TB8为方式2、3发送的第9位数据，不能替代REN。",
+    source: {
+      title: "第6章 串行口（课件第24页）",
+      page: 24,
+      url: "/resources/course/course-slides.pdf#page=24",
+    },
+  },
+  {
+    id: 331,
+    type: "multiple-choice",
+    questionText: "需要读取SCON后仅保留TI、RI两个标志位，其他位清零。应对读出的字节与哪个立即数进行按位与？",
+    options: ["03H", "30H", "C0H", "0CH"],
+    correctAnswer: "03H",
+    ka: "7.2.1",
+    chapter: 7,
+    explanation: "TI位于D1、RI位于D0，掩码为00000011B，即03H。本题是对读出的副本进行掩码，不要求改写SCON。",
+    source: {
+      title: "第6章 串行口（课件第23页）",
+      page: 23,
+      url: "/resources/course/course-slides.pdf#page=23",
+    },
+  },
+  {
+    id: 332,
+    type: "multiple-choice",
+    questionText: "程序执行MOV SBUF,A后，又执行MOV A,SBUF。后一条指令读取的对象是？",
+    options: ["刚写入的发送缓冲器", "SCON控制寄存器", "发送移位寄存器的最高位", "接收缓冲器"],
+    correctAnswer: "接收缓冲器",
+    ka: "7.2.2",
+    chapter: 7,
+    explanation: "SBUF的收发缓冲器物理独立、共用符号和字节地址。写SBUF访问发送缓冲器，读SBUF访问接收缓冲器，因此不能把后一条指令当作读取刚写入的发送数据。",
+    source: {
+      title: "第6章 串行口（课件第22页）",
+      page: 22,
+      url: "/resources/course/course-slides.pdf#page=22",
+    },
+  },
+  {
+    id: 333,
+    type: "multiple-choice",
+    questionText: "8051的发送缓冲器与接收缓冲器使用同一SBUF地址，CPU如何区分访问哪一个？",
+    options: ["用DPTR最高位区分", "由读指令或写指令区分", "每次先改变SBUF地址", "只能通过SMOD区分"],
+    correctAnswer: "由读指令或写指令区分",
+    ka: "7.2.2",
+    chapter: 7,
+    explanation: "SBUF的写访问送往发送缓冲器，读访问来自接收缓冲器。两个物理缓冲器共享地址，由访问方向区分。",
+    source: {
+      title: "第6章 串行口（课件第22页）",
+      page: 22,
+      url: "/resources/course/course-slides.pdf#page=22",
+    },
+  },
+  {
+    id: 334,
+    type: "multiple-choice",
+    questionText: "调试8051时，要检查SBUF的字节地址。应在特殊功能寄存器区查看哪个地址？",
+    options: ["98H", "87H", "99H", "89H"],
+    correctAnswer: "99H",
+    ka: "7.2.2",
+    chapter: 7,
+    explanation: "SBUF的字节地址为99H。98H是SCON，87H是PCON；不要把SCON中TI位的位地址99H与SBUF的字节地址含义混淆。",
+    source: {
+      title: "第6章 串行口（课件第22页）",
+      page: 22,
+      url: "/resources/course/course-slides.pdf#page=22",
+    },
+  },
+  {
+    id: 335,
+    type: "multiple-choice",
+    questionText: "每机器周期含12个晶振周期的8051使用11.0592 MHz晶振，串口方式1、SMOD=0，T1作定时器并采用方式2。若目标为4800 Baud，TH1应装入什么值？",
+    options: ["FAH", "FDH", "F4H", "E8H"],
+    correctAnswer: "FAH",
+    ka: "7.2.3",
+    chapter: 7,
+    explanation: "波特率=fosc/[384×(256−TH1)]。256−TH1=11059200/(384×4800)=6，所以TH1=250=FAH；初始化时TL1也应装入相同初值。",
+    source: {
+      title: "第6章 串行口（课件第43页）",
+      page: 43,
+      url: "/resources/course/course-slides.pdf#page=43",
+    },
+  },
+  {
+    id: 336,
+    type: "multiple-choice",
+    questionText: "每机器周期含12个晶振周期的8051在11.0592 MHz晶振下，用T1方式2、TH1=FDH产生串口方式1波特率。原SMOD=0时为9600 Baud，仅将SMOD改为1后是多少？",
+    options: ["4800 Baud", "9600 Baud", "38400 Baud", "19200 Baud"],
+    correctAnswer: "19200 Baud",
+    ka: "7.2.3",
+    chapter: 7,
+    explanation: "在方式1且T1溢出率不变时，SMOD从0变1使波特率乘2，9600×2=19200 Baud。",
+    source: {
+      title: "第6章 串行口（课件第26页）",
+      page: 26,
+      url: "/resources/course/course-slides.pdf#page=26",
+    },
+  },
+  {
+    id: 337,
+    type: "multiple-choice",
+    questionText: "每机器周期含12个晶振周期的8051误把晶振换为12 MHz，仍用串口方式1、SMOD=0，T1以内部时钟采用定时方式2且TH1=FDH。相对目标9600 Baud，实际波特率和相对误差约为？",
+    options: ["9600 Baud，0%", "10416.67 Baud，+8.51%", "10416.67 Baud，−8.51%", "9216 Baud，−4.00%"],
+    correctAnswer: "10416.67 Baud，+8.51%",
+    ka: "7.2.3",
+    chapter: 7,
+    explanation: "256−FDH=3，实际值=12000000/(384×3)≈10416.67 Baud。相对误差=(10416.67−9600)/9600×100%≈+8.51%，不能把该配置视为12 MHz下的精确9600 Baud。",
+    source: {
+      title: "第6章 串行口（课件第45页）",
+      page: 45,
+      url: "/resources/course/course-slides.pdf#page=45",
+    },
+  },
+  {
+    id: 338,
+    type: "multiple-choice",
+    questionText: "每机器周期含12个晶振周期的8051串口方式0使用6 MHz振荡时钟。按方式0的时钟关系，其移位速率是多少？",
+    options: ["93750 bit/s", "187500 bit/s", "500000 bit/s", "6000000 bit/s"],
+    correctAnswer: "500000 bit/s",
+    ka: "7.2.4",
+    chapter: 7,
+    explanation: "方式0的移位速率为fosc/12，6000000/12=500000 bit/s；它不由T1重装值决定，也不受SMOD影响。",
+    source: {
+      title: "第6章 串行口（课件第29页）",
+      page: 29,
+      url: "/resources/course/course-slides.pdf#page=29",
+    },
+  },
+  {
+    id: 339,
+    type: "multiple-choice",
+    questionText: "8051串口方式2需要发送8位数据和TB8中的附加数据位。一帧连同起始位、停止位共多少位？",
+    options: ["11位", "8位", "9位", "10位"],
+    correctAnswer: "11位",
+    ka: "7.2.4",
+    chapter: 7,
+    explanation: "方式2采用9位数据字段，即D0—D7及TB8，再加1位起始位、1位停止位，共11位。",
+    source: {
+      title: "第6章 串行口（课件第36页）",
+      page: 36,
+      url: "/resources/course/course-slides.pdf#page=36",
+    },
+  },
+  {
+    id: 340,
+    type: "multiple-choice",
+    questionText: "某应用要求保留第9位数据，同时用定时器T1调整串口波特率。应选择8051串口的哪种方式？",
+    options: ["方式0", "方式1", "方式2", "方式3"],
+    correctAnswer: "方式3",
+    ka: "7.2.4",
+    chapter: 7,
+    explanation: "方式2和方式3都提供9位数据；方式2由振荡频率及SMOD决定固定波特率，方式3可由T1提供可调波特率。",
+    source: {
+      title: "第6章 串行口（课件第23页）",
+      page: 23,
+      url: "/resources/course/course-slides.pdf#page=23",
+    },
+  },
+  {
+    id: 341,
+    type: "multiple-choice",
+    questionText: "T1用方式2为串口提供波特率。希望启动后的第一次计数与后续自动重装周期一致，初始化时应如何设置TH1、TL1？",
+    options: ["只给TH1赋重装值，TL1任意", "TH1和TL1都装入计算得到的重装值", "只给TL1赋值，TH1清零", "TH1、TL1必须分别装入高低两个字节"],
+    correctAnswer: "TH1和TL1都装入计算得到的重装值",
+    ka: "7.3.1",
+    chapter: 7,
+    explanation: "方式2中TL1负责计数，溢出后由TH1重装。初始TL1若与TH1相同，第一周期与后续周期一致；它不是16位高低字节拼接的方式1。",
+    source: {
+      title: "第6章 串行口（课件第48页）",
+      page: 48,
+      url: "/resources/course/course-slides.pdf#page=48",
+    },
+  },
+  {
+    id: 342,
+    type: "multiple-choice",
+    questionText: "已设置TMOD、TH1、TL1、SCON和SMOD，但为串口提供时钟的T1尚未运行。应执行哪项操作启动T1？",
+    options: ["SETB TI", "SETB RI", "SETB TR1", "SETB TF1"],
+    correctAnswer: "SETB TR1",
+    ka: "7.3.1",
+    chapter: 7,
+    explanation: "TR1是T1运行控制位，SETB TR1启动计数。TI、RI是串口标志；软件置TF1并不等于启动定时器。",
+    source: {
+      title: "第6章 串行口（课件第48页）",
+      page: 48,
+      url: "/resources/course/course-slides.pdf#page=48",
+    },
+  },
+  {
+    id: 343,
+    type: "multiple-choice",
+    questionText: "初始化串口时，需要清除PCON的SMOD位并保持其余7位原值。考虑PCON不可位寻址，应使用哪条指令？",
+    options: ["ANL PCON,#7FH", "CLR PCON.7", "MOV PCON,#00H", "ORL PCON,#80H"],
+    correctAnswer: "ANL PCON,#7FH",
+    ka: "7.3.1",
+    chapter: 7,
+    explanation: "SMOD位于PCON的D7。按字节与7FH可仅清D7并保留其余位；PCON不能用位寻址清位，直接写00H会同时改动其他位。",
+    source: {
+      title: "第6章 串行口（课件第26页）",
+      page: 26,
+      url: "/resources/course/course-slides.pdf#page=26",
+    },
+  },
+  {
+    id: 344,
+    type: "multiple-choice",
+    questionText: "查询发送程序执行MOV SBUF,A之后，使用JBC TI,NEXT配合循环等待。TI为1时，JBC TI,NEXT会执行什么操作？",
+    options: ["仅跳转，TI保持1", "清除RI后跳转", "只清除TI，不跳转", "清除TI并跳转到NEXT"],
+    correctAnswer: "清除TI并跳转到NEXT",
+    ka: "7.3.2",
+    chapter: 7,
+    explanation: "JBC是位为1则转移并清位的指令。该发送例程用它在检测到TI后同时清除TI，再处理后续字节，避免旧标志影响下一次查询。",
+    source: {
+      title: "第6章 串行口（课件第57页）",
+      page: 57,
+      url: "/resources/course/course-slides.pdf#page=57",
+    },
+  },
+  {
+    id: 345,
+    type: "multiple-choice",
+    questionText: "用C51查询方式逐字节发送：SBUF=data; while(!TI); 随后还需执行哪一步，才能避免下一次查询误用旧标志？",
+    options: ["RI=1;", "TI=0;", "REN=0;", "SMOD=1;"],
+    correctAnswer: "TI=0;",
+    ka: "7.3.2",
+    chapter: 7,
+    explanation: "TI由硬件置位，必须由软件清零。若保留TI=1，下一次while(!TI)将直接结束，不能正确等待新的发送标志。",
+    source: {
+      title: "第6章 串行口（课件第59页）",
+      page: 59,
+      url: "/resources/course/course-slides.pdf#page=59",
+    },
+  },
+  {
+    id: 346,
+    type: "multiple-choice",
+    questionText: "示波器观察8051串口方式1发送时序。TI置1发生在本帧的哪个时刻？",
+    options: ["起始位开始时", "D0发送开始时", "停止位开始时", "停止位完全结束之后"],
+    correctAnswer: "停止位开始时",
+    ka: "7.3.2",
+    chapter: 7,
+    explanation: "课件方式1发送时序将TI置位时刻标在停止位开始处。因此检测到TI不能用于断言停止位已全部发送完毕，例如控制外部半双工驱动器方向时还需考虑剩余停止位时间。",
+    source: {
+      title: "第6章 串行口（课件第33页）",
+      page: 33,
+      url: "/resources/course/course-slides.pdf#page=33",
+    },
+  },
+  {
+    id: 347,
+    type: "multiple-choice",
+    questionText: "查询到RI=1后，要把收到的字节存入R0指向的内部RAM单元。哪组数据传送指令方向正确？",
+    options: ["MOV A,SBUF；MOV @R0,A", "MOV A,@R0；MOV SBUF,A", "MOV SBUF,R0；MOV A,@R0", "MOV R0,SBUF；MOV A,R0"],
+    correctAnswer: "MOV A,SBUF；MOV @R0,A",
+    ka: "7.3.3",
+    chapter: 7,
+    explanation: "读SBUF取得接收缓冲器中的字节，再通过MOV @R0,A写入内部RAM。标志RI还应由软件清零；课件例程使用JBC RI在转入读取分支时清零。",
+    source: {
+      title: "第6章 串行口（课件第58页）",
+      page: 58,
+      url: "/resources/course/course-slides.pdf#page=58",
+    },
+  },
+  {
+    id: 348,
+    type: "multiple-choice",
+    questionText: "串口方式1已接收一个字节并令RI=1。软件读走SBUF后一直不清RI，即使REN仍为1，也不能满足下一帧写入接收缓冲器的哪项条件？",
+    options: ["SMOD必须为1", "TR1必须为0", "TI必须为1", "RI必须为0"],
+    correctAnswer: "RI必须为0",
+    ka: "7.3.3",
+    chapter: 7,
+    explanation: "方式1把新帧交给接收缓冲器的条件包含RI=0。读SBUF不会自动清RI，程序需要软件清零，以免后续帧无法被正常接收。",
+    source: {
+      title: "第6章 串行口（课件第34页）",
+      page: 34,
+      url: "/resources/course/course-slides.pdf#page=34",
+    },
+  },
+  {
+    id: 349,
+    type: "multiple-choice",
+    questionText: "8051串口方式1接收时，REN=1、RI=0、SM2=1，但采样到的停止位为0。按课件给出的接收条件，该帧会怎样？",
+    options: ["照常写入SBUF并置RI=1", "不满足接收条件，不置RI为1", "自动改为方式0接收", "自动把SMOD清零后重收"],
+    correctAnswer: "不满足接收条件，不置RI为1",
+    ka: "7.3.3",
+    chapter: 7,
+    explanation: "方式1要求RI=0，并且停止位为1或SM2=0。题设SM2=1且停止位为0，不满足后一条件，接收数据不会据此更新SBUF并置RI。",
+    source: {
+      title: "第6章 串行口（课件第34页）",
+      page: 34,
+      url: "/resources/course/course-slides.pdf#page=34",
+    },
+  },
+  {
+    id: 350,
+    type: "multiple-choice",
+    questionText: "标准8051的串口中断入口应在程序存储器哪个地址放置入口指令？",
+    options: ["0003H", "000BH", "0023H", "001BH"],
+    correctAnswer: "0023H",
+    ka: "7.3.4",
+    chapter: 7,
+    explanation: "课件串口中断例程在ORG 0023H处放置跳转指令。TI和RI共用这个串口中断向量，进入服务程序后再区分来源。",
+    source: {
+      title: "第6章 串行口（课件第54页）",
+      page: 54,
+      url: "/resources/course/course-slides.pdf#page=54",
+    },
+  },
+  {
+    id: 351,
+    type: "multiple-choice",
+    questionText: "已经完成串口与T1配置。要允许CPU响应串口中断，还必须同时满足哪两个中断允许位为1？",
+    options: ["ES和EA", "ET1和EA", "EX0和ES", "TR1和TI"],
+    correctAnswer: "ES和EA",
+    ka: "7.3.4",
+    chapter: 7,
+    explanation: "ES允许串口中断，EA为总中断允许。T1用于产生波特率时，不需要以ET1作为串口中断的使能条件。",
+    source: {
+      title: "第6章 串行口（课件第64页）",
+      page: 64,
+      url: "/resources/course/course-slides.pdf#page=64",
+    },
+  },
+  {
+    id: 352,
+    type: "multiple-choice",
+    questionText: "进入串口中断服务程序时，发现TI=1且RI=1。为在本次服务中处理两个已发生的事件，哪种写法合理？",
+    options: ["只检查TI，认为它会自动清RI", "只检查RI，返回时硬件会自动清TI", "把两个标志都当作同一个接收事件", "分别检查TI和RI，处理对应事件并软件清除各自标志"],
+    correctAnswer: "分别检查TI和RI，处理对应事件并软件清除各自标志",
+    ka: "7.3.4",
+    chapter: 7,
+    explanation: "收发共用中断向量，但TI与RI表示不同事件，且都需要软件清零。若要求本次服务处理两者，应分别判断，避免互斥分支使其中一个事件被忽略。",
+    source: {
+      title: "第6章 串行口（课件第25页）",
+      page: 25,
+      url: "/resources/course/course-slides.pdf#page=25",
+    },
+  },
+  {
+    id: 353,
+    type: "multiple-choice",
+    questionText: "测得RS-232接收线上相对信号地的电压为−8 V。按课件的数据电平约定，它表示哪个逻辑值？",
+    options: ["逻辑0", "逻辑1", "电压处于未定义区间", "可直接作为8051的0 V输入"],
+    correctAnswer: "逻辑1",
+    ka: "7.4.1",
+    chapter: 7,
+    explanation: "RS-232数据采用负逻辑：−15 V至−3 V表示逻辑1，+3 V至+15 V表示逻辑0。−8 V在逻辑1的有效区间内，且不是8051可直接接受的TTL电平。",
+    source: {
+      title: "第6章 串行口（课件第12页）",
+      page: 12,
+      url: "/resources/course/course-slides.pdf#page=12",
+    },
+  },
+  {
+    id: 354,
+    type: "multiple-choice",
+    questionText: "把8051的TTL串口接到真正的RS-232接口时，除交叉连接收发方向，还需要什么接口处理？",
+    options: ["只交换TXD和RXD即可", "只把波特率提高一倍", "使用RS-232电平转换电路", "把8051输入脚直接接到负电压"],
+    correctAnswer: "使用RS-232电平转换电路",
+    ka: "7.4.1",
+    chapter: 7,
+    explanation: "8051侧与RS-232侧的电压范围、逻辑极性不同，应使用合适的电平转换电路。仅交换收发线不能解决电气标准不兼容。",
+    source: {
+      title: "第6章 串行口（课件第12页）",
+      page: 12,
+      url: "/resources/course/course-slides.pdf#page=12",
+    },
+  },
+  {
+    id: 355,
+    type: "multiple-choice",
+    questionText: "两台设备采用最简三线方式进行双向串口连接，且各自的接口电平均已匹配。按信号方向，应怎样连接？",
+    options: ["甲TXD接乙RXD，甲RXD接乙TXD，并连接信号地", "两端TXD相连、两端RXD相连，不接地", "两端TXD相连，RXD均悬空", "只连接两端信号地即可传输"],
+    correctAnswer: "甲TXD接乙RXD，甲RXD接乙TXD，并连接信号地",
+    ka: "7.4.1",
+    chapter: 7,
+    explanation: "发送端TXD应接对方的接收端RXD，另一方向同理，并提供信号参考地。题设已排除电平不匹配问题；具体连接器针号还需核对设备定义。",
+    source: {
+      title: "第6章 串行口（课件第14页）",
+      page: 14,
+      url: "/resources/course/course-slides.pdf#page=14",
+    },
+  },
+  {
+    id: 356,
+    type: "multiple-choice",
+    questionText: "在课件的一对差分线RS-485半双工总线上，主机请求后从机再应答。为什么需要安排发送时段？",
+    options: ["因为只能永久固定一端发送", "因为发送一次后必须重新上电", "因为每个字节必须走不同线对", "因为双方共用线对，不能同时驱动发送"],
+    correctAnswer: "因为双方共用线对，不能同时驱动发送",
+    ka: "7.4.2",
+    chapter: 7,
+    explanation: "这一RS-485连接采用一对差分线进行半双工传输，需要协调各设备的发送使能和占用时段，避免多个发送器同时驱动总线。",
+    source: {
+      title: "第6章 串行口（课件第16页）",
+      page: 16,
+      url: "/resources/course/course-slides.pdf#page=16",
+    },
+  },
+  {
+    id: 357,
+    type: "multiple-choice",
+    questionText: "比较课件中的标准RS-232与RS-485连接形式，多个采集节点共用总线时，哪项是RS-485更契合该拓扑的特征？",
+    options: ["单端传输且仅支持点对点", "采用差分传输，可组织多点总线", "无需任何设备寻址或发送协调", "无论线长和负载如何，速率都不受限制"],
+    correctAnswer: "采用差分传输，可组织多点总线",
+    ka: "7.4.2",
+    chapter: 7,
+    explanation: "课件比较了RS-232的单端点对点连接与RS-485的差分多点连接。多点总线仍需上层协议协调，设备数、距离和速率也受具体电气条件限制。",
+    source: {
+      title: "第6章 串行口（课件第17页）",
+      page: 17,
+      url: "/resources/course/course-slides.pdf#page=17",
+    },
+  },
+  {
+    id: 358,
+    type: "multiple-choice",
+    questionText: "用两根线之间的电压差理解RS-485差分传输。若某时刻V1−V2=2 V，两根线上同时叠加相同的+0.4 V干扰，理想情况下新的电压差是多少？",
+    options: ["2.8 V", "2.4 V", "2.0 V", "1.6 V"],
+    correctAnswer: "2.0 V",
+    ka: "7.4.2",
+    chapter: 7,
+    explanation: "两线电压同增0.4 V，差值为(V1+0.4)−(V2+0.4)=V1−V2=2 V。这只说明理想同幅共模干扰在差分量中抵消；实际接收器仍有共模范围与不平衡限制。",
+    source: {
+      title: "第6章 串行口（课件第16页）",
+      page: 16,
+      url: "/resources/course/course-slides.pdf#page=16",
+    },
+  },
+  {
+    id: 359,
+    type: "multiple-choice",
+    questionText: "按课件图10-22的开关编号，SW1与SW4闭合时电机正转。若其他开关均断开，要反转应闭合哪一对？",
+    options: ["SW2与SW3", "SW1与SW2", "SW3与SW4", "SW2与SW4"],
+    correctAnswer: "SW2与SW3",
+    ka: "8.5.1",
+    chapter: 8,
+    explanation: "图10-22以对角开关组控制电机两端的电压方向：SW1、SW4为正转，SW2、SW3为反转。本题只采用该H桥编号，不对应某一L298N模块的引脚编号。",
+    source: {
+      title: "第10章 常用外部电路控制程序的设计（课件第41页）",
+      page: 118,
+      url: "/resources/course/course-slides.pdf#page=118",
+    },
+  },
+  {
+    id: 360,
+    type: "multiple-choice",
+    questionText: "按课件H桥的开关编号，哪种误操作会使同一桥臂上下开关同时导通，造成电源短路？",
+    options: ["仅SW1与SW4同时闭合", "仅SW2与SW3同时闭合", "四个开关全部断开", "SW1与SW2同时闭合"],
+    correctAnswer: "SW1与SW2同时闭合",
+    ka: "8.5.1",
+    chapter: 8,
+    explanation: "课件明确指出SW1与SW2或SW3与SW4同时闭合会形成同一桥臂直通。对角导通用于驱动电机，全部断开对应滑行状态。",
+    source: {
+      title: "第10章 常用外部电路控制程序的设计（课件第42页）",
+      page: 119,
+      url: "/resources/course/course-slides.pdf#page=119",
+    },
+  },
+  {
+    id: 361,
+    type: "multiple-choice",
+    questionText: "直流电机的脉宽调制（PWM）控制信号周期为2 ms，每周期有效导通时间为0.6 ms。其占空比是多少？",
+    options: ["3%", "30%", "60%", "70%"],
+    correctAnswer: "30%",
+    ka: "8.5.1",
+    chapter: 8,
+    explanation: "占空比=有效导通时间/周期=0.6/2=0.30，即30%。占空比可改变电机端的平均施加电压，但不能据此直接断言实际转速恰为满速的30%。",
+    source: {
+      title: "第10章 常用外部电路控制程序的设计（课件第36页）",
+      page: 113,
+      url: "/resources/course/course-slides.pdf#page=113",
+    },
+  },
+  {
+    id: 362,
+    type: "multiple-choice",
+    questionText: "按课件给出的反应式步进电机公式，转子齿数Z=40，采用六拍工作方式N=6。每拍的步距角为多少？",
+    options: ["9°", "3°", "1.5°", "0.15°"],
+    correctAnswer: "1.5°",
+    ka: "8.5.2",
+    chapter: 8,
+    explanation: "步距角=360°/(Z×N)=360°/(40×6)=1.5°。这里采用课件指定的电机结构与工作拍数，不把该公式直接套到含减速器的其他型号。",
+    source: {
+      title: "第10章 常用外部电路控制程序的设计（课件第56页）",
+      page: 133,
+      url: "/resources/course/course-slides.pdf#page=133",
+    },
+  },
+  {
+    id: 363,
+    type: "multiple-choice",
+    questionText: "三相步进电机按A→B→C→A循环通电时正转。保持相同工作方式和步进频率，要反转应采用哪种顺序？",
+    options: ["A→C→B→A", "A→B→C→A，但只提高频率", "A→A→A→A", "A、B、C三相一直同时通电"],
+    correctAnswer: "A→C→B→A",
+    ka: "8.5.2",
+    chapter: 8,
+    explanation: "逆转相序即可改变旋转方向：A→C→B→A。仅改变频率并未改变相序，持续给同一相或全部相通电也不等同于连续反向步进。",
+    source: {
+      title: "第10章 常用外部电路控制程序的设计（课件第61页）",
+      page: 138,
+      url: "/resources/course/course-slides.pdf#page=138",
+    },
+  },
+  {
+    id: 364,
+    type: "multiple-choice",
+    questionText: "课件拓展中的四线双极型步进电机需要改变两个绕组内的电流方向。与这一要求匹配的驱动结构是？",
+    options: ["只用一个单向开关控制全部绕组", "把四根线直接接到8051端口", "只需单向灌电流阵列即可完成电流反向", "每个绕组配置一个H桥，共两个H桥"],
+    correctAnswer: "每个绕组配置一个H桥，共两个H桥",
+    ka: "8.5.2",
+    chapter: 8,
+    explanation: "四线双极型电机的两个绕组都需要电流反向，因此课件采用两个H桥。这不能与带公共端、可用单向开关换相的单极型电机驱动混用。",
+    source: {
+      title: "第10章 常用外部电路控制程序的设计（课件第68页）",
+      page: 145,
+      url: "/resources/course/course-slides.pdf#page=145",
+    },
+  },
+  {
+    id: 365,
+    type: "multiple-choice",
+    questionText: "在课件采用三极管驱动的蜂鸣器报警接口中，单片机I/O承担的主要职责是什么？",
+    options: ["直接承担蜂鸣器的全部负载电流", "向驱动级提供控制信号", "代替蜂鸣器把电能转换为声音", "通过改变晶振连接来接通报警"],
+    correctAnswer: "向驱动级提供控制信号",
+    ka: "8.6.1",
+    chapter: 8,
+    explanation: "I/O输出控制信号，三极管驱动级根据该信号通断蜂鸣器的负载支路。控制端负责发出指令，驱动级承担负载驱动，不能把两者承担的电流混为一谈。",
+    source: {
+      title: "第10章 常用外部电路控制程序的设计（课件第28页）",
+      page: 105,
+      url: "/resources/course/course-slides.pdf#page=105",
+    },
+  },
+
+  // 现有实验网页指导补充题；每题保留具体正文标题，既有题号和专项试卷不变。
+  {
+    "id": 366,
+    "type": "multiple-choice",
+    "questionText": "在项目1给出的40引脚DIP封装AT89C51图中，电源与地分别接哪两个引脚？",
+    "options": [
+      "20脚VCC、40脚GND",
+      "9脚VCC、31脚GND",
+      "40脚VCC、20脚GND",
+      "18脚VCC、19脚GND"
+    ],
+    "correctAnswer": "40脚VCC、20脚GND",
+    "ka": "1.4.1",
+    "chapter": 1,
+    "explanation": "本题限定项目1所示40引脚DIP封装。图中40脚标为VCC、20脚标为GND，不能将其他封装的脚号直接套用。",
+    "source": {
+      "kind": "guide",
+      "title": "项目1网页指导",
+      "experimentId": "proj01",
+      "section": "AT89C51 芯片引脚功能",
+      "url": "/simulation?experiment=proj01&view=guide"
+    }
+  },
+  {
+    "id": 367,
+    "type": "multiple-choice",
+    "questionText": "项目1把P3.0和P3.1分别标为RXD和TXD，这说明什么？",
+    "options": [
+      "P3.0和P3.1只能作为电源引脚",
+      "P3.0和P3.1分别是晶振的两个引脚",
+      "P3口只有地址总线功能",
+      "这两个端口引脚兼有串口接收与发送功能"
+    ],
+    "correctAnswer": "这两个端口引脚兼有串口接收与发送功能",
+    "ka": "1.4.1",
+    "chapter": 1,
+    "explanation": "RXD表示串行接收，TXD表示串行发送。引脚图把这两个第二功能与P3.0、P3.1并列标出，连接外设前应核对复用用途。",
+    "source": {
+      "kind": "guide",
+      "title": "项目1网页指导",
+      "experimentId": "proj01",
+      "section": "AT89C51 芯片引脚功能",
+      "url": "/simulation?experiment=proj01&view=guide"
+    }
+  },
+  {
+    "id": 368,
+    "type": "multiple-choice",
+    "questionText": "连接AT89C51外部地址锁存器时，项目1引脚图中哪个信号用于地址锁存？",
+    "options": [
+      "ALE",
+      "RST",
+      "TXD",
+      "GND"
+    ],
+    "correctAnswer": "ALE",
+    "ka": "1.4.1",
+    "chapter": 1,
+    "explanation": "项目1把ALE标为地址锁存信号；RST是复位输入，TXD为串行发送，GND是参考地，各信号不能互相替代。",
+    "source": {
+      "kind": "guide",
+      "title": "项目1网页指导",
+      "experimentId": "proj01",
+      "section": "AT89C51 芯片引脚功能",
+      "url": "/simulation?experiment=proj01&view=guide"
+    }
+  },
+  {
+    "id": 369,
+    "type": "multiple-choice",
+    "questionText": "项目1的最小系统示例把晶振连接在哪里？",
+    "options": [
+      "P1.0与P1.1之间",
+      "XTAL1与XTAL2之间",
+      "RXD与TXD之间",
+      "ALE与PSEN之间"
+    ],
+    "correctAnswer": "XTAL1与XTAL2之间",
+    "ka": "1.4.3",
+    "chapter": 1,
+    "explanation": "指导中的晶振电路接在XTAL1和XTAL2之间，用于提供时钟；P1和串口引脚在该示例中不是晶振连接端。",
+    "source": {
+      "kind": "guide",
+      "title": "项目1网页指导",
+      "experimentId": "proj01",
+      "section": "最小系统电路",
+      "url": "/simulation?experiment=proj01&view=guide"
+    }
+  },
+  {
+    "id": 370,
+    "type": "multiple-choice",
+    "questionText": "按项目1示例，RST节点用于哪项功能？",
+    "options": [
+      "存放流水灯段码",
+      "持续输出串口数据",
+      "上电或手动触发复位",
+      "替代程序存储器"
+    ],
+    "correctAnswer": "上电或手动触发复位",
+    "ka": "1.4.3",
+    "chapter": 1,
+    "explanation": "项目1列出RST上的上电复位电路及可选手动按钮。复位电路负责使控制器进入规定初始状态，不承担程序存储。",
+    "source": {
+      "kind": "guide",
+      "title": "项目1网页指导",
+      "experimentId": "proj01",
+      "section": "最小系统电路",
+      "url": "/simulation?experiment=proj01&view=guide"
+    }
+  },
+  {
+    "id": 371,
+    "type": "multiple-choice",
+    "questionText": "复用项目1的12MHz晶振示例到另一款兼容芯片时，哪个做法合理？",
+    "options": [
+      "所有兼容芯片都必须使用30pF电容",
+      "忽略目标芯片的时钟要求",
+      "用任意I/O引脚代替XTAL引脚",
+      "依据目标芯片手册重新核对晶振与负载电容"
+    ],
+    "correctAnswer": "依据目标芯片手册重新核对晶振与负载电容",
+    "ka": "1.4.3",
+    "chapter": 1,
+    "explanation": "指导中的12MHz和30pF属于该示例电路取值，不能据此推断所有兼容芯片的推荐参数相同；实际连接须结合目标器件要求。",
+    "source": {
+      "kind": "guide",
+      "title": "项目1网页指导",
+      "experimentId": "proj01",
+      "section": "最小系统电路",
+      "url": "/simulation?experiment=proj01&view=guide"
+    }
+  },
+  {
+    "id": 372,
+    "type": "multiple-choice",
+    "questionText": "项目1在片内程序地址范围使用AT89C51内部Flash时，EA引脚应如何连接？",
+    "options": [
+      "接VCC",
+      "接GND",
+      "接蜂鸣器输出",
+      "接收发数据线"
+    ],
+    "correctAnswer": "接VCC",
+    "ka": "1.4.4",
+    "chapter": 1,
+    "explanation": "项目1用EA接VCC选择片内程序存储器。本题限定片内程序地址范围；EA接地则要求从外部程序存储器取指。",
+    "source": {
+      "kind": "guide",
+      "title": "项目1网页指导",
+      "experimentId": "proj01",
+      "section": "最小系统电路",
+      "url": "/simulation?experiment=proj01&view=guide"
+    }
+  },
+  {
+    "id": 373,
+    "type": "multiple-choice",
+    "questionText": "项目1中EA接GND时，程序应从哪里取得？",
+    "options": [
+      "内部数据RAM",
+      "外部程序存储器",
+      "串口接收缓冲器",
+      "端口P1锁存器"
+    ],
+    "correctAnswer": "外部程序存储器",
+    "ka": "1.4.4",
+    "chapter": 1,
+    "explanation": "指导把EA接GND对应到外部ROM。程序存储器和数据RAM的用途不同，不能把选择程序来源理解为选择数据缓冲器。",
+    "source": {
+      "kind": "guide",
+      "title": "项目1网页指导",
+      "experimentId": "proj01",
+      "section": "最小系统电路",
+      "url": "/simulation?experiment=proj01&view=guide"
+    }
+  },
+  {
+    "id": 374,
+    "type": "multiple-choice",
+    "questionText": "项目1列出的最小系统四部分中，哪一组完整对应指导内容？",
+    "options": [
+      "数码管、蜂鸣器、蓝牙和电机",
+      "LCD、键盘、ADC和DAC",
+      "电源、晶振、复位和EA连接",
+      "串口、网口、USB和无线模块"
+    ],
+    "correctAnswer": "电源、晶振、复位和EA连接",
+    "ka": "1.4.4",
+    "chapter": 1,
+    "explanation": "指导按电源、晶振、复位及EA连接组织最小系统；显示、传感器和电机是应用外设，不是该示例列出的四个基础部分。",
+    "source": {
+      "kind": "guide",
+      "title": "项目1网页指导",
+      "experimentId": "proj01",
+      "section": "最小系统电路",
+      "url": "/simulation?experiment=proj01&view=guide"
+    }
+  },
+  {
+    "id": 375,
+    "type": "multiple-choice",
+    "questionText": "经典8051的P0口作普通数字输出、需要获得稳定高电平时，应注意什么？",
+    "options": [
+      "P0内部上拉始终与P1完全相同",
+      "P0不能输出低电平",
+      "把P0所有引脚短接到地即可",
+      "开漏结构需要按电路配置外接上拉电阻"
+    ],
+    "correctAnswer": "开漏结构需要按电路配置外接上拉电阻",
+    "ka": "2.3.1",
+    "chapter": 2,
+    "explanation": "实验1说明P0为开漏输出。作为普通I/O使用时，高电平能力依赖相应上拉电路，不能套用P1内部上拉的描述。",
+    "source": {
+      "kind": "guide",
+      "title": "实验1网页指导",
+      "experimentId": "exp01",
+      "section": "8051 并行 I/O 口结构",
+      "url": "/simulation?experiment=exp01&view=guide"
+    }
+  },
+  {
+    "id": 376,
+    "type": "multiple-choice",
+    "questionText": "在外部存储器总线功能下，P0口复用承担什么？",
+    "options": [
+      "低8位地址与8位数据",
+      "仅高8位地址",
+      "仅复位信号",
+      "仅串口时钟"
+    ],
+    "correctAnswer": "低8位地址与8位数据",
+    "ka": "2.3.1",
+    "chapter": 2,
+    "explanation": "实验1把P0说明为低8位地址和数据的复用端口。P2才承担高8位地址，区分两者才能理解地址锁存的用途。",
+    "source": {
+      "kind": "guide",
+      "title": "实验1网页指导",
+      "experimentId": "exp01",
+      "section": "8051 并行 I/O 口结构",
+      "url": "/simulation?experiment=exp01&view=guide"
+    }
+  },
+  {
+    "id": 377,
+    "type": "multiple-choice",
+    "questionText": "有人把AT89C51手册中的P0整口26mA限值当作每个引脚可用电流，判断是否正确？",
+    "options": [
+      "正确，8个引脚均可同时灌入26mA",
+      "不正确，整口上限不能当成单引脚额定驱动能力",
+      "正确，而且无需限流电阻",
+      "只要程序运行就不必检查电流"
+    ],
+    "correctAnswer": "不正确，整口上限不能当成单引脚额定驱动能力",
+    "ka": "2.3.1",
+    "chapter": 2,
+    "explanation": "实验1明确26mA为P0整口灌电流上限，并要求按手册测试条件校核；单脚能力、整口总电流和低电平电压保证是不同约束。",
+    "source": {
+      "kind": "guide",
+      "title": "实验1网页指导",
+      "experimentId": "exp01",
+      "section": "8051 并行 I/O 口结构",
+      "url": "/simulation?experiment=exp01&view=guide"
+    }
+  },
+  {
+    "id": 378,
+    "type": "multiple-choice",
+    "questionText": "实验1中P1被描述为哪种端口？",
+    "options": [
+      "没有上拉的纯模拟输入口",
+      "专用高压电机功率端口",
+      "带内部上拉的准双向口",
+      "只能发送串行数据的端口"
+    ],
+    "correctAnswer": "带内部上拉的准双向口",
+    "ka": "2.3.2",
+    "chapter": 2,
+    "explanation": "实验1的P1说明包含准双向结构和内部上拉。它仍受数字I/O电气规格约束，不能直接视为电机功率输出端。",
+    "source": {
+      "kind": "guide",
+      "title": "实验1网页指导",
+      "experimentId": "exp01",
+      "section": "8051 并行 I/O 口结构",
+      "url": "/simulation?experiment=exp01&view=guide"
+    }
+  },
+  {
+    "id": 379,
+    "type": "multiple-choice",
+    "questionText": "按实验1的经典8051复位说明，P1端口锁存器的初始值是什么？",
+    "options": [
+      "00H",
+      "55H",
+      "80H",
+      "FFH"
+    ],
+    "correctAnswer": "FFH",
+    "ka": "2.3.2",
+    "chapter": 2,
+    "explanation": "指导说明P1复位后默认各位为高，即8位全1，十六进制为FFH。锁存器初态与外部负载下实测引脚电压还应区分。",
+    "source": {
+      "kind": "guide",
+      "title": "实验1网页指导",
+      "experimentId": "exp01",
+      "section": "8051 并行 I/O 口结构",
+      "url": "/simulation?experiment=exp01&view=guide"
+    }
+  },
+  {
+    "id": 380,
+    "type": "multiple-choice",
+    "questionText": "仅控制P1.0而希望保持P1其他位的锁存状态，哪类操作更合适？",
+    "options": [
+      "对P1.0执行位操作",
+      "每次给P1写入00H",
+      "每次给P1写入FFH",
+      "只修改串口SBUF"
+    ],
+    "correctAnswer": "对P1.0执行位操作",
+    "ka": "2.3.2",
+    "chapter": 2,
+    "explanation": "实验1说明P1可逐位操作。位操作可选择目标位，整字节写00H或FFH会同时改变多个位，SBUF则不控制P1.0。",
+    "source": {
+      "kind": "guide",
+      "title": "实验1网页指导",
+      "experimentId": "exp01",
+      "section": "8051 并行 I/O 口结构",
+      "url": "/simulation?experiment=exp01&view=guide"
+    }
+  },
+  {
+    "id": 381,
+    "type": "multiple-choice",
+    "questionText": "外部存储器扩展使用16位地址时，P2负责哪一部分？",
+    "options": [
+      "低8位地址和数据复用",
+      "高8位地址",
+      "串口帧中的停止位",
+      "中断向量中的全部指令"
+    ],
+    "correctAnswer": "高8位地址",
+    "ka": "2.3.3",
+    "chapter": 2,
+    "explanation": "实验1把P2的第二功能说明为地址总线高8位；低8位地址与数据复用由P0承担，不能交换这两组端口用途。",
+    "source": {
+      "kind": "guide",
+      "title": "实验1网页指导",
+      "experimentId": "exp01",
+      "section": "8051 并行 I/O 口结构",
+      "url": "/simulation?experiment=exp01&view=guide"
+    }
+  },
+  {
+    "id": 382,
+    "type": "multiple-choice",
+    "questionText": "项目使用外部存储器高位地址后，又将同一组P2引脚直接作为独立LED控制口，有什么问题？",
+    "options": [
+      "P2会自动提供两套互不影响的引脚",
+      "只要LED数量少就绝无冲突",
+      "存在引脚功能冲突，需要重新分配接口",
+      "修改LED颜色即可解决总线冲突"
+    ],
+    "correctAnswer": "存在引脚功能冲突，需要重新分配接口",
+    "ka": "2.3.3",
+    "chapter": 2,
+    "explanation": "P2普通I/O与高8位地址功能使用同一组物理引脚。对同一时段的不同用途必须安排接口，不能认为复用等于并行独立使用。",
+    "source": {
+      "kind": "guide",
+      "title": "实验1网页指导",
+      "experimentId": "exp01",
+      "section": "8051 并行 I/O 口结构",
+      "url": "/simulation?experiment=exp01&view=guide"
+    }
+  },
+  {
+    "id": 383,
+    "type": "multiple-choice",
+    "questionText": "比较实验1中的P0与P2结构，哪项符合指导？",
+    "options": [
+      "P0与P2都没有第二功能",
+      "P0承担高8位地址而P2承担低8位数据",
+      "P2是专用模拟输入端口",
+      "P0为开漏口，P2为准双向口"
+    ],
+    "correctAnswer": "P0为开漏口，P2为准双向口",
+    "ka": "2.3.3",
+    "chapter": 2,
+    "explanation": "指导分别给出P0开漏结构与P2准双向结构，并列出各自总线功能；结构差异会影响普通I/O电路的连接方法。",
+    "source": {
+      "kind": "guide",
+      "title": "实验1网页指导",
+      "experimentId": "exp01",
+      "section": "8051 并行 I/O 口结构",
+      "url": "/simulation?experiment=exp01&view=guide"
+    }
+  },
+  {
+    "id": 384,
+    "type": "multiple-choice",
+    "questionText": "按项目1引脚图，外部中断0信号INT0对应哪个端口位？",
+    "options": [
+      "P3.2",
+      "P3.0",
+      "P1.2",
+      "P2.0"
+    ],
+    "correctAnswer": "P3.2",
+    "ka": "2.3.4",
+    "chapter": 2,
+    "explanation": "项目1将INT0与P3.2标在同一引脚位置；P3.0的第二功能是RXD。连接外部中断按键前必须核对该映射。",
+    "source": {
+      "kind": "guide",
+      "title": "项目1网页指导",
+      "experimentId": "proj01",
+      "section": "AT89C51 芯片引脚功能",
+      "url": "/simulation?experiment=proj01&view=guide"
+    }
+  },
+  {
+    "id": 385,
+    "type": "multiple-choice",
+    "questionText": "按项目1引脚图，计数器T1的外部输入对应哪个端口位？",
+    "options": [
+      "P3.1",
+      "P3.5",
+      "P2.5",
+      "P1.5"
+    ],
+    "correctAnswer": "P3.5",
+    "ka": "2.3.4",
+    "chapter": 2,
+    "explanation": "引脚图中T0对应P3.4、T1对应P3.5。它们是外部计数输入，不应与定时器软件编号或普通端口序号混淆。",
+    "source": {
+      "kind": "guide",
+      "title": "项目1网页指导",
+      "experimentId": "proj01",
+      "section": "AT89C51 芯片引脚功能",
+      "url": "/simulation?experiment=proj01&view=guide"
+    }
+  },
+  {
+    "id": 386,
+    "type": "multiple-choice",
+    "questionText": "项目1将P3.6和P3.7分别标为WR和RD，这两个第二功能用于什么？",
+    "options": [
+      "晶振输入和输出",
+      "芯片电源与地",
+      "外部数据存储器的写与读控制",
+      "数码管段码的个位和十位"
+    ],
+    "correctAnswer": "外部数据存储器的写与读控制",
+    "ka": "2.3.4",
+    "chapter": 2,
+    "explanation": "引脚图给出WR和RD控制信号，分别承担外部数据存储器写、读选通；这与P3.0、P3.1的串口功能不同。",
+    "source": {
+      "kind": "guide",
+      "title": "项目1网页指导",
+      "experimentId": "proj01",
+      "section": "AT89C51 芯片引脚功能",
+      "url": "/simulation?experiment=proj01&view=guide"
+    }
+  },
+  {
+    "id": 387,
+    "type": "multiple-choice",
+    "questionText": "实验1采用LED阳极接VCC、阴极经电阻接P1的灌电流接法，P1.x为何值时LED点亮？",
+    "options": [
+      "1",
+      "只有交替写入0和1才可能亮",
+      "与端口电平无关",
+      "0"
+    ],
+    "correctAnswer": "0",
+    "ka": "2.3.5",
+    "chapter": 2,
+    "explanation": "该接法在P1.x输出低电平时形成从VCC经LED和电阻流入端口的电流路径，因此实验1的LED控制为低有效。",
+    "source": {
+      "kind": "guide",
+      "title": "实验1网页指导",
+      "experimentId": "exp01",
+      "section": "LED 驱动原理",
+      "url": "/simulation?experiment=exp01&view=guide"
+    }
+  },
+  {
+    "id": 388,
+    "type": "multiple-choice",
+    "questionText": "按实验1示例，VCC=5V、LED压降2V、忽略VOL、目标电流不超过1.5mA时，限流电阻至少应为多少？",
+    "options": [
+      "2kΩ",
+      "200Ω",
+      "20Ω",
+      "20kΩ才是最小值"
+    ],
+    "correctAnswer": "2kΩ",
+    "ka": "2.3.5",
+    "chapter": 2,
+    "explanation": "按R≥(5−2)/0.0015计算得2000Ω。这里采用题设示例条件，实物还须核对供电、LED压降、电阻公差和端口总电流。",
+    "source": {
+      "kind": "guide",
+      "title": "实验1网页指导",
+      "experimentId": "exp01",
+      "section": "LED 驱动原理",
+      "url": "/simulation?experiment=exp01&view=guide"
+    }
+  },
+  {
+    "id": 389,
+    "type": "multiple-choice",
+    "questionText": "希望把实验1LED电流增大到端口规格不能保证的范围，正确的下一步是什么？",
+    "options": [
+      "仅把延时循环写得更长",
+      "采用外置驱动器并校核器件与总电流",
+      "去掉限流电阻",
+      "把软件运行速度调快即可提高额定电流"
+    ],
+    "correctAnswer": "采用外置驱动器并校核器件与总电流",
+    "ka": "2.3.5",
+    "chapter": 2,
+    "explanation": "实验1要求较大负载电流使用外置驱动器。程序延时或仿真速度不会改变芯片的电气额定能力，也不能替代限流措施。",
+    "source": {
+      "kind": "guide",
+      "title": "实验1网页指导",
+      "experimentId": "exp01",
+      "section": "LED 驱动原理",
+      "url": "/simulation?experiment=exp01&view=guide"
+    }
+  },
+  {
+    "id": 390,
+    "type": "multiple-choice",
+    "questionText": "若内部RAM[55H]=A6H，执行MOV A,#55H后A是什么？",
+    "options": [
+      "A6H",
+      "00H",
+      "55H",
+      "由RAM[55H]决定"
+    ],
+    "correctAnswer": "55H",
+    "ka": "3.1.1",
+    "chapter": 3,
+    "explanation": "#表示立即数，操作数55H包含在指令中；本条指令不读取55H地址的RAM，因此不会取得其中的A6H。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "8051 寻址方式",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 391,
+    "type": "multiple-choice",
+    "questionText": "若RAM[30H]=72H，执行MOV A,30H后A是什么？",
+    "options": [
+      "30H",
+      "00H",
+      "直接地址不能用于MOV",
+      "72H"
+    ],
+    "correctAnswer": "72H",
+    "ka": "3.1.2",
+    "chapter": 3,
+    "explanation": "指令没有#号，30H是内部RAM直接地址。MOV把该地址中的72H送入A，不能把地址值误当作操作数。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "8051 寻址方式",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 392,
+    "type": "multiple-choice",
+    "questionText": "当前寄存器组R3=28H，执行MOV A,R3时使用哪个数据？",
+    "options": [
+      "当前寄存器组R3中的28H",
+      "RAM[28H]中的内容",
+      "立即数03H",
+      "程序存储器地址0003H中的内容"
+    ],
+    "correctAnswer": "当前寄存器组R3中的28H",
+    "ka": "3.1.3",
+    "chapter": 3,
+    "explanation": "寄存器寻址直接使用指定工作寄存器的内容；本例读当前组R3，不把28H再次解释为间接地址。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "8051 寻址方式",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 393,
+    "type": "multiple-choice",
+    "questionText": "R0=40H且RAM[40H]=9AH，执行MOV A,@R0后A是什么？",
+    "options": [
+      "40H",
+      "9AH",
+      "00H",
+      "R0的编号0"
+    ],
+    "correctAnswer": "9AH",
+    "ka": "3.1.4",
+    "chapter": 3,
+    "explanation": "@R0表示把R0作为地址指针，先取得地址40H，再读取该RAM单元中的9AH，和MOV A,R0的结果不同。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "8051 寻址方式",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 394,
+    "type": "multiple-choice",
+    "questionText": "DPTR=1200H且A=03H时，MOVC A,@A+DPTR读取哪个程序存储器地址？",
+    "options": [
+      "0003H",
+      "1200H",
+      "1203H",
+      "内部RAM的03H"
+    ],
+    "correctAnswer": "1203H",
+    "ka": "3.1.5",
+    "chapter": 3,
+    "explanation": "变址寻址将表基址DPTR与A中的偏移相加，1200H+03H=1203H；MOVC读取代码空间，不能换成内部RAM访问。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "8051 寻址方式",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 395,
+    "type": "multiple-choice",
+    "questionText": "SJMP指令位于0100H，指令长度2字节，相对偏移为+5时目标地址是什么？",
+    "options": [
+      "0105H",
+      "0102H",
+      "0005H",
+      "0107H"
+    ],
+    "correctAnswer": "0107H",
+    "ka": "3.1.6",
+    "chapter": 3,
+    "explanation": "实验2给出PC←PC+2+偏移。相对位移以这条两字节指令之后的0102H为基准，加5后到0107H。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "8051 寻址方式",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 396,
+    "type": "multiple-choice",
+    "questionText": "执行SETB P1.0，目标对象是什么？",
+    "options": [
+      "P1端口的第0位",
+      "整个P1端口的全部8位",
+      "内部RAM地址01H的整个字节",
+      "程序计数器的第0位"
+    ],
+    "correctAnswer": "P1端口的第0位",
+    "ka": "3.1.7",
+    "chapter": 3,
+    "explanation": "位寻址把P1.0作为单个位目标，SETB将该位置1；这不同于给整个端口写入一个字节。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "8051 寻址方式",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 397,
+    "type": "multiple-choice",
+    "questionText": "执行MOV 30H,#6CH时，数据流向是什么？",
+    "options": [
+      "把30H写入RAM[6CH]",
+      "把立即数6CH写入内部RAM的30H单元",
+      "把A写入代码地址306CH",
+      "把RAM[30H]写入A"
+    ],
+    "correctAnswer": "把立即数6CH写入内部RAM的30H单元",
+    "ka": "3.2.1",
+    "chapter": 3,
+    "explanation": "MOV的第一个操作数为目的，第二个为源。本题30H是直接目的地址，#6CH为立即数，因此写入RAM[30H]。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "数据传送指令详解",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 398,
+    "type": "multiple-choice",
+    "questionText": "MOV A,#01H与MOV A,#03H执行后，奇偶标志P分别是多少？",
+    "options": [
+      "先0，后1",
+      "两次都保持旧P",
+      "先1，后0",
+      "两次都为1"
+    ],
+    "correctAnswer": "先1，后0",
+    "ka": "3.2.1",
+    "chapter": 3,
+    "explanation": "指导说明硬件按A中1的数量更新奇偶标志：01H含一个1，03H含两个1，因此P依次为1和0。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "数据传送指令详解",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 399,
+    "type": "multiple-choice",
+    "questionText": "把“所有MOV指令都不改变PSW”作为规则是否正确？",
+    "options": [
+      "正确，包括直接写PSW的MOV",
+      "正确，因为MOV不会访问任何寄存器",
+      "只要使用立即数就绝不改变P",
+      "不正确，写A可改变P，MOV C,bit可改变CY"
+    ],
+    "correctAnswer": "不正确，写A可改变P，MOV C,bit可改变CY",
+    "ka": "3.2.1",
+    "chapter": 3,
+    "explanation": "指导明确普通传送不按算术结果更新CY、AC、OV，但A的奇偶性会影响P，且MOV C,bit或直接写PSW可改变状态位。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "数据传送指令详解",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 400,
+    "type": "multiple-choice",
+    "questionText": "TAB定义为DB 3FH,06H,5BH，DPTR指向TAB且A=02H，MOVC A,@A+DPTR后A是什么？",
+    "options": [
+      "5BH",
+      "3FH",
+      "06H",
+      "02H"
+    ],
+    "correctAnswer": "5BH",
+    "ka": "3.2.3",
+    "chapter": 3,
+    "explanation": "查表索引从0开始：0对应3FH、1对应06H、2对应5BH。MOVC用基址加索引读取代码空间，并以表值替换A。",
+    "source": {
+      "kind": "guide",
+      "title": "实验4网页指导",
+      "experimentId": "exp04",
+      "section": "MOVC 查表指令",
+      "url": "/simulation?experiment=exp04&view=guide"
+    }
+  },
+  {
+    "id": 401,
+    "type": "multiple-choice",
+    "questionText": "实验4用DB定义数码管段码表，MOVC从哪个空间读取这张表？",
+    "options": [
+      "外部数据RAM空间",
+      "程序存储器空间",
+      "P0端口引脚",
+      "串口接收缓冲器"
+    ],
+    "correctAnswer": "程序存储器空间",
+    "ka": "3.2.3",
+    "chapter": 3,
+    "explanation": "指导明确DB在代码空间定义常数表，MOVC读取程序存储器；内部MOV和外部数据MOVX不能代替这条查表指令。",
+    "source": {
+      "kind": "guide",
+      "title": "实验4网页指导",
+      "experimentId": "exp04",
+      "section": "MOVC 查表指令",
+      "url": "/simulation?experiment=exp04&view=guide"
+    }
+  },
+  {
+    "id": 402,
+    "type": "multiple-choice",
+    "questionText": "连续查表时为什么不能把上一次MOVC执行后的A直接当作下一个索引？",
+    "options": [
+      "MOVC会永久清零DPTR",
+      "MOVC会自动停止程序",
+      "A已被替换为表中数据，需重新设置所需索引",
+      "A始终保持原索引，不需要处理"
+    ],
+    "correctAnswer": "A已被替换为表中数据，需重新设置所需索引",
+    "ka": "3.2.3",
+    "chapter": 3,
+    "explanation": "MOVC的结果写回A，原索引不再保留。下一次访问应依据需要重新装入索引，避免把段码误当成偏移。",
+    "source": {
+      "kind": "guide",
+      "title": "实验4网页指导",
+      "experimentId": "exp04",
+      "section": "MOVC 查表指令",
+      "url": "/simulation?experiment=exp04&view=guide"
+    }
+  },
+  {
+    "id": 403,
+    "type": "multiple-choice",
+    "questionText": "实验5延时入口先保存R6再保存R7，返回前应按什么顺序恢复？",
+    "options": [
+      "先恢复R6，再恢复R7",
+      "只恢复R6",
+      "恢复顺序与保存顺序完全无关",
+      "先恢复R7，再恢复R6"
+    ],
+    "correctAnswer": "先恢复R7，再恢复R6",
+    "ka": "3.2.4",
+    "chapter": 3,
+    "explanation": "堆栈按后进先出工作。指导要求入口保存、出口按相反顺序恢复，因此最后压入的R7必须先弹出。",
+    "source": {
+      "kind": "guide",
+      "title": "实验5网页指导",
+      "experimentId": "exp05",
+      "section": "消抖延时的条件与寄存器保护",
+      "url": "/simulation?experiment=exp05&view=guide"
+    }
+  },
+  {
+    "id": 404,
+    "type": "multiple-choice",
+    "questionText": "实验5把SP初始化为2FH，首个压栈字节从哪里开始存放？",
+    "options": [
+      "30H",
+      "2FH",
+      "20H",
+      "00H"
+    ],
+    "correctAnswer": "30H",
+    "ka": "3.2.4",
+    "chapter": 3,
+    "explanation": "8051压栈时先增加SP再存数据。SP设为2FH后首个字节进入30H，从而避开该程序20H—22H的变量区域。",
+    "source": {
+      "kind": "guide",
+      "title": "实验5网页指导",
+      "experimentId": "exp05",
+      "section": "消抖延时的条件与寄存器保护",
+      "url": "/simulation?experiment=exp05&view=guide"
+    }
+  },
+  {
+    "id": 405,
+    "type": "multiple-choice",
+    "questionText": "实验5延时程序使用寄存器组0，PUSH 06H保存的是什么？",
+    "options": [
+      "无论当前组如何都自动选择当前R6",
+      "组0的R6对应的直接地址单元",
+      "立即数06H",
+      "第6条程序指令"
+    ],
+    "correctAnswer": "组0的R6对应的直接地址单元",
+    "ka": "3.2.4",
+    "chapter": 3,
+    "explanation": "PUSH采用直接地址，06H是寄存器组0中R6的地址。程序明确选择组0后，这条指令才与保存所用R6的目标一致。",
+    "source": {
+      "kind": "guide",
+      "title": "实验5网页指导",
+      "experimentId": "exp05",
+      "section": "消抖延时的条件与寄存器保护",
+      "url": "/simulation?experiment=exp05&view=guide"
+    }
+  },
+  {
+    "id": 406,
+    "type": "multiple-choice",
+    "questionText": "多字节无符号加法在低字节ADD之后，高字节为什么使用ADDC？",
+    "options": [
+      "自动跳过高字节",
+      "把高字节移到外部RAM",
+      "把低字节产生的进位加入高字节运算",
+      "将二进制数自动转成ASCII"
+    ],
+    "correctAnswer": "把低字节产生的进位加入高字节运算",
+    "ka": "3.3.1",
+    "chapter": 3,
+    "explanation": "ADDC执行带进位加法，将CY纳入当前字节计算。因此低字节进位才能继续传到高字节，形成多字节加法。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "算术运算与标志位（第二段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 407,
+    "type": "multiple-choice",
+    "questionText": "A=FFH，执行ADD A,#01H后，8位结果A及CY是什么？",
+    "options": [
+      "A=00H，CY=0",
+      "A=FFH，CY=1",
+      "A=01H，CY=0",
+      "A=00H，CY=1"
+    ],
+    "correctAnswer": "A=00H，CY=1",
+    "ka": "3.3.1",
+    "chapter": 3,
+    "explanation": "FFH+01H=100H，低8位保存在A中为00H，超出的第9位形成CY=1；不能只看A而漏掉进位。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "算术运算与标志位（第二段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 408,
+    "type": "multiple-choice",
+    "questionText": "高字节运算前A=12H、CY=1，执行ADDC A,#20H后A是什么？",
+    "options": [
+      "33H",
+      "32H",
+      "21H",
+      "13H"
+    ],
+    "correctAnswer": "33H",
+    "ka": "3.3.1",
+    "chapter": 3,
+    "explanation": "带进位加法计算12H+20H+1=33H。若改用ADD将得到32H，丢失来自前一字节的进位。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "算术运算与标志位（第二段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 409,
+    "type": "multiple-choice",
+    "questionText": "要用SUBB完成不含前次借位的单字节减法，开始前通常应做什么？",
+    "options": [
+      "SETB C",
+      "CLR C",
+      "CLR A",
+      "只增加SP"
+    ],
+    "correctAnswer": "CLR C",
+    "ka": "3.3.2",
+    "chapter": 3,
+    "explanation": "SUBB计算A减源操作数再减CY。单字节独立减法需先清除旧CY，避免把前次借位带入当前运算。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "算术运算与标志位（第二段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 410,
+    "type": "multiple-choice",
+    "questionText": "A=10H、CY=1，执行SUBB A,#03H后的A是什么？",
+    "options": [
+      "0DH",
+      "0EH",
+      "0CH",
+      "13H"
+    ],
+    "correctAnswer": "0CH",
+    "ka": "3.3.2",
+    "chapter": 3,
+    "explanation": "SUBB会计入入口CY，本例计算10H−03H−1=0CH；0DH是忽略借位时的结果。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "算术运算与标志位（第二段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 411,
+    "type": "multiple-choice",
+    "questionText": "先CLR C，A=20H，再执行SUBB A,#30H，结果和借位如何？",
+    "options": [
+      "A=10H，CY=0",
+      "A=F0H，CY=0",
+      "A=00H，CY=1",
+      "A=F0H，CY=1"
+    ],
+    "correctAnswer": "A=F0H，CY=1",
+    "ka": "3.3.2",
+    "chapter": 3,
+    "explanation": "20H−30H为−16，8位结果按模256保存为F0H。无符号数不够减，借位标志CY因此置1。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "算术运算与标志位（第二段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 412,
+    "type": "multiple-choice",
+    "questionText": "MUL AB完成乘法后，16位积的低字节和高字节分别存在哪里？",
+    "options": [
+      "低字节在A，高字节在B",
+      "低字节在B，高字节在A",
+      "全部存入DPTR",
+      "只保留A中的低4位"
+    ],
+    "correctAnswer": "低字节在A，高字节在B",
+    "ka": "3.3.3",
+    "chapter": 3,
+    "explanation": "指导说明MUL AB用两个8位无符号操作数相乘，低字节返回A、高字节返回B，读取完整乘积时要同时检查两者。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "算术运算与标志位（第二段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 413,
+    "type": "multiple-choice",
+    "questionText": "A=20H、B=10H，执行MUL AB后A与B是什么？",
+    "options": [
+      "A=02H，B=00H",
+      "A=00H，B=02H",
+      "A=30H，B=00H",
+      "A=10H，B=20H"
+    ],
+    "correctAnswer": "A=00H，B=02H",
+    "ka": "3.3.3",
+    "chapter": 3,
+    "explanation": "20H×10H=0200H，即32×16=512。低字节00H放A，高字节02H放B，而不是按加法得到30H。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "算术运算与标志位（第二段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 414,
+    "type": "multiple-choice",
+    "questionText": "按实验2说明，MUL AB的无符号乘积大于255时，OV表示什么？",
+    "options": [
+      "发生有符号加法借位",
+      "电源电压超限",
+      "乘积超出单个8位字节，OV=1",
+      "定时器T0已经溢出"
+    ],
+    "correctAnswer": "乘积超出单个8位字节，OV=1",
+    "ka": "3.3.3",
+    "chapter": 3,
+    "explanation": "MUL的OV在乘积不能仅由A的8位容纳时置1，完整积仍在B:A中；它不表示定时器或电源状态。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "算术运算与标志位（第二段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 415,
+    "type": "multiple-choice",
+    "questionText": "DIV AB执行合法的无符号除法后，商和余数分别放在哪里？",
+    "options": [
+      "商在B，余数在A",
+      "都放入CY",
+      "都放入DPTR",
+      "商在A，余数在B"
+    ],
+    "correctAnswer": "商在A，余数在B",
+    "ka": "3.3.4",
+    "chapter": 3,
+    "explanation": "实验2明确DIV AB以A为被除数、B为除数，结果商回到A、余数回到B，后续显示应据此读取。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "算术运算与标志位（第二段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 416,
+    "type": "multiple-choice",
+    "questionText": "A=29、B=10，执行DIV AB后A和B的十进制值分别是什么？",
+    "options": [
+      "A=2，B=9",
+      "A=9，B=2",
+      "A=19，B=0",
+      "A=3，B=1"
+    ],
+    "correctAnswer": "A=2，B=9",
+    "ka": "3.3.4",
+    "chapter": 3,
+    "explanation": "29除以10得到商2、余数9，因此A=2、B=9。这种分解可用于把两位十进制数分成十位和个位。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "算术运算与标志位（第二段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 417,
+    "type": "multiple-choice",
+    "questionText": "在用DIV AB把小时23拆成十位和个位时，B应先装入哪个十进制数？",
+    "options": [
+      "2",
+      "10",
+      "16",
+      "23"
+    ],
+    "correctAnswer": "10",
+    "ka": "3.3.4",
+    "chapter": 3,
+    "explanation": "按十进制位数分解应除以10。商是十位、余数是个位，若除以16得到的是十六进制半字节分解。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "算术运算与标志位（第二段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 418,
+    "type": "multiple-choice",
+    "questionText": "DA A十进制调整应配合哪类运算使用？",
+    "options": [
+      "任意SUBB减法后均可套用",
+      "MOVC读取字符串后",
+      "压缩BCD数的ADD或ADDC加法",
+      "定时器溢出后无需检查A"
+    ],
+    "correctAnswer": "压缩BCD数的ADD或ADDC加法",
+    "ka": "3.3.5",
+    "chapter": 3,
+    "explanation": "实验2把DA A限定在ADD或ADDC之后，用于把BCD加法的二进制结果调整为合法十进制数字，不能当作通用数制转换。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "算术运算与标志位（第二段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 419,
+    "type": "multiple-choice",
+    "questionText": "压缩BCD数09H与01H相加后执行DA A，A应是什么？",
+    "options": [
+      "0AH",
+      "01H",
+      "90H",
+      "10H"
+    ],
+    "correctAnswer": "10H",
+    "ka": "3.3.5",
+    "chapter": 3,
+    "explanation": "09H+01H先得到0AH，低半字节超出BCD数字0—9，十进制调整补6后得到10H，表示十进制10。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "算术运算与标志位（第二段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 420,
+    "type": "multiple-choice",
+    "questionText": "实验2中压缩BCD数87H和95H相加并调整后A=82H、CY=1，完整十进制结果是什么？",
+    "options": [
+      "182",
+      "82",
+      "130",
+      "282"
+    ],
+    "correctAnswer": "182",
+    "ka": "3.3.5",
+    "chapter": 3,
+    "explanation": "调整后的82H表示低两位十进制82，CY提供百位进位1，合起来是182；不能把82H直接按普通十六进制解释。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "算术运算与标志位（第二段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 421,
+    "type": "multiple-choice",
+    "questionText": "要保留A的低4位并清除高4位，应使用哪条指令？",
+    "options": [
+      "ORL A,#0FH",
+      "ANL A,#0FH",
+      "XRL A,#0FH",
+      "ANL A,#F0H"
+    ],
+    "correctAnswer": "ANL A,#0FH",
+    "ka": "3.4.1",
+    "chapter": 3,
+    "explanation": "与掩码0FH相与时，低4位与1相与保留，高4位与0相与清除；F0H会反过来保留高4位。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "逻辑运算与移位（第三段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 422,
+    "type": "multiple-choice",
+    "questionText": "A=A5H，执行ANL A,#3CH后A是什么？",
+    "options": [
+      "BDH",
+      "99H",
+      "24H",
+      "3CH"
+    ],
+    "correctAnswer": "24H",
+    "ka": "3.4.1",
+    "chapter": 3,
+    "explanation": "A5H为10100101B，3CH为00111100B；逐位与只保留两数同时为1的位，结果00100100B即24H。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "逻辑运算与移位（第三段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 423,
+    "type": "multiple-choice",
+    "questionText": "对A执行ANL A,#00H后结果是什么？",
+    "options": [
+      "保持原值",
+      "FFH",
+      "只清除最低位",
+      "00H"
+    ],
+    "correctAnswer": "00H",
+    "ka": "3.4.1",
+    "chapter": 3,
+    "explanation": "任意位与0相与都得到0，因此全零掩码会清除整个A，而不是仅清除最低位或保留原数据。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "逻辑运算与移位（第三段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 424,
+    "type": "multiple-choice",
+    "questionText": "希望将A的第3位置1、其余位保持，应选择什么？",
+    "options": [
+      "ORL A,#08H",
+      "ANL A,#08H",
+      "XRL A,#08H",
+      "MOV A,#08H"
+    ],
+    "correctAnswer": "ORL A,#08H",
+    "ka": "3.4.2",
+    "chapter": 3,
+    "explanation": "或运算遇1置1、遇0保留原位。08H只有第3位为1，因而可实现指定位置1而保留其余位。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "逻辑运算与移位（第三段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 425,
+    "type": "multiple-choice",
+    "questionText": "A=40H，执行ORL A,#05H后A是什么？",
+    "options": [
+      "00H",
+      "45H",
+      "05H",
+      "35H"
+    ],
+    "correctAnswer": "45H",
+    "ka": "3.4.2",
+    "chapter": 3,
+    "explanation": "40H与05H没有重叠的置1位，逐位或后同时保留第6位、第2位和第0位，结果为45H。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "逻辑运算与移位（第三段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 426,
+    "type": "multiple-choice",
+    "questionText": "对同一个字节连续两次执行ORL A,#08H，第3位如何变化？",
+    "options": [
+      "每次都翻转",
+      "第二次清0",
+      "第一次置1，第二次仍为1",
+      "第一次不变而第二次清0"
+    ],
+    "correctAnswer": "第一次置1，第二次仍为1",
+    "ka": "3.4.2",
+    "chapter": 3,
+    "explanation": "ORL用于置位而非翻转；某位一旦与1做或运算就保持1，重复相同置位操作不会把它清零。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "逻辑运算与移位（第三段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 427,
+    "type": "multiple-choice",
+    "questionText": "A=5AH，执行XRL A,#FFH后A是什么？",
+    "options": [
+      "5AH",
+      "FFH",
+      "00H",
+      "A5H"
+    ],
+    "correctAnswer": "A5H",
+    "ka": "3.4.3",
+    "chapter": 3,
+    "explanation": "每一位与1异或都会翻转，因此FFH掩码翻转A的全部8位；5AH的按位反值为A5H。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "逻辑运算与移位（第三段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 428,
+    "type": "multiple-choice",
+    "questionText": "某段程序连续两次执行XRL A,#08H，最终A与初值有什么关系？",
+    "options": [
+      "恢复为初值",
+      "恒为08H",
+      "恒为00H",
+      "第3位永久置1"
+    ],
+    "correctAnswer": "恢复为初值",
+    "ka": "3.4.3",
+    "chapter": 3,
+    "explanation": "同一掩码对同一位连续异或两次会先翻转再翻回，其余位均不变，因此整个A恢复初值。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "逻辑运算与移位（第三段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 429,
+    "type": "multiple-choice",
+    "questionText": "比较两个字节是否完全相同时，它们逐位异或得到00H说明什么？",
+    "options": [
+      "两个字节一定互补",
+      "两个字节各位都相同",
+      "两个字节都必须为00H",
+      "只说明最高位相同"
+    ],
+    "correctAnswer": "两个字节各位都相同",
+    "ka": "3.4.3",
+    "chapter": 3,
+    "explanation": "异或在输入位相同时为0、不同为1。8位结果全0意味着全部对应位相同，不要求原字节本身为0。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "逻辑运算与移位（第三段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 430,
+    "type": "multiple-choice",
+    "questionText": "A=0FH，执行CPL A后的结果是什么？",
+    "options": [
+      "10H",
+      "00H",
+      "F0H",
+      "0EH"
+    ],
+    "correctAnswer": "F0H",
+    "ka": "3.4.4",
+    "chapter": 3,
+    "explanation": "CPL A逐位取反：低4位从1变0，高4位从0变1，所以0FH变成F0H；这不是加1或减1。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "逻辑运算与移位（第三段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 431,
+    "type": "multiple-choice",
+    "questionText": "CPL A与CLR A的作用有什么区别？",
+    "options": [
+      "二者对所有输入结果都相同",
+      "CPL把A恒置FFH",
+      "CLR只翻转最高位",
+      "CPL逐位翻转，CLR把A全部清0"
+    ],
+    "correctAnswer": "CPL逐位翻转，CLR把A全部清0",
+    "ka": "3.4.4",
+    "chapter": 3,
+    "explanation": "取反结果取决于原位状态，清零则不依赖原值。只有特定输入下结果可能相同，不能把这两类操作互换。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "逻辑运算与移位（第三段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 432,
+    "type": "multiple-choice",
+    "questionText": "A=81H，连续执行两次CPL A，最终A是什么？",
+    "options": [
+      "81H",
+      "7EH",
+      "00H",
+      "FFH"
+    ],
+    "correctAnswer": "81H",
+    "ka": "3.4.4",
+    "chapter": 3,
+    "explanation": "每一位经过两次取反恢复原值，所以81H先变为7EH，再变回81H；连续取反不等于清零。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "逻辑运算与移位（第三段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 433,
+    "type": "multiple-choice",
+    "questionText": "A=80H，执行不带进位的RL A后A是什么？",
+    "options": [
+      "00H",
+      "01H",
+      "40H",
+      "FFH"
+    ],
+    "correctAnswer": "01H",
+    "ka": "3.4.5",
+    "chapter": 3,
+    "explanation": "RL是8位循环左移，原bit7移回bit0，因此80H变为01H，而不是把移出的位直接丢弃。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "逻辑运算与移位（第三段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 434,
+    "type": "multiple-choice",
+    "questionText": "A=80H且CY=0，执行RLC A后A和CY是什么？",
+    "options": [
+      "A=01H，CY=0",
+      "A=40H，CY=0",
+      "A=00H，CY=1",
+      "A=80H，CY=1"
+    ],
+    "correctAnswer": "A=00H，CY=1",
+    "ka": "3.4.5",
+    "chapter": 3,
+    "explanation": "RLC把CY纳入9位循环：原bit7进入CY，旧CY进入bit0；本例旧CY为0，因此A为00H而新CY为1。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "逻辑运算与移位（第三段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 435,
+    "type": "multiple-choice",
+    "questionText": "A=01H，执行RR A后A是什么？",
+    "options": [
+      "00H",
+      "02H",
+      "81H",
+      "80H"
+    ],
+    "correctAnswer": "80H",
+    "ka": "3.4.5",
+    "chapter": 3,
+    "explanation": "RR是8位循环右移，原bit0绕回bit7，其余位右移，因此01H变成80H，不能误认为逻辑右移后为0。",
+    "source": {
+      "kind": "guide",
+      "title": "实验2网页指导",
+      "experimentId": "exp02",
+      "section": "逻辑运算与移位（第三段）",
+      "url": "/simulation?experiment=exp02&view=guide"
+    }
+  },
+  {
+    "id": 436,
+    "type": "multiple-choice",
+    "questionText": "仅允许T0溢出中断时，除ET0外还必须使能哪个总开关？",
+    "options": [
+      "EA",
+      "RI",
+      "SMOD",
+      "TR1"
+    ],
+    "correctAnswer": "EA",
+    "ka": "5.2.2",
+    "chapter": 5,
+    "explanation": "IE中的EA控制全局中断允许，ET0控制T0这一中断源；只设置分开关而总开关关闭时，仍不能正常响应T0中断。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "中断系统",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 437,
+    "type": "multiple-choice",
+    "questionText": "经典8051中，将EA清0而保留ET0=1，T0中断允许状态如何？",
+    "options": [
+      "ET0可绕过EA强制响应",
+      "总开关关闭，不能仅凭ET0=1响应中断",
+      "只影响串口而不影响T0",
+      "自动切换成高优先级"
+    ],
+    "correctAnswer": "总开关关闭，不能仅凭ET0=1响应中断",
+    "ka": "5.2.2",
+    "chapter": 5,
+    "explanation": "指导把EA定义为总开关、ET0定义为源使能。总开关关闭会禁止中断响应，源使能不会提升优先级或绕过全局控制。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "中断系统",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 438,
+    "type": "multiple-choice",
+    "questionText": "经典8051的IE.5应如何理解？",
+    "options": [
+      "所有8051上都是ET2",
+      "串口接收标志RI",
+      "保留位，不能按8052的ET2使用",
+      "定时器运行位TR0"
+    ],
+    "correctAnswer": "保留位，不能按8052的ET2使用",
+    "ka": "5.2.2",
+    "chapter": 5,
+    "explanation": "本课程限定经典8051的五中断源结构，IE.5为保留位。ET2来自含T2的8052等扩展型号，不能把型号差异混入本题。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "中断系统",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 439,
+    "type": "multiple-choice",
+    "questionText": "经典8051的T0溢出中断入口地址是什么？",
+    "options": [
+      "0003H",
+      "001BH",
+      "0023H",
+      "000BH"
+    ],
+    "correctAnswer": "000BH",
+    "ka": "5.2.4",
+    "chapter": 5,
+    "explanation": "实验3中断表将T0溢出列在000BH；0003H为INT0、001BH为T1、0023H为串口，应按源与入口一一对应。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "中断系统",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 440,
+    "type": "multiple-choice",
+    "questionText": "串口中断服务程序的入口跳转应放在经典8051哪个中断向量地址？",
+    "options": [
+      "0023H",
+      "0013H",
+      "000BH",
+      "0000H"
+    ],
+    "correctAnswer": "0023H",
+    "ka": "5.2.4",
+    "chapter": 5,
+    "explanation": "指导中的UART中断向量是0023H，0013H为INT1、000BH为T0；复位入口0000H不是串口中断向量。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "中断系统",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 441,
+    "type": "multiple-choice",
+    "questionText": "把T1服务入口误放到000BH而不是001BH，会造成什么对应错误？",
+    "options": [
+      "两个向量会自动交换",
+      "T0向量指向了T1服务代码，T1向量未正确安排",
+      "T1时钟频率自动加倍",
+      "只是代码字体不同，不影响中断对应"
+    ],
+    "correctAnswer": "T0向量指向了T1服务代码，T1向量未正确安排",
+    "ka": "5.2.4",
+    "chapter": 5,
+    "explanation": "中断硬件按源进入固定向量地址，不会识别程序员给服务代码取的名字；错误的地址布局会把请求与处理函数错配。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "中断系统",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 442,
+    "type": "multiple-choice",
+    "questionText": "经典12T内核在12MHz晶振下，定时模式每次计数的理想间隔是多少？",
+    "options": [
+      "12μs",
+      "1ms",
+      "1μs",
+      "0.1s"
+    ],
+    "correctAnswer": "1μs",
+    "ka": "6.1.1",
+    "chapter": 6,
+    "explanation": "实验3按每机器周期12个晶振周期计算，12/12MHz=1μs。该结论限定经典12T内核，不可直接套用1T型号。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "8051 定时器/计数器原理",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 443,
+    "type": "multiple-choice",
+    "questionText": "经典8051选择计数模式时，T0/T1的计数事件来自哪里？",
+    "options": [
+      "每次读取SBUF",
+      "每次执行MOVC",
+      "显示页面刷新一次",
+      "相应外部引脚的有效下降沿"
+    ],
+    "correctAnswer": "相应外部引脚的有效下降沿",
+    "ka": "6.1.1",
+    "chapter": 6,
+    "explanation": "指导区分内部定时与外部计数：计数模式依据T0或T1引脚的外部下降沿，不能把浏览器刷新当成硬件事件。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "8051 定时器/计数器原理",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 444,
+    "type": "multiple-choice",
+    "questionText": "在经典8051的TMOD中，C/T=0与C/T=1分别选择什么？",
+    "options": [
+      "内部定时与外部计数",
+      "串口发送与串口接收",
+      "中断开启与中断关闭",
+      "高优先级与低优先级"
+    ],
+    "correctAnswer": "内部定时与外部计数",
+    "ka": "6.1.1",
+    "chapter": 6,
+    "explanation": "C/T选择计时来源，0表示按内部机器周期定时，1表示外部事件计数；中断允许和优先级分别由其他寄存器控制。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "8051 定时器/计数器原理",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 445,
+    "type": "multiple-choice",
+    "questionText": "经典8051的TMOD低4位控制哪个定时器？",
+    "options": [
+      "T1",
+      "T0",
+      "串口SBUF",
+      "程序计数器PC"
+    ],
+    "correctAnswer": "T0",
+    "ka": "6.1.2",
+    "chapter": 6,
+    "explanation": "指导将TMOD分为两个半字节：高4位控制T1，低4位控制T0，配置其中一个时应避免无意覆盖另一个。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "8051 定时器/计数器原理",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 446,
+    "type": "multiple-choice",
+    "questionText": "已知T1占用TMOD高4位，希望只将T0设为模式1、GATE=0、C/T=0，如何处理TMOD？",
+    "options": [
+      "无条件写入00H",
+      "无条件把高4位清0",
+      "保留高4位，低4位改为0001B",
+      "只设置串口RI位"
+    ],
+    "correctAnswer": "保留高4位，低4位改为0001B",
+    "ka": "6.1.2",
+    "chapter": 6,
+    "explanation": "T0配置在低4位，模式1对应M1M0=01；保留高4位可避免破坏T1用途，这比不加判断地重写整个寄存器稳妥。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "8051 定时器/计数器原理",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 447,
+    "type": "multiple-choice",
+    "questionText": "在TMOD中GATE=1时，定时器运行除TR控制外还受什么条件约束？",
+    "options": [
+      "A中数据是否为0",
+      "PC是否处于0000H",
+      "LED颜色是否改变",
+      "对应INT引脚电平条件"
+    ],
+    "correctAnswer": "对应INT引脚电平条件",
+    "ka": "6.1.2",
+    "chapter": 6,
+    "explanation": "实验3将GATE=1定义为TR与对应INT输入共同控制；它不是通过累加器或程序地址决定是否计数。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "8051 定时器/计数器原理",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 448,
+    "type": "multiple-choice",
+    "questionText": "经典12T、12MHz、T0模式1理想定时1ms，初值应为多少？",
+    "options": [
+      "FC18H",
+      "03E8H",
+      "FFFFH",
+      "FE0CH"
+    ],
+    "correctAnswer": "FC18H",
+    "ka": "6.1.4",
+    "chapter": 6,
+    "explanation": "1ms对应1000次计数，16位初值为65536−1000=64536=FC18H。该计算未包含软件重装和中断延迟。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "定时初值计算",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 449,
+    "type": "multiple-choice",
+    "questionText": "经典12T、12MHz、模式1初值为D8F0H时，理想溢出间隔是多少？",
+    "options": [
+      "20ms",
+      "10ms",
+      "50ms",
+      "100ms"
+    ],
+    "correctAnswer": "10ms",
+    "ka": "6.1.4",
+    "chapter": 6,
+    "explanation": "D8F0H=55536，距65536有10000次计数；每次1μs，所以理想间隔10ms，不包含软件开销。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "定时初值计算",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 450,
+    "type": "multiple-choice",
+    "questionText": "算出16位初值B1E0H后，TH0与TL0应分别装入什么？",
+    "options": [
+      "TH0=E0H，TL0=B1H",
+      "TH0=B1H，TL0=B1H",
+      "TH0=B1H，TL0=E0H",
+      "TH0=00H，TL0=E0H"
+    ],
+    "correctAnswer": "TH0=B1H，TL0=E0H",
+    "ka": "6.1.4",
+    "chapter": 6,
+    "explanation": "TH0保存高字节B1H，TL0保存低字节E0H。颠倒高低字节会改变计数起点，使实际间隔与预期不同。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "定时初值计算",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 451,
+    "type": "multiple-choice",
+    "questionText": "模式1的16位定时器从0000H开始到溢出，一共需要多少次计数？",
+    "options": [
+      "65535次",
+      "256次",
+      "8192次",
+      "65536次"
+    ],
+    "correctAnswer": "65536次",
+    "ka": "6.2.2",
+    "chapter": 6,
+    "explanation": "16位状态共有2的16次方即65536个。由0000H计到FFFFH后下一次回到0000H产生溢出，不能少计一次。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "定时初值计算",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 452,
+    "type": "multiple-choice",
+    "questionText": "经典12T、12MHz的模式1要单次定时100ms，只写一组16位初值是否足够？",
+    "options": [
+      "不足，100000次计数超出65536，需要分段累计等办法",
+      "足够，只要把初值写成负数",
+      "足够，16位可以容纳100000个不同计数值",
+      "改写SBUF即可延长定时器位数"
+    ],
+    "correctAnswer": "不足，100000次计数超出65536，需要分段累计等办法",
+    "ka": "6.2.2",
+    "chapter": 6,
+    "explanation": "在题设条件下100ms需100000次计数，超过单个16位计数周期。应采用软件分段等方案，不能把超范围值强装入寄存器。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "定时初值计算",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 453,
+    "type": "multiple-choice",
+    "questionText": "模式1溢出后要重复得到按同一非零初值计算的周期，通常需要做什么？",
+    "options": [
+      "硬件必然从原非零初值自动重装",
+      "按方案重新装入TH和TL，并计入软件开销",
+      "只改串口波特率",
+      "关闭EA后所有定时误差自动消失"
+    ],
+    "correctAnswer": "按方案重新装入TH和TL，并计入软件开销",
+    "ka": "6.2.2",
+    "chapter": 6,
+    "explanation": "模式1不提供模式2那样的自动重装；重复定时通常需软件重新装入初值，实际周期还要考虑中断响应和重装耗时。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "定时初值计算",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 454,
+    "type": "multiple-choice",
+    "questionText": "模式2的“8位自动重装”主要解决什么问题？",
+    "options": [
+      "把定时器扩展成32位",
+      "把所有中断自动变为高优先级",
+      "溢出后由硬件装回预置值以重复计数",
+      "自动把二进制转成十进制"
+    ],
+    "correctAnswer": "溢出后由硬件装回预置值以重复计数",
+    "ka": "6.2.3",
+    "chapter": 6,
+    "explanation": "模式2在8位计数溢出后自动重装，使周期性短定时无需每次软件写回相同初值；它不改变中断优先级或数制。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "定时初值计算",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 455,
+    "type": "multiple-choice",
+    "questionText": "经典12T、12MHz下，模式2理想定时200μs，重装初值是多少？",
+    "options": [
+      "C8H",
+      "FFH",
+      "00H",
+      "38H"
+    ],
+    "correctAnswer": "38H",
+    "ka": "6.2.3",
+    "chapter": 6,
+    "explanation": "模式2每周期有256个计数状态，题设1μs一次，初值256−200=56=38H。C8H是200本身，不是所需初值。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "定时初值计算",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 456,
+    "type": "multiple-choice",
+    "questionText": "经典12T、12MHz下，模式2单次计数周期最大约是多少？",
+    "options": [
+      "256μs",
+      "65536μs",
+      "256ms",
+      "12s"
+    ],
+    "correctAnswer": "256μs",
+    "ka": "6.2.3",
+    "chapter": 6,
+    "explanation": "8位计数最大256次，题设每次1μs，所以最大周期256μs。65536次是模式1的16位计数范围。",
+    "source": {
+      "kind": "guide",
+      "title": "实验3网页指导",
+      "experimentId": "exp03",
+      "section": "定时初值计算",
+      "url": "/simulation?experiment=exp03&view=guide"
+    }
+  },
+  {
+    "id": 457,
+    "type": "multiple-choice",
+    "questionText": "用定时器每次溢出翻转一次引脚，要生成1kHz对称方波，理想翻转间隔应为多少？",
+    "options": [
+      "1ms",
+      "500μs",
+      "2ms",
+      "250μs"
+    ],
+    "correctAnswer": "500μs",
+    "ka": "6.3.2",
+    "chapter": 6,
+    "explanation": "翻转一次只完成半个周期，1kHz周期为1ms，因此每500μs翻转一次。把整周期当翻转间隔会使频率减半。",
+    "source": {
+      "kind": "guide",
+      "title": "实验7网页指导",
+      "experimentId": "exp07",
+      "section": "音频频率与音调",
+      "url": "/simulation?experiment=exp07&view=guide"
+    }
+  },
+  {
+    "id": 458,
+    "type": "multiple-choice",
+    "questionText": "把方波引脚的翻转间隔从1ms改为2ms，输出频率如何变化？",
+    "options": [
+      "由1kHz升为2kHz",
+      "保持500Hz",
+      "由500Hz降为250Hz",
+      "由250Hz升为500Hz"
+    ],
+    "correctAnswer": "由500Hz降为250Hz",
+    "ka": "6.3.2",
+    "chapter": 6,
+    "explanation": "对称方波周期是两次翻转间隔之和。2×1ms对应500Hz，2×2ms对应250Hz，间隔加倍使频率减半。",
+    "source": {
+      "kind": "guide",
+      "title": "实验7网页指导",
+      "experimentId": "exp07",
+      "section": "音频频率与音调",
+      "url": "/simulation?experiment=exp07&view=guide"
+    }
+  },
+  {
+    "id": 459,
+    "type": "multiple-choice",
+    "questionText": "实验7把无源蜂鸣器的驱动方波频率加倍，按所述音阶关系属于什么变化？",
+    "options": [
+      "降低一个八度",
+      "只改变发声时长而音调不变",
+      "自动变成休止符",
+      "提高一个八度"
+    ],
+    "correctAnswer": "提高一个八度",
+    "ka": "6.3.2",
+    "chapter": 6,
+    "explanation": "实验7给出高音为频率乘2、低音为频率除2；频率决定音调，发声持续多久则由节拍控制。",
+    "source": {
+      "kind": "guide",
+      "title": "实验7网页指导",
+      "experimentId": "exp07",
+      "section": "音频频率与音调",
+      "url": "/simulation?experiment=exp07&view=guide"
+    }
+  },
+  {
+    "id": 460,
+    "type": "multiple-choice",
+    "questionText": "周期4ms、每周期高电平1ms的PWM，占空比是多少？",
+    "options": [
+      "25%",
+      "75%",
+      "4%",
+      "400%"
+    ],
+    "correctAnswer": "25%",
+    "ka": "6.3.3",
+    "chapter": 6,
+    "explanation": "占空比定义为高电平时间除以完整周期，1ms/4ms=0.25，即25%；低电平所占的75%不是本题定义的占空比。",
+    "source": {
+      "kind": "guide",
+      "title": "项目2网页指导",
+      "experimentId": "proj02",
+      "section": "PWM 脉宽调制原理",
+      "url": "/simulation?experiment=proj02&view=guide"
+    }
+  },
+  {
+    "id": 461,
+    "type": "multiple-choice",
+    "questionText": "理想0—5V方波占空比为40%，按项目2的平均电压公式，平均值是多少？",
+    "options": [
+      "5V",
+      "2V",
+      "3V",
+      "0.4V"
+    ],
+    "correctAnswer": "2V",
+    "ka": "6.3.3",
+    "chapter": 6,
+    "explanation": "按理想平均电压Vavg=Vcc×占空比，5×0.4=2V；该算例不等同于实物LED亮度或电机转速的线性保证。",
+    "source": {
+      "kind": "guide",
+      "title": "项目2网页指导",
+      "experimentId": "proj02",
+      "section": "PWM 脉宽调制原理",
+      "url": "/simulation?experiment=proj02&view=guide"
+    }
+  },
+  {
+    "id": 462,
+    "type": "multiple-choice",
+    "questionText": "项目2以1ms中断、256个计数档位演示PWM，一个完整周期及频率约是多少？",
+    "options": [
+      "1ms、1kHz",
+      "256μs、3.91kHz",
+      "256ms、3.91Hz",
+      "16ms、62.5Hz"
+    ],
+    "correctAnswer": "256ms、3.91Hz",
+    "ka": "6.3.3",
+    "chapter": 6,
+    "explanation": "256个1ms时间片构成256ms周期，频率约为1000/256=3.91Hz。指导明确该低频用于观察，会闪烁，不能直接当实物照明设计。",
+    "source": {
+      "kind": "guide",
+      "title": "项目2网页指导",
+      "experimentId": "proj02",
+      "section": "PWM 脉宽调制原理",
+      "url": "/simulation?experiment=proj02&view=guide"
+    }
+  },
+  {
+    "id": 463,
+    "type": "multiple-choice",
+    "questionText": "实验6用50ms基础中断合成1s，需要累计多少次？",
+    "options": [
+      "2次",
+      "10次",
+      "50次",
+      "20次"
+    ],
+    "correctAnswer": "20次",
+    "ka": "6.3.5",
+    "chapter": 6,
+    "explanation": "1s=1000ms，1000/50=20，因此累计20次基础中断得到名义1s；实际计时还需考虑重装等软件开销。",
+    "source": {
+      "kind": "guide",
+      "title": "实验6网页指导",
+      "experimentId": "exp06",
+      "section": "双定时器协同工作",
+      "url": "/simulation?experiment=exp06&view=guide"
+    }
+  },
+  {
+    "id": 464,
+    "type": "multiple-choice",
+    "questionText": "若50ms软件计数器从0开始，每次先加1，却在等于19时认作1s，会出现什么？",
+    "options": [
+      "只累计950ms，少一个50ms周期",
+      "准确累计1000ms",
+      "累计1050ms",
+      "无法发生任何中断"
+    ],
+    "correctAnswer": "只累计950ms，少一个50ms周期",
+    "ka": "6.3.5",
+    "chapter": 6,
+    "explanation": "先加1再判断等于19意味着经历19次中断，即19×50=950ms。计数起点与判断顺序必须一致，不能只看终值名称。",
+    "source": {
+      "kind": "guide",
+      "title": "实验6网页指导",
+      "experimentId": "exp06",
+      "section": "双定时器协同工作",
+      "url": "/simulation?experiment=exp06&view=guide"
+    }
+  },
+  {
+    "id": 465,
+    "type": "multiple-choice",
+    "questionText": "基础50ms定时每次存在同向0.1ms额外开销，累计20次且未补偿时，名义1s约多出多少时间？",
+    "options": [
+      "0.1ms",
+      "2ms",
+      "20ms",
+      "200ms"
+    ],
+    "correctAnswer": "2ms",
+    "ka": "6.3.5",
+    "chapter": 6,
+    "explanation": "同向误差会随累计次数相加，20×0.1ms=2ms。软件累计增加可计时范围，但不会自动消除每段周期误差。",
+    "source": {
+      "kind": "guide",
+      "title": "实验6网页指导",
+      "experimentId": "exp06",
+      "section": "双定时器协同工作",
+      "url": "/simulation?experiment=exp06&view=guide"
+    }
+  },
+  {
+    "id": 466,
+    "type": "multiple-choice",
+    "questionText": "按实验4的共阴段码表，数字1需要点亮哪些段？",
+    "options": [
+      "a和d",
+      "f和g",
+      "b和c",
+      "全部七段"
+    ],
+    "correctAnswer": "b和c",
+    "ka": "8.1.1",
+    "chapter": 8,
+    "explanation": "实验4用a—g标注七段结构，数字1的段码06H对应b、c两段点亮；段码含义还依赖该表约定的位序。",
+    "source": {
+      "kind": "guide",
+      "title": "实验4网页指导",
+      "experimentId": "exp04",
+      "section": "七段数码管原理",
+      "url": "/simulation?experiment=exp04&view=guide"
+    }
+  },
+  {
+    "id": 467,
+    "type": "multiple-choice",
+    "questionText": "采用实验4相同段位顺序且dp关闭，共阴数字0段码3FH逐位取反后，共阳段码是多少？",
+    "options": [
+      "3FH",
+      "7FH",
+      "00H",
+      "C0H"
+    ],
+    "correctAnswer": "C0H",
+    "ka": "8.1.1",
+    "chapter": 8,
+    "explanation": "共阴高电平点亮，共阳在相同位序下低电平点亮；3FH按8位取反为C0H，其中dp位也保持关闭。",
+    "source": {
+      "kind": "guide",
+      "title": "实验4网页指导",
+      "experimentId": "exp04",
+      "section": "七段数码管原理",
+      "url": "/simulation?experiment=exp04&view=guide"
+    }
+  },
+  {
+    "id": 468,
+    "type": "multiple-choice",
+    "questionText": "把共阴数码管表直接用于同位序的共阳数码管，主要需修正什么？",
+    "options": [
+      "段输出的有效电平极性",
+      "数字的十进制值",
+      "程序使用的所有RAM地址",
+      "只修改屏幕字体"
+    ],
+    "correctAnswer": "段输出的有效电平极性",
+    "ka": "8.1.1",
+    "chapter": 8,
+    "explanation": "共阴与共阳的差别在公共端和点亮电平极性；相同段位映射下需反转相应段驱动极性，不能只改显示样式。",
+    "source": {
+      "kind": "guide",
+      "title": "实验4网页指导",
+      "experimentId": "exp04",
+      "section": "七段数码管原理",
+      "url": "/simulation?experiment=exp04&view=guide"
+    }
+  },
+  {
+    "id": 469,
+    "type": "multiple-choice",
+    "questionText": "四位数码管每位显示2ms，忽略切换开销，一轮扫描时间与刷新率分别是多少？",
+    "options": [
+      "2ms、500Hz",
+      "8ms、125Hz",
+      "4ms、250Hz",
+      "16ms、62.5Hz"
+    ],
+    "correctAnswer": "8ms、125Hz",
+    "ka": "8.1.2",
+    "chapter": 8,
+    "explanation": "一轮要依次经过四位，4×2ms=8ms，刷新率1/0.008=125Hz；不能把单个位显示时间当成整屏周期。",
+    "source": {
+      "kind": "guide",
+      "title": "实验4网页指导",
+      "experimentId": "exp04",
+      "section": "动态扫描技术",
+      "url": "/simulation?experiment=exp04&view=guide"
+    }
+  },
+  {
+    "id": 470,
+    "type": "multiple-choice",
+    "questionText": "实验4在换段码前先关闭所有位选，主要目的是什么？",
+    "options": [
+      "把程序存储器清空",
+      "改变晶振频率",
+      "减少切换时错误段码造成的重影",
+      "提高LED允许最大电流"
+    ],
+    "correctAnswer": "减少切换时错误段码造成的重影",
+    "ka": "8.1.2",
+    "chapter": 8,
+    "explanation": "消隐使所有显示位先关闭，再更新段码并打开新位，避免旧位在段码切换期间显示新位数据形成重影。",
+    "source": {
+      "kind": "guide",
+      "title": "实验4网页指导",
+      "experimentId": "exp04",
+      "section": "动态扫描技术",
+      "url": "/simulation?experiment=exp04&view=guide"
+    }
+  },
+  {
+    "id": 471,
+    "type": "multiple-choice",
+    "questionText": "动态扫描时只维持某一位的位选而不再轮换，会怎样？",
+    "options": [
+      "四位仍自动独立刷新",
+      "硬件自动把数值复制到全部位",
+      "只影响串口波特率",
+      "其余位无法按预定轮流刷新"
+    ],
+    "correctAnswer": "其余位无法按预定轮流刷新",
+    "ka": "8.1.2",
+    "chapter": 8,
+    "explanation": "动态显示依靠程序轮流输出每位段码并选择对应显示位。停止轮换会破坏其他位的刷新，不存在自动保持整屏的机制。",
+    "source": {
+      "kind": "guide",
+      "title": "实验4网页指导",
+      "experimentId": "exp04",
+      "section": "动态扫描技术",
+      "url": "/simulation?experiment=exp04&view=guide"
+    }
+  },
+  {
+    "id": 472,
+    "type": "multiple-choice",
+    "questionText": "在项目2的LCD1602阅读指导中，RS=0与RS=1分别表示什么？",
+    "options": [
+      "指令与字符数据",
+      "读与写",
+      "第一行与第二行",
+      "开电源与断电源"
+    ],
+    "correctAnswer": "指令与字符数据",
+    "ka": "8.1.3",
+    "chapter": 8,
+    "explanation": "指导把RS定义为寄存器选择：0选择指令、1选择数据；读写方向由RW控制，不能将这两个控制信号混淆。",
+    "source": {
+      "kind": "guide",
+      "title": "项目2网页指导",
+      "experimentId": "proj02",
+      "section": "LCD1602 液晶显示原理",
+      "url": "/simulation?experiment=proj02&view=guide"
+    }
+  },
+  {
+    "id": 473,
+    "type": "multiple-choice",
+    "questionText": "按项目2的LCD1602地址表，设置第二行起始显示位置用哪个指令？",
+    "options": [
+      "80H",
+      "C0H",
+      "01H",
+      "38H"
+    ],
+    "correctAnswer": "C0H",
+    "ka": "8.1.3",
+    "chapter": 8,
+    "explanation": "第二行显示RAM起始地址为40H，置DDRAM地址指令带80H标志，因此为C0H。80H对应第一行起始位置。",
+    "source": {
+      "kind": "guide",
+      "title": "项目2网页指导",
+      "experimentId": "proj02",
+      "section": "LCD1602 液晶显示原理",
+      "url": "/simulation?experiment=proj02&view=guide"
+    }
+  },
+  {
+    "id": 474,
+    "type": "multiple-choice",
+    "questionText": "按LCD1602指导，清屏指令01H与字符数据应如何区分发送？",
+    "options": [
+      "两者均必须RS=1",
+      "两者均通过修改晶振发送",
+      "清屏时RS=0，字符数据时RS=1",
+      "用P3.2电平直接替代指令内容"
+    ],
+    "correctAnswer": "清屏时RS=0，字符数据时RS=1",
+    "ka": "8.1.3",
+    "chapter": 8,
+    "explanation": "同样的总线字节在指令与数据寄存器中的意义不同。清屏是控制指令、字符是显示数据，应以RS选择正确目标；此处是接口阅读题。",
+    "source": {
+      "kind": "guide",
+      "title": "项目2网页指导",
+      "experimentId": "proj02",
+      "section": "LCD1602 液晶显示原理",
+      "url": "/simulation?experiment=proj02&view=guide"
+    }
+  },
+  {
+    "id": 475,
+    "type": "multiple-choice",
+    "questionText": "实验5读取P3低4位为1101B时，对应哪个独立按键？",
+    "options": [
+      "键0",
+      "键2",
+      "全部松开",
+      "键1"
+    ],
+    "correctAnswer": "键1",
+    "ka": "8.2.1",
+    "chapter": 8,
+    "explanation": "实验5按位低有效，1101B仅bit1为0，因此对应键1；1111B才表示四路均松开。",
+    "source": {
+      "kind": "guide",
+      "title": "实验5网页指导",
+      "experimentId": "exp05",
+      "section": "四路独立按键与同键确认",
+      "url": "/simulation?experiment=exp05&view=guide"
+    }
+  },
+  {
+    "id": 476,
+    "type": "multiple-choice",
+    "questionText": "实验5中第一次读到键0、延时后读到键1，应如何处理候选？",
+    "options": [
+      "拒绝本次候选，等待稳定松开后再检测",
+      "把两次读数视为同一有效键",
+      "自动累计两次按键",
+      "将第二次读数强行改成键0"
+    ],
+    "correctAnswer": "拒绝本次候选，等待稳定松开后再检测",
+    "ka": "8.2.1",
+    "chapter": 8,
+    "explanation": "指导要求两次采样为同一单键，换键不满足确认条件。拒绝后还需等待稳定全松开，避免候选状态串入下一次操作。",
+    "source": {
+      "kind": "guide",
+      "title": "实验5网页指导",
+      "experimentId": "exp05",
+      "section": "四路独立按键与同键确认",
+      "url": "/simulation?experiment=exp05&view=guide"
+    }
+  },
+  {
+    "id": 477,
+    "type": "multiple-choice",
+    "questionText": "实验5读到0011B，即两路输入同时为低，应如何解释？",
+    "options": [
+      "一定是键0",
+      "同时多键，不作为有效单键",
+      "一定是全部松开",
+      "自动完成16键矩阵扫描"
+    ],
+    "correctAnswer": "同时多键，不作为有效单键",
+    "ka": "8.2.1",
+    "chapter": 8,
+    "explanation": "当前程序只接受四种单低位组合，0011B含两位低电平，因此属于多键组合。它不等于矩阵键盘的某个独立键码。",
+    "source": {
+      "kind": "guide",
+      "title": "实验5网页指导",
+      "experimentId": "exp05",
+      "section": "四路独立按键与同键确认",
+      "url": "/simulation?experiment=exp05&view=guide"
+    }
+  },
+  {
+    "id": 478,
+    "type": "multiple-choice",
+    "questionText": "4×4矩阵键盘按4行4列接线，共有多少个按键交点、占用多少条行列线？",
+    "options": [
+      "8个交点、16条线",
+      "4个交点、4条线",
+      "16个交点、8条线",
+      "16个交点、16条线"
+    ],
+    "correctAnswer": "16个交点、8条线",
+    "ka": "8.2.2",
+    "chapter": 8,
+    "explanation": "四行与四列两两形成4×4=16个交点，行列信号总数4+4=8；这正是矩阵接法节省端口线的原因。",
+    "source": {
+      "kind": "guide",
+      "title": "实验5网页指导",
+      "experimentId": "exp05",
+      "section": "实物拓展：4×4矩阵键盘",
+      "url": "/simulation?experiment=exp05&view=guide"
+    }
+  },
+  {
+    "id": 479,
+    "type": "multiple-choice",
+    "questionText": "按指导以0起算行列编号，键值=行号×4+列号，第2行第3列的键值是多少？",
+    "options": [
+      "23",
+      "10",
+      "6",
+      "11"
+    ],
+    "correctAnswer": "11",
+    "ka": "8.2.2",
+    "chapter": 8,
+    "explanation": "采用题设零起算编码，2×4+3=11。若行列用1起算则必须先转换，不能把两种编号规则混用。",
+    "source": {
+      "kind": "guide",
+      "title": "实验5网页指导",
+      "experimentId": "exp05",
+      "section": "实物拓展：4×4矩阵键盘",
+      "url": "/simulation?experiment=exp05&view=guide"
+    }
+  },
+  {
+    "id": 480,
+    "type": "multiple-choice",
+    "questionText": "用当前实验5的四个独立按钮，能否证明16键矩阵扫描接线已经验证？",
+    "options": [
+      "不能，当前输入没有行列交点联动模型",
+      "能，四个按钮代表所有16个交点",
+      "能，只需把按钮名字改成矩阵键",
+      "能，任何低电平都能证明矩阵扫描正确"
+    ],
+    "correctAnswer": "不能，当前输入没有行列交点联动模型",
+    "ka": "8.2.2",
+    "chapter": 8,
+    "explanation": "指导明确当前按钮仅向P3注入独立电平，没有P1行线与交点连通模型。矩阵阅读与当前仿真可验证的范围必须区分。",
+    "source": {
+      "kind": "guide",
+      "title": "实验5网页指导",
+      "experimentId": "exp05",
+      "section": "实物拓展：4×4矩阵键盘",
+      "url": "/simulation?experiment=exp05&view=guide"
+    }
+  },
+  {
+    "id": 481,
+    "type": "multiple-choice",
+    "questionText": "实验5同键确认后仍等待松开，并再次延时检查全高，主要避免什么？",
+    "options": [
+      "所有中断永远关闭",
+      "一次持续按住或释放抖动被多次计数",
+      "串口波特率改变",
+      "寄存器组自动增加"
+    ],
+    "correctAnswer": "一次持续按住或释放抖动被多次计数",
+    "ka": "8.2.3",
+    "chapter": 8,
+    "explanation": "确认按下后再检查稳定释放，可把一次按压过程与下一次检测分开；仅重复读取按住电平会把同一次动作计成多次。",
+    "source": {
+      "kind": "guide",
+      "title": "实验5网页指导",
+      "experimentId": "exp05",
+      "section": "四路独立按键与同键确认",
+      "url": "/simulation?experiment=exp05&view=guide"
+    }
+  },
+  {
+    "id": 482,
+    "type": "multiple-choice",
+    "questionText": "实验5的延时按12MHz、12T计算约20.313ms，是否可用可调速仿真画面的墙钟时间直接验证？",
+    "options": [
+      "可以，任何运行速度都等于实物时间",
+      "可以，只要浏览器窗口足够大",
+      "不能，仿真按机器周期计时但画面速度可调，墙钟时间不等于模型时间",
+      "可以，用截图文件大小换算时间"
+    ],
+    "correctAnswer": "不能，仿真按机器周期计时但画面速度可调，墙钟时间不等于模型时间",
+    "ka": "8.2.3",
+    "chapter": 8,
+    "explanation": "仿真按机器周期计时（12MHz、12T 下 1 机器周期 = 1μs），可用定时器读数核对这段延时的 20313 个机器周期；但画面运行速度可调，屏幕上的墙钟耗时不能作为实物消抖延时的依据。",
+    "source": {
+      "kind": "guide",
+      "title": "实验5网页指导",
+      "experimentId": "exp05",
+      "section": "消抖延时的条件与寄存器保护",
+      "url": "/simulation?experiment=exp05&view=guide"
+    }
+  },
+  {
+    "id": 483,
+    "type": "multiple-choice",
+    "questionText": "两次采样得到相同按键值，能否据此断定实物触点在两次采样之间完全没有抖动？",
+    "options": [
+      "能，两个采样已覆盖连续波形",
+      "能，延时名称含20ms就足够",
+      "能，不需要任何实际测量",
+      "不能，只能确认两个采样时刻的状态相同"
+    ],
+    "correctAnswer": "不能，只能确认两个采样时刻的状态相同",
+    "ka": "8.2.3",
+    "chapter": 8,
+    "explanation": "离散的两次相同读数不包含两次采样之间的完整波形。指导要求实物测量触点抖动并据此调整消抖间隔。",
+    "source": {
+      "kind": "guide",
+      "title": "实验5网页指导",
+      "experimentId": "exp05",
+      "section": "消抖延时的条件与寄存器保护",
+      "url": "/simulation?experiment=exp05&view=guide"
+    }
+  },
+  {
+    "id": 484,
+    "type": "multiple-choice",
+    "questionText": "按项目2指导，ADC0809用哪种转换结构处理模拟量？",
+    "options": [
+      "8位逐次逼近转换",
+      "仅用串口停止位计数",
+      "16位浮点乘法转换",
+      "液晶字符编码转换"
+    ],
+    "correctAnswer": "8位逐次逼近转换",
+    "ka": "8.3.1",
+    "chapter": 8,
+    "explanation": "指导将ADC0809说明为8位逐次逼近型模数转换器，并列出比较器、DAC和寄存器组成，不能把它当成其他外设。",
+    "source": {
+      "kind": "guide",
+      "title": "项目2网页指导",
+      "experimentId": "proj02",
+      "section": "ADC0809 模数转换原理",
+      "url": "/simulation?experiment=proj02&view=guide"
+    }
+  },
+  {
+    "id": 485,
+    "type": "multiple-choice",
+    "questionText": "ADC0809的START上升沿与下降沿在指导中分别承担什么？",
+    "options": [
+      "上升沿读数据，下降沿选通LCD",
+      "上升沿复位逐次逼近寄存器，下降沿开始转换",
+      "两条边沿都只改变UART波特率",
+      "下降沿复位、上升沿固定表示转换完成"
+    ],
+    "correctAnswer": "上升沿复位逐次逼近寄存器，下降沿开始转换",
+    "ka": "8.3.1",
+    "chapter": 8,
+    "explanation": "项目2按器件时序区分START两条边沿的职责，启动与转换完成是不同事件；完成状态由EOC配合时序判断。",
+    "source": {
+      "kind": "guide",
+      "title": "项目2网页指导",
+      "experimentId": "proj02",
+      "section": "ADC0809 模数转换原理",
+      "url": "/simulation?experiment=proj02&view=guide"
+    }
+  },
+  {
+    "id": 486,
+    "type": "multiple-choice",
+    "questionText": "启动ADC0809后立即看到EOC为高，是否足以证明刚启动的这次转换已完成？",
+    "options": [
+      "足够，EOC没有任何启动延迟",
+      "足够，只要OE一直为1",
+      "不足，应确认进入忙状态后再等待完成，并设超时",
+      "足够，输入通道号就是转换完成标志"
+    ],
+    "correctAnswer": "不足，应确认进入忙状态后再等待完成，并设超时",
+    "ka": "8.3.1",
+    "chapter": 8,
+    "explanation": "指导说明EOC不会立即变低，开始时高电平可能属于前一状态。应识别本次忙到完成的过程并设置超时，避免读旧数据。",
+    "source": {
+      "kind": "guide",
+      "title": "项目2网页指导",
+      "experimentId": "proj02",
+      "section": "ADC0809 模数转换原理",
+      "url": "/simulation?experiment=proj02&view=guide"
+    }
+  },
+  {
+    "id": 487,
+    "type": "multiple-choice",
+    "questionText": "ADC0809为8位、参考范围0—5V，按指导q=范围/256计算，量化步长约是多少？",
+    "options": [
+      "5mV",
+      "256mV",
+      "0.01953μV",
+      "19.53mV"
+    ],
+    "correctAnswer": "19.53mV",
+    "ka": "8.3.4",
+    "chapter": 8,
+    "explanation": "量化步长为5V/256=0.01953125V，约19.53mV。本题采用指导中的256级定义，不以255作步长分母。",
+    "source": {
+      "kind": "guide",
+      "title": "项目2网页指导",
+      "experimentId": "proj02",
+      "section": "ADC0809 模数转换原理",
+      "url": "/simulation?experiment=proj02&view=guide"
+    }
+  },
+  {
+    "id": 488,
+    "type": "multiple-choice",
+    "questionText": "8位ADC的输出码有效范围是什么？",
+    "options": [
+      "0—255",
+      "0—256",
+      "1—256",
+      "0—65535"
+    ],
+    "correctAnswer": "0—255",
+    "ka": "8.3.4",
+    "chapter": 8,
+    "explanation": "8位只能表示256种整数状态，从0起算的最大码为255；即使输入达到参考上端，也不能输出不存在的256码。",
+    "source": {
+      "kind": "guide",
+      "title": "项目2网页指导",
+      "experimentId": "proj02",
+      "section": "ADC0809 模数转换原理",
+      "url": "/simulation?experiment=proj02&view=guide"
+    }
+  },
+  {
+    "id": 489,
+    "type": "multiple-choice",
+    "questionText": "ADC0809在给定时钟条件下典型转换时间100μs，能否直接把它当作所有系统的固定采样周期？",
+    "options": [
+      "能，任何时钟都固定100μs",
+      "不能，需考虑时钟、转换条件、控制开销与输入稳定性",
+      "能，界面每次刷新就是一次100μs采样",
+      "能，通道数越多转换时间自动归零"
+    ],
+    "correctAnswer": "不能，需考虑时钟、转换条件、控制开销与输入稳定性",
+    "ka": "8.3.4",
+    "chapter": 8,
+    "explanation": "指导把100μs限定为指定时钟下的典型转换时间，不是通用软件等待值；实际采样周期还包含控制与读数开销。",
+    "source": {
+      "kind": "guide",
+      "title": "项目2网页指导",
+      "experimentId": "proj02",
+      "section": "ADC0809 模数转换原理",
+      "url": "/simulation?experiment=proj02&view=guide"
+    }
+  },
+  {
+    "id": 490,
+    "type": "multiple-choice",
+    "questionText": "按项目4的12位DS18B20温度格式，原始值0191H对应多少摄氏度？",
+    "options": [
+      "401°C",
+      "19.1°C",
+      "25.0625°C",
+      "1.91°C"
+    ],
+    "correctAnswer": "25.0625°C",
+    "ka": "8.4.1",
+    "chapter": 8,
+    "explanation": "0191H=401，12位配置的单位为0.0625°C，因此401×0.0625=25.0625°C；不能直接把原始整数当摄氏度。",
+    "source": {
+      "kind": "guide",
+      "title": "项目4网页指导",
+      "experimentId": "proj04",
+      "section": "DS18B20 单总线温度传感器",
+      "url": "/simulation?experiment=proj04&view=guide"
+    }
+  },
+  {
+    "id": 491,
+    "type": "multiple-choice",
+    "questionText": "12位DS18B20读到FF5EH，按16位符号扩展补码应得到什么温度？",
+    "options": [
+      "4085.875°C",
+      "10.125°C",
+      "−162°C",
+      "−10.125°C"
+    ],
+    "correctAnswer": "−10.125°C",
+    "ka": "8.4.1",
+    "chapter": 8,
+    "explanation": "FF5EH按无符号为65374，先减65536得−162，再乘0.0625得到−10.125°C。必须先正确解释符号，不能直接乘无符号值。",
+    "source": {
+      "kind": "guide",
+      "title": "项目4网页指导",
+      "experimentId": "proj04",
+      "section": "DS18B20 单总线温度传感器",
+      "url": "/simulation?experiment=proj04&view=guide"
+    }
+  },
+  {
+    "id": 492,
+    "type": "multiple-choice",
+    "questionText": "多个DS18B20同挂一根总线读取某一个器件时，应怎样选择ROM命令策略？",
+    "options": [
+      "按目标地址选择器件，不能把单器件读ROM命令直接套用",
+      "所有器件都用33H同时返回即可无冲突",
+      "只改变温度单位就能区分器件",
+      "不用器件地址，每次结果必然属于同一只"
+    ],
+    "correctAnswer": "按目标地址选择器件，不能把单器件读ROM命令直接套用",
+    "ka": "8.4.1",
+    "chapter": 8,
+    "explanation": "指导明确33H读ROM只用于单器件，总线上多器件读取须选择目标地址；否则多个响应可能冲突，无法可靠归属温度数据。",
+    "source": {
+      "kind": "guide",
+      "title": "项目4网页指导",
+      "experimentId": "proj04",
+      "section": "DS18B20 单总线温度传感器",
+      "url": "/simulation?experiment=proj04&view=guide"
+    }
+  },
+  {
+    "id": 493,
+    "type": "multiple-choice",
+    "questionText": "按实验7的蜂鸣器类型说明，只通断直流电源即可按固有频率发声的是哪一种？",
+    "options": [
+      "无源蜂鸣器一定如此",
+      "有源蜂鸣器",
+      "任何七段数码管",
+      "仅LCD1602"
+    ],
+    "correctAnswer": "有源蜂鸣器",
+    "ka": "8.6.1",
+    "chapter": 8,
+    "explanation": "有源蜂鸣器内置振荡，外部只需控制通断；无源蜂鸣器要由外部方波驱动。两者都还需按负载要求选择驱动级。",
+    "source": {
+      "kind": "guide",
+      "title": "实验7网页指导",
+      "experimentId": "exp07",
+      "section": "音频频率与音调",
+      "url": "/simulation?experiment=exp07&view=guide"
+    }
+  },
+  {
+    "id": 494,
+    "type": "multiple-choice",
+    "questionText": "希望用蜂鸣器输出不同音高，按实验7应优先采用哪种方式？",
+    "options": [
+      "仅对有源蜂鸣器延长直流通电时间",
+      "修改显示页面字体",
+      "以不同频率方波驱动无源蜂鸣器",
+      "只改变段码表地址"
+    ],
+    "correctAnswer": "以不同频率方波驱动无源蜂鸣器",
+    "ka": "8.6.1",
+    "chapter": 8,
+    "explanation": "实验7说明无源蜂鸣器的驱动频率决定音调，持续时间控制节拍；延长有源蜂鸣器通电一般不能据此获得任意音高。",
+    "source": {
+      "kind": "guide",
+      "title": "实验7网页指导",
+      "experimentId": "exp07",
+      "section": "音频频率与音调",
+      "url": "/simulation?experiment=exp07&view=guide"
+    }
+  },
+  {
+    "id": 495,
+    "type": "multiple-choice",
+    "questionText": "在项目4的I2C扩展阅读中，SDA与SCL分别承担什么？",
+    "options": [
+      "电源与地",
+      "串口发送与接收两条独立数据线",
+      "高8位地址与低8位地址",
+      "双向数据与时钟"
+    ],
+    "correctAnswer": "双向数据与时钟",
+    "ka": "7.4.4",
+    "chapter": 7,
+    "explanation": "指导把SDA作为双向数据线、SCL作为时钟线；它与UART的TXD/RXD两条异步数据线不同。",
+    "source": {
+      "kind": "guide",
+      "title": "项目4网页指导",
+      "experimentId": "proj04",
+      "section": "扩展参考｜AT24C02 I2C EEPROM 存储",
+      "url": "/simulation?experiment=proj04&view=guide"
+    }
+  },
+  {
+    "id": 496,
+    "type": "multiple-choice",
+    "questionText": "按项目4地址示例，AT24C02的A2=A1=A0=0时，写控制字节和读控制字节分别是什么？",
+    "options": [
+      "A0H与A1H",
+      "50H与51H",
+      "00H与01H",
+      "A1H与A0H"
+    ],
+    "correctAnswer": "A0H与A1H",
+    "ka": "7.4.4",
+    "chapter": 7,
+    "explanation": "指导给出8位控制字节1010 A2 A1 A0 R/W；地址脚全0时写为A0H、读为A1H，勿与7位器件地址50H混用。",
+    "source": {
+      "kind": "guide",
+      "title": "项目4网页指导",
+      "experimentId": "proj04",
+      "section": "扩展参考｜AT24C02 I2C EEPROM 存储",
+      "url": "/simulation?experiment=proj04&view=guide"
+    }
+  },
+  {
+    "id": 497,
+    "type": "multiple-choice",
+    "questionText": "项目4列出AT24C02读写时序，是否意味着当前仿真已完成EEPROM持久存储验证？",
+    "options": [
+      "是，只要页面出现芯片名称",
+      "不是，该节为独立扩展阅读，不计入当前完成判定",
+      "是，UART上报就等同EEPROM写入",
+      "是，不需要断电保持或读回检查"
+    ],
+    "correctAnswer": "不是，该节为独立扩展阅读，不计入当前完成判定",
+    "ka": "7.4.4",
+    "chapter": 7,
+    "explanation": "该节明确属于扩展参考。掌握总线时序与实际完成器件读写、断电保持验证不同，不能把阅读材料当成已运行结果。",
+    "source": {
+      "kind": "guide",
+      "title": "项目4网页指导",
+      "experimentId": "proj04",
+      "section": "扩展参考｜AT24C02 I2C EEPROM 存储",
+      "url": "/simulation?experiment=proj04&view=guide"
+    }
+  },
+
+
+  // 主题级整合题：考查同一主题下各知识单元之间的辨析与联系，直接挂在二级主题上。
+  {
+    "id": 498,
+    "type": "multiple-choice",
+    "questionText": "下列四条指令中，操作数直接包含在指令内部、不需要再访问存储器的是哪一条？",
+    "options": ["MOV A, #30H", "MOV A, 30H", "MOV A, @R0", "MOVC A, @A+DPTR"],
+    "correctAnswer": "MOV A, #30H",
+    "ka": "3.1",
+    "chapter": 3,
+    "explanation": "立即寻址的操作数写在指令里（#30H 就是数据本身）；后三条分别是直接寻址、寄存器间接寻址和变址寻址，都要再去存储器取数。"
+  },
+  {
+    "id": 499,
+    "type": "multiple-choice",
+    "questionText": "指令 `MOV A, 30H` 与 `MOV A, #30H` 的本质区别是什么？",
+    "options": ["前者取片内RAM 30H单元的内容，后者取常数30H", "两条完全等价，写法不同而已", "前者取常数30H，后者取30H单元的内容", "前者访问片外RAM，后者访问片内RAM"],
+    "correctAnswer": "前者取片内RAM 30H单元的内容，后者取常数30H",
+    "ka": "3.1",
+    "chapter": 3,
+    "explanation": "一个井号之差就改变了寻址方式：不带#是直接寻址，给的是地址；带#是立即寻址，给的是数据本身。"
+  },
+  {
+    "id": 500,
+    "type": "multiple-choice",
+    "questionText": "访问片外数据存储器时，89C51 只能采用下列哪一类寻址方式？",
+    "options": ["寄存器间接寻址", "直接寻址", "立即寻址", "位寻址"],
+    "correctAnswer": "寄存器间接寻址",
+    "ka": "3.1",
+    "chapter": 3,
+    "explanation": "片外RAM只能用 MOVX 配合 @DPTR 或 @Ri 访问，属于寄存器间接寻址；直接寻址只能访问片内RAM与SFR。"
+  },
+  {
+    "id": 501,
+    "type": "multiple-choice",
+    "questionText": "89C51 响应中断时，硬件自动完成的动作是什么？",
+    "options": ["把断点地址（PC）压入堆栈，并转向中断入口地址", "把PC和PSW一起压入堆栈", "把累加器A和工作寄存器全部压栈", "清除堆栈指针SP后再跳转"],
+    "correctAnswer": "把断点地址（PC）压入堆栈，并转向中断入口地址",
+    "ka": "5.1",
+    "chapter": 5,
+    "explanation": "89C51 中断响应只由硬件压入断点PC；PSW、累加器等现场需要在中断服务程序里用PUSH自行保护。"
+  },
+  {
+    "id": 502,
+    "type": "multiple-choice",
+    "questionText": "在默认优先级下，89C51 五个中断源的响应顺序由高到低是？",
+    "options": ["外部中断0、定时器0、外部中断1、定时器1、串行口", "串行口、定时器1、外部中断1、定时器0、外部中断0", "定时器0、定时器1、外部中断0、外部中断1、串行口", "五个中断源优先级完全相同，按申请先后响应"],
+    "correctAnswer": "外部中断0、定时器0、外部中断1、定时器1、串行口",
+    "ka": "5.1",
+    "chapter": 5,
+    "explanation": "这是89C51固定的自然优先级次序；IP寄存器只能把某个中断源提到高优先级组，组内次序仍按此顺序。"
+  },
+  {
+    "id": 503,
+    "type": "multiple-choice",
+    "questionText": "中断与子程序调用最本质的区别在于什么？",
+    "options": ["中断由随机事件触发，调用由程序预先安排", "中断不需要返回指令，调用需要", "中断不能嵌套，调用可以嵌套", "中断只能由软件发起，调用只能由硬件发起"],
+    "correctAnswer": "中断由随机事件触发，调用由程序预先安排",
+    "ka": "5.1",
+    "chapter": 5,
+    "explanation": "两者都保护断点并返回，区别在于发生时机：中断请求何时到来不由程序决定，子程序调用的位置是写死在程序里的。"
+  },
+  {
+    "id": 504,
+    "type": "multiple-choice",
+    "questionText": "单步执行在排查程序错误时的主要作用是什么？",
+    "options": ["逐条观察寄存器与存储单元的变化，定位出错指令", "加快程序运行速度", "自动改正语法错误", "替代编译器完成查错"],
+    "correctAnswer": "逐条观察寄存器与存储单元的变化，定位出错指令",
+    "ka": "9.3",
+    "chapter": 9,
+    "explanation": "单步把看不见的内部过程变成可观察的：每执行一条指令就核对一次A、PSW、指针和目标单元，与预期不符处即是出错点。"
+  },
+  {
+    "id": 505,
+    "type": "multiple-choice",
+    "questionText": "程序运行中出现“跑飞”，下列哪一项是常见原因？",
+    "options": ["栈指针未初始化，堆栈区与数据区重叠被覆盖", "把注释写得太长", "使用了过多的立即寻址指令", "程序中定义了过多标号"],
+    "correctAnswer": "栈指针未初始化，堆栈区与数据区重叠被覆盖",
+    "ka": "9.3",
+    "chapter": 9,
+    "explanation": "复位后SP默认指向07H，若不重设而又使用30H起的数据区，压栈会覆盖数据或返回地址，程序即跳向不可预期的位置。"
+  },
+  {
+    "id": 506,
+    "type": "multiple-choice",
+    "questionText": "在仿真环境中设置断点的目的是什么？",
+    "options": ["让程序运行到指定位置暂停，检查此刻的现场", "永久删除该行代码", "强制跳过该段程序", "把该行指令改为空操作"],
+    "correctAnswer": "让程序运行到指定位置暂停，检查此刻的现场",
+    "ka": "9.3",
+    "chapter": 9,
+    "explanation": "断点用于把长程序切成可核对的片段：运行到断点停下后再看寄存器和内存，比从头单步效率高得多。"
+  },
+  {
+    "id": 507,
+    "type": "multiple-choice",
+    "questionText": "AI 助手给出“这段程序没有错误”的结论后，应当以什么作为正确性的最终依据？",
+    "options": ["编译、仿真、测试记录与教师评价", "AI回答的措辞是否肯定", "AI响应的速度", "同学之间的口头确认"],
+    "correctAnswer": "编译、仿真、测试记录与教师评价",
+    "ka": "10.5",
+    "chapter": 10,
+    "explanation": "AI输出属于辅助意见，不构成判定。程序是否正确要由可复现的编译与运行结果、以及教师评价来确认。"
+  },
+  {
+    "id": 508,
+    "type": "multiple-choice",
+    "questionText": "在课程作业中使用 AI 辅助后，符合学术诚信的做法是什么？",
+    "options": ["保留个人推理与核验记录，并说明AI辅助的范围", "直接提交AI输出，不作说明", "隐去AI参与的事实以免影响评分", "把AI输出改几个字后当作原创"],
+    "correctAnswer": "保留个人推理与核验记录，并说明AI辅助的范围",
+    "ka": "10.5",
+    "chapter": 10,
+    "explanation": "如实说明辅助范围、保留可核验的推理与验证过程，是区分辅助与代做的关键，也是课程对学术诚信的基本要求。"
+  },
+  {
+    "id": 509,
+    "type": "multiple-choice",
+    "questionText": "向 AI 助手提问时，下列哪类信息不应当提交？",
+    "options": ["账号口令、密钥与未授权的学生身份数据", "课本上的公开例题", "自己编写的实验代码片段", "公开的器件数据手册参数"],
+    "correctAnswer": "账号口令、密钥与未授权的学生身份数据",
+    "ka": "10.5",
+    "chapter": 10,
+    "explanation": "涉及身份、凭据和未授权数据的内容一旦提交给外部服务即不可撤回，属于隐私与数据安全红线。"
+  },
+  // 改造入库 v1：往年作业册20221127单项选择，以及本学期作业5/6/7数值切片。
+  {
+    "id": 510,
+    "type": "multiple-choice",
+    "questionText": "十进制数92的BCD码是？",
+    "options": [
+      "11101001B",
+      "00101111B",
+      "01100111B",
+      "10010010B"
+    ],
+    "correctAnswer": "10010010B",
+    "ka": "1",
+    "chapter": 1,
+    "explanation": "[source: 往年作业册20221127 作业1 单选#1 · P10]\n92的BCD码高4位为1001、低4位为0010，即10010010B。"
+  },
+  {
+    "id": 511,
+    "type": "multiple-choice",
+    "questionText": "有符号十进制数-1的补码是？",
+    "options": [
+      "FFH",
+      "FCH",
+      "FEH",
+      "F8H"
+    ],
+    "correctAnswer": "FFH",
+    "ka": "1",
+    "chapter": 1,
+    "explanation": "[source: 往年作业册20221127 作业1 单选#2 · P11]\n8位补码中-1由00000001取反加1得到FFH。"
+  },
+  {
+    "id": 512,
+    "type": "multiple-choice",
+    "questionText": "将十进制数48转换成十六进制数为？",
+    "options": [
+      "30H",
+      "31H",
+      "32H",
+      "48H"
+    ],
+    "correctAnswer": "30H",
+    "ka": "1",
+    "chapter": 1,
+    "explanation": "[source: 往年作业册20221127 作业1 单选#3 · P9]\n48=3×16+0，十六进制为30H。"
+  },
+  {
+    "id": 513,
+    "type": "multiple-choice",
+    "questionText": "在计算机科学发展过程中，提出“程序存储”和“二进制计算”的科学家是？",
+    "options": [
+      "冯·诺依曼",
+      "钱学森",
+      "特德·霍夫",
+      "比利"
+    ],
+    "correctAnswer": "冯·诺依曼",
+    "ka": "1.1",
+    "chapter": 1,
+    "explanation": "[source: 往年作业册20221127 作业1 单选#4 · P1]\n存储程序和二进制运算是冯·诺依曼计算机模型的核心思想。"
+  },
+  {
+    "id": 514,
+    "type": "multiple-choice",
+    "questionText": "十进制数67的BCD码是？",
+    "options": [
+      "11101001B",
+      "00101111B",
+      "01100111B",
+      "10010010B"
+    ],
+    "correctAnswer": "01100111B",
+    "ka": "1",
+    "chapter": 1,
+    "explanation": "[source: 往年作业册20221127 作业1 单选#5 · P10]\n67的BCD码高4位为0110、低4位为0111，即01100111B。"
+  },
+  {
+    "id": 515,
+    "type": "multiple-choice",
+    "questionText": "有符号十进制数-4的补码是？",
+    "options": [
+      "FFH",
+      "FCH",
+      "FEH",
+      "F8H"
+    ],
+    "correctAnswer": "FCH",
+    "ka": "1",
+    "chapter": 1,
+    "explanation": "[source: 往年作业册20221127 作业1 单选#6 · P11]\n8位补码中-4等于256-4=252，即FCH。"
+  },
+  {
+    "id": 516,
+    "type": "multiple-choice",
+    "questionText": "将十进制数127转换成二进制数为？",
+    "options": [
+      "11101001B",
+      "00101111B",
+      "01111111B",
+      "10010010B"
+    ],
+    "correctAnswer": "01111111B",
+    "ka": "1",
+    "chapter": 1,
+    "explanation": "[source: 往年作业册20221127 作业1 单选#7 · P9]\n127=64+32+16+8+4+2+1，二进制为01111111B。"
+  },
+  {
+    "id": 517,
+    "type": "multiple-choice",
+    "questionText": "十进制数93的BCD码是？",
+    "options": [
+      "01000100B",
+      "01000101B",
+      "01100111B",
+      "10010011B"
+    ],
+    "correctAnswer": "10010011B",
+    "ka": "1",
+    "chapter": 1,
+    "explanation": "[source: 往年作业册20221127 作业1 单选#8 · P10]\n93的BCD码高4位为1001、低4位为0011，即10010011B。"
+  },
+  {
+    "id": 518,
+    "type": "multiple-choice",
+    "questionText": "有符号十进制数-64的补码是？",
+    "options": [
+      "EFH",
+      "DFH",
+      "C0H",
+      "E0H"
+    ],
+    "correctAnswer": "C0H",
+    "ka": "1",
+    "chapter": 1,
+    "explanation": "[source: 往年作业册20221127 作业1 单选#9 · P11]\n8位补码中-64等于256-64=192，即C0H。"
+  },
+  {
+    "id": 519,
+    "type": "multiple-choice",
+    "questionText": "将十进制数120转换成十六进制数为？",
+    "options": [
+      "78H",
+      "87H",
+      "77H",
+      "88H"
+    ],
+    "correctAnswer": "78H",
+    "ka": "1",
+    "chapter": 1,
+    "explanation": "[source: 往年作业册20221127 作业1 单选#10 · P9]\n120=7×16+8，十六进制为78H。"
+  },
+  {
+    "id": 520,
+    "type": "multiple-choice",
+    "questionText": "在寄存器间接寻址方式中，指定寄存器中存放的是？",
+    "options": [
+      "操作数",
+      "操作数地址",
+      "转移地址",
+      "地址偏移量"
+    ],
+    "correctAnswer": "操作数地址",
+    "ka": "2.1",
+    "chapter": 2,
+    "explanation": "[source: 往年作业册20221127 作业2 单选#1 · P36]\n寄存器间接寻址时，Ri或DPTR里放的是操作数所在的地址，不是操作数本身。"
+  },
+  {
+    "id": 521,
+    "type": "multiple-choice",
+    "questionText": "单片机复位后，程序状态寄存器PSW的内容是？",
+    "options": [
+      "00H",
+      "07H",
+      "FFH",
+      "31H"
+    ],
+    "correctAnswer": "00H",
+    "ka": "2.5.4",
+    "chapter": 2,
+    "explanation": "[source: 往年作业册20221127 作业2 单选#2 · P29]\n80C51复位后PSW被清为00H，工作寄存器组、溢出标志和奇偶标志都回到初始状态。"
+  },
+  {
+    "id": 522,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机内部RAM的位寻址区范围是？",
+    "options": [
+      "00H-1FH",
+      "20H-2FH",
+      "30H-7FH",
+      "00H-7FH"
+    ],
+    "correctAnswer": "20H-2FH",
+    "ka": "2.2.4",
+    "chapter": 2,
+    "explanation": "[source: 往年作业册20221127 作业2 单选#3 · P22]\n片内RAM中只有20H-2FH这16个字节共128位可以按位寻址。"
+  },
+  {
+    "id": 523,
+    "type": "multiple-choice",
+    "questionText": "PC的值是？",
+    "options": [
+      "当前指令前一条指令的地址",
+      "当前正在执行指令的地址",
+      "下一条指令的地址",
+      "控制器中指令寄存器的地址"
+    ],
+    "correctAnswer": "下一条指令的地址",
+    "ka": "2.1.3",
+    "chapter": 2,
+    "explanation": "[source: 往年作业册20221127 作业2 单选#4 · P19]\n程序计数器PC指出的是下一条要取的指令地址，不是当前指令本身。"
+  },
+  {
+    "id": 524,
+    "type": "multiple-choice",
+    "questionText": "MCS-51单片机在复位过程中RST引脚应为？",
+    "options": [
+      "高电平",
+      "低电平",
+      "脉冲输入",
+      "高阻态"
+    ],
+    "correctAnswer": "高电平",
+    "ka": "2.5",
+    "chapter": 2,
+    "explanation": "[source: 往年作业册20221127 作业2 单选#5 · P28]\nRST高电平保持两个机器周期以上，80C51进入复位；平时RST应为低。"
+  },
+  {
+    "id": 525,
+    "type": "multiple-choice",
+    "questionText": "单片机89C51内部ROM的存储空间为？",
+    "options": [
+      "2k",
+      "4k",
+      "8k",
+      "64k"
+    ],
+    "correctAnswer": "4k",
+    "ka": "2.2.1",
+    "chapter": 2,
+    "explanation": "[source: 往年作业册20221127 作业2 单选#6 · P14+P20]\n89C51片内程序存储器为4KB Flash，地址0000H-0FFFH。"
+  },
+  {
+    "id": 526,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机的累加器是？",
+    "options": [
+      "SBUF",
+      "ACC",
+      "TMOD",
+      "TCON"
+    ],
+    "correctAnswer": "ACC",
+    "ka": "2.2.3",
+    "chapter": 2,
+    "explanation": "[source: 往年作业册20221127 作业2 单选#7 · P17]\n累加器A的SFR名称为ACC，字节地址E0H，算术和多数传送都经过它。"
+  },
+  {
+    "id": 527,
+    "type": "multiple-choice",
+    "questionText": "将十进制数127转换成十六进制数为？",
+    "options": [
+      "7FH",
+      "FFH",
+      "7EH",
+      "71H"
+    ],
+    "correctAnswer": "7FH",
+    "ka": "2",
+    "chapter": 2,
+    "explanation": "[source: 往年作业册20221127 作业2 单选#8 · P9]\n127=7×16+15，十六进制为7FH。"
+  },
+  {
+    "id": 528,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机芯片的引脚个数为？",
+    "options": [
+      "40个",
+      "20个",
+      "30个",
+      "28个"
+    ],
+    "correctAnswer": "40个",
+    "ka": "2.3",
+    "chapter": 2,
+    "explanation": "[source: 往年作业册20221127 作业2 单选#9 · P15]\n标准80C51采用40引脚双列直插封装。"
+  },
+  {
+    "id": 529,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机外部的程序存储器ROM的最大可扩展为？",
+    "options": [
+      "16KB",
+      "32KB",
+      "64KB",
+      "8KB"
+    ],
+    "correctAnswer": "64KB",
+    "ka": "2.2.5",
+    "chapter": 2,
+    "explanation": "[source: 往年作业册20221127 作业2 单选#10 · P20]\n程序计数器16位，外部程序存储器最大寻址64KB，即0000H-FFFFH。"
+  },
+  {
+    "id": 530,
+    "type": "multiple-choice",
+    "questionText": "下列寄存器能够进行位寻址的是？",
+    "options": [
+      "PSW",
+      "DPH",
+      "TMOD",
+      "SBUF"
+    ],
+    "correctAnswer": "PSW",
+    "ka": "2.2.3",
+    "chapter": 2,
+    "explanation": "[source: 往年作业册20221127 作业2 单选#11 · P23]\nPSW的字节地址D0H，可以按位访问；DPH、TMOD和SBUF只能按字节访问。"
+  },
+  {
+    "id": 531,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机的定时/计数器T0的工作方式3为？",
+    "options": [
+      "13位定时/计数器",
+      "16位定时/计数器",
+      "8位自动重装定时/计数器",
+      "两个独立的8位定时/计数器"
+    ],
+    "correctAnswer": "两个独立的8位定时/计数器",
+    "ka": "2",
+    "chapter": 2,
+    "explanation": "[source: 往年作业册20221127 作业2 单选#12 · P91]\n方式3把T0拆成两个独立的8位定时/计数器；T1没有方式3。"
+  },
+  {
+    "id": 532,
+    "type": "multiple-choice",
+    "questionText": "假定设置堆栈指针SP的值为37H，在进行子程序调用时把断点地址进栈保护后，SP的值为？",
+    "options": [
+      "60H",
+      "37H",
+      "38H",
+      "39H"
+    ],
+    "correctAnswer": "39H",
+    "ka": "3.5.3",
+    "chapter": 3,
+    "explanation": "[source: 往年作业册20221127 作业3 单选#1 · P41]\n调用时硬件把16位断点PC分两次压栈，SP从37H增加到39H。"
+  },
+  {
+    "id": 533,
+    "type": "multiple-choice",
+    "questionText": "十进制数34的BCD码是？",
+    "options": [
+      "11101001B",
+      "00101111B",
+      "00110100B",
+      "10010010B"
+    ],
+    "correctAnswer": "00110100B",
+    "ka": "3",
+    "chapter": 3,
+    "explanation": "[source: 往年作业册20221127 作业3 单选#2 · P10]\n34的BCD码高4位为0011、低4位为0100，即00110100B。"
+  },
+  {
+    "id": 534,
+    "type": "multiple-choice",
+    "questionText": "有符号十进制数-2的补码是？",
+    "options": [
+      "FFH",
+      "FCH",
+      "FEH",
+      "F8H"
+    ],
+    "correctAnswer": "FEH",
+    "ka": "3",
+    "chapter": 3,
+    "explanation": "[source: 往年作业册20221127 作业3 单选#3 · P11]\n8位补码中-2等于256-2=254，即FEH。"
+  },
+  {
+    "id": 535,
+    "type": "multiple-choice",
+    "questionText": "将十六进制数2FH转换成十进制数为？",
+    "options": [
+      "47",
+      "23",
+      "52",
+      "49"
+    ],
+    "correctAnswer": "47",
+    "ka": "3",
+    "chapter": 3,
+    "explanation": "[source: 往年作业册20221127 作业3 单选#4 · P9]\n2FH=2×16+15=47。"
+  },
+  {
+    "id": 536,
+    "type": "multiple-choice",
+    "questionText": "MCS-51单片机在访问外部数据存储器时，其地址指针可采用？",
+    "options": [
+      "DPTR",
+      "PC",
+      "PSW",
+      "SP"
+    ],
+    "correctAnswer": "DPTR",
+    "ka": "3.2.2",
+    "chapter": 3,
+    "explanation": "[source: 往年作业册20221127 作业3 单选#6 · P39]\n外部RAM用MOVX配合DPTR（或Ri）间接寻址，DPTR提供16位地址。"
+  },
+  {
+    "id": 537,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机内部的数据存储器RAM的存储容量为？",
+    "options": [
+      "128B",
+      "256B",
+      "4KB",
+      "8KB"
+    ],
+    "correctAnswer": "128B",
+    "ka": "3",
+    "chapter": 3,
+    "explanation": "[source: 往年作业册20221127 作业3 单选#7 · P21]\n80C51/89C51片内低128字节RAM地址为00H-7FH；256B是52子系列的片内RAM。"
+  },
+  {
+    "id": 538,
+    "type": "multiple-choice",
+    "questionText": "MCS-51单片机中最繁忙的寄存器是？",
+    "options": [
+      "PSW",
+      "P0",
+      "TMOD",
+      "A"
+    ],
+    "correctAnswer": "A",
+    "ka": "3",
+    "chapter": 3,
+    "explanation": "[source: 往年作业册20221127 作业3 单选#8 · P17]\n累加器A参与传送、运算和布尔进位以外的绝大多数操作，教材称之为最繁忙的寄存器。"
+  },
+  {
+    "id": 539,
+    "type": "multiple-choice",
+    "questionText": "在80C51单片机的某些串口的工作方式中，需要计算T1的溢出率，此时定时/计数器T1的工作方式0为？",
+    "options": [
+      "13位定时/计数器",
+      "16位定时/计数器",
+      "8位自动重装定时/计数器",
+      "两个独立的8位定时/计数器"
+    ],
+    "correctAnswer": "13位定时/计数器",
+    "ka": "3",
+    "chapter": 3,
+    "explanation": "[source: 往年作业册20221127 作业3 单选#9 · P91]\n方式0是13位定时/计数器，由TH的高8位和TL的低5位组成。"
+  },
+  {
+    "id": 540,
+    "type": "multiple-choice",
+    "questionText": "MCS-51指令系统的位地址赋值伪指令为？",
+    "options": [
+      "ORG",
+      "END",
+      "EQU",
+      "BIT"
+    ],
+    "correctAnswer": "BIT",
+    "ka": "3.6",
+    "chapter": 3,
+    "explanation": "[source: 往年作业册20221127 作业3 单选#10 · P65]\nBIT把符号名定义到一个位地址，ORG是定位，END是结束，EQU是等值。"
+  },
+  {
+    "id": 541,
+    "type": "multiple-choice",
+    "questionText": "单片机复位后，堆栈指针SP的内容是？",
+    "options": [
+      "00H",
+      "07H",
+      "FFH",
+      "31H"
+    ],
+    "correctAnswer": "07H",
+    "ka": "4",
+    "chapter": 4,
+    "explanation": "[source: 往年作业册20221127 作业4 单选#1 · P19]\n复位后SP=07H，第一次压栈写入08H。"
+  },
+  {
+    "id": 542,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机内部RAM的工作寄存器区范围是？",
+    "options": [
+      "00H-1FH",
+      "20H-2FH",
+      "30H-7FH",
+      "00H-7FH"
+    ],
+    "correctAnswer": "00H-1FH",
+    "ka": "4",
+    "chapter": 4,
+    "explanation": "[source: 往年作业册20221127 作业4 单选#2 · P21]\n00H-1FH共32字节，分成4组工作寄存器，每组R0-R7。"
+  },
+  {
+    "id": 543,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机的程序状态字控制寄存器是？",
+    "options": [
+      "PSW",
+      "SBUF",
+      "TMOD",
+      "TCON"
+    ],
+    "correctAnswer": "PSW",
+    "ka": "4",
+    "chapter": 4,
+    "explanation": "[source: 往年作业册20221127 作业4 单选#3 · P18]\n程序状态字是PSW，其中含CY、AC、RS1、RS0、OV和P。"
+  },
+  {
+    "id": 544,
+    "type": "multiple-choice",
+    "questionText": "十进制数32的BCD码是？",
+    "options": [
+      "11101001B",
+      "00101111B",
+      "00110010B",
+      "10010010B"
+    ],
+    "correctAnswer": "00110010B",
+    "ka": "4",
+    "chapter": 4,
+    "explanation": "[source: 往年作业册20221127 作业4 单选#4 · P10]\n32的BCD码高4位为0011、低4位为0010，即00110010B。"
+  },
+  {
+    "id": 545,
+    "type": "multiple-choice",
+    "questionText": "有符号十进制数-5的补码是？",
+    "options": [
+      "FFH",
+      "FCH",
+      "FEH",
+      "FBH"
+    ],
+    "correctAnswer": "FBH",
+    "ka": "4",
+    "chapter": 4,
+    "explanation": "[source: 往年作业册20221127 作业4 单选#5 · P11]\n8位补码中-5等于256-5=251，即FBH。"
+  },
+  {
+    "id": 546,
+    "type": "multiple-choice",
+    "questionText": "将十进制数253转换成二进制数为？",
+    "options": [
+      "11101001B",
+      "01111111B",
+      "11111101B",
+      "10010010B"
+    ],
+    "correctAnswer": "11111101B",
+    "ka": "4",
+    "chapter": 4,
+    "explanation": "[source: 往年作业册20221127 作业4 单选#6 · P9]\n253=255-2，二进制为11111101B。"
+  },
+  {
+    "id": 547,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机串口中断的中断服务程序入口地址是？",
+    "options": [
+      "0003H",
+      "000BH",
+      "0023H",
+      "001BH"
+    ],
+    "correctAnswer": "0023H",
+    "ka": "4",
+    "chapter": 4,
+    "explanation": "[source: 往年作业册20221127 作业4 单选#7 · P21]\n串口中断入口为0023H；0003H、000BH、0013H、001BH分别是INT0、T0、INT1、T1。"
+  },
+  {
+    "id": 548,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机汇编语言，定义字节数据表的伪指令是？",
+    "options": [
+      "DW",
+      "DB",
+      "EQU",
+      "BIT"
+    ],
+    "correctAnswer": "DB",
+    "ka": "4",
+    "chapter": 4,
+    "explanation": "[source: 往年作业册20221127 作业4 单选#8 · P63]\nDB按字节定义数据表，DW按字定义，EQU是等值，BIT是位地址赋值。"
+  },
+  {
+    "id": 549,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机外部中断0的中断服务程序入口地址是？",
+    "options": [
+      "0003H",
+      "000BH",
+      "0013H",
+      "001BH"
+    ],
+    "correctAnswer": "0003H",
+    "ka": "5.2",
+    "chapter": 5,
+    "explanation": "[source: 往年作业册20221127 作业5 单选#1 · P21]\n外部中断0的入口是0003H。"
+  },
+  {
+    "id": 550,
+    "type": "multiple-choice",
+    "questionText": "单片机复位后，并行口P3的内容是？",
+    "options": [
+      "00H",
+      "07H",
+      "FFH",
+      "31H"
+    ],
+    "correctAnswer": "FFH",
+    "ka": "5",
+    "chapter": 5,
+    "explanation": "[source: 往年作业册20221127 作业5 单选#2 · P29]\n复位后P0-P3的锁存器均为FFH，准双向口对外呈高电平。"
+  },
+  {
+    "id": 551,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机内部RAM的数据缓冲区范围是？",
+    "options": [
+      "00H-1FH",
+      "20H-2FH",
+      "30H-7FH",
+      "00H-7FH"
+    ],
+    "correctAnswer": "30H-7FH",
+    "ka": "5",
+    "chapter": 5,
+    "explanation": "[source: 往年作业册20221127 作业5 单选#3 · P22]\n30H-7FH是用户RAM，可作数据缓冲和堆栈，不能位寻址。"
+  },
+  {
+    "id": 552,
+    "type": "multiple-choice",
+    "questionText": "对于单片机AT89S52，并行口P0口所有引脚的吸收电流总和不能超过？",
+    "options": [
+      "10mA",
+      "15mA",
+      "26mA",
+      "71mA"
+    ],
+    "correctAnswer": "26mA",
+    "ka": "5",
+    "chapter": 5,
+    "explanation": "[source: 往年作业册20221127 作业5 单选#4 · P27]\n作业册给出的答案是P0口吸收电流总和不超过26mA。"
+  },
+  {
+    "id": 553,
+    "type": "multiple-choice",
+    "questionText": "单片机89C51内部RAM的存储空间为？",
+    "options": [
+      "2k",
+      "3k",
+      "128B",
+      "256B"
+    ],
+    "correctAnswer": "128B",
+    "ka": "5",
+    "chapter": 5,
+    "explanation": "[source: 往年作业册20221127 作业5 单选#5 · P21]\n89C51片内低128字节为数据RAM；256B是52子系列。"
+  },
+  {
+    "id": 554,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机的堆栈指针是？",
+    "options": [
+      "SP",
+      "SBUF",
+      "TMOD",
+      "TCON"
+    ],
+    "correctAnswer": "SP",
+    "ka": "5",
+    "chapter": 5,
+    "explanation": "[source: 往年作业册20221127 作业5 单选#6 · P19]\n堆栈指针是SP，复位值为07H。"
+  },
+  {
+    "id": 555,
+    "type": "multiple-choice",
+    "questionText": "下列寄存器为16位的是？",
+    "options": [
+      "DPTR",
+      "TCON",
+      "TMOD",
+      "DPH"
+    ],
+    "correctAnswer": "DPTR",
+    "ka": "5",
+    "chapter": 5,
+    "explanation": "[source: 往年作业册20221127 作业5 单选#7 · P19]\nDPTR由DPH和DPL组成，共16位；TCON、TMOD和DPH都是8位。"
+  },
+  {
+    "id": 556,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机的定时/计数器T0的工作方式0为？",
+    "options": [
+      "13位定时/计数器",
+      "16位定时/计数器",
+      "8位自动重装定时/计数器",
+      "两个独立的8位定时/计数器"
+    ],
+    "correctAnswer": "13位定时/计数器",
+    "ka": "6.2.1",
+    "chapter": 6,
+    "explanation": "[source: 往年作业册20221127 作业5 单选#8 · P91]\n方式0是13位定时/计数器。"
+  },
+  {
+    "id": 557,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机外部中断0的中断标志为？",
+    "options": [
+      "IE0",
+      "IE1",
+      "TF0",
+      "TF1"
+    ],
+    "correctAnswer": "IE0",
+    "ka": "5.3",
+    "chapter": 5,
+    "explanation": "[source: 往年作业册20221127 作业5 单选#9 · P82]\n外部中断0的请求标志是TCON中的IE0；IE1、TF0、TF1分别对应INT1、T0和T1。"
+  },
+  {
+    "id": 558,
+    "type": "multiple-choice",
+    "questionText": "MCS-51指令系统的定位伪指令为？",
+    "options": [
+      "ORG",
+      "END",
+      "DB",
+      "BIT"
+    ],
+    "correctAnswer": "ORG",
+    "ka": "5",
+    "chapter": 5,
+    "explanation": "[source: 往年作业册20221127 作业5 单选#10 · P63]\nORG指定后续目标代码的起始地址；END结束汇编，DB定义字节，BIT定义位地址。"
+  },
+  {
+    "id": 559,
+    "type": "multiple-choice",
+    "questionText": "采用C51进行中断函数的定义时，外部中断1的中断号是？",
+    "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+    ],
+    "correctAnswer": "2",
+    "ka": "5.2",
+    "chapter": 5,
+    "explanation": "[source: 往年作业册20221127 作业5 单选#12 · P21+213]\nC51中断号：外部中断0为0，定时器0为1，外部中断1为2，定时器1为3。"
+  },
+  {
+    "id": 560,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机的定时/计数器工作方式寄存器是？",
+    "options": [
+      "PSW",
+      "SBUF",
+      "TMOD",
+      "TCON"
+    ],
+    "correctAnswer": "TMOD",
+    "ka": "7.2",
+    "chapter": 7,
+    "explanation": "[source: 往年作业册20221127 作业6 单选#1 · P90]\n工作方式由TMOD配置，启停和溢出标志在TCON。"
+  },
+  {
+    "id": 561,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机外部中断1的中断服务程序入口地址是？",
+    "options": [
+      "0003H",
+      "000BH",
+      "0013H",
+      "001BH"
+    ],
+    "correctAnswer": "0013H",
+    "ka": "7.1",
+    "chapter": 7,
+    "explanation": "[source: 往年作业册20221127 作业6 单选#2 · P21]\n外部中断1的入口是0013H。"
+  },
+  {
+    "id": 562,
+    "type": "multiple-choice",
+    "questionText": "用MCS-51定时/计数器选用8位自动重装方式，定时/计数器工作方式是？",
+    "options": [
+      "方式0",
+      "方式1",
+      "方式2",
+      "方式3"
+    ],
+    "correctAnswer": "方式2",
+    "ka": "7.2.3",
+    "chapter": 7,
+    "explanation": "[source: 往年作业册20221127 作业6 单选#3 · P91]\n8位自动重装是方式2；串口波特率发生器通常就用T1的方式2。"
+  },
+  {
+    "id": 563,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机的定时/计数器控制寄存器是？",
+    "options": [
+      "PSW",
+      "SBUF",
+      "TMOD",
+      "TCON"
+    ],
+    "correctAnswer": "TCON",
+    "ka": "7.2",
+    "chapter": 7,
+    "explanation": "[source: 往年作业册20221127 作业6 单选#4 · P91]\nTCON负责TR0/TR1启停以及TF0/TF1、IE0/IE1标志；TMOD只选方式。"
+  },
+  {
+    "id": 564,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机定时/计数器0溢出中断的中断服务程序入口地址是？",
+    "options": [
+      "0003H",
+      "000BH",
+      "0013H",
+      "001BH"
+    ],
+    "correctAnswer": "000BH",
+    "ka": "7.1",
+    "chapter": 7,
+    "explanation": "[source: 往年作业册20221127 作业6 单选#5 · P21]\n定时器0溢出中断入口是000BH。"
+  },
+  {
+    "id": 565,
+    "type": "multiple-choice",
+    "questionText": "单片机复位后，程序计数器PC的内容是？",
+    "options": [
+      "0000H",
+      "07H",
+      "FFFFH",
+      "不确定"
+    ],
+    "correctAnswer": "0000H",
+    "ka": "7.1",
+    "chapter": 7,
+    "explanation": "[source: 往年作业册20221127 作业6 单选#7 · P29]\n复位后PC=0000H，CPU从0000H取第一条指令；07H是SP的复位值。"
+  },
+  {
+    "id": 566,
+    "type": "multiple-choice",
+    "questionText": "下列寄存器不能进行位寻址的是？",
+    "options": [
+      "PSW",
+      "P0",
+      "TMOD",
+      "A"
+    ],
+    "correctAnswer": "TMOD",
+    "ka": "7.2",
+    "chapter": 7,
+    "explanation": "[source: 往年作业册20221127 作业6 单选#8 · P23]\nPSW、P0和累加器A可以位寻址，TMOD不能。"
+  },
+  {
+    "id": 567,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机的定时/计数器T0的工作方式1为？",
+    "options": [
+      "13位定时/计数器",
+      "16位定时/计数器",
+      "8位自动重装定时/计数器",
+      "两个独立的8位定时/计数器"
+    ],
+    "correctAnswer": "16位定时/计数器",
+    "ka": "7.2",
+    "chapter": 7,
+    "explanation": "[source: 往年作业册20221127 作业6 单选#9 · P91]\n方式1是16位定时/计数器，TH和TL组成16位计数器。"
+  },
+  {
+    "id": 568,
+    "type": "multiple-choice",
+    "questionText": "80C51单片机外部中断1的中断标志为？",
+    "options": [
+      "IE0",
+      "IE1",
+      "TF0",
+      "TF1"
+    ],
+    "correctAnswer": "IE1",
+    "ka": "7.1",
+    "chapter": 7,
+    "explanation": "[source: 往年作业册20221127 作业6 单选#10 · P82]\n外部中断1的请求标志是IE1。"
+  },
+  {
+    "id": 569,
+    "type": "multiple-choice",
+    "questionText": "MCS-51指令系统的结束伪指令为？",
+    "options": [
+      "ORG",
+      "END",
+      "DB",
+      "BIT"
+    ],
+    "correctAnswer": "END",
+    "ka": "7.1",
+    "chapter": 7,
+    "explanation": "[source: 往年作业册20221127 作业6 单选#11 · P65]\nEND通知汇编程序源程序结束；ORG定位，DB定义字节，BIT定义位地址。"
+  },
+  {
+    "id": 570,
+    "type": "multiple-choice",
+    "questionText": "用MCS-51串行口扩展并行I/O口，串行口工作方式应选择？",
+    "options": [
+      "方式0",
+      "方式1",
+      "方式2",
+      "方式3"
+    ],
+    "correctAnswer": "方式0",
+    "ka": "8",
+    "chapter": 8,
+    "explanation": "[source: 往年作业册20221127 作业7 单选#3 · P109]\n方式0是同步移位寄存器方式，可外接串入并出或并入串出器件扩展并行口。适用课号：0872专属。"
+  },
+  {
+    "id": 571,
+    "type": "multiple-choice",
+    "questionText": "当需要从MCS-51单片机程序存储器取数据时，采用的指令为？",
+    "options": [
+      "MOV A, @R1",
+      "MOVC A, @A+DPTR",
+      "MOVX A, @R0",
+      "MOVX A, @DPTR"
+    ],
+    "correctAnswer": "MOVC A, @A+DPTR",
+    "ka": "8",
+    "chapter": 8,
+    "explanation": "[source: 往年作业册20221127 作业7 单选#4 · P40]\n读程序存储器常数用MOVC；MOVX读的是外部数据存储器。册内选项为小写，入库按站点指令大写。适用课号：0872专属。"
+  },
+  {
+    "id": 572,
+    "type": "multiple-choice",
+    "questionText": "对于单片机AT89S52，并行口每根口线能承受的最大（灌）电流是？",
+    "options": [
+      "10mA",
+      "15mA",
+      "26mA",
+      "71mA"
+    ],
+    "correctAnswer": "10mA",
+    "ka": "8",
+    "chapter": 8,
+    "explanation": "[source: 往年作业册20221127 作业7 单选#5 · P24]\n作业册给出的答案是每根口线最大灌电流10mA。适用课号：0872专属。"
+  },
+  {
+    "id": 573,
+    "type": "multiple-choice",
+    "questionText": "单片机复位后，并行口P0的内容是？",
+    "options": [
+      "00H",
+      "07H",
+      "FFH",
+      "31H"
+    ],
+    "correctAnswer": "FFH",
+    "ka": "8",
+    "chapter": 8,
+    "explanation": "[source: 往年作业册20221127 作业7 单选#6 · P29]\n复位后P0锁存器为FFH。适用课号：0872专属。"
+  },
+  {
+    "id": 574,
+    "type": "multiple-choice",
+    "questionText": "采用C51进行中断函数的定义时，外部中断0的中断号是？",
+    "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+    ],
+    "correctAnswer": "0",
+    "ka": "8",
+    "chapter": 8,
+    "explanation": "[source: 往年作业册20221127 作业7 单选#8 · P213]\n册内括号写的是中断号0，对应选项0。C51中外部中断0使用interrupt 0。适用课号：0872专属。"
+  },
+  {
+    "id": 575,
+    "type": "multiple-choice",
+    "questionText": "晶振12 MHz（机器周期1μs），用T0方式1定时20 ms。计数所需的机器周期数N是？",
+    "options": [
+      "20000",
+      "10000",
+      "65536",
+      "2000"
+    ],
+    "correctAnswer": "20000",
+    "ka": "6.1",
+    "chapter": 6,
+    "explanation": "[source: 作业5 数值切片 · 同源]\n12 MHz时1个机器周期为1μs，20 ms=20000μs，故N=20000。"
+  },
+  {
+    "id": 576,
+    "type": "multiple-choice",
+    "questionText": "晶振12 MHz（机器周期1μs），用T0方式1定时20 ms。TH0和TL0应装入？",
+    "options": [
+      "TH0=D8H，TL0=F0H",
+      "TH0=B1H，TL0=E0H",
+      "TH0=4EH，TL0=20H",
+      "TH0=FCH，TL0=66H"
+    ],
+    "correctAnswer": "TH0=B1H，TL0=E0H",
+    "ka": "6.1",
+    "chapter": 6,
+    "explanation": "[source: 作业5 数值切片 · 同源]\nN=20000，X=65536-20000=45536=B1E0H，因此TH0=B1H、TL0=E0H。"
+  },
+  {
+    "id": 577,
+    "type": "multiple-choice",
+    "questionText": "只用T0做定时器、方式1、GATE=0（T1不用）。TMOD应是？",
+    "options": [
+      "00H",
+      "02H",
+      "01H",
+      "10H"
+    ],
+    "correctAnswer": "01H",
+    "ka": "6.1",
+    "chapter": 6,
+    "explanation": "[source: 作业5 数值切片 · 同源]\nTMOD低4位是T0。GATE=0、C/T=0、方式1的M1M0=01，高4位T1不用为0000，所以TMOD=01H。"
+  },
+  {
+    "id": 578,
+    "type": "multiple-choice",
+    "questionText": "晶振12 MHz（机器周期1μs），用T0方式1定时10 ms。TH0和TL0应装入？",
+    "options": [
+      "TH0=B1H，TL0=E0H",
+      "TH0=27H，TL0=10H",
+      "TH0=D8H，TL0=F0H",
+      "TH0=F0H，TL0=D8H"
+    ],
+    "correctAnswer": "TH0=D8H，TL0=F0H",
+    "ka": "6.1",
+    "chapter": 6,
+    "explanation": "[source: 作业5 数值切片 · 同源]\nN=10000，X=65536-10000=55536=D8F0H，因此TH0=D8H、TL0=F0H。"
+  },
+  {
+    "id": 579,
+    "type": "multiple-choice",
+    "questionText": "晶振改为11.0592 MHz，用T0方式1定时约1 ms。机器周期按12/fosc，N先计算再四舍五入到整数个机器周期。TH0和TL0应装入？",
+    "options": [
+      "TH0=FCH，TL0=67H",
+      "TH0=FCH，TL0=65H",
+      "TH0=FDH，TL0=00H",
+      "TH0=FCH，TL0=66H"
+    ],
+    "correctAnswer": "TH0=FCH，TL0=66H",
+    "ka": "6.1",
+    "chapter": 6,
+    "explanation": "[source: 作业5 数值切片 · 同源]\nN=11059200/(12×1000)=921.6，按题面四舍五入为922。X=65536-922=64614=FC66H，故TH0=FCH、TL0=66H。"
+  },
+  {
+    "id": 580,
+    "type": "multiple-choice",
+    "questionText": "晶振11.0592 MHz，SMOD=0，串口方式1，T1方式2，目标波特率9600。TH1（方式2下与TL1相同）应是？",
+    "options": [
+      "F4H",
+      "FAH",
+      "FDH",
+      "FEH"
+    ],
+    "correctAnswer": "FDH",
+    "ka": "7.2.3",
+    "chapter": 7,
+    "explanation": "[source: 作业6 数值切片 · 同源]\nSMOD=0时波特率=fosc/(384×(256-TH1))。9600代入得256-TH1=3，TH1=253=FDH。"
+  },
+  {
+    "id": 581,
+    "type": "multiple-choice",
+    "questionText": "晶振11.0592 MHz，SMOD=0，T1方式2，目标波特率2400。TH1应是？",
+    "options": [
+      "FDH",
+      "F4H",
+      "FAH",
+      "E8H"
+    ],
+    "correctAnswer": "F4H",
+    "ka": "7.2.3",
+    "chapter": 7,
+    "explanation": "[source: 作业6 数值切片 · 同源]\n2400代入同一公式得256-TH1=12，TH1=244=F4H。E8H是误按SMOD=1计算的结果。"
+  },
+  {
+    "id": 582,
+    "type": "multiple-choice",
+    "questionText": "T1用作波特率发生器、方式2（8位自动重装）、定时、GATE=0，T0不用。TMOD应是？",
+    "options": [
+      "02H",
+      "01H",
+      "20H",
+      "00H"
+    ],
+    "correctAnswer": "20H",
+    "ka": "7.2.3",
+    "chapter": 7,
+    "explanation": "[source: 作业6 数值切片 · 同源]\nT1方式2、定时、GATE=0占TMOD高4位0010；T0不用则低4位为0000，TMOD=20H。"
+  },
+  {
+    "id": 583,
+    "type": "multiple-choice",
+    "questionText": "串口波特率发生器为什么常用11.0592 MHz晶振，而不是12 MHz？",
+    "options": [
+      "分频后重装值常为整数，标准波特率误差可为0",
+      "11.0592 MHz使机器周期正好是1μs",
+      "80C51只允许使用11.0592 MHz晶振",
+      "11.0592 MHz比12 MHz功耗更低"
+    ],
+    "correctAnswer": "分频后重装值常为整数，标准波特率误差可为0",
+    "ka": "7.1.3",
+    "chapter": 7,
+    "explanation": "[source: 作业6 数值切片 · 同源]\n11.0592 MHz能使常用波特率的(256-TH1)为整数，误差为0。机器周期正好1μs的是12 MHz，不是11.0592 MHz。"
+  },
+  {
+    "id": 584,
+    "type": "multiple-choice",
+    "questionText": "若晶振误用12 MHz，仍按11.0592 MHz、9600、SMOD=0的表装入TH1=FDH，串口方式1会怎样？",
+    "options": [
+      "实际波特率仍精确等于9600",
+      "实际波特率高于9600，相对误差约+8.5%",
+      "实际波特率降为2400",
+      "T1方式2不能在12 MHz下计数"
+    ],
+    "correctAnswer": "实际波特率高于9600，相对误差约+8.5%",
+    "ka": "7.1.3",
+    "chapter": 7,
+    "explanation": "[source: 作业6 数值切片 · 同源]\nTH1=FDH时256-TH1=3。12 MHz下波特率=12000000/(384×3)≈10416.7，相对9600约为+8.5%，不能当作精确9600。"
+  },
+  {
+    "id": 585,
+    "type": "multiple-choice",
+    "questionText": "串口方式1的一帧按1位起始、8位数据、1位停止共10位。波特率9600时，传送1字节约需多少时间？",
+    "options": [
+      "104.17μs",
+      "833.33μs",
+      "1041.67μs",
+      "9600μs"
+    ],
+    "correctAnswer": "1041.67μs",
+    "ka": "7.1.4",
+    "chapter": 7,
+    "explanation": "[source: 作业6 数值切片 · 同源]\n按题面10位计，时间=10/9600 s≈1041.67μs。104.17μs只是1位的时间。"
+  },
+  {
+    "id": 586,
+    "type": "multiple-choice",
+    "questionText": "一片8KB RAM，A12-A0接芯片地址线，片选CS接系统A15且低有效。A14、A13不参与译码，约定未用高位为0，只算主镜像。主地址范围是？",
+    "options": [
+      "8000H-9FFFH",
+      "0000H-1FFFH",
+      "0000H-07FFH",
+      "E000H-FFFFH"
+    ],
+    "correctAnswer": "0000H-1FFFH",
+    "ka": "8",
+    "chapter": 8,
+    "explanation": "[source: 作业7 数值切片 · 同源]\nA15=A14=A13=0且A12-A0覆盖8KB时，主镜像为0000H-1FFFH（含两端）。题面提示即此范围。适用课号：0872专属；3084大纲无并行扩展章。"
+  },
+  {
+    "id": 587,
+    "type": "multiple-choice",
+    "questionText": "同一片8KB RAM，片选改为A15经非门后接入（A15=1时选中），并约定A14=A13=0。主地址范围是？",
+    "options": [
+      "0000H-1FFFH",
+      "8000H-8FFFH",
+      "8000H-9FFFH",
+      "E000H-FFFFH"
+    ],
+    "correctAnswer": "8000H-9FFFH",
+    "ka": "8",
+    "chapter": 8,
+    "explanation": "[source: 作业7 数值切片 · 同源]\nA15=1、A14=A13=0，A12-A0从0到1FFFH，起点8000H，终点8000H+1FFFH=9FFFH（含两端）。适用课号：0872专属；3084大纲无并行扩展章。"
+  },
+  {
+    "id": 588,
+    "type": "multiple-choice",
+    "questionText": "74HC138的C/B/A接A15/A14/A13，仅A15-A13=000时Y0有效，Y0接2KB ROM的CS（低有效）。ROM只使用A12-A0中的低11根。按未用高位为0的主镜像，该ROM地址范围是？",
+    "options": [
+      "0000H-1FFFH",
+      "0000H-0FFFH",
+      "2000H-27FFH",
+      "0000H-07FFH"
+    ],
+    "correctAnswer": "0000H-07FFH",
+    "ka": "8",
+    "chapter": 8,
+    "explanation": "[source: 作业7 数值切片 · 同源]\nY0要求A15-A13=000；2KB只用A10-A0。未参加译码的A12、A11按第1题的主镜像约定取0，范围为0000H-07FFH（含两端）。适用课号：0872专属；3084大纲无并行扩展章。"
+  },
+  {
+    "id": 589,
+    "type": "multiple-choice",
+    "questionText": "80C51 的程序存储器和数据存储器分开编址。这种存储组织属于哈佛结构。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "正确",
+    "ka": "2.2",
+    "chapter": 2,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-harvard]\n程序空间和数据空间各自编址，是哈佛结构的特征。冯·诺依曼结构则共用同一套地址空间。"
+  },
+  {
+    "id": 590,
+    "type": "multiple-choice",
+    "questionText": "80C51 复位完成后，程序状态字 PSW 为 00H，堆栈指针 SP 为 07H。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "正确",
+    "ka": "2.5.4",
+    "chapter": 2,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-reset-psw]\n复位后 PSW 被清成 00H，SP 指向 07H。第一次 PUSH 才会先把 SP 加到 08H 再写入。"
+  },
+  {
+    "id": 591,
+    "type": "multiple-choice",
+    "questionText": "80C51 片内低 128 字节 RAM 中，30H-7FH 是位寻址区，20H-2FH 只作通用数据区。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "错误",
+    "ka": "2.2.4",
+    "chapter": 2,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-ram-zones]\n位寻址区是 20H-2FH 共 16 字节。30H-7FH 是通用 RAM。工作寄存器在 00H-1FH。"
+  },
+  {
+    "id": 592,
+    "type": "multiple-choice",
+    "questionText": "80C51 外部中断 0 的入口地址是 000BH，定时器 T0 的入口地址是 0003H。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "错误",
+    "ka": "5.2",
+    "chapter": 5,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-interrupt-entry]\n外部中断 0 的入口是 0003H，定时器 T0 的入口是 000BH。两个地址不能对调。"
+  },
+  {
+    "id": 593,
+    "type": "multiple-choice",
+    "questionText": "80C51 的 RST 保持高电平达到两个机器周期以上时进入复位，平时应维持低电平。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "正确",
+    "ka": "2.5",
+    "chapter": 2,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-rst]\nRST 高电平有效。宽度不够两个机器周期时，复位可能不可靠；空闲时应为低电平。"
+  },
+  {
+    "id": 594,
+    "type": "multiple-choice",
+    "questionText": "80C51 执行 PUSH 时，先把数据写入当前 SP 指向的单元，然后再把 SP 加 1。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "错误",
+    "ka": "3.2",
+    "chapter": 3,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-stack-sp]\nPUSH 先把 SP 加 1，再把数据写入新的栈顶。POP 才是先读出栈顶，再把 SP 减 1。"
+  },
+  {
+    "id": 595,
+    "type": "multiple-choice",
+    "questionText": "在 80C51 汇编源程序里，伪指令 BIT 用来把一个符号名定义到某个位地址。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "正确",
+    "ka": "3.6",
+    "chapter": 3,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-bit-directive]\nBIT 是位地址赋值伪指令。ORG 负责定位，EQU 负责等值，END 标记源程序结束。"
+  },
+  {
+    "id": 596,
+    "type": "multiple-choice",
+    "questionText": "80C51 定时器方式 2 溢出后，必须在中断服务程序里用软件把 TH 再送到 TL，否则不会重装。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "错误",
+    "ka": "6.2",
+    "chapter": 6,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-timer-mode]\n方式 2 是 8 位自动重装。溢出时硬件把 TH 中的重装值写入 TL，服务程序不必再做这条传送。"
+  },
+  {
+    "id": 597,
+    "type": "multiple-choice",
+    "questionText": "共阴极数码管的公共端接低电平，某一段引脚为高电平时，该段点亮。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "正确",
+    "ka": "8.1",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-led-polarity]\n共阴极的公共端接低电平，段选高电平点亮。共阳极则相反：公共端接高电平，段选低电平点亮。"
+  },
+  {
+    "id": 598,
+    "type": "multiple-choice",
+    "questionText": "DAC 的作用是把模拟电压编成数字量，而且位数越多，每一级量化台阶越大。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "错误",
+    "ka": "8.3.2",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-dac-role]\nDAC 把数字量转换成模拟量。同一参考电压下，位数越多，相邻两级的电压差越小。"
+  },
+  {
+    "id": 599,
+    "type": "multiple-choice",
+    "questionText": "光电隔离用光传递开关信号，输入侧和输出侧可以不共地，从而隔开两侧的电气回路。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "正确",
+    "ka": "8",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-opto]\n光耦把电信号转成光再转回电信号。两侧不需要共地，因此能隔开地电位和干扰。"
+  },
+  {
+    "id": 600,
+    "type": "multiple-choice",
+    "questionText": "对 80C51 而言，MOV A, #20H 和 MOV A, 20H 读取的是同一处数据，井号只改变指令字节数。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "错误",
+    "ka": "3.1",
+    "chapter": 3,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-addressing]\n带井号的是立即数 20H。不带井号的是直接寻址，读取内部 RAM 20H 单元里的内容。"
+  },
+  {
+    "id": 601,
+    "type": "multiple-choice",
+    "questionText": "RET 和 RETI 都会从堆栈恢复断点，但只有 RETI 会结束本次中断并放开这一级优先级的占用。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "正确",
+    "ka": "5.4",
+    "chapter": 5,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-ret-reti]\nRET 只弹出返回地址。RETI 在恢复断点之外，还会清除本级中断正在服务的状态，使同级请求可以再次被响应。"
+  },
+  {
+    "id": 602,
+    "type": "multiple-choice",
+    "questionText": "80C51 只有两级中断优先级。高优先级请求可以打断正在执行的低优先级服务，同一优先级不能互相嵌套。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "正确",
+    "ka": "5.5.1",
+    "chapter": 5,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-nesting]\nIP 只设置高、低两级。正在服务时，更高优先级可以插入；同一优先级的新请求要等本次服务结束。"
+  },
+  {
+    "id": 603,
+    "type": "multiple-choice",
+    "questionText": "MOV R1, R2 是 80C51 的合法传送指令，可以把 R2 直接拷贝到 R1。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "错误",
+    "ka": "3.2",
+    "chapter": 3,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-instruction-validity]\n工作寄存器之间不能直接 MOV。应先经过累加器，例如先 MOV A, R2，再 MOV R1, A。"
+  },
+  {
+    "id": 604,
+    "type": "multiple-choice",
+    "questionText": "一个 8 位 DAC 的参考电压是 5V，输入数字量 80H。按 Vout = Vref × N / 256 计算，输出电压是多少？",
+    "options": ["2.5V", "1.25V", "5V", "0.5V"],
+    "correctAnswer": "2.5V",
+    "ka": "8.3.2",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-dac]\n80H 等于 128。Vout = 5 × 128 / 256 = 2.5V。1.25V 对应 64，5V 是满量程参考电压，0.5V 对应 25 或 26 附近。"
+  },
+  {
+    "id": 605,
+    "type": "multiple-choice",
+    "questionText": "六位共阳数码管的段线并在同一组口线上，位选口逐位打开，每位只亮约 1.5 ms 再换下一位。这种接法是？",
+    "options": ["动态扫描显示", "静态锁存显示", "每位独占一个端口并同时常亮", "串口方式 0 移位显示"],
+    "correctAnswer": "动态扫描显示",
+    "ka": "8.1",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-sa1-display]\n段线共用、位选轮流打开，是动态扫描。静态显示要给每位单独锁存，写入后不必按这个节拍刷新。"
+  },
+  {
+    "id": 606,
+    "type": "multiple-choice",
+    "questionText": "四位共阴数码管各接一片 74HC573。段码写进锁存器后位选保持常通，CPU 不再按周期重写。这种接法是？",
+    "options": ["静态显示", "动态扫描显示", "必须每毫秒重写否则熄灭", "只能稳定显示一位"],
+    "correctAnswer": "静态显示",
+    "ka": "8.1",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-sa1-display]\n每位有自己的段码锁存，数据保持到下一次改写，属于静态显示。动态扫描才需要周期轮流刷新。"
+  },
+  {
+    "id": 607,
+    "type": "multiple-choice",
+    "questionText": "小功率直流电机在额定电压内调速，哪一种说法正确？",
+    "options": [
+      "提高 PWM 占空比会提高电枢平均电压，转速通常上升；对调电源极性是反转",
+      "调速只能改绕组通电相序，平均电压与转速无关",
+      "占空比越高，电机一定反转",
+      "直流电机必须按拍走步，不能靠平均电压调速"
+    ],
+    "correctAnswer": "提高 PWM 占空比会提高电枢平均电压，转速通常上升；对调电源极性是反转",
+    "ka": "8.5.1",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-sa2-dc]\n直流电机调速看的是电枢平均电压。占空比升高，平均电压升高，转速通常上升。正负极对调改变的是转向。"
+  },
+  {
+    "id": 608,
+    "type": "multiple-choice",
+    "questionText": "比较小功率直流电机的两种操作，哪一项属于调速而不是反转？",
+    "options": [
+      "转向控制位保持不变，把 PWM 占空比从 25% 提到 80%",
+      "只把电枢电源正负极对调",
+      "占空比不动，只把 H 桥方向位取反",
+      "断开电枢，让电机自由停车"
+    ],
+    "correctAnswer": "转向控制位保持不变，把 PWM 占空比从 25% 提到 80%",
+    "ka": "8.5.1",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-sa2-dc]\n转向不变时加大占空比，提高的是平均电压，这是调速。对调极性或翻转方向位改变的是转向。断开支路是停车。"
+  },
+  {
+    "id": 609,
+    "type": "multiple-choice",
+    "questionText": "80C51 送出的电机 PWM，高电平持续 2 ms，整个周期为 8 ms。占空比是多少？",
+    "options": ["25%", "50%", "75%", "12.5%"],
+    "correctAnswer": "25%",
+    "ka": "6.3",
+    "chapter": 6,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-sa3-pwm]\n占空比 = 高电平时间 / 周期 = 2 / 8 = 25%。50% 要高 4 ms，75% 要高 6 ms，12.5% 要高 1 ms。"
+  },
+  {
+    "id": 610,
+    "type": "multiple-choice",
+    "questionText": "PWM 周期保持 10 ms，高电平宽度由 2 ms 增加到 7 ms，转向位不变。直流电机电枢上的平均电压怎样变化？",
+    "options": ["平均电压升高", "平均电压降低", "平均电压不变，因为周期没变", "电机会立刻反转"],
+    "correctAnswer": "平均电压升高",
+    "ka": "6.3",
+    "chapter": 6,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-sa3-pwm]\n占空比从 20% 升到 70%，周期不变时平均电压跟着升高。转向位没变，不会因此反转。"
+  },
+  {
+    "id": 611,
+    "type": "multiple-choice",
+    "questionText": "关于步进电机和直流电机的控制方式，哪一说法正确？",
+    "options": [
+      "步进电机的角位移与换相脉冲个数对应，基本运行可按相序开环走步；直流电机通常靠平均电压调连续转速",
+      "两者都只靠提高供电电压平滑调速，都不需要换相",
+      "步进电机不能开环，只能像直流电机一样调节平均电压",
+      "直流电机靠通电拍序定位，步进电机的步距角由占空比决定"
+    ],
+    "correctAnswer": "步进电机的角位移与换相脉冲个数对应，基本运行可按相序开环走步；直流电机通常靠平均电压调连续转速",
+    "ka": "8.5.2",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-sa4-stepper]\n步进电机按拍换相，步数对应脉冲个数，基本控制可以开环。直流电机的连续转速主要随电枢平均电压变化。"
+  },
+  {
+    "id": 612,
+    "type": "multiple-choice",
+    "questionText": "四相步进电机要转过确定的步数，控制重点是什么？",
+    "options": [
+      "按拍给出绕组通电顺序，步数由脉冲个数决定",
+      "只提高供电电压，不必切换各相",
+      "只改变 PWM 占空比，各相可以一直同时导通",
+      "用对调电源极性代替换相表"
+    ],
+    "correctAnswer": "按拍给出绕组通电顺序，步数由脉冲个数决定",
+    "ka": "8.5.2",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-sa4-stepper]\n步进电机靠相序换相走步，走多少步就发多少个换相脉冲。只升电压、只改占空比或只对调极性，都不能代替拍序。"
+  },
+  {
+    "id": 613,
+    "type": "multiple-choice",
+    "questionText": "要把片内 R3 与直接地址 4AH 的内容互换，并且不能把两边写成同一个值。哪段指令是对的？",
+    "options": [
+      "MOV A, R3；XCH A, 4AH；MOV R3, A",
+      "MOV 4AH, R3；MOV R3, 4AH",
+      "MOV A, R3；MOV 4AH, A；MOV R3, A",
+      "XCH R3, 4AH"
+    ],
+    "correctAnswer": "MOV A, R3；XCH A, 4AH；MOV R3, A",
+    "ka": "3.2.5",
+    "chapter": 3,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-wi1-swap]\n先把 R3 存进 A，再和 4AH 交换，最后把交换出来的旧 4AH 写回 R3。先写 4AH 会丢掉原值。80C51 没有 XCH Rn, direct。"
+  },
+  {
+    "id": 614,
+    "type": "multiple-choice",
+    "questionText": "工作寄存器组 0 中 R1=5AH，片内直接地址 36H 的内容为 C4H。依次执行 MOV A, R1；XCH A, 36H；MOV R1, A 之后，R1 与 36H 分别是？",
+    "options": ["R1=C4H，36H=5AH", "R1=5AH，36H=C4H", "R1=C4H，36H=C4H", "R1=00H，36H=5AH"],
+    "correctAnswer": "R1=C4H，36H=5AH",
+    "ka": "3.2.5",
+    "chapter": 3,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-wi1-swap]\nMOV A, R1 使 A=5AH。XCH A, 36H 后 A=C4H、36H=5AH。MOV R1, A 把 C4H 写入 R1。两边已经对调。"
+  },
+  {
+    "id": 615,
+    "type": "multiple-choice",
+    "questionText": "标号 PXLUT 定义为 DB 01H, 12H, 23H, 34H, 45H, 9DH, 67H。要把下标 5 的那个字节送到片内 4EH。哪段指令正确？",
+    "options": [
+      "MOV DPTR, #PXLUT；MOV A, #05H；MOVC A, @A+DPTR；MOV 4EH, A",
+      "MOV DPTR, #PXLUT；MOV A, #06H；MOVC A, @A+DPTR；MOV 4EH, A",
+      "MOV DPTR, #PXLUT；MOV A, #05H；MOVX A, @DPTR；MOV 4EH, A",
+      "MOV A, #05H；MOVC A, @A+PC；MOV 4EH, A"
+    ],
+    "correctAnswer": "MOV DPTR, #PXLUT；MOV A, #05H；MOVC A, @A+DPTR；MOV 4EH, A",
+    "ka": "3.2",
+    "chapter": 3,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-wi2-movc]\n下标从 0 数，5 对应 9DH。基址用 DPTR，变址用 A，MOVC 读程序存储器。下标 6 会读到 67H。MOVX 读的是片外 RAM，@A+PC 也不以 PXLUT 为基址。"
+  },
+  {
+    "id": 616,
+    "type": "multiple-choice",
+    "questionText": "标号 CODE7 处依次存放 2AH、3BH、4CH、8EH。执行 MOV DPTR, #CODE7；MOV A, #02H；MOVC A, @A+DPTR；MOV 51H, A 之后，片内 51H 是？",
+    "options": ["4CH", "3BH", "8EH", "02H"],
+    "correctAnswer": "4CH",
+    "ka": "3.2",
+    "chapter": 3,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-wi2-movc]\nA=02H 表示下标 2。表中 0→2AH、1→3BH、2→4CH、3→8EH。MOVC 取出 4CH 后再写入 51H。"
+  },
+  {
+    "id": 617,
+    "type": "multiple-choice",
+    "questionText": "要把外部数据存储器 30B8H 的一个字节复制到 62D4H。哪段指令序列是对的？",
+    "options": [
+      "MOV DPTR, #30B8H；MOVX A, @DPTR；MOV DPTR, #62D4H；MOVX @DPTR, A",
+      "MOV DPTR, #30B8H；MOVX A, @DPTR；MOVX @DPTR, A",
+      "MOV DPTR, #30B8H；MOV A, @DPTR；MOV DPTR, #62D4H；MOV @DPTR, A",
+      "MOV DPTR, #30B8H；MOVC A, @A+DPTR；MOV DPTR, #62D4H；MOVX @DPTR, A"
+    ],
+    "correctAnswer": "MOV DPTR, #30B8H；MOVX A, @DPTR；MOV DPTR, #62D4H；MOVX @DPTR, A",
+    "ka": "3.2.2",
+    "chapter": 3,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-wi3-movx]\n16 位片外地址用 DPTR。先 MOVX 读出，再改 DPTR，然后 MOVX 写入。不改 DPTR 会写回源单元。MOV @DPTR 不是合法的片外传送，MOVC 读的是程序存储器。"
+  },
+  {
+    "id": 618,
+    "type": "multiple-choice",
+    "questionText": "外部 RAM 的 4F10H 目前是 6EH。执行 MOV DPTR, #4F10H；MOVX A, @DPTR；MOV DPTR, #81C3H；MOVX @DPTR, A 之后，81C3H 的内容是？",
+    "options": ["6EH", "00H", "4FH", "81H"],
+    "correctAnswer": "6EH",
+    "ka": "3.2.2",
+    "chapter": 3,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-wi3-movx]\nMOVX 把 4F10H 的 6EH 读入 A，再按新的 DPTR 写入 81C3H。目的单元因此也是 6EH。"
+  },
+  {
+    "id": 619,
+    "type": "multiple-choice",
+    "questionText": "执行前 CY 已经为 0，R7=2EH，片内 45H=91H。程序 MOV A, R7；SUBB A, 45H；MOV 6DH, A 做完后，6DH 和 CY 是？",
+    "options": ["6DH=9DH，CY=1", "6DH=9DH，CY=0", "6DH=63H，CY=1", "6DH=BFH，CY=0"],
+    "correctAnswer": "6DH=9DH，CY=1",
+    "ka": "3.3",
+    "chapter": 3,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-wi4-arith]\n2EH 小于 91H，不够减。8 位结果是 2EH+100H−91H=9DH，借位 CY=1。63H 是把两数反过来减的差值，BFH 是两数相加。"
+  },
+  {
+    "id": 620,
+    "type": "multiple-choice",
+    "questionText": "R2 里是 3DH，片内 49H 里是 16H。执行 MOV A, R2；ADD A, 49H；MOV 64H, A 之后，64H 等于？",
+    "options": ["53H", "27H", "3DH", "16H"],
+    "correctAnswer": "53H",
+    "ka": "3.3",
+    "chapter": 3,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-wi4-arith]\nADD 把 A 与直接地址 49H 的内容相加：3DH+16H=53H，再存入 64H。27H 是把这两字节相减的结果。"
+  },
+  {
+    "id": 621,
+    "type": "multiple-choice",
+    "questionText": "只用定时器 T0，并且要等 INT0 为高才允许计数：GATE=1、内部时钟（C/T=0）、方式 1，T1 的四位保持 0。TMOD 应是？",
+    "options": ["09H", "01H", "90H", "19H"],
+    "correctAnswer": "09H",
+    "ka": "6.1",
+    "chapter": 6,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-ca1-tmod]\nT0 低四位是 GATE、C/T、M1、M0 = 1001B，即 09H。01H 把 GATE 写成了 0。90H 把这四位安到了 T1。19H 让 T1 也进入了方式 1。"
+  },
+  {
+    "id": 622,
+    "type": "multiple-choice",
+    "questionText": "只用 T1 对外部脉冲计数：GATE=0、C/T=1、方式 1，T0 的四位保持 0。TMOD 应是？",
+    "options": ["50H", "05H", "10H", "40H"],
+    "correctAnswer": "50H",
+    "ka": "6.1",
+    "chapter": 6,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-ca1-tmod]\nT1 高四位是 GATE、C/T、M1、M0 = 0101B，左移四位后为 50H。05H 配的是 T0。10H 把 C/T 写成了定时。40H 是计数方式 0。"
+  },
+  {
+    "id": 623,
+    "type": "multiple-choice",
+    "questionText": "晶振为 12 MHz，机器周期按 1 μs 计。T1 以方式 1 产生 8 ms 定时，TH1 和 TL1 应装入？",
+    "options": ["TH1=E0H，TL1=C0H", "TH1=1FH，TL1=40H", "TH1=C0H，TL1=E0H", "TH1=F0H，TL1=60H"],
+    "correctAnswer": "TH1=E0H，TL1=C0H",
+    "ka": "6.1",
+    "chapter": 6,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-ca2-reload]\n8 ms 需要 8000 个机器周期。装载值 = 65536−8000 = 57536 = E0C0H，所以 TH1=E0H、TL1=C0H。1F40H 是计数值本身，F060H 对应 4 ms。"
+  },
+  {
+    "id": 624,
+    "type": "multiple-choice",
+    "questionText": "晶振仍是 12 MHz，机器周期 1 μs。改由 T0 方式 1 产生 15 ms 定时，TH0 和 TL0 应装入？",
+    "options": ["TH0=C5H，TL0=68H", "TH0=3AH，TL0=98H", "TH0=68H，TL0=C5H", "TH0=C1H，TL0=80H"],
+    "correctAnswer": "TH0=C5H，TL0=68H",
+    "ka": "6.1",
+    "chapter": 6,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-ca2-reload]\n15 ms 需要 15000 个机器周期。装载值 = 65536−15000 = 50536 = C568H，所以 TH0=C5H、TL0=68H。3A98H 是计数值本身，C180H 对应 16 ms。"
+  },
+  {
+    "id": 625,
+    "type": "multiple-choice",
+    "questionText": "四相绕组 A、B、C、D 分别接到 P1.0、P1.1、P1.2、P1.3，高电平导通。半步过程中 AB 拍是 A 与 B 同时导通。这一拍的口线控制码是？",
+    "options": ["03H", "01H", "06H", "09H"],
+    "correctAnswer": "03H",
+    "ka": "8.5.2",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-ca3-step]\nA 在 P1.0 为 01H，B 在 P1.1 为 02H。AB 拍是 01H 与 02H 按位或，得到 03H。06H 是 B 与 C，09H 是 D 与 A。"
+  },
+  {
+    "id": 626,
+    "type": "multiple-choice",
+    "questionText": "把 A、B、C、D 改接到 P0.1、P0.2、P0.3、P0.4，仍是高电平导通。双四拍走到 CD（C 与 D 同时导通）时，口线控制码是？",
+    "options": ["18H", "0CH", "06H", "30H"],
+    "correctAnswer": "18H",
+    "ka": "8.5.2",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-ca3-step]\nC 在 P0.3 为 08H，D 在 P0.4 为 10H。CD 拍是 08H 与 10H 按位或，得到 18H。0CH 是 B 与 C，06H 是 A 与 B。"
+  },
+  {
+    "id": 627,
+    "type": "multiple-choice",
+    "questionText": "80C51 串口方式 1（10 位异步帧）发送字符 'A'（ASCII = 41H = 0100 0001B）时，紧跟起始位 0 之后在 TXD 线上首先发送的是哪一位？",
+    "options": ["最低位 D0 = 1", "最高位 D7 = 0", "奇偶校验位 P = 0", "停止位 1"],
+    "correctAnswer": "最低位 D0 = 1",
+    "ka": "7.1.2",
+    "chapter": 7,
+    "explanation": "异步串行通信严格遵循“低位在前（LSB-First）”规则：起始位 0 之后先发 D0（41H 最低位为 1），最后发 D7=0，再发停止位 1。"
+  },
+  {
+    "id": 628,
+    "type": "multiple-choice",
+    "questionText": "要将 80C51 电源控制寄存器 PCON 中的波特率倍增位 SMOD 置 1，下列哪条汇编指令合法且正确？",
+    "options": ["MOV PCON, #80H", "SETB SMOD", "SETB PCON.7", "MOV 97H, #80H"],
+    "correctAnswer": "MOV PCON, #80H",
+    "ka": "7.2.1",
+    "chapter": 7,
+    "explanation": "PCON 的 SFR 字节地址是 87H（不是 97H），末尾不是 0 或 8，因此不可位寻址！不能写 SETB SMOD 或 SETB PCON.7，必须整字节写 MOV PCON, #80H 或 ORL PCON, #80H。"
+  },
+  {
+    "id": 629,
+    "type": "multiple-choice",
+    "questionText": "设 f_osc = 11.0592 MHz，串口方式 1，定时器 T1 工作在方式 2（8 位自动重装），SMOD = 0，目标波特率为 2400 bps，则 TH1 和 TL1 应装入的初值是？",
+    "options": ["F4H", "FAH", "FDH", "E8H"],
+    "correctAnswer": "F4H",
+    "ka": "7.2.3",
+    "chapter": 7,
+    "explanation": "[source: 作业6 数值切片 · 2026-11-20 第6章优化]\n11,059,200 ÷ 384 = 28,800；2400 bps 对应步长 N = 28,800 ÷ 2400 = 12，故 TH1 = 256 − 12 = 244 = F4H。注意 FAH 对应 4800 bps，FDH 对应 9600 bps，E8H 对应 1200 bps。"
+  },
+  {
+    "id": 630,
+    "type": "multiple-choice",
+    "questionText": "在 f_osc = 11.0592 MHz、方式 1、T1 方式 2 下要实现 19200 bps 零误差通信，正确的寄存器组合是？",
+    "options": ["TH1 = FDH，SMOD = 1", "TH1 = FDH，SMOD = 0", "TH1 = FAH，SMOD = 1", "TH1 = FEH，SMOD = 0"],
+    "correctAnswer": "TH1 = FDH，SMOD = 1",
+    "ka": "7.2.3",
+    "chapter": 7,
+    "explanation": "SMOD=0 且 TH1=FDH（N=3）时波特率为 9600 bps；将 PCON.7（SMOD）置 1（MOV PCON, #80H）后波特率翻倍，恰好得到 0% 误差的 19200 bps。"
+  },
+  {
+    "id": 631,
+    "type": "multiple-choice",
+    "questionText": "定时器 T1 工作在方式 2 用作 80C51 串行口波特率发生器时，关于 T1 中断允许位 ET1 的正确设置是？",
+    "options": ["必须清零 ET1（CLR ET1），禁止 T1 溢出触发中断", "必须置位 ET1（SETB ET1），否则无波特率脉冲输出", "必须将 T1 设为高优先级 PT1 = 1", "查询方式须清零，中断方式须置位"],
+    "correctAnswer": "必须清零 ET1（CLR ET1），禁止 T1 溢出触发中断",
+    "ka": "7.3.1",
+    "chapter": 7,
+    "explanation": "T1 作波特率发生器时每秒溢出数万次，只需利用其硬件溢出脉冲即可；若误开 ET1=1，CPU 会疯狂陷入 001BH 中断服务导致程序卡死。"
+  },
+  {
+    "id": 632,
+    "type": "multiple-choice",
+    "questionText": "方式 3 多机通信中，当从机处于初始待命状态（SCON = F0H，即 SM2 = 1）时，收到主机发给另一台从机的数据帧（RB8 = 0），硬件将如何处理？",
+    "options": ["丢弃该帧且保持 RI = 0，不触发中断", "装入 SBUF 并置 RI = 1 进入中断", "硬件自动清零 SM2", "触发发送中断 TI = 1"],
+    "correctAnswer": "丢弃该帧且保持 RI = 0，不触发中断",
+    "ka": "7.4.2",
+    "chapter": 7,
+    "explanation": "多机通信核心门卫规则：当 SM2=1 且收到的第 9 位 RB8=0 时，表示发给其它从机的数据帧，硬件直接丢弃且不置 RI，零 CPU 打扰；仅当 RB8=1（地址帧）才置 RI=1。"
+  },
+  {
+    "id": 633,
+    "type": "code-completion",
+    "questionText": "补全 80C51 串口初始化片段：设为方式 1、允许接收（REN=1）、不启用多机筛选（SM2=0）。",
+    "code": "MOV TMOD, #20H\nMOV TH1, #0FDH\nMOV TL1, #0FDH\nMOV SCON, ___ ; 方式1且允许接收\nCLR ET1\nSETB TR1",
+    "correctAnswer": "#50H",
+    "ka": "7.2.1",
+    "chapter": 7,
+    "explanation": "SCON 高 4 位 SM0 SM1 SM2 REN = 0101B = 5H，低 4 位全 0，因此立即数应填 #50H。"
+  },
+  {
+    "id": 634,
+    "type": "code-completion",
+    "questionText": "补全双机通信中 B 机数据块接收程序的重传修复代码：校验失败发送 0FFH 后，必须跳回重置 R0/R7/R6 的入口，并确保数据发送完毕再返回。",
+    "code": "BLOOP_RST:\n    MOV R0, #40H\n    MOV R7, #10H\n    MOV R6, #00H\nBLOOP2:\n    ...\n    MOV SBUF, #0FFH\n    JNB TI, $\n    CLR TI\n    SJMP ___ ; 跳回重置指针和长度",
+    "correctAnswer": "BLOOP_RST",
+    "ka": "7.3.3",
+    "chapter": 7,
+    "explanation": "若直接 SJMP BLOOP2，此时 R7 已减为 00H 且 R0 已指向 50H，DJNZ 会错误执行 256 次写飞 RAM！必须跳回 BLOOP_RST 重新装入 R0=#40H、R7=#10H、R6=#00H。"
+  },
+  {
+    "id": 635,
+    "type": "multiple-choice",
+    "questionText": "工业现场多台 80C51 外接 MAX485 芯片组建 1000 m RS-485 总线网络时，关于硬件连接与收发控制的说法正确的是？",
+    "options": [
+      "采用一对双绞线半双工差分传输，常用一根 I/O 脚（如 P1.0）并接 /RE 与 DE 控制收发方向，并在总线首末两端各并接 120 Ω 终端电阻",
+      "80C51 的 RXD/TXD 引脚可直接连入 RS-485 的 A/B 差分总线，无需收发器芯片",
+      "MAX485 采用单端对地负逻辑电压（−15V～−3V 为 1），最多连接 2 个节点",
+      "发送数据时必须先保持 P1.0 = 0 使 /RE 有效，发送完再置 P1.0 = 1"
+    ],
+    "correctAnswer": "采用一对双绞线半双工差分传输，常用一根 I/O 脚（如 P1.0）并接 /RE 与 DE 控制收发方向，并在总线首末两端各并接 120 Ω 终端电阻",
+    "ka": "7.4.2",
+    "chapter": 7,
+    "explanation": "MAX485 为半双工差分收发器：RXD 接 RO、TXD 接 DI，常用 P1.0 并接 /RE（低有效接收）与 DE（高有效发送），平时 P1.0=0 监听总线，发送前先置 P1.0=1，等 TI=1 发完立即回置 P1.0=0；长距离双绞线首尾并接 120 Ω 电阻消除信号反射。"
+  },
+  {
+    "id": 636,
+    "type": "code-completion",
+    "questionText": "补全教材例 6-4 方式 2/3 发送满 8 位二进制数据并附加偶校验位的程序片段：必须在写 SBUF 启动发送之前先把累加器奇偶标志 P 装入第 9 位。",
+    "code": "MOV A, @R0      ; 取 8 位待发数据（PSW.0 的 P 自动反映 1 的奇偶性）\nMOV C, P        ; 取偶校验位送进位 Cy\nMOV ___, C      ; 先装入发送第 9 位！\nMOV SBUF, A     ; 写 SBUF 立即锁存并启动 11 位帧发送",
+    "correctAnswer": "TB8",
+    "ka": "7.3.2",
+    "chapter": 7,
+    "explanation": "传满 8 位二进制数时不能占用最高位 ACC.7（例 6-3 仅适用于 7 位 ASCII），必须用方式 2/3 的第 9 位 TB8；且执行 MOV SBUF,A 瞬间硬件即刻锁存 TB8 启动发送，故必须先写 MOV TB8,C 再写 MOV SBUF,A。"
+  },
 ];
 
-export const COMPREHENSIVE_QUESTIONS_PER_CHAPTER = 2;
+export {
+  COMPREHENSIVE_CHAPTER_QUOTAS,
+  COMPREHENSIVE_QUESTIONS_PER_CHAPTER,
+  COMPREHENSIVE_SAMPLE_SEED,
+} from '@/lib/comprehensive-sample';
 
 /**
- * 综合测评使用固定、可复现的章节抽样卷，避免把整套题库直接当作一次测评。
- * 每章按正式题库顺序选取前两题；题库变更后仍保持相同的选题规则。
+ * 综合测评的发布卷。规则、种子和权重见 `comprehensive-sample.ts`。
+ * 同一题库下重复调用得到同一题集；展示顺序由客户端打乱。
  */
 export function getComprehensiveQuestions(): Question[] {
-  const selectedByChapter = new Map<number, Question[]>();
-  for (const question of quizQuestions) {
-    const selected = selectedByChapter.get(question.chapter) ?? [];
-    if (selected.length >= COMPREHENSIVE_QUESTIONS_PER_CHAPTER) continue;
-    selected.push(question);
-    selectedByChapter.set(question.chapter, selected);
-  }
-  return [...selectedByChapter.entries()]
-    .sort(([chapterA], [chapterB]) => chapterA - chapterB)
-    .flatMap(([, questions]) => questions);
+  return selectComprehensiveQuestions(quizQuestions);
+}
+
+/**
+ * 期末客观模拟的发布卷。蓝图、种子和座位见 `final-objective-sample.ts`。
+ * 同一题库下重复调用得到同一题集；展示时单项选择在前、判断在后，客户端不再打乱。
+ */
+export function getFinalObjectiveQuestions(): Question[] {
+  return selectFinalObjectivePaper(quizQuestions).map((pick) => pick.question);
 }

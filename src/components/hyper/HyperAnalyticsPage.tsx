@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { SHOW_DATA_PROVENANCE_NOTICE } from '@/lib/env';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getStoredAccessToken } from '@/lib/auth-storage';
+import { formatCampusDateTime } from '@/lib/campus-time';
 import {
   AlertCircle,
   ArrowRight,
@@ -21,6 +23,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAnalytics } from '@/hooks/useAnalytics';
+import { analyticsMasteryDetail } from '@/lib/analytics-mastery';
+import type { GraphMasteryBand } from '@/lib/graph-mastery';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { EvidenceReadiness } from '@/components/shared/StatusBanner';
@@ -55,6 +59,30 @@ interface GainsData {
   timeCorrelation: { timeRange: string; avgScore: number; studentCount: number }[];
   prePostComparison: { name: string; firstScore: number; latestScore: number; gain: number }[];
   chapterMasteryAvg: { chapter: string; avgMastery: number }[];
+}
+
+interface AbilityDimension {
+  id: string;
+  name: string;
+  jobRef: string;
+  score: number | null;
+  completedCount: number;
+  totalCount: number;
+}
+
+interface AbilityProfileData {
+  dimensions: AbilityDimension[];
+  level: number;
+  levelName: string;
+  levelEvidence: string;
+  nextLevel: { level: number; name: string; evidence: string } | null;
+  completedExperiments: number;
+  aiProcess?: {
+    diagnosisCount: number | null;
+    reviewCount: number | null;
+    selfReliance: number | null;
+  };
+  asOf: string;
 }
 
 interface AiUsageData {
@@ -118,6 +146,16 @@ function parseGainsData(value: unknown): GainsData | null {
   return record as unknown as GainsData;
 }
 
+function parseAbilityProfile(value: unknown): AbilityProfileData | null {
+  const record = asRecord(value);
+  if (!record
+    || !Array.isArray(record.dimensions)
+    || typeof record.level !== 'number'
+    || typeof record.levelName !== 'string'
+    || typeof record.completedExperiments !== 'number') return null;
+  return record as unknown as AbilityProfileData;
+}
+
 function parseAiUsageData(value: unknown): AiUsageData | null {
   const record = asRecord(value);
   const summary = asRecord(record?.summary);
@@ -172,15 +210,43 @@ function heatColor(value: number | null) {
   return 'border-red-300/25 bg-red-300/[0.12] text-red-100';
 }
 
+function masteryChipClass(mastery: number | null, band: GraphMasteryBand | null): string {
+  if (band === 'contains-weak') return 'border-amber-300/25 bg-amber-300/[0.14] text-amber-100';
+  if (band === 'weak' || (mastery !== null && mastery < 60)) return 'border-red-300/25 bg-red-300/[0.12] text-red-100';
+  if (mastery === null || band === null) return 'border-white/[0.08] bg-white/[0.025] text-slate-400';
+  if (mastery >= 80) return 'border-emerald-300/25 bg-emerald-300/[0.16] text-emerald-100';
+  return 'border-amber-300/25 bg-amber-300/[0.14] text-amber-100';
+}
+
+function headerTone(mastery: number | null, band?: GraphMasteryBand | null): string {
+  if (band === 'weak') return 'text-red-200';
+  if (band === 'contains-weak') return 'text-amber-200';
+  if (mastery === null) return 'text-slate-400';
+  return 'text-cyan-100';
+}
+
+function headerText(mastery: number | null, band?: GraphMasteryBand | null): string {
+  if (band) return analyticsMasteryDetail({ mastery, band });
+  return mastery === null ? 'N/A' : `${Math.round(mastery)}%`;
+}
+
+function themeHasEvidence(theme: { band: GraphMasteryBand | null; atoms: Array<{ band: GraphMasteryBand | null }> }): boolean {
+  return theme.band !== null || theme.atoms.some((atom) => atom.band !== null);
+}
+
+function chapterHasWeakness(item: {
+  band?: GraphMasteryBand | null;
+  themes?: Array<{ band: GraphMasteryBand | null; atoms: Array<{ band: GraphMasteryBand | null }> }>;
+}): boolean {
+  if (item.band === 'weak' || item.band === 'contains-weak') return true;
+  return (item.themes ?? []).some((theme) => theme.band === 'weak' || theme.band === 'contains-weak'
+    || theme.atoms.some((atom) => atom.band === 'weak' || atom.band === 'contains-weak'));
+}
+
 function formatUpdatedAt(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return '更新时间未知';
-  return new Date(value).toLocaleString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+  const formatted = formatCampusDateTime(value);
+  return formatted === '时间待核实' ? '更新时间未知' : formatted;
 }
 
 function formatLearningMinutes(totalMinutes: number): string {
@@ -206,6 +272,7 @@ export function HyperAnalyticsPage() {
     quizHistory,
     learningProgress,
     calculateKnowledgeMastery,
+    masterySourceLabel = null,
     calculateLearningStats,
     fetchAnalyticsData,
   } = useAnalytics({ enabled: !isTeacherView });
@@ -225,6 +292,11 @@ export function HyperAnalyticsPage() {
   const gainsControllerRef = useRef<AbortController | null>(null);
   const aiRequestIdRef = useRef(0);
   const aiControllerRef = useRef<AbortController | null>(null);
+  const [abilityData, setAbilityData] = useState<AbilityProfileData | null>(null);
+  const [abilityError, setAbilityError] = useState<string | null>(null);
+  const [abilityLoading, setAbilityLoading] = useState(false);
+  const abilityRequestIdRef = useRef(0);
+  const abilityControllerRef = useRef<AbortController | null>(null);
 
   const knowledgeMastery = calculateKnowledgeMastery();
   const learningStats = calculateLearningStats();
@@ -400,6 +472,61 @@ export function HyperAnalyticsPage() {
     };
   }, [fetchAiUsage, isTeacherView]);
 
+  // Fetch ability profile (student view)
+  const fetchAbilityProfile = useCallback(async () => {
+    if (isTeacherView || !user?.id) return;
+    const requestId = ++abilityRequestIdRef.current;
+    abilityControllerRef.current?.abort();
+    const controller = new AbortController();
+    abilityControllerRef.current = controller;
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    setAbilityLoading(true);
+    setAbilityError(null);
+    try {
+      const token = getStoredAccessToken();
+      if (!token) throw new Error('登录状态已失效，请重新登录');
+      const res = await fetch('/api/analytics/ability-profile', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error(await apiError(res, '无法读取能力画像'));
+      const parsed = parseAbilityProfile(await res.json());
+      if (!parsed) throw new Error('能力画像数据格式异常，请重试');
+      if (requestId !== abilityRequestIdRef.current) return;
+      setAbilityData(parsed);
+    } catch (error) {
+      if (requestId !== abilityRequestIdRef.current) return;
+      setAbilityError(error instanceof DOMException && error.name === 'AbortError'
+        ? '能力画像请求超时，请重试'
+        : error instanceof Error ? error.message : '无法读取能力画像');
+    } finally {
+      clearTimeout(timeoutId);
+      if (requestId === abilityRequestIdRef.current) {
+        abilityControllerRef.current = null;
+        setAbilityLoading(false);
+      }
+    }
+  }, [isTeacherView, user?.id]);
+
+  useEffect(() => {
+    if (isTeacherView) {
+      abilityRequestIdRef.current += 1;
+      abilityControllerRef.current?.abort();
+      abilityControllerRef.current = null;
+      setAbilityData(null);
+      setAbilityError(null);
+      setAbilityLoading(false);
+      return;
+    }
+    void fetchAbilityProfile();
+    return () => {
+      abilityRequestIdRef.current += 1;
+      abilityControllerRef.current?.abort();
+      abilityControllerRef.current = null;
+    };
+  }, [fetchAbilityProfile, isTeacherView]);
+
   const rankedStudents = useMemo(() => {
     const students = teacherData?.students || [];
     const q = query.trim().toLowerCase();
@@ -422,7 +549,8 @@ export function HyperAnalyticsPage() {
   const overviewUnavailable = !loading && !overviewHasData;
   const hasLearningRecords = overviewReady && learningProgress.length > 0;
   const hasQuizRecords = overviewReady && ((summary?.totalQuizzes ?? 0) > 0 || quizHistory.length > 0);
-  const hasKnowledgeRecords = overviewReady && recordedKnowledgeMastery.length > 0;
+  const hasKnowledgeRecords = overviewReady && knowledgeMastery.some((item) => item.hasRecord || item.mastery !== null);
+  const hasUnresolvedWeakness = knowledgeMastery.some((item) => chapterHasWeakness(item));
   const freshnessNote = overviewDataStatus === 'cached'
     ? ' · 缓存值，正在校准'
     : overviewDataStatus === 'stale'
@@ -444,7 +572,7 @@ export function HyperAnalyticsPage() {
     {
       label: '知识掌握',
       value: loading && !overviewHasData ? '…' : overviewUnavailable ? 'N/A' : hasKnowledgeRecords && avgMastery !== null ? `${avgMastery}%` : 'N/A',
-      note: loading && !overviewHasData ? '正在读取' : overviewUnavailable ? '读取失败' : `${hasKnowledgeRecords ? `按 ${recordedKnowledgeMastery.length} 个有记录章节计算` : '无可计算章节记录'}${freshnessNote}`,
+      note: loading && !overviewHasData ? '正在读取' : overviewUnavailable ? '读取失败' : `${recordedKnowledgeMastery.length > 0 ? `按 ${recordedKnowledgeMastery.length} 个有记录章节计算` : hasKnowledgeRecords ? '有学习或诊断记录，尚无章节分数' : '无可计算章节记录'}${freshnessNote}`,
       icon: BarChart3,
     },
     {
@@ -513,11 +641,23 @@ export function HyperAnalyticsPage() {
               label: '查看薄弱点',
               summary: `已记录章节的平均掌握度为 ${avgMastery}%，可先复核薄弱点及对应补学资源。`,
             }
-          : {
-              href: '/tasks',
-              label: '继续当前任务',
-              summary: `已记录章节的平均掌握度为 ${avgMastery ?? 'N/A'}%，继续按任务要求完成实践与复测。`,
-            };
+          : avgMastery !== null
+            ? {
+                href: '/tasks',
+                label: '继续当前任务',
+                summary: `已记录章节的平均掌握度为 ${avgMastery}%，继续按任务要求完成实践与复测。`,
+              }
+            : hasUnresolvedWeakness
+              ? {
+                  href: '/weak-nodes',
+                  label: '查看薄弱点',
+                  summary: '诊断回执里有薄弱知识点。它们没有被写成同一个章节百分比，可先打开薄弱点查看具体主题。',
+                }
+              : {
+                  href: '/quiz',
+                  label: '进入自主测评',
+                  summary: '已有学习记录，但还没有可按主题拆开的测评分数。',
+                };
   const studentSecondaryAction = !hasQuizRecords
     ? { href: '/quiz', label: '进入自主测评' }
     : { href: '/simulation', label: '进入仿真实践' };
@@ -562,7 +702,7 @@ export function HyperAnalyticsPage() {
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
               {isTeacherView
-                ? '汇总当前教师范围内的班级测评、学习过程、重复作答和AI使用记录；所有结果均显示数据身份与可解释边界。'
+                ? '汇总当前教师范围内的班级测评、学习过程、重复作答和AI使用记录，并标明各项的有效样本量。'
                 : '汇总你的测评、知识掌握度和成就记录；班级排行与教师专属分析不会在学生视图展示。'}
             </p>
           </div>
@@ -570,7 +710,7 @@ export function HyperAnalyticsPage() {
       </div>
 
       <div className="mx-auto max-w-7xl px-4 py-5 md:px-6">
-        {dataProvenance && (
+        {SHOW_DATA_PROVENANCE_NOTICE && dataProvenance && (
           <div
             role="note"
             className={cn(
@@ -584,16 +724,6 @@ export function HyperAnalyticsPage() {
             <div>
               <div className="text-sm font-semibold">{dataProvenance.label}</div>
               <p className="mt-1 text-xs leading-5 opacity-80">{dataProvenance.note}</p>
-              {!isTeacherView && overviewAsOf && overviewSampleSize && (
-                <p className="mt-1 font-mono text-[10px] leading-5 opacity-70">
-                  截止 {new Date(overviewAsOf).toLocaleString('zh-CN', { hour12: false })}
-                  {' · '}测评 n={overviewSampleSize.quizAttempts}
-                  {' · '}学习 n={overviewSampleSize.learningProgressRecords}
-                  {' · '}实验 n={overviewSampleSize.experimentRecords}
-                  {' · '}成就 n={overviewSampleSize.achievementRecords}/{overviewSampleSize.achievementRules}
-                  {' · '}0 为已确认零记录，N/A 为无可计算记录或读取失败
-                </p>
-              )}
             </div>
           </div>
         )}
@@ -646,11 +776,92 @@ export function HyperAnalyticsPage() {
           ))}
         </section>
 
+        {!isTeacherView && (
+          <section className="glass-hover mb-6 rounded-md border border-white/[0.08] bg-white/[0.035]" aria-labelledby="ability-profile-title">
+            <div className="flex flex-col gap-3 border-b border-white/[0.08] p-5 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h2 id="ability-profile-title" className="text-lg font-semibold text-slate-50">岗位能力画像</h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  按课程能力阶梯（L1–L4）聚合实验留痕与测验成绩；无记录的维度显示 N/A。
+                </p>
+              </div>
+              {abilityData && (
+                <div className="shrink-0 rounded-md border border-cyan-300/25 bg-cyan-300/[0.08] px-4 py-2 text-right">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-cyan-200/70">当前等级</div>
+                  <div className="mt-0.5 text-sm font-semibold text-cyan-100">{abilityData.levelName}</div>
+                  <div className="mt-0.5 text-[10px] text-slate-400">{abilityData.levelEvidence}</div>
+                </div>
+              )}
+            </div>
+            <div className="p-5">
+              {abilityLoading && !abilityData ? (
+                <SectionLoading label="正在生成能力画像…" />
+              ) : abilityError && !abilityData ? (
+                <LoadFailure message={abilityError} retryLabel="重试能力画像" onRetry={() => void fetchAbilityProfile()} />
+              ) : abilityData ? (
+                <div className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                    {abilityData.dimensions.map((dim) => (
+                      <div key={dim.id} className="rounded-md border border-white/[0.08] bg-black/20 p-4">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <div className="text-sm font-semibold text-slate-100">{dim.name}</div>
+                          <div className={cn('font-mono text-sm', dim.score === null ? 'text-slate-500' : 'text-cyan-100')}>
+                            {dim.score === null ? 'N/A' : `${dim.score}`}
+                          </div>
+                        </div>
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                          <div
+                            className={cn('h-full rounded-full',
+                              dim.score === null ? 'bg-transparent'
+                              : dim.score >= 80 ? 'bg-emerald-300'
+                              : dim.score >= 60 ? 'bg-amber-300' : 'bg-red-300')}
+                            style={{ width: `${dim.score ?? 0}%` }}
+                          />
+                        </div>
+                        <div className="mt-2 font-mono text-[10px] text-slate-500">
+                          完成 {dim.completedCount}/{dim.totalCount} 项
+                        </div>
+                        <div className="mt-1 line-clamp-2 text-[10px] leading-4 text-slate-500" title={dim.jobRef}>
+                          {dim.jobRef}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {abilityData.nextLevel && (
+                    <div className="rounded-md border border-white/[0.08] bg-white/[0.025] px-4 py-3 text-xs leading-5 text-slate-400">
+                      下一等级 <span className="font-semibold text-slate-200">{abilityData.nextLevel.name}</span>：{abilityData.nextLevel.evidence}
+                    </div>
+                  )}
+                  {abilityData.aiProcess && abilityData.aiProcess.diagnosisCount !== null && (
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-md border border-white/[0.08] bg-white/[0.025] px-4 py-2.5 text-[11px] leading-5 text-slate-400">
+                      <span className="font-semibold text-slate-300">AI 求助过程指标</span>
+                      <span>仿真诊断求助 <span className="font-mono text-cyan-100">{abilityData.aiProcess.diagnosisCount}</span> 次</span>
+                      <span>AI 代码评价 <span className="font-mono text-cyan-100">{abilityData.aiProcess.reviewCount ?? 0}</span> 次</span>
+                      <span>
+                        自主度{' '}
+                        <span className="font-mono text-cyan-100">
+                          {abilityData.aiProcess.selfReliance === null ? 'N/A' : `${abilityData.aiProcess.selfReliance}%`}
+                        </span>
+                      </span>
+                      <span className="text-slate-500">自主度=完成实验数÷(完成数+求助次数)，过程指标不参与维度评分</span>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <EmptyState centered icon={Award} title="暂无能力画像" description="完成任一实验后，这里会生成基于岗位能力的五维画像与等级" className="min-h-40" />
+              )}
+            </div>
+          </section>
+        )}
+
         <section aria-labelledby="analytics-page-title" className={cn('grid items-start gap-6', !isTeacherView && 'xl:grid-cols-[1.15fr_0.85fr]')}>
           {!isTeacherView && <section className="glass-hover rounded-md border border-white/[0.08] bg-white/[0.035]">
             <div className="border-b border-white/[0.08] p-5">
               <h2 className="text-lg font-semibold text-slate-50">知识点掌握度</h2>
-              <p className="mt-1 text-xs text-slate-500">基于已落盘学习进度计算；没有该章记录时显示 N/A，且不纳入平均值。</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">与薄弱点使用同一份测评回执：最近一次综合测评，否则最近一次首测。主题和知识点只显示自己的分数或诊断结果，章节学习进度不会抄到每个下级。没有记录时显示 N/A，且不纳入平均值。</p>
+              {masterySourceLabel && (
+                <p className="mt-2 text-xs leading-5 text-slate-400">{masterySourceLabel}</p>
+              )}
             </div>
             <div className="p-5">
               {loading && !overviewHasData ? (
@@ -659,32 +870,83 @@ export function HyperAnalyticsPage() {
                 <LoadFailure message={overviewError} retryLabel="重试知识点统计" onRetry={retryOverview} />
               ) : hasKnowledgeRecords ? (
                 <div className="space-y-4">
-                  {knowledgeMastery.map((item) => (
-                    <div key={item.topic} className="rounded-md border border-white/[0.08] bg-black/20 p-4">
-                      <div className="mb-3 flex items-center justify-between gap-3">
-                        <div className="text-sm font-semibold text-slate-100">{item.topic}</div>
-                        <div className={cn('font-mono text-sm', item.mastery === null ? 'text-slate-400' : 'text-cyan-100')}>
-                          {item.mastery === null ? 'N/A' : `${Math.round(item.mastery)}%`}
-                        </div>
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                        {Object.entries(item.details).map(([detail, score]) => (
-                          <div
-                            key={detail}
-                            className={cn('rounded-md border px-3 py-2 text-xs', heatColor(score))}
-                          >
-                            <div className="line-clamp-1">{detail}</div>
-                            <div className="mt-1 font-mono text-[11px] opacity-80">
-                              {score === null ? 'N/A · 未形成记录' : `${Math.round(score)}%`}
-                            </div>
+                  {knowledgeMastery.map((item) => {
+                    const themes = item.themes ?? [];
+                    const recordedThemes = themes.filter((theme) => themeHasEvidence(theme));
+                    const untouchedThemes = themes.filter((theme) => !themeHasEvidence(theme));
+                    return (
+                      <div key={item.id ?? item.topic} className="rounded-md border border-white/[0.08] bg-black/20 p-4">
+                        <div className="mb-3 flex items-center justify-between gap-3">
+                          <div className="text-sm font-semibold text-slate-100">{item.topic}</div>
+                          <div className={cn('font-mono text-sm', headerTone(item.mastery, item.band))}>
+                            {headerText(item.mastery, item.band)}
                           </div>
-                        ))}
+                        </div>
+                        {typeof item.chapterProgress === 'number' && (
+                          <p className="mb-3 text-[11px] leading-5 text-slate-500">
+                            本章学习进度 {Math.round(item.chapterProgress)}%，不代表下面每个主题的掌握度。
+                          </p>
+                        )}
+                        {themes.length > 0 ? (
+                          <div className="space-y-3">
+                            {recordedThemes.map((theme) => (
+                              <div key={theme.id} className="rounded-md border border-white/[0.06] bg-white/[0.02] p-3" data-mastery-band={theme.band ?? 'unrecorded'}>
+                                <div className="mb-2 flex items-center justify-between gap-3 text-xs">
+                                  <div className="font-semibold text-slate-100">{theme.name}</div>
+                                  <div className={cn('font-mono', headerTone(theme.mastery, theme.band))}>
+                                    {analyticsMasteryDetail(theme)}
+                                  </div>
+                                </div>
+                                <div className="grid gap-2 sm:grid-cols-2">
+                                  {theme.atoms.map((atom) => (
+                                    <div
+                                      key={atom.id}
+                                      data-mastery-band={atom.band ?? 'unrecorded'}
+                                      className={cn('rounded-md border px-3 py-2 text-xs', masteryChipClass(atom.mastery, atom.band))}
+                                    >
+                                      <div className="line-clamp-2">{atom.name}</div>
+                                      <div className="mt-1 font-mono text-[11px] opacity-80">{analyticsMasteryDetail(atom)}</div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                            {untouchedThemes.length > 0 && (
+                              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                                {untouchedThemes.map((theme) => (
+                                  <div
+                                    key={theme.id}
+                                    data-mastery-band="unrecorded"
+                                    className={cn('rounded-md border px-3 py-2 text-xs', heatColor(null))}
+                                  >
+                                    <div className="line-clamp-1">{theme.name}</div>
+                                    <div className="mt-1 font-mono text-[11px] opacity-80">{analyticsMasteryDetail(theme)}</div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                            {Object.entries(item.details).map(([detail, score]) => (
+                              <div
+                                key={detail}
+                                className={cn('rounded-md border px-3 py-2 text-xs', heatColor(score))}
+                              >
+                                <div className="line-clamp-1">{detail}</div>
+                                <div className="mt-1 font-mono text-[11px] opacity-80">
+                                  {score === null ? 'N/A · 未形成记录' : `${Math.round(score)}%`}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
-                <EmptyState centered icon={BrainCircuit} title="暂无学习进度记录" description="接口读取成功；形成学习进度记录后，这里会生成知识点掌握度" className="min-h-64" />
+                <EmptyState centered icon={BrainCircuit} title="暂无学习进度记录" description="接口读取成功。完成测评后，这里会按主题和知识点分别列出掌握度。" className="min-h-64" />
               )}
             </div>
           </section>}
@@ -780,7 +1042,7 @@ export function HyperAnalyticsPage() {
               <h2 className="text-lg font-semibold text-slate-50">教学过程数据</h2>
               <span className="text-xs text-slate-500">
                 {gainsData
-                  ? `${gainsData.dataProvenance?.label ?? '数据身份未标注'} · ${gainsData.scoreSummary.total} 名学生有测评记录`
+                  ? `${gainsData.scoreSummary.total} 名学生有测评记录`
                   : '教师专属分析'}
               </span>
             </div>

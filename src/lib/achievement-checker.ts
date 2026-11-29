@@ -1,5 +1,10 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { ALL_ACHIEVEMENTS, type Achievement } from '@/lib/achievements-v2';
+import { VALID_FEEDBACK_STAT } from '@/lib/feedback-medals';
+import { MATCH_CLEAR_EVENT } from '@/lib/practice-match';
+import { summarizePracticeClears } from '@/lib/practice-medals';
+import { summarizeStudyActivity } from '@/lib/study-activity';
 
 export interface AchievementCheck {
   achievementId: string;
@@ -32,6 +37,8 @@ export async function checkAndUpdateAchievements(
       existingAchievements,
       perfectScores,
       completedModules,
+      validFeedbackCount,
+      practiceClearRows,
     ] = await Promise.all([
       prisma.learningProgress.aggregate({
         where: { userId },
@@ -61,7 +68,12 @@ export async function checkAndUpdateAchievements(
       }),
       prisma.learningProgress.count({
         where: { userId, status: 'COMPLETED' }
-      })
+      }),
+      prisma.siteFeedback.count({ where: { userId } }),
+      prisma.learningEvent.findMany({
+        where: { userId, eventType: MATCH_CLEAR_EVENT },
+        select: { targetId: true, createdAt: true },
+      }),
     ]);
 
     const learningStreak = await calculateLearningStreak(userId);
@@ -89,7 +101,9 @@ export async function checkAndUpdateAchievements(
       discussions_started: await prisma.userActivity.count({ where: { userId, action: { contains: 'DISCUSSION' } } }),
       easter_egg_found: await prisma.userActivity.count({ where: { userId, action: 'EASTER_EGG' } }),
       bugs_reported: await prisma.userActivity.count({ where: { userId, action: 'BUG_REPORT' } }),
+      [VALID_FEEDBACK_STAT]: validFeedbackCount,
       continuous_hours: 0,
+      ...summarizePracticeClears(practiceClearRows, new Date()),
     };
 
     const existingSet = new Set(existingAchievements.map(a => a.achievementId));
@@ -111,15 +125,15 @@ export async function checkAndUpdateAchievements(
   return newAchievements;
 }
 
-async function grantAchievementsInTransaction(
+async function persistGrantedAchievements(
+  tx: Prisma.TransactionClient,
   userId: string,
   achievements: Achievement[],
   triggeredBy: string,
 ): Promise<AchievementCheck[]> {
   if (achievements.length === 0) return [];
 
-  return prisma.$transaction(async (tx) => {
-    const inserted = await tx.userAchievement.createManyAndReturn({
+  const inserted = await tx.userAchievement.createManyAndReturn({
       data: achievements.map((achievement) => ({
         userId,
         achievementId: achievement.id,
@@ -179,52 +193,45 @@ async function grantAchievementsInTransaction(
       })),
     });
 
-    return granted.map((achievement) => ({
-      achievementId: achievement.id,
-      points: achievement.points,
-      unlocked: true,
-    }));
-  });
+  return granted.map((achievement) => ({
+    achievementId: achievement.id,
+    points: achievement.points,
+    unlocked: true,
+  }));
+}
+
+async function grantAchievementsInTransaction(
+  userId: string,
+  achievements: Achievement[],
+  triggeredBy: string,
+): Promise<AchievementCheck[]> {
+  if (achievements.length === 0) return [];
+  return prisma.$transaction((tx) => persistGrantedAchievements(tx, userId, achievements, triggeredBy));
+}
+
+/**
+ * Grant catalog medals by id. Unique (userId, achievementId) makes this idempotent:
+ * an already-unlocked medal is not inserted again and does not award points twice.
+ * Pass an open transaction when the grant must commit with the triggering write.
+ */
+export async function grantCatalogAchievements(
+  userId: string,
+  achievementIds: readonly string[],
+  triggeredBy: string,
+  tx?: Prisma.TransactionClient,
+): Promise<AchievementCheck[]> {
+  const wanted = new Set(achievementIds);
+  const achievements = ALL_ACHIEVEMENTS.filter((achievement) => wanted.has(achievement.id));
+  if (tx) return persistGrantedAchievements(tx, userId, achievements, triggeredBy);
+  return grantAchievementsInTransaction(userId, achievements, triggeredBy);
 }
 
 async function calculateLearningStreak(userId: string): Promise<number> {
-  const activities = await prisma.userActivity.findMany({
-    where: {
-      userId,
-      action: { in: ['COMPLETE_QUIZ', 'COMPLETE_MODULE', 'COMPLETE_EXPERIMENT', 'UPDATE_PROGRESS'] }
-    },
-    orderBy: { createdAt: 'desc' },
-    select: { createdAt: true }
+  const rows = await prisma.learningProgress.findMany({
+    where: { userId },
+    select: { lastAccessAt: true },
   });
-
-  if (activities.length === 0) return 0;
-
-  const dates = [...new Set(activities.map(a =>
-    new Date(a.createdAt).toDateString()
-  ))];
-
-  const today = new Date().toDateString();
-  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toDateString();
-
-  if (!dates.includes(today) && !dates.includes(yesterday)) {
-    return 0;
-  }
-
-  let streak = 1;
-  const sortedDates = dates.map(d => new Date(d)).sort((a, b) => b.getTime() - a.getTime());
-
-  for (let i = 1; i < sortedDates.length; i++) {
-    const diff = (sortedDates[i - 1]?.getTime() ?? 0) - (sortedDates[i]?.getTime() ?? 0);
-    const daysDiff = Math.floor(diff / (1000 * 60 * 60 * 24));
-
-    if (daysDiff === 1) {
-      streak++;
-    } else {
-      break;
-    }
-  }
-
-  return streak;
+  return summarizeStudyActivity(rows.map((row) => row.lastAccessAt)).streakDays;
 }
 
 export async function checkAchievementsForQuiz(userId: string, _score: number, _quizId: string) {

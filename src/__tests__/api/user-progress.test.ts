@@ -38,6 +38,7 @@ describe('/api/user/progress', () => {
       _count: 0,
     } as any);
     (mockPrisma.learningProgress.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.userPointsTransaction.findUnique as jest.Mock).mockResolvedValue(null);
   });
 
   it('应从服务端学习与测评记录派生进度', async () => {
@@ -54,8 +55,8 @@ describe('/api/user/progress', () => {
       _count: 3,
     } as any);
     (mockPrisma.learningProgress.findMany as jest.Mock).mockResolvedValue([
-      { completedAt: today },
-      { completedAt: yesterday },
+      { lastAccessAt: today },
+      { lastAccessAt: yesterday },
     ] as any);
 
     const response = await GET(request());
@@ -74,9 +75,52 @@ describe('/api/user/progress', () => {
       dataSufficient: true,
     });
     expect(mockPrisma.userProgress.findUnique).not.toHaveBeenCalled();
+    expect(data.lastActiveDate).toBe(today.toISOString());
+    expect(data.streakSource).toBe('learningProgress.lastAccessAt');
+    expect(data.studyPoints.note).toContain('满 1 小时');
     expect(mockPrisma.learningProgress.findMany).toHaveBeenCalledWith(expect.objectContaining({
       take: 366,
-      orderBy: { completedAt: 'desc' },
+      orderBy: { lastAccessAt: 'desc' },
+      select: { lastAccessAt: true },
+    }));
+  });
+
+  it('未完成章节的学习访问也计入连续天数和最近活跃', async () => {
+    const accessedAt = new Date();
+    (mockPrisma.learningProgress.aggregate as jest.Mock).mockResolvedValue({
+      _sum: { timeSpent: 480 },
+      _max: { completedAt: null },
+      _count: 1,
+    } as any);
+    (mockPrisma.learningProgress.findMany as jest.Mock).mockResolvedValue([
+      { lastAccessAt: accessedAt },
+    ] as any);
+
+    const data = await (await GET(request())).json();
+
+    expect(data.streakDays).toBe(1);
+    expect(data.lastActiveDate).toBe(accessedAt.toISOString());
+    expect(data.studyPoints.totalStudySeconds).toBe(480);
+    expect(data.studyPoints.note).toContain('当前累计 8 分钟');
+    expect(data.studyPoints.note).toContain('时长积分尚未入账');
+    expect(data.studyPoints.dailyLoginAwarded).toBe(false);
+  });
+
+  it('progress.studyPoints.dailyLoginAwarded 与当日 DAILY_LOGIN 账本行一致', async () => {
+    (mockPrisma.learningProgress.aggregate as jest.Mock).mockResolvedValue({
+      _sum: { timeSpent: 210 },
+      _max: { completedAt: null },
+      _count: 1,
+    } as any);
+    (mockPrisma.userPointsTransaction.findUnique as jest.Mock).mockResolvedValue({ id: 'pt_daily' });
+
+    const data = await (await GET(request())).json();
+
+    expect(data.studyPoints.dailyLoginAwarded).toBe(true);
+    expect(data.studyPoints.note).toContain('当前累计 4 分钟');
+    expect(mockPrisma.userPointsTransaction.findUnique).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: expect.stringMatching(/^pt_/) },
+      select: { id: true },
     }));
   });
 
@@ -96,7 +140,7 @@ describe('/api/user/progress', () => {
 
   it('最近完成记录超过一天未更新时连续天数应归零', async () => {
     (mockPrisma.learningProgress.findMany as jest.Mock).mockResolvedValue([
-      { completedAt: new Date(Date.now() - 3 * 86_400_000) },
+      { lastAccessAt: new Date(Date.now() - 3 * 86_400_000) },
     ] as any);
 
     const response = await GET(request());

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第7章 并行口与系统扩展（0872 第8章口径）｜总览 · 动手页（80C51）</title>
+<style>
+:root{
+  --bg:#0b1117;--fg:#e8f0f5;--muted:#8aa0b2;--card:#121a22;
+  --c1:#c08bff;--c2:#6ee7b7;--c3:#f4b740;--line:rgba(255,255,255,.1);
+  --fs:"PingFang SC","Microsoft YaHei",Inter,sans-serif;
+  --fm:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 420px at 12% -10%,rgba(192,139,255,.12),transparent),radial-gradient(800px 400px at 90% 0,rgba(244,183,64,.1),transparent),var(--bg);color:var(--fg);font:17px/1.55 var(--fs)}
+.wrap{max-width:1100px;margin:0 auto;padding:18px 18px 40px}
+.eyebrow{color:var(--muted);font-size:13px;letter-spacing:.04em}
+h1{font-size:26px;margin:4px 0 6px;background:linear-gradient(135deg,#d4a8ff,#51d69d 48%,#f8c859);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);margin-bottom:14px}
+.tabs{display:flex;gap:6px;padding:5px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.25);position:sticky;top:0;z-index:5;backdrop-filter:blur(8px)}
+.tab{flex:1;min-height:48px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);font:600 14px var(--fs);cursor:pointer}
+.tab small{display:block;font-weight:400;opacity:.85;font-size:12px}
+.tab[aria-selected=true]{background:rgba(192,139,255,.14);border-color:rgba(192,139,255,.4);color:var(--c1)}
+.pane{display:none;margin-top:16px}.pane.on{display:block}
+.card{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.h2{font-size:18px;font-weight:700;margin:0 0 8px}
+.talk{background:rgba(192,139,255,.08);border:1px solid rgba(192,139,255,.25);border-radius:9px;padding:10px 12px;color:#e0d0ff}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:800px){.grid2{grid-template-columns:1fr}.tabs{flex-wrap:wrap}}
+.btn{cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--fg);border-radius:8px;padding:8px 12px;font:600 14px var(--fs)}
+.btn.pri{background:rgba(192,139,255,.18);border-color:rgba(192,139,255,.45);color:#e8d6ff}
+.ob{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);font:600 15px var(--fs);cursor:pointer}
+.ob.ok{border-color:#3d9;background:rgba(60,160,100,.2)}.ob.no{border-color:#e55;background:rgba(180,40,40,.18)}
+.mono{font-family:var(--fm)}.big{font-size:22px;font-weight:800;color:var(--c3)}
+.note{font-size:13px;color:var(--muted);margin-top:8px}
+.foot{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
+.res{min-height:28px;margin-top:8px;color:#e0d0ff}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.chip{padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.06);font:600 13px var(--fm);color:var(--c2)}
+.step{display:flex;gap:10px;align-items:flex-start;margin:8px 0;padding:10px;border-radius:9px;border:1px dashed var(--line)}
+.step .n{width:28px;height:28px;border-radius:50%;background:rgba(192,139,255,.2);color:var(--c1);display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0}
+.warn{font-size:13px;color:#f4b740;margin-top:6px}
+table.dec{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+table.dec th,table.dec td{border:1px solid var(--line);padding:8px;text-align:left}
+table.dec th{background:rgba(255,255,255,.04);color:var(--c1)}
+.hi{background:rgba(244,183,64,.15)}
+</style></head><body>
+<div class="wrap">
+  <div class="eyebrow">第 8 章 · 单元 U20–U21 · 芯片口径 80C51 · 课件「第08章_并行扩展_4学时 / 7+系统扩展.pptx」</div>
+  <h1>并行扩展 · 总览动手页</h1>
+  <div class="sub">难题对比（为何扩展 / 总线占用）→ 揭晓（地址锁存·片选·读写时序常识）→ 动手（读译码表）→ 小测。细时序标「待对照课件」。</div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-p="dz"><span>① 难题对比</span><small>为何要扩展</small></button>
+    <button class="tab" role="tab" aria-selected="false" data-p="show"><span>② 揭晓原理</span><small>锁存 · 片选</small></button>
+    <button class="tab" role="tab" aria-selected="false" data-p="hand"><span>③ 动手练</span><small>读译码表</small></button>
+    <button class="tab" role="tab" aria-selected="false" data-p="qz"><span>④ 一口一题</span><small>课前 3 分钟</small></button>
+  </div>
+
+  <section class="pane on" id="p-dz">
+    <div class="card">
+      <div class="h2">设计题：片内资源不够时怎么办？</div>
+      <div class="talk">80C51 最小系统：片内有限 ROM/RAM/I/O。任务要更大程序、更多数据口、接 8255 之类——必须<strong>并行扩展</strong>。点方案看代价。</div>
+      <div class="chips"><span class="chip">80C51</span><span class="chip">P0 复用</span><span class="chip">P2 高地址</span><span class="chip">ALE / PSEN / RD / WR</span></div>
+      <button class="ob" data-k="a">A. 只改软件，不动外部硬件</button>
+      <button class="ob" data-k="b">B. 用 P0+P2 扩地址/数据总线，外挂存储器或并行口芯片</button>
+      <button class="ob" data-k="c">C. 把所有外设都改成串口一位一位传（永远够用）</button>
+      <div class="res" id="dz-res">点上面任一方案。</div>
+      <div class="note">课件主线：最小应用系统 → 三总线产生 → 扩展 RAM/并行接口。串行省线但慢；近距离大批量数据/口线仍靠并行扩展。</div>
+    </div>
+    <div class="card">
+      <div class="h2">对比：总线「被占用」意味着什么？</div>
+      <div class="talk">扩展时 CPU 通过总线访问片外。访问期间 P0/P2 等脚不再当普通 I/O 用——这就是「总线占用」。点按钮看一句话对照。</div>
+      <button class="btn pri" id="btnBus">显示对照</button>
+      <div id="busBox" class="note" hidden></div>
+    </div>
+  </section>
+
+  <section class="pane" id="p-show">
+    <div class="grid2">
+      <div class="card">
+        <div class="h2">揭晓：地址锁存（常识级）</div>
+        <div class="step"><div class="n">1</div><div>P0 分时：先出<strong>低 8 位地址</strong>，再传<strong>数据</strong>。</div></div>
+        <div class="step"><div class="n">2</div><div>ALE 有效时，用 <span class="mono">74HC373</span> 一类锁存器把低地址锁住。</div></div>
+        <div class="step"><div class="n">3</div><div>P2 通常提供高 8 位地址（扩展 64 KB 空间时）。</div></div>
+        <div class="warn">细时序边沿、建立保持时间 → <strong>待对照课件</strong>波形页，本页不编造 ns 级数值。</div>
+      </div>
+      <div class="card">
+        <div class="h2">揭晓：片选与读写</div>
+        <ul style="margin:8px 0 0 18px;padding:0">
+          <li>地址译码 → 片选 <span class="mono">CS</span>，决定「哪一片」响应。</li>
+          <li>读片外 RAM：<span class="mono">MOVX</span> + <span class="mono">RD</span>（P3.7）类控制。</li>
+          <li>写片外 RAM：<span class="mono">MOVX</span> + <span class="mono">WR</span>（P3.6）。</li>
+          <li>读片外 ROM 取指：还涉及 <span class="mono">PSEN</span>（与第 2 章总线呼应）。</li>
+        </ul>
+        <div class="note">8255 等并行口：在总线上占地址，用控制字/方式字配置 PA/PB/PC——细节上课对照课件「并行接口的扩展」节。</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="h2">一张常识框图（口述用）</div>
+      <div class="big mono" style="font-size:16px;line-height:1.7">CPU · P0→[373 锁存]→ A0–A7<br>P2 → A8–A15　　数据仍走 P0<br>译码器 → 各芯片 CS　　RD/WR/PSEN → 读写允许</div>
+    </div>
+  </section>
+
+  <section class="pane" id="p-hand">
+    <div class="card">
+      <div class="h2">动手：读一张简化译码表（选片选）</div>
+      <div class="talk">假设用 A15、A14 简单译码（示意，非某板实测）。点行高亮「会选中谁」。真实工程译码待对照课件/原理图。</div>
+      <table class="dec" id="decTable">
+        <thead><tr><th>A15</th><th>A14</th><th>片选对象（示意）</th><th>地址范围（示意）</th></tr></thead>
+        <tbody>
+          <tr data-i="0"><td>0</td><td>0</td><td>外 RAM 区 0</td><td>0000H–3FFFH</td></tr>
+          <tr data-i="1"><td>0</td><td>1</td><td>外 RAM 区 1</td><td>4000H–7FFFH</td></tr>
+          <tr data-i="2"><td>1</td><td>0</td><td>8255（示意）</td><td>8000H–BFFFH</td></tr>
+          <tr data-i="3"><td>1</td><td>1</td><td>保留 / 其它</td><td>C000H–FFFFH</td></tr>
+        </tbody>
+      </table>
+      <div class="chips" style="margin-top:12px">
+        <button class="btn" data-addr="2000H">访问 2000H</button>
+        <button class="btn" data-addr="5000H">访问 5000H</button>
+        <button class="btn" data-addr="8000H">访问 8000H</button>
+        <button class="btn" data-addr="E000H">访问 E000H</button>
+      </div>
+      <div class="res" id="hand-res">点上方地址按钮。</div>
+      <div class="warn">示意表仅练「高位决定片选」；具体与 74HC138 接法、板级线号 → 待对照课件。</div>
+    </div>
+  </section>
+
+  <section class="pane" id="p-qz">
+    <div class="card">
+      <div class="h2">一口一题</div>
+      <div id="qz-q" class="talk"></div>
+      <div id="qz-opts"></div>
+      <div class="res" id="qz-res"></div>
+      <button class="btn pri" id="qz-next" style="margin-top:10px">下一题</button>
+    </div>
+  </section>
+
+  <div class="foot">离线单文件 · 口径 80C51 · 对照课件：`07_第07章_并行口与系统扩展/01_课件PPT/7+系统扩展.pptx` · 细时序待对照课件 · 不编造未核波形数值<br>
+配套短片（0872 并行）：<span style="opacity:.75" title="配套离线讲解短片见本地视频画廊">🎬 第7章_并行扩展_ALE锁存与片选.mp4（离线短片）</span><br>
+3084 第8章 A/D·D/A（另一大纲，勿与本页并行扩展混考）：<span style="opacity:.75" title="配套离线讲解短片见本地视频画廊">🎬 第8章_ADDA_采样要点与一例.mp4（离线短片）</span></div>
+</div>
+<script>
+(function(){
+  var tabs=[].slice.call(document.querySelectorAll('.tab'));
+  tabs.forEach(function(t){t.addEventListener('click',function(){
+    tabs.forEach(function(x){x.setAttribute('aria-selected','false')});
+    t.setAttribute('aria-selected','true');
+    [].slice.call(document.querySelectorAll('.pane')).forEach(function(p){p.classList.remove('on')});
+    document.getElementById('p-'+t.getAttribute('data-p')).classList.add('on');
+  });});
+  var dz={
+    a:'软件优化省不掉口线与容量上限。片内满了仍要外部扩展。',
+    b:'对。并行扩展：P0 复用地址/数据，P2 高地址，ALE 锁存，再片选外设。',
+    c:'串行能省线，但不是并行扩展的替代课；本章盯总线与片选。'
+  };
+  [].slice.call(document.querySelectorAll('#p-dz .ob')).forEach(function(b){
+    b.addEventListener('click',function(){
+      [].slice.call(document.querySelectorAll('#p-dz .ob')).forEach(function(x){x.classList.remove('ok','no')});
+      var k=b.getAttribute('data-k');
+      b.classList.add(k==='b'?'ok':'no');
+      document.getElementById('dz-res').textContent=dz[k];
+    });
+  });
+  document.getElementById('btnBus').addEventListener('click',function(){
+    var box=document.getElementById('busBox'); box.hidden=false;
+    box.innerHTML='<strong>普通 I/O 时</strong>：P0/P2 可当口线用。<br><strong>访外存/外设时</strong>：这些脚被总线协议占用，不能同时当「随便推挽的 GPIO」。所以扩展设计要先画清：哪些脚专供需、哪些时段被占。';
+  });
+  function hi(i, msg){
+    [].slice.call(document.querySelectorAll('#decTable tbody tr')).forEach(function(tr,idx){
+      tr.classList.toggle('hi', idx===i);
+    });
+    document.getElementById('hand-res').textContent=msg;
+  }
+  [].slice.call(document.querySelectorAll('[data-addr]')).forEach(function(b){
+    b.addEventListener('click',function(){
+      var a=b.getAttribute('data-addr');
+      var map={'2000H':[0,'2000H → A15A14=00 → 外 RAM 区 0'],
+               '5000H':[1,'5000H → A15A14=01 → 外 RAM 区 1'],
+               '8000H':[2,'8000H → A15A14=10 → 示意选中 8255'],
+               'E000H':[3,'E000H → A15A14=11 → 保留/其它']};
+      var m=map[a]; hi(m[0], m[1]+'（示意）');
+    });
+  });
+  var Q=[
+    {t:'P0 在扩展系统中典型角色是？',o:['只做高 8 位地址','分时传送低地址与数据，常配锁存器','只做串口 TXD','永远只做普通输入'],a:1,e:'课件：P0 作地址/数据总线，ALE+373 锁存低地址。'},
+    {t:'访问片外 RAM 数据，指令家族是？',o:['MOVC','MOVX','MOV 直接到直接即可访问片外','只靠 PUSH/POP'],a:1,e:'片外数据空间走 MOVX；MOVC 查程序存储。'},
+    {t:'片选 CS 的直接作用是？',o:['提高波特率','决定哪一片外设/存储器响应地址','清除 TI/RI','代替 ALE'],a:1,e:'译码产生片选，避免多片同时争用总线。'},
+    {t:'本页波形 ns 级数值为何不写死？',o:['因为 80C51 没有时序','细时序待对照课件，避免编造','串口课才有时序','锁存器不需要时序'],a:1,e:'总览页只立骨架；边沿与建立时间上课对照课件。'}
+  ];
+  var qi=0;
+  function drawQ(){
+    var q=Q[qi%Q.length];
+    document.getElementById('qz-q').textContent=q.t;
+    var box=document.getElementById('qz-opts'); box.innerHTML='';
+    document.getElementById('qz-res').textContent='';
+    q.o.forEach(function(text,i){
+      var b=document.createElement('button'); b.className='ob'; b.textContent=String.fromCharCode(65+i)+'. '+text;
+      b.onclick=function(){
+        [].slice.call(box.children).forEach(function(x){x.classList.remove('ok','no')});
+        b.classList.add(i===q.a?'ok':'no');
+        document.getElementById('qz-res').textContent=(i===q.a?'对。 ':'再想想。 ')+q.e;
+      };
+      box.appendChild(b);
+    });
+  }
+  document.getElementById('qz-next').addEventListener('click',function(){qi++;drawQ();});
+  drawQ();
+})();
+</script>
+</body></html>

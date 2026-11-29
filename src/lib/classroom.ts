@@ -33,6 +33,11 @@ const METADATA_ALLOWED_KEYS = new Set([
   'stepId',
   'visitedModes',
   'visitedNodeIds',
+  'sectionId',
+  'noteFile',
+  'knowledgePointId',
+  'flushedAt',
+  'presenceBucket',
 ]);
 
 export type LearningEventInput = {
@@ -132,6 +137,23 @@ export function normalizeLearningEventInput(input: LearningEventInput, fallbackT
     clientTime: cleanDate(input.clientTime),
     metadata: sanitizeMetadata(input.metadata),
   };
+}
+
+/**
+ * True when the student has an active enrollment in an active class.
+ * Teachers and admins are not students; callers decide their own access.
+ */
+export async function studentHasActiveEnrollment(userId: string): Promise<boolean> {
+  const enrollment = await prisma.classEnrollment.findFirst({
+    where: {
+      userId,
+      status: 'ACTIVE',
+      role: 'STUDENT',
+      classGroup: { status: 'ACTIVE' },
+    },
+    select: { id: true },
+  });
+  return Boolean(enrollment);
 }
 
 export async function getActiveClassIdForUser(

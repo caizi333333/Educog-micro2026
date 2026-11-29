@@ -17,12 +17,20 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchClientRequest } from '@/lib/client-fetch';
+import {
+  COMPREHENSIVE_QUIZ_ID,
+  diagnosticActivitiesQuery,
+  parseQuizActivityDetails,
+  selectDiagnosticAttempt,
+} from '@/lib/diagnostic-attempt';
+import { ADDRESSING_QUIZ_ID } from '@/lib/lesson-tasks';
 
 export type NextStepSnapshot = {
   weakKAs?: string[];
   totalScore?: number;
   scores?: Record<string, { score?: number }>;
   timestamp?: string;
+  quizId?: string;
 };
 
 const snapshotSchema = z.object({
@@ -30,10 +38,13 @@ const snapshotSchema = z.object({
   totalScore: z.number().optional(),
   scores: z.record(z.string(), z.object({ score: z.number().optional() })).optional(),
   timestamp: z.string().optional(),
+  quizId: z.string().optional(),
 }).passthrough();
 
 const activityResponseSchema = z.object({
   activities: z.array(z.object({
+    id: z.string().optional(),
+    createdAt: z.string().optional(),
     details: z.string().nullable().optional(),
   })).optional(),
 });
@@ -49,6 +60,17 @@ const experimentResponseSchema = z.object({
     status: z.string(),
   }).passthrough()).optional(),
 });
+
+function weakPointBody(snapshot: NextStepSnapshot): string {
+  const detail = '一站式复习页会把每个薄弱点的父节点、前置、对应实验和原题都摊开给你。';
+  if (snapshot.quizId === COMPREHENSIVE_QUIZ_ID) {
+    return `默认按最近一次综合测评补学，首页、个性化学习和任务页使用同一份薄弱点。${detail}`;
+  }
+  if (snapshot.quizId === ADDRESSING_QUIZ_ID) {
+    return `当前补学按最近一次寻址方式首测。${detail}`;
+  }
+  return detail;
+}
 
 type StepKind = 'no-quiz' | 'no-experiment' | 'has-weak' | 'all-strong';
 
@@ -76,7 +98,7 @@ export function computeStep(snapshot: NextStepSnapshot | null, hasExperimentProg
     return {
       kind: 'has-weak',
       title: `你有 ${snapshot.weakKAs?.length ?? 0} 个薄弱点等着补`,
-      body: '一站式复习页会把每个薄弱点的父节点、前置、对应实验和原题都摊开给你。',
+      body: weakPointBody(snapshot),
       cta: { label: '查看我的薄弱节点', href: '/weak-nodes' },
       Icon: Target,
       tone: 'amber',
@@ -205,7 +227,7 @@ export function NextStepBanner({
         const [activityResult, experimentResult] = await Promise.allSettled([
           callerResolvedAssessment
             ? Promise.resolve<Response | null>(null)
-            : fetchClientRequest('/api/user/activities?action=COMPLETE_QUIZ&limit=1', {
+            : fetchClientRequest(diagnosticActivitiesQuery(), {
                 headers: { Authorization: `Bearer ${token}` },
                 signal: controller.signal,
               }, 6_000),
@@ -223,17 +245,23 @@ export function NextStepBanner({
           if (activityResponse?.ok) {
             const rawActivity: unknown = await activityResponse.json();
             const parsedActivity = activityResponseSchema.safeParse(rawActivity);
-            const detailsText = parsedActivity.success ? parsedActivity.data.activities?.[0]?.details : null;
-            if (detailsText) {
-              const rawDetails: unknown = JSON.parse(detailsText);
-              const parsedDetails = assessmentDetailsSchema.safeParse(rawDetails);
-              if (parsedDetails.success) {
-                resolvedSnapshot = {
-                  weakKAs: parsedDetails.data.weakAreas ?? [],
-                  ...(parsedDetails.data.score !== undefined ? { totalScore: parsedDetails.data.score } : {}),
-                  ...(parsedDetails.data.scoresByKA ? { scores: parsedDetails.data.scoresByKA } : {}),
-                };
-              }
+            const activities = parsedActivity.success ? parsedActivity.data.activities ?? [] : [];
+            const chosen = selectDiagnosticAttempt(activities.flatMap((activity) => {
+              const candidate = parseQuizActivityDetails(activity);
+              return candidate ? [candidate] : [];
+            }));
+            if (chosen) {
+              const scores = assessmentDetailsSchema.safeParse({
+                weakAreas: chosen.weakAreas,
+                ...(chosen.score !== null ? { score: chosen.score } : {}),
+                ...(chosen.scoresByKA !== undefined ? { scoresByKA: chosen.scoresByKA } : {}),
+              });
+              resolvedSnapshot = {
+                weakKAs: chosen.weakAreas,
+                quizId: chosen.quizId,
+                ...(chosen.score !== null ? { totalScore: chosen.score } : {}),
+                ...(scores.success && scores.data.scoresByKA ? { scores: scores.data.scoresByKA } : {}),
+              };
             }
           }
 
