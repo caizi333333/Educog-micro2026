@@ -1398,5 +1398,35 @@ window.__QUIZ__ = {"meta": {"course": "3084《微控制器原理及应用技术�
 })();
 
 </script>
+<script>
+/* 考核身份桥（同一文件两态）：平台已登录 → 自动带入姓名/班级/学号并锁定；
+   本地双击/未登录 → fetch 静默失败，保持手工填写表单，行为不变。 */
+(function () {
+  function fill(u) {
+    var v = { name: u.name || u.username, klass: u["class"] || "", sid: u.studentId || u.username };
+    [["name", ["name", "mkName"]], ["klass", ["klass"]], ["sid", ["sid", "mkSid"]]].forEach(function (p) {
+      if (!v[p[0]]) return;
+      p[1].forEach(function (id) {
+        var e = document.getElementById(id);
+        if (e) { e.value = v[p[0]]; e.readOnly = true; e.style.opacity = ".75"; }
+      });
+    });
+    var h = document.querySelector("#login h2");
+    if (h) h.textContent = "已登录 · 身份自动带入";
+    var tip = document.querySelector("#login .small");
+    if (tip) tip.textContent = "身份来自平台账号，确认无误后直接「开始作答」。";
+    var note = document.querySelector(".note");
+    if (note && note.textContent.indexOf("请先填写") === 0)
+      note.textContent = note.textContent.replace("请先填写姓名、班级、学号，再开始作答。", "已登录平台，身份自动带入，无需再填。");
+  }
+  try {
+    if (!/^https?:$/.test(location.protocol)) return;
+    fetch("/api/auth/me", { credentials: "include" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.user) fill(d.user); })
+      .catch(function () {});
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>
