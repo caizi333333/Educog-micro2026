@@ -1,458 +1,172 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { useRouter } from 'next/navigation';
-import { useToast } from '@/hooks/use-toast';
 import LoginPage from '@/app/login/page';
+import { useToast } from '@/hooks/use-toast';
+import { storeAuth, clearStoredAuth } from '@/lib/auth-storage';
 
-// Mock Next.js router
+// HyperLoginPage 依赖 useSearchParams；PublicSiteChrome/LabScene 为纯展示件
 jest.mock('next/navigation', () => ({
-  useRouter: jest.fn(),
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
 }));
-
-// Mock the useToast hook
+jest.mock('@/components/shared/LabScene', () => ({
+  LabScene: () => null,
+}));
+jest.mock('@/components/shared/PublicSiteChrome', () => ({
+  PublicSiteHeader: () => null,
+  PublicSiteFooter: () => null,
+}));
+jest.mock('@/lib/auth-storage', () => ({
+  storeAuth: jest.fn(),
+  clearStoredAuth: jest.fn(),
+}));
 jest.mock('@/hooks/use-toast', () => ({
   useToast: jest.fn(),
 }));
 
-// Mock fetch
 global.fetch = jest.fn();
-
-// Mock localStorage
-const localStorageMock = {
-  getItem: jest.fn(),
-  setItem: jest.fn(),
-  removeItem: jest.fn(),
-  clear: jest.fn(),
-};
-Object.defineProperty(window, 'localStorage', {
-  value: localStorageMock,
-});
-
-const mockPush = jest.fn();
+const mockFetch = fetch as jest.MockedFunction<typeof fetch>;
 const mockToast = jest.fn();
+const mockStoreAuth = storeAuth as jest.MockedFunction<typeof storeAuth>;
+const mockClearStoredAuth = clearStoredAuth as jest.MockedFunction<typeof clearStoredAuth>;
 
-describe.skip('LoginPage（跳过：依赖复杂 UI 组件在 Jest 环境下的渲染差异）', () => {
+describe('LoginPage（HyperLoginPage）', () => {
   beforeEach(() => {
-    (useRouter as jest.Mock).mockReturnValue({
-      push: mockPush,
-    });
-    (useToast as jest.Mock).mockReturnValue({
-      toast: mockToast,
-    });
     jest.clearAllMocks();
-    localStorageMock.setItem.mockClear();
-    (fetch as jest.Mock).mockClear();
-  });
-
-  it('renders login page correctly', () => {
-    render(<LoginPage />);
-    
-    expect(screen.getByText('芯智育才')).toBeInTheDocument();
-    expect(screen.getByText('8051微控制器仿真教育平台')).toBeInTheDocument();
-    expect(screen.getByText('登录')).toBeInTheDocument();
-    expect(screen.getByText('注册')).toBeInTheDocument();
-  });
-
-  it('displays login form by default', () => {
-    render(<LoginPage />);
-    
-    expect(screen.getByLabelText('邮箱或用户名')).toBeInTheDocument();
-    expect(screen.getByLabelText('密码')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /登录/ })).toBeInTheDocument();
-    expect(screen.getByText('测试账号：admin / 123456')).toBeInTheDocument();
-  });
-
-  it('switches to register form when register tab is clicked', () => {
-    render(<LoginPage />);
-    
-    const registerTab = screen.getByRole('tab', { name: '注册' });
-    fireEvent.click(registerTab);
-    
-    expect(screen.getByLabelText('邮箱 *')).toBeInTheDocument();
-    expect(screen.getByLabelText('用户名 *')).toBeInTheDocument();
-    expect(screen.getByLabelText('密码 *')).toBeInTheDocument();
-    expect(screen.getByLabelText('确认密码 *')).toBeInTheDocument();
-    expect(screen.getByLabelText('姓名')).toBeInTheDocument();
-    expect(screen.getByLabelText('学号')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /注册/ })).toBeInTheDocument();
-  });
-
-  it('handles login form input changes', () => {
-    render(<LoginPage />);
-    
-    const emailInput = screen.getByLabelText('邮箱或用户名');
-    const passwordInput = screen.getByLabelText('密码');
-    
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    fireEvent.change(passwordInput, { target: { value: 'password123' } });
-    
-    expect(emailInput).toHaveValue('test@example.com');
-    expect(passwordInput).toHaveValue('password123');
-  });
-
-  it('handles register form input changes', () => {
-    render(<LoginPage />);
-    
-    const registerTab = screen.getByRole('tab', { name: '注册' });
-    fireEvent.click(registerTab);
-    
-    const emailInput = screen.getByLabelText('邮箱 *');
-    const usernameInput = screen.getByLabelText('用户名 *');
-    const passwordInput = screen.getByLabelText('密码 *');
-    const confirmPasswordInput = screen.getByLabelText('确认密码 *');
-    const nameInput = screen.getByLabelText('姓名');
-    const studentIdInput = screen.getByLabelText('学号');
-    
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    fireEvent.change(usernameInput, { target: { value: 'testuser' } });
-    fireEvent.change(passwordInput, { target: { value: 'password123' } });
-    fireEvent.change(confirmPasswordInput, { target: { value: 'password123' } });
-    fireEvent.change(nameInput, { target: { value: 'Test User' } });
-    fireEvent.change(studentIdInput, { target: { value: '12345' } });
-    
-    expect(emailInput).toHaveValue('test@example.com');
-    expect(usernameInput).toHaveValue('testuser');
-    expect(passwordInput).toHaveValue('password123');
-    expect(confirmPasswordInput).toHaveValue('password123');
-    expect(nameInput).toHaveValue('Test User');
-    expect(studentIdInput).toHaveValue('12345');
-  });
-
-  it('shows error when login form is submitted with empty fields', async () => {
-    render(<LoginPage />);
-    
-    const loginButton = screen.getByRole('button', { name: /登录/ });
-    fireEvent.click(loginButton);
-    
-    await waitFor(() => {
-      expect(mockToast).toHaveBeenCalledWith({
-        title: '错误',
-        description: '请填写所有必填字段',
-        variant: 'destructive'
-      });
-    });
-  });
-
-  it('shows error when register form is submitted with empty required fields', async () => {
-    render(<LoginPage />);
-    
-    const registerTab = screen.getByRole('tab', { name: '注册' });
-    fireEvent.click(registerTab);
-    
-    const registerButton = screen.getByRole('button', { name: /注册/ });
-    fireEvent.click(registerButton);
-    
-    await waitFor(() => {
-      expect(mockToast).toHaveBeenCalledWith({
-        title: '错误',
-        description: '请填写所有必填字段',
-        variant: 'destructive'
-      });
-    });
-  });
-
-  it('shows error when passwords do not match in register form', async () => {
-    render(<LoginPage />);
-    
-    const registerTab = screen.getByRole('tab', { name: '注册' });
-    fireEvent.click(registerTab);
-    
-    const emailInput = screen.getByLabelText('邮箱 *');
-    const usernameInput = screen.getByLabelText('用户名 *');
-    const passwordInput = screen.getByLabelText('密码 *');
-    const confirmPasswordInput = screen.getByLabelText('确认密码 *');
-    
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    fireEvent.change(usernameInput, { target: { value: 'testuser' } });
-    fireEvent.change(passwordInput, { target: { value: 'password123' } });
-    fireEvent.change(confirmPasswordInput, { target: { value: 'differentpassword' } });
-    
-    const registerButton = screen.getByRole('button', { name: /注册/ });
-    fireEvent.click(registerButton);
-    
-    await waitFor(() => {
-      expect(mockToast).toHaveBeenCalledWith({
-        title: '错误',
-        description: '两次输入的密码不一致',
-        variant: 'destructive'
-      });
-    });
-  });
-
-  it('shows error when password is too short in register form', async () => {
-    render(<LoginPage />);
-    
-    const registerTab = screen.getByRole('tab', { name: '注册' });
-    fireEvent.click(registerTab);
-    
-    const emailInput = screen.getByLabelText('邮箱 *');
-    const usernameInput = screen.getByLabelText('用户名 *');
-    const passwordInput = screen.getByLabelText('密码 *');
-    const confirmPasswordInput = screen.getByLabelText('确认密码 *');
-    
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    fireEvent.change(usernameInput, { target: { value: 'testuser' } });
-    fireEvent.change(passwordInput, { target: { value: '123' } });
-    fireEvent.change(confirmPasswordInput, { target: { value: '123' } });
-    
-    const registerButton = screen.getByRole('button', { name: /注册/ });
-    fireEvent.click(registerButton);
-    
-    await waitFor(() => {
-      expect(mockToast).toHaveBeenCalledWith({
-        title: '错误',
-        description: '密码长度至少6位',
-        variant: 'destructive'
-      });
-    });
-  });
-
-  it('handles successful login', async () => {
-    const mockResponse = {
+    (useToast as jest.Mock).mockReturnValue({ toast: mockToast });
+    mockFetch.mockResolvedValue({
       ok: true,
-      json: jest.fn().mockResolvedValue({
-        accessToken: 'mock-token',
-        user: { id: 1, username: 'testuser', role: 'STUDENT' }
-      })
-    };
-    (fetch as jest.Mock).mockResolvedValue(mockResponse);
-
-    render(<LoginPage />);
-    
-    const emailInput = screen.getByLabelText('邮箱或用户名');
-    const passwordInput = screen.getByLabelText('密码');
-    const loginButton = screen.getByRole('button', { name: /登录/ });
-    
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    fireEvent.change(passwordInput, { target: { value: 'password123' } });
-    fireEvent.click(loginButton);
-    
-    await waitFor(() => {
-      expect(fetch).toHaveBeenCalledWith('/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          emailOrUsername: 'test@example.com',
-          password: 'password123'
-        })
-      });
-    });
-
-    await waitFor(() => {
-      expect(localStorageMock.setItem).toHaveBeenCalledWith('accessToken', 'mock-token');
-      expect(localStorageMock.setItem).toHaveBeenCalledWith('user', JSON.stringify({ id: 1, username: 'testuser', role: 'STUDENT' }));
-      expect(mockToast).toHaveBeenCalledWith({
-        title: '成功',
-        description: '登录成功！'
-      });
-    });
+      status: 200,
+      json: async () => ({ user: { id: 'u-1', role: 'STUDENT' } }),
+    } as Response);
   });
 
-  it('handles successful login with first login achievement', async () => {
-    const mockResponse = {
-      ok: true,
-      json: jest.fn().mockResolvedValue({
-        accessToken: 'mock-token',
-        user: { id: 1, username: 'testuser', role: 'STUDENT' },
-        firstLoginAchievement: {
-          name: '首次登录',
-          description: '欢迎来到平台！'
-        }
-      })
-    };
-    (fetch as jest.Mock).mockResolvedValue(mockResponse);
-
+  it('renders login page with role tabs and student defaults', () => {
     render(<LoginPage />);
-    
-    const emailInput = screen.getByLabelText('邮箱或用户名');
-    const passwordInput = screen.getByLabelText('密码');
-    const loginButton = screen.getByRole('button', { name: /登录/ });
-    
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    fireEvent.change(passwordInput, { target: { value: 'password123' } });
-    fireEvent.click(loginButton);
-    
-    await waitFor(() => {
-      expect(mockToast).toHaveBeenCalledWith({
-        title: '成功',
-        description: '登录成功！'
-      });
-    });
+
+    expect(screen.getByText('欢迎回到工作台')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /学生/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /教师/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /管理员/ })).toBeInTheDocument();
+    expect(screen.getByText('学号或用户名')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('请输入密码')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '进入学习空间' })).toBeInTheDocument();
   });
 
-  it('handles login failure', async () => {
-    const mockResponse = {
+  it('switches account label and submit text by role', () => {
+    render(<LoginPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: /教师/ }));
+    expect(screen.getByText('工号 / 邮箱 / 用户名')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '进入教师工作台' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /管理员/ }));
+    expect(screen.getByText('管理员账号 / 邮箱')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '进入管理后台' })).toBeInTheDocument();
+  });
+
+  it('shows inline error when submitted with empty fields', async () => {
+    render(<LoginPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: '进入学习空间' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('请填写账号和密码。');
+    });
+    expect(mockFetch).not.toHaveBeenCalledWith(
+      '/api/auth/login',
+      expect.anything(),
+    );
+  });
+
+  it('stores auth and toasts on successful login', async () => {
+    // jsdom 不支持导航，压掉 location.href 的 Not implemented 噪音
+    const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    render(<LoginPage />);
+
+    fireEvent.change(screen.getByPlaceholderText('学号或用户名均可'), {
+      target: { value: '2024990001' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('请输入密码'), {
+      target: { value: 'secret123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '进入学习空间' }));
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/auth/login',
+        expect.objectContaining({ method: 'POST' }),
+      );
+      expect(mockStoreAuth).toHaveBeenCalled();
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: '登录成功' }),
+      );
+    });
+    consoleSpy.mockRestore();
+  });
+
+  it('surfaces server error message on failed login', async () => {
+    mockFetch.mockResolvedValueOnce({
       ok: false,
-      json: jest.fn().mockResolvedValue({
-        error: '用户名或密码错误'
-      })
-    };
-    (fetch as jest.Mock).mockResolvedValue(mockResponse);
-
+      status: 401,
+      json: async () => ({ error: '账号或密码不正确' }),
+    } as Response);
     render(<LoginPage />);
-    
-    const emailInput = screen.getByLabelText('邮箱或用户名');
-    const passwordInput = screen.getByLabelText('密码');
-    const loginButton = screen.getByRole('button', { name: /登录/ });
-    
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    fireEvent.change(passwordInput, { target: { value: 'wrongpassword' } });
-    fireEvent.click(loginButton);
-    
-    await waitFor(() => {
-      expect(mockToast).toHaveBeenCalledWith({
-        title: '登录失败',
-        description: '用户名或密码错误',
-        variant: 'destructive'
-      });
+
+    fireEvent.change(screen.getByPlaceholderText('学号或用户名均可'), {
+      target: { value: 'nobody' },
     });
+    fireEvent.change(screen.getByPlaceholderText('请输入密码'), {
+      target: { value: 'wrong' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '进入学习空间' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('账号或密码不正确');
+    });
+    expect(mockStoreAuth).not.toHaveBeenCalled();
   });
 
-  it('handles successful registration', async () => {
-    const mockResponse = {
+  it('rejects login when returned role mismatches the selected tab', async () => {
+    mockFetch.mockResolvedValueOnce({
       ok: true,
-      json: jest.fn().mockResolvedValue({
-        accessToken: 'mock-token',
-        user: { id: 1, username: 'testuser', role: 'STUDENT' }
-      })
-    };
-    (fetch as jest.Mock).mockResolvedValue(mockResponse);
-
-    render(<LoginPage />);
-    
-    const registerTab = screen.getByRole('tab', { name: '注册' });
-    fireEvent.click(registerTab);
-    
-    const emailInput = screen.getByLabelText('邮箱 *');
-    const usernameInput = screen.getByLabelText('用户名 *');
-    const passwordInput = screen.getByLabelText('密码 *');
-    const confirmPasswordInput = screen.getByLabelText('确认密码 *');
-    const registerButton = screen.getByRole('button', { name: /注册/ });
-    
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    fireEvent.change(usernameInput, { target: { value: 'testuser' } });
-    fireEvent.change(passwordInput, { target: { value: 'password123' } });
-    fireEvent.change(confirmPasswordInput, { target: { value: 'password123' } });
-    fireEvent.click(registerButton);
-    
-    await waitFor(() => {
-      expect(fetch).toHaveBeenCalledWith('/api/auth/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          email: 'test@example.com',
-          username: 'testuser',
-          password: 'password123',
-          name: '',
-          role: 'STUDENT',
-          studentId: ''
-        })
-      });
-    });
-
-    await waitFor(() => {
-      expect(localStorageMock.setItem).toHaveBeenCalledWith('accessToken', 'mock-token');
-      expect(mockToast).toHaveBeenCalledWith({
-        title: '成功',
-        description: '注册成功！'
-      });
-      expect(mockPush).toHaveBeenCalledWith('/simulation');
-    });
-  });
-
-  it('handles registration failure', async () => {
-    const mockResponse = {
-      ok: false,
-      json: jest.fn().mockResolvedValue({
-        error: '用户名已存在'
-      })
-    };
-    (fetch as jest.Mock).mockResolvedValue(mockResponse);
-
-    render(<LoginPage />);
-    
-    const registerTab = screen.getByRole('tab', { name: '注册' });
-    fireEvent.click(registerTab);
-    
-    const emailInput = screen.getByLabelText('邮箱 *');
-    const usernameInput = screen.getByLabelText('用户名 *');
-    const passwordInput = screen.getByLabelText('密码 *');
-    const confirmPasswordInput = screen.getByLabelText('确认密码 *');
-    const registerButton = screen.getByRole('button', { name: /注册/ });
-    
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    fireEvent.change(usernameInput, { target: { value: 'existinguser' } });
-    fireEvent.change(passwordInput, { target: { value: 'password123' } });
-    fireEvent.change(confirmPasswordInput, { target: { value: 'password123' } });
-    fireEvent.click(registerButton);
-    
-    await waitFor(() => {
-      expect(mockToast).toHaveBeenCalledWith({
-        title: '注册失败',
-        description: '用户名已存在',
-        variant: 'destructive'
-      });
-    });
-  });
-
-  it('disables form inputs and buttons when loading', async () => {
-    const mockResponse = {
+      status: 200,
+      json: async () => ({ user: { id: 'u-9', role: 'TEACHER' } }),
+    } as Response);
+    // 角色不符时组件会补发 /api/auth/logout，需要第二个 resolved 值
+    mockFetch.mockResolvedValueOnce({
       ok: true,
-      json: jest.fn().mockResolvedValue({
-        accessToken: 'mock-token',
-        user: { id: 1, username: 'testuser', role: 'STUDENT' }
-      })
-    };
-    (fetch as jest.Mock).mockImplementation(() => new Promise(resolve => setTimeout(() => resolve(mockResponse), 100)));
-
+      status: 200,
+      json: async () => ({}),
+    } as Response);
     render(<LoginPage />);
-    
-    const emailInput = screen.getByLabelText('邮箱或用户名');
-    const passwordInput = screen.getByLabelText('密码');
-    const loginButton = screen.getByRole('button', { name: /登录/ });
-    
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    fireEvent.change(passwordInput, { target: { value: 'password123' } });
-    fireEvent.click(loginButton);
-    
-    // Check that inputs and button are disabled during loading
-    expect(emailInput).toBeDisabled();
-    expect(passwordInput).toBeDisabled();
-    expect(loginButton).toBeDisabled();
-    
-    // Check for loading spinner
-    expect(screen.getByRole('button', { name: /登录/ })).toContainHTML('animate-spin');
-    
-    await waitFor(() => {
-      expect(emailInput).not.toBeDisabled();
-      expect(passwordInput).not.toBeDisabled();
-      expect(loginButton).not.toBeDisabled();
+
+    fireEvent.change(screen.getByPlaceholderText('学号或用户名均可'), {
+      target: { value: 'teacher01' },
     });
+    fireEvent.change(screen.getByPlaceholderText('请输入密码'), {
+      target: { value: 'secret123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '进入学习空间' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '当前账号与所选登录角色不一致',
+      );
+    });
+    expect(mockClearStoredAuth).toHaveBeenCalled();
+    expect(mockStoreAuth).not.toHaveBeenCalled();
   });
 
-  it('handles network errors gracefully', async () => {
-    (fetch as jest.Mock).mockRejectedValue(new Error('Network error'));
-
+  it('toggles password visibility', () => {
     render(<LoginPage />);
-    
-    const emailInput = screen.getByLabelText('邮箱或用户名');
-    const passwordInput = screen.getByLabelText('密码');
-    const loginButton = screen.getByRole('button', { name: /登录/ });
-    
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    fireEvent.change(passwordInput, { target: { value: 'password123' } });
-    fireEvent.click(loginButton);
-    
-    await waitFor(() => {
-      expect(mockToast).toHaveBeenCalledWith({
-        title: '登录失败',
-        description: 'Network error',
-        variant: 'destructive'
-      });
-    });
+
+    const passwordInput = screen.getByPlaceholderText('请输入密码');
+    expect(passwordInput).toHaveAttribute('type', 'password');
+
+    const toggle = screen.getByRole('button', { name: '显示密码' });
+    fireEvent.click(toggle);
+    expect(passwordInput).toHaveAttribute('type', 'text');
+    expect(screen.getByRole('button', { name: '隐藏密码' })).toBeInTheDocument();
   });
 });

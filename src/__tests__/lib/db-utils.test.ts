@@ -202,11 +202,13 @@ describe('db-utils', () => {
       expect(console.warn).not.toHaveBeenCalled();
     });
 
-    it.skip('should warn for slow queries in development', async () => {
+    it('should warn for slow queries in development', async () => {
       const originalEnv = process.env.NODE_ENV;
       (process.env as any).NODE_ENV = 'development';
-      
-      jest.spyOn(performance, 'now')
+
+      // beforeEach 已给 spy 预置两次返回值，先清空再排队 0/150ms
+      (performance.now as jest.Mock)
+        .mockReset()
         .mockReturnValueOnce(0)
         .mockReturnValueOnce(150); // 150ms duration (slow)
       
