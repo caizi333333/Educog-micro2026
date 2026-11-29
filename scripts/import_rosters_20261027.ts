@@ -4,8 +4,9 @@ import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
-const ROOT = '/Users/alex/tmp/roster_import_20261027';
-const INITIAL_PASSWORD = 'Xzyc2026!mcu';
+const ROOT = process.env.ROSTER_IMPORT_DIR || '/Users/alex/tmp/roster_import_20261027';
+const INITIAL_PASSWORD = process.env.ROSTER_INITIAL_PASSWORD ?? missingEnv();
+function missingEnv(): never { throw new Error('set ROSTER_INITIAL_PASSWORD env var'); }
 
 const CLASSES = [
   { name: '0872-001', courseName: '[0872]微控制器应用技术', semester: '2026-2027-1', inviteCode: 'MCU0872001', csv: '0872-001.csv' },
