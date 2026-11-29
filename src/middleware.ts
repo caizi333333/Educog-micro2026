@@ -20,6 +20,7 @@ const publicPaths = [
   '/api/auth/register',
   '/api/auth/logout',
   '/api/site/version',
+  '/api/health/database',
   '/api/experiments',
   '/ilab/entry',
   '/ilab/error',
