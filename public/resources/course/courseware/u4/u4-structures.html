@@ -1591,7 +1591,7 @@ PUSH  B</pre>
       <div class="hw">
         <div><h3 class="ttl">课后作业（下次课前交）</h3>
           <ol><li>例 4-6 比大小：(40H)＝35H、(41H)＝42H 走哪一路？改数再答</li><li>例 4-11 清零：#16 误写 #15，少清了谁？四部分各对应哪几行</li><li>例 4-16 两次调用：第一次进子程序时 SP＝？栈里刚压的是什么</li></ol>
-          <div class="deep"><a href="../../01_标准/作业与练习/20261113_第4章第2次/课后作业_0872_第4章第2次_分支循环子程序_20261113.docx">作业 docx</a><a href="../../01_标准/作业与练习/20261113_第4章第2次/课后作业_0872_第4章第2次_分支循环子程序_20261113.md">作业 md</a></div>
+          <div class="deep"><code>作业附件：04_第04章_汇编程序设计/04_作业与测试/20261113_第4章第2次/（docx + md，线下）</code></div>
           <div class="note">思考题（沿用教案）：设计子程序，把 R0 所指内部 RAM 中 6 个单字节数从小到大排序。</div></div>
         <div class="nextch"><div class="k">NEXT · UNIT 05</div><h4>第 5 章 中断系统</h4><p>到现在，程序只会按自己的路走——顺序、分支、循环、调用都是“它自己决定”。下一章让外部事件也能<b>插队</b>：按键一按，CPU 放下手头的活先去处理，处理完再回来。<b>回来靠什么？还是今天的堆栈和断点。</b></p></div>
       </div>
@@ -1680,7 +1680,7 @@ function openClip(id){var s=id?SCN[id]:null;vm.classList.add('on');$('#vErr').te
   if(vid.readyState>=1)go();else vid.addEventListener('loadedmetadata',go,{once:true});}
 function closeClip(){vm.classList.remove('on');vid.pause();}
 vid.addEventListener('timeupdate',function(){if(stopAt!=null&&vid.currentTime>=stopAt){vid.pause();stopAt=null;}});
-vid.addEventListener('error',function(){$('#vErr').textContent='视频没找到：请确认 02_补充/讲解视频_成品/ 下有第二讲 mp4';});
+vid.addEventListener('error',function(){$('#vErr').textContent='视频没找到：请到「第 4 章 · 讲解视频」页签观看，或见本地 05_讲解视频/';});
 $('#vClose').onclick=closeClip;$('#vAll').onclick=function(){stopAt=null;$('#vRange').textContent='全片 10:15';};
 vm.addEventListener('click',function(e){if(e.target===vm)closeClip();});
 addEventListener('keydown',function(e){if(e.key==='Escape'&&vm.classList.contains('on'))closeClip();

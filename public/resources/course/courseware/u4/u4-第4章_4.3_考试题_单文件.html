@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第4章 4.3 考试题 · 原题与变种</title>
+<style>
+:root{--bg:#0d1218;--card:rgba(255,255,255,.045);--line:rgba(255,255,255,.13);--fg:#e8edf4;--mut:#9fb0c3;
+  --cy:#67e8f9;--cyb:hsl(184 82% 48% / .5);--am:#fbbf24;--gr:#34d399;--ro:#fb7185;--fs:"PingFang SC","Microsoft YaHei",sans-serif;--fm:ui-monospace,"SF Mono",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1100px 500px at 15% -5%,rgba(103,232,249,.06),transparent 60%),radial-gradient(900px 500px at 85% 0%,rgba(251,191,36,.05),transparent 60%),var(--bg);color:var(--fg);font:20px/1.75 var(--fs);-webkit-font-smoothing:antialiased}
+body.z1{font-size:23px}body.z2{font-size:26px}
+.wrap{max-width:min(1500px,94vw);margin:0 auto;padding:22px 0 60px}
+.eyebrow{font:600 15px var(--fm);color:var(--cy);letter-spacing:.08em;margin-bottom:4px}
+h1{font-size:34px;margin:0 0 6px;background:linear-gradient(90deg,#fff,var(--cy));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);font-size:18px;margin-bottom:14px}
+.topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:sticky;top:0;z-index:5;background:rgba(13,18,24,.92);backdrop-filter:blur(6px);padding:10px 0;border-bottom:1px solid var(--line)}
+.mode{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.mode button{border:0;background:transparent;color:var(--fg);font:600 18px var(--fs);padding:8px 18px;cursor:pointer}
+.mode button.on{background:var(--cyb);color:var(--cy)}
+.btn{cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--fg);font:600 18px var(--fs);padding:8px 16px;border-radius:9px}
+.btn.pri{background:var(--cyb);border-color:var(--cyb);color:var(--cy)}
+.btn.amb{border-color:rgba(251,191,36,.5);color:var(--am)}
+.btn.ghost{font-size:15px}
+.secs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.secs .chip{cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--fg);font:15px var(--fs);padding:5px 14px;border-radius:999px}
+.secs .chip.on{border-color:var(--cyb);color:var(--cy);background:rgba(103,232,249,.08)}
+.score{margin-left:auto;font:700 18px var(--fm);color:var(--am)}
+.card{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:18px 22px;margin:14px 0}
+.sech{font-size:24px;font-weight:800;color:var(--cy);margin:22px 0 8px}
+.q{border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02);padding:14px 18px;margin:12px 0}
+.q .top{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:var(--mut);margin-bottom:6px;flex-wrap:wrap}
+.q .src{color:var(--am);font-family:var(--fm)}
+.q .stem{line-height:1.7;white-space:pre-wrap}
+.q .opt{display:block;width:100%;text-align:left;cursor:pointer;margin:6px 0;padding:9px 14px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.04);color:var(--fg);font:20px var(--fs)}
+.q .opt.sel{border-color:var(--cyb);background:rgba(103,232,249,.1)}
+.q .opt.ok{border-color:var(--gr);background:rgba(52,211,153,.1)}
+.q .opt.bd{border-color:var(--ro);background:rgba(251,113,133,.1)}
+.q .fill{font:600 20px var(--fm);padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.05);color:var(--fg);width:340px;max-width:100%}
+.q .ansx{display:none;margin-top:10px;padding:10px 14px;border-radius:9px;background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.3);font-size:18px}
+.q .ansx.on{display:block}
+.q .verdict{font-weight:800;margin-left:10px}
+.q .mark{font-weight:800;font-size:22px}
+.examrow{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:10px 0}
+.examrow select{font:18px var(--fs);background:rgba(255,255,255,.06);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.timer{font:700 24px var(--fm);color:var(--am)}
+.result .rk{font-size:20px;margin:8px 0}
+.result .rk b{color:var(--cy)}
+.secrate{display:inline-block;min-width:170px}
+.foot{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.foot a{color:var(--cy)}
+.q .prog{font:600 20px var(--fm);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:9px;padding:8px 14px;line-height:1.55;margin:8px 0;overflow-x:auto}
+.q details{margin:8px 0}.q summary{cursor:pointer;font-size:15px;color:var(--cy)}
+.sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">微控制器原理及应用技术 · 第 4 章 4.3 基本程序结构 · 考试题</div>
+  <h1>第 4 章考试题：按教材出，原题与变种</h1>
+  <div class="sub">题号、例号按韩兴国《微控制器原理及应用技术》教材 · 不联网 · 不存数据 · 不记名</div>
+  <div class="topbar">
+    <div class="mode"><button id="mP" class="on" type="button">练习模式</button><button id="mE" type="button">模拟考模式</button></div>
+    <label style="font-size:15px">字号 <select id="fs"><option value="0" selected>标准</option><option value="1">大</option><option value="2">特大</option></select></label>
+    <span class="score" id="score"></span>
+  </div>
+
+  <div id="practice">
+    <div class="secs" id="secChips"></div>
+    <div id="plist"></div>
+  </div>
+
+  <div id="exam" hidden>
+    <div class="card" id="examCfg">
+      <div class="examrow"><b style="font-size:22px">模拟考 · 20 题（查表3 · 分支6 · 循环5 · 子程序4 · 位操作1 · 综合1，每题 5 分）</b></div>
+      <div class="examrow">
+        <button class="btn pri" id="draw" type="button">抽一套卷</button>
+        <button class="btn" id="redraw" type="button">重新抽卷</button>
+        <label>限时 <select id="tlim"><option value="0" selected>不限时</option><option value="1200">20 分钟</option><option value="1800">30 分钟</option></select></label>
+        <span class="timer" id="timer"></span>
+      </div>
+    </div>
+    <div id="elist"></div>
+    <div class="examrow"><button class="btn amb" id="submit" type="button" hidden>交卷</button></div>
+    <div class="result" id="result"></div>
+  </div>
+
+  <div class="foot"><a href="u4-structures.html">回到 4.3 课堂页 →</a>　·　题面与答案取自教材题库定稿，本页离线运行，不存任何数据。</div>
+</div>
+<script>
+var QS=[{"id": "T1", "sec": "4.3.2", "src": "教材 p79 原文", "kind": "选择", "q": "执行 MOVC A,@A+DPTR 后，DPTR 的内容？", "opts": ["A.加1 ", "B.不变 ", "C.变成表首址 ", "D.变成A的值"], "ans": "B", "exp": "教材：执行完这条指令后，DPTR 的内容不变。", "pg": "p78–79"}, {"id": "T2", "sec": "4.3.2", "src": "教材例4-3 变种", "kind": "填空", "q": "例4-3 程序（MOV DPTR,#SQR / MOV A,R0 / MOVC A,@A+DPTR / MOV R1,A / RET / SQR: DB 00H,01H,04H,09H,16H,25H,36H,49H,64H,81H），若 (R0)=07H，执行后 (R1)=____", "opts": null, "ans": "49H", "exp": "A=07H 作序号，取表第 8 项（从 0 数）＝49H，即 7²=49 的 BCD 码。", "pre": "例4-3 程序：", "code": "MOV DPTR,#SQR\nMOV A,R0\nMOVC A,@A+DPTR\nMOV R1,A\nRET\nSQR: DB 00H,01H,04H,09H,16H,25H,36H,49H,64H,81H", "post": "若 (R0)=07H，执行后 (R1)=____", "srclab": null, "pg": "p78–79"}, {"id": "T3", "sec": "4.3.2", "src": "教材例4-4 原题", "kind": "选择", "q": "例4-4 中 ADD A,#3 的\"3\"是怎么来的？", "opts": ["A.表有3行 ", "B.MOVC 下一条到表头之间的字节数（MOV HEX,A 2字节＋RET 1字节） ", "C.HEX 的地址低位 ", "D.MOVC 本身3字节"], "ans": "B", "exp": "教材：data 值是执行 MOVC A,@A+PC 后从当前 PC 到表格首址的距离。", "srclab": "例4-4", "code": " ORG 0100H\n HEX EQU 30H\nHEXASC: MOV A,HEX\n ANL A,#00001111B\n ADD A,#3\n MOVC A,@A+PC\n MOV HEX,A\n RET\nASCTAB: DB 30H,31H,32H,33H\n DB 34H,35H,36H,37H\n DB 38H,39H,41H,42H\n DB 43H,44H,45H,46H\n END", "pg": "p78–79"}, {"id": "T4", "sec": "4.3.2", "src": "教材习题12② 原题", "kind": "填空", "q": "程序：HEXASC: MOV A,60H / ANL A,#0FH / MOV 61H,A / ADD A,#3 / MOV 62H,A / MOVC A,@A+PC / MOV 30H,A / RET / ASCTAB: DB 30H…39H,41H…46H。若 (60H)=91H，则 (61H)=__，(62H)=__，(30H)=__", "opts": null, "ans": "01H，04H，31H", "exp": "低4位 01H；加3 得 04H；MOVC 后 PC 到表头隔 MOV 30H,A(2)+RET(1)=3 字节，取表第1项 31H（'1'）。", "pre": "程序：", "code": "HEXASC: MOV A,60H\nANL A,#0FH\nMOV 61H,A\nADD A,#3\nMOV 62H,A\nMOVC A,@A+PC\nMOV 30H,A\nRET\nASCTAB: DB 30H…39H,41H…46H", "post": "若 (60H)=91H，则 (61H)=__，(62H)=__，(30H)=__", "srclab": null, "pg": "p78–79"}, {"id": "T5", "sec": "4.3.2", "src": "教材习题12② 原题", "kind": "填空", "q": "同上程序，若 (60H)=7FH，则 (61H)=__，(62H)=__，(30H)=__", "opts": null, "ans": "0FH，12H，46H", "exp": "低4位 0FH；加3 得 12H；取表第15项 46H（'F'）。", "pre": "同上程序：", "code": "HEXASC: MOV A,60H\nANL A,#0FH\nMOV 61H,A\nADD A,#3\nMOV 62H,A\nMOVC A,@A+PC\nMOV 30H,A\nRET\nASCTAB: DB 30H…39H,41H…46H", "post": "同上，若 (60H)=7FH，则 (61H)=__，(62H)=__，(30H)=__", "srclab": null, "pg": "p78–79"}, {"id": "T6", "sec": "4.3.3", "src": "教材 p80 三要点", "kind": "选择", "q": "分支程序三要点中，\"处理分支冲突\"要用哪类指令隔离各分支？", "opts": ["A.条件转移 ", "B.无条件转移（如 SJMP） ", "C.比较指令 ", "D.逻辑指令"], "ans": "B", "exp": "教材：多个分支路径冲突时用无条件转移指令隔离，如 SJMP。", "pg": "p80–84"}, {"id": "T7", "sec": "4.3.3", "src": "教材例4-5 变种", "kind": "填空", "q": "例4-5（MOV A,R2 / JNB ACC.7,NEXT / CPL A / INC A / MOV R2,A / NEXT: SJMP NEXT），若 (R2)=FEH，执行后 (R2)=____", "opts": null, "ans": "02H", "exp": "FEH 最高位为1是负数：取反 01H，加1 得 02H，即 −2 的绝对值。", "pre": "例4-5：", "code": "MOV A,R2\nJNB ACC.7,NEXT\nCPL A\nINC A\nMOV R2,A\nNEXT: SJMP NEXT", "post": "若 (R2)=FEH，执行后 (R2)=____", "srclab": null, "pg": "p80–84"}, {"id": "T8", "sec": "4.3.3", "src": "教材例4-5 变种", "kind": "填空", "q": "同上，若 (R2)=35H，执行后 (R2)=____", "opts": null, "ans": "35H", "exp": "最高位为0是正数，JNB 直接转 NEXT，不变。", "pre": "例4-5：", "code": "MOV A,R2\nJNB ACC.7,NEXT\nCPL A\nINC A\nMOV R2,A\nNEXT: SJMP NEXT", "post": "同上，若 (R2)=35H，执行后 (R2)=____", "srclab": null, "pg": "p80–84"}, {"id": "T9", "sec": "4.3.3", "src": "教材例4-6 程序1 变种", "kind": "选择", "q": "程序1（SUBB 版），(40H)=35H，(41H)=5AH，执行后？", "opts": ["A.走 BIG1，(42H)=5AH ", "B.走 XCH，(42H)=35H ", "C.走 BIG1，(42H)=35H ", "D.走 XCH，(42H)=5AH"], "ans": "A", "exp": "5AH−35H 无借位 CY=0，JNC 转 BIG1，恢复 A=41H 的数 5AH 送 42H。", "srclab": "例4-6 程序1", "code": " ORG 0000H\n LJMP B1\n ORG 1000H\nB1: CLR C\n MOV A,40H\n MOV R3,A\n MOV A,41H\n SUBB A,R3\n JNC BIG1\n XCH A,R3\n SJMP BIG2\nBIG1: MOV A,41H\nBIG2: MOV 42H,A\n END", "pg": "p80–84"}, {"id": "T10", "sec": "4.3.3", "src": "教材例4-6 程序1 变种", "kind": "填空", "q": "程序1，(40H)=80H，(41H)=7FH，执行后 (42H)=____", "opts": null, "ans": "80H", "exp": "7FH−80H 有借位 CY=1，不跳，XCH A,R3 把大数 80H 换进 A，送 42H。", "srclab": "例4-6 程序1", "code": " ORG 0000H\n LJMP B1\n ORG 1000H\nB1: CLR C\n MOV A,40H\n MOV R3,A\n MOV A,41H\n SUBB A,R3\n JNC BIG1\n XCH A,R3\n SJMP BIG2\nBIG1: MOV A,41H\nBIG2: MOV 42H,A\n END", "pg": "p80–84"}, {"id": "T11", "sec": "4.3.3", "src": "教材例4-6 程序2 变种", "kind": "填空", "q": "程序2（CJNE 版），(40H)=(41H)=47H，执行后 (42H)=____，走的是哪一句？", "opts": null, "ans": "47H，SJMP BIG", "exp": "两数相等，CJNE 不跳，执行 SJMP BIG 直接存。", "srclab": "例4-6 程序2", "code": " ORG 0000H\n LJMP B2\n ORG 2000H\nB2: MOV A,40H\n CJNE A,41H,LOP\n SJMP BIG\nLOP: JNC BIG\n XCH A,41H\nBIG: MOV 42H,A\n END", "pg": "p80–84"}, {"id": "T12", "sec": "4.3.3", "src": "教材例4-7 变种", "kind": "填空", "q": "例4-7，若 (30H)=FCH（−4），执行后 (30H)=____", "opts": null, "ans": "01H", "exp": "非零、符号位为1 → x<0 → y=x+5：FCH+05H=101H，只留低8位 01H（即 −4+5=1）。", "srclab": "例4-7", "code": " ORG 0040H\nSTART: MOV A,30H\n JZ NEXT\n ANL A,#80H\n JZ DONE\n MOV A,#05H\n ADD A,30H\n MOV 30H,A\n SJMP DONE\nNEXT: MOV 30H,#20H\nDONE: SJMP DONE\n END", "pg": "p80–84"}, {"id": "T13", "sec": "4.3.3", "src": "教材例4-7 变种", "kind": "填空", "q": "例4-7，若 (30H)=00H，执行后 (30H)=____", "opts": null, "ans": "20H", "exp": "JZ NEXT → 20H 送 y。", "srclab": "例4-7", "code": " ORG 0040H\nSTART: MOV A,30H\n JZ NEXT\n ANL A,#80H\n JZ DONE\n MOV A,#05H\n ADD A,30H\n MOV 30H,A\n SJMP DONE\nNEXT: MOV 30H,#20H\nDONE: SJMP DONE\n END", "pg": "p80–84"}, {"id": "T14", "sec": "4.3.3", "src": "教材例4-8 原题", "kind": "填空", "q": "例4-8（判别式 Δ 程序：MOV A,30H / JNB ACC.7,YES / MOV 31H,#0 / SJMP FINISH / YES: JNZ TOW / MOV 31H,#1 / SJMP FINISH / TOW: MOV 31H,#2 / FINISH: SJMP $），设 (30H)=00H，执行后 (A)=__，(31H)=__", "opts": null, "ans": "00H，1", "exp": "符号位0 → YES；A=0 不跳 TOW → 31H=1（Δ=0，有相同实根）。", "pre": "例4-8（判别式 Δ 程序）：", "code": "MOV A,30H\nJNB ACC.7,YES\nMOV 31H,#0\nSJMP FINISH\nYES: JNZ TOW\nMOV 31H,#1\nSJMP FINISH\nTOW: MOV 31H,#2\nFINISH: SJMP $", "post": "设 (30H)=00H，执行后 (A)=__，(31H)=__", "srclab": null, "pg": "p80–84"}, {"id": "T15", "sec": "4.3.3", "src": "教材例4-8 变种", "kind": "填空", "q": "同上，若 (30H)=85H，执行后 (31H)=____", "opts": null, "ans": "0", "exp": "符号位为1，Δ<0，无实根。", "pg": "p80–84"}, {"id": "T16", "sec": "4.3.3", "src": "教材例4-8 变种", "kind": "填空", "q": "同上，若 (30H)=05H，执行后 (31H)=____", "opts": null, "ans": "2", "exp": "符号位0 → YES；A≠0 → TOW，有两个不同实根。", "pg": "p80–84"}, {"id": "T17", "sec": "4.3.3", "src": "教材例4-9 原题", "kind": "选择", "q": "例4-9 中 ADD A,R7 的作用？", "opts": ["A.R7 加1 ", "B.序号乘2，因为 DW 每个入口地址占2字节 ", "C.清零A ", "D.取低字节"], "ans": "B", "exp": "教材注释\"乘 2，调整偏移量\"；TAB 用 DW，每项2字节。", "srclab": "例4-9", "code": "START: MOV R7,#3\n ACALL JPNUM\n AJMP START\nJPNUM: MOV DPTR,#TAB\n MOV A,R7\n ADD A,R7\n MOV R3,A\n MOVC A,@A+DPTR\n XCH A,R3\n INC A\n MOVC A,@A+DPTR\n MOV DPL,A\n MOV DPH,R3\n CLR A\n JMP @A+DPTR\nTAB: DW PP0\n DW PP1\n DW PP2\n DW PP3\n DW PP4\nPP0: MOV 30H,#0\n RET\nPP1: MOV 30H,#1\n RET\nPP2: MOV 30H,#2\n RET\nPP3: MOV 30H,#3\n RET\nPP4: MOV 30H,#4\n RET", "pg": "p80–84"}, {"id": "T18", "sec": "4.3.3", "src": "教材例4-9 变种", "kind": "填空", "q": "例4-9，把 MOV R7,#3 改成 MOV R7,#2，执行后 (30H)=____", "opts": null, "ans": "2", "exp": "转 PP2，置功能号\"2\"。", "srclab": "例4-9", "code": "START: MOV R7,#3\n ACALL JPNUM\n AJMP START\nJPNUM: MOV DPTR,#TAB\n MOV A,R7\n ADD A,R7\n MOV R3,A\n MOVC A,@A+DPTR\n XCH A,R3\n INC A\n MOVC A,@A+DPTR\n MOV DPL,A\n MOV DPH,R3\n CLR A\n JMP @A+DPTR\nTAB: DW PP0\n DW PP1\n DW PP2\n DW PP3\n DW PP4\nPP0: MOV 30H,#0\n RET\nPP1: MOV 30H,#1\n RET\nPP2: MOV 30H,#2\n RET\nPP3: MOV 30H,#3\n RET\nPP4: MOV 30H,#4\n RET", "pg": "p80–84"}, {"id": "T19", "sec": "4.3.3", "src": "教材例4-10 变种", "kind": "填空", "q": "例4-10 128 路分支，(R3)=05H，执行 RL A 后 (A)=____，最后转到____", "opts": null, "ans": "0AH，ROUT05", "exp": "AJMP 占2字节，序号×2 作偏移；PRGTBL+0AH 处是 AJMP ROUT05。", "srclab": "例4-10", "code": "JMP128: MOV A,R3\n RL A\n MOV DPTR,#PRGTBL\n JMP @A+DPTR\nPRGTBL: AJMP ROUT00\n AJMP ROUT01\n …\n AJMP ROUT7F", "pg": "p80–84"}, {"id": "T20", "sec": "4.3.3", "src": "教材例4-10 原题", "kind": "选择", "q": "例4-10 对 ROUT00～ROUT7F 的地址有什么要求？", "opts": ["A.任意 64KB ", "B.必须和 AJMP 在同一个 2KB 存储区内 ", "C.必须在片内 RAM ", "D.必须连续"], "ans": "B", "exp": "教材说明：用 AJMP 时目的地址必须驻留在同一 2KB 区；改 LJMP 才能任意 64KB。", "srclab": "例4-10", "code": "JMP128: MOV A,R3\n RL A\n MOV DPTR,#PRGTBL\n JMP @A+DPTR\nPRGTBL: AJMP ROUT00\n AJMP ROUT01\n …\n AJMP ROUT7F", "pg": "p80–84"}, {"id": "T21", "sec": "4.3.4", "src": "教材 p84 原文", "kind": "选择", "q": "教材把循环程序分成哪 4 个部分？", "opts": ["A.初态、处理、修改、控制 ", "B.初态、循环体、结束 ", "C.输入、处理、输出、返回 ", "D.开始、判断、跳转、结束"], "ans": "A", "exp": "教材：循环初态、循环处理、循环修改、循环控制。", "pg": "p84–86"}, {"id": "T22", "sec": "4.3.4", "src": "教材例4-11 变种", "kind": "填空", "q": "例4-11 若把 MOV R7,#16 误写成 MOV R7,#15，最后一个没被清零的单元是____", "opts": null, "ans": "3FH", "exp": "只循环15次，清 30H～3EH，3FH 漏掉。", "srclab": "例4-11", "code": "MAIN: MOV R0,#30H\n MOV A,#00H\n MOV R7,#16\nLOOP: MOV @R0,A\n INC R0\n DJNZ R7,LOOP\n SJMP $", "pg": "p84–86"}, {"id": "T23", "sec": "4.3.4", "src": "教材习题3 变种", "kind": "填空", "q": "仿例4-11 把 20H～2FH 共 16 个单元清零：MOV R0,#____ / MOV A,#00H / MOV R7,#____ / LOOP: MOV @R0,A / INC R0 / DJNZ R7,LOOP", "opts": null, "ans": "20H，16", "exp": "起始地址 20H，共 16 个单元。", "pg": "p84–86"}, {"id": "T24", "sec": "4.3.4", "src": "教材例4-12 变种", "kind": "选择", "q": "例4-12，若 60H 单元一开始就是 '$'（24H），传送了几个字节？", "opts": ["A.0 ", "B.1 ", "C.16 ", "D.无限"], "ans": "A", "exp": "先判断后执行：第一次 CJNE 就相等，SJMP DONE，循环体一次都不执行。", "srclab": "例4-12", "code": "MAIN: MOV R0,#60H\n MOV DPTR,#1000H\nLOOP0: MOV A,@R0\n CJNE A,#24H,LOOP1\n SJMP DONE\nLOOP1: MOVX @DPTR,A\n INC R0\n INC DPTR\n SJMP LOOP0\nDONE: SJMP DONE", "pg": "p84–86"}, {"id": "T25", "sec": "4.3.4", "src": "教材例4-13 原题", "kind": "填空", "q": "例4-13 1ms 延时（R6=#32，R7=#7，12 MHz），总机器周期数____，延时____µs", "opts": null, "ans": "995，995", "exp": "1+[1+(1+1+2)×7+2]×32+2=995；12 MHz 下 1 个机器周期 1µs。", "srclab": "例4-13", "code": "DELAY1: MOV R6,#32\nDEL2: MOV R7,#7\nDEL3: NOP\n NOP\n DJNZ R7,DEL3\n DJNZ R6,DEL2\n RET", "pg": "p84–86"}, {"id": "T26", "sec": "4.3.4", "src": "教材例4-13 变种", "kind": "填空", "q": "例4-13 把 MOV R6,#32 改成 MOV R6,#20，其余不变，12 MHz 下延时____µs", "opts": null, "ans": "623", "exp": "1+[1+4×7+2]×20+2=1+31×20+2=623。", "srclab": "例4-13", "code": "DELAY1: MOV R6,#32\nDEL2: MOV R7,#7\nDEL3: NOP\n NOP\n DJNZ R7,DEL3\n DJNZ R6,DEL2\n RET", "pg": "p84–86"}, {"id": "T27", "sec": "4.3.4", "src": "教材习题9 原题", "kind": "填空", "q": "DELAY: MOV R6,#64H(1) / I1: MOV R7,#0FFH(1) / I2: DJNZ R7,I2(2) / DJNZ R6,I1(2) / RET(2)，f=12 MHz，延时____", "opts": null, "ans": "51303µs（约51.3ms）", "exp": "64H=100，0FFH=255：1+[1+2×255+2]×100+2=51303 个机器周期，×1µs。", "pre": "程序：", "code": "DELAY: MOV R6,#64H(1)\nI1: MOV R7,#0FFH(1)\nI2: DJNZ R7,I2(2)\nDJNZ R6,I1(2)\nRET(2)", "post": "f=12 MHz，延时____", "srclab": null, "pg": "p84–86"}, {"id": "T28", "sec": "4.3.4", "src": "教材习题8 变种", "kind": "填空", "q": "MOV A,#0 / MOV R2,#10 / LOOP: ADD A,R2 / DJNZ R2,LOOP，执行后 (A)=____", "opts": null, "ans": "37H", "exp": "10+9+…+1=55=37H（教材习题8 的答案）。", "pre": "", "code": "MOV A,#0\nMOV R2,#10\nLOOP: ADD A,R2\nDJNZ R2,LOOP", "post": "执行后 (A)=____", "srclab": null, "pg": "p84–86"}, {"id": "T29", "sec": "4.3.4", "src": "教材习题5 变种（读程序）", "kind": "填空", "q": "MOV A,20H / MOV R2,#8 / MOV R3,#0 / L: RLC A / JNC N / INC R3 / N: DJNZ R2,L，若 (20H)=A5H，执行后 (R3)=____", "opts": null, "ans": "4", "exp": "RLC 把每一位依次移进 CY，是1就加1；A5H=1010 0101B 有4个1。", "pre": "", "code": "MOV A,20H\nMOV R2,#8\nMOV R3,#0\nL: RLC A\nJNC N\nINC R3\nN: DJNZ R2,L", "post": "若 (20H)=A5H，执行后 (R3)=____", "srclab": null, "pg": "p84–86"}, {"id": "T30", "sec": "4.3.5", "src": "教材 p88 原文", "kind": "填空", "q": "ACALL 在 1000H（2字节指令），执行前 SP=60H。执行 ACALL 后 SP=__，(61H)=__，(62H)=__", "opts": null, "ans": "62H，02H，10H", "exp": "断点=1002H；先压低字节再压高字节，SP 每次先加1。", "pg": "p86–89"}, {"id": "T31", "sec": "4.3.5", "src": "教材 p86 原文", "kind": "选择", "q": "子程序的最后一条指令必须是？", "opts": ["A.SJMP $ ", "B.RET ", "C.RETI ", "D.END"], "ans": "B", "exp": "教材设计原则(2)：结尾必须有返回语句 RET，把断点弹回 PC。", "pg": "p86–89"}, {"id": "T32", "sec": "4.3.5", "src": "教材例4-14 变种", "kind": "填空", "q": "例4-14 SADD 子程序，入口 (R3)=F0H，(R4)=20H，出口 (R3)=__，(R4)=__", "opts": null, "ans": "01H，10H", "exp": "F0H+20H=110H，CY=1 → R3=01H；低字节 10H 存 R4。", "srclab": "例4-14 SADD", "code": "SADD: MOV A,R3\n CLR C\n ADD A,R4\n JC PP1\n MOV R3,#00H\n SJMP PP2\nPP1: MOV R3,#01H\nPP2: MOV R4,A\n RET", "pg": "p86–89"}, {"id": "T33", "sec": "4.3.5", "src": "教材例4-14 变种", "kind": "填空", "q": "同上，入口 (R3)=12H，(R4)=34H，出口 (R3)=__，(R4)=__", "opts": null, "ans": "00H，46H", "exp": "12H+34H=46H 无进位 → R3=00H。", "srclab": "例4-14 SADD", "code": "SADD: MOV A,R3\n CLR C\n ADD A,R4\n JC PP1\n MOV R3,#00H\n SJMP PP2\nPP1: MOV R3,#01H\nPP2: MOV R4,A\n RET", "pg": "p86–89"}, {"id": "T34", "sec": "4.3.5", "src": "教材例4-16 变种", "kind": "填空", "q": "例4-16（20H 单元十六进制转2位 ASCII，HEASC 子程序），若 (20H)=3AH，结果依次存入 R0 指向的两个单元为__、__", "opts": null, "ans": "33H，41H", "exp": "高半字节3 → '3'=33H；低半字节A → 'A'=41H。", "srclab": "例4-16", "code": "MAIN: MOV A,20H\n SWAP A\n PUSH ACC\n ACALL HEASC\n POP ACC\n MOV @R0,A\n INC R0\n PUSH 20H\n ACALL HEASC\n POP ACC\n MOV @R0,A\n SJMP $\nHEASC: MOV R1,SP\n DEC R1\n DEC R1\n XCH A,@R1\n ANL A,#0FH\n ADD A,#2\n MOVC A,@A+PC\n XCH A,@R1\n RET\nASCTAB: DB 30H,31H,32H,33H,34H,35H,36H,37H\n DB 38H,39H,41H,42H,43H,44H,45H,46H", "pg": "p86–89"}, {"id": "T35", "sec": "4.3.5", "src": "教材例4-16 原题", "kind": "选择", "q": "HEASC 里为什么要 DEC R1 两次？", "opts": ["A.表有两行 ", "B.ACALL 把2字节断点压在数据上面，R1=SP 减2才指到被转换数据 ", "C.R1 初值错了 ", "D.为了清零"], "ans": "B", "exp": "教材注释：R1 指向被转换数据；栈顶是 ACALL 压入的2字节 PC。", "srclab": "例4-16", "code": "MAIN: MOV A,20H\n SWAP A\n PUSH ACC\n ACALL HEASC\n POP ACC\n MOV @R0,A\n INC R0\n PUSH 20H\n ACALL HEASC\n POP ACC\n MOV @R0,A\n SJMP $\nHEASC: MOV R1,SP\n DEC R1\n DEC R1\n XCH A,@R1\n ANL A,#0FH\n ADD A,#2\n MOVC A,@A+PC\n XCH A,@R1\n RET\nASCTAB: DB 30H,31H,32H,33H,34H,35H,36H,37H\n DB 38H,39H,41H,42H,43H,44H,45H,46H", "pg": "p86–89"}, {"id": "T36", "sec": "4.3.5", "src": "教材例4-16 原题", "kind": "选择", "q": "HEASC 里 ADD A,#2 的\"2\"是？", "opts": ["A.MOVC 与 DB 之间的总字节数（XCH 1字节＋RET 1字节） ", "B.两位 ASCII ", "C.调用了两次 ", "D.SP 加2"], "ans": "A", "exp": "教材注释：所加值为 MOVC 与 DB 间总字节数。", "srclab": "例4-16", "code": "MAIN: MOV A,20H\n SWAP A\n PUSH ACC\n ACALL HEASC\n POP ACC\n MOV @R0,A\n INC R0\n PUSH 20H\n ACALL HEASC\n POP ACC\n MOV @R0,A\n SJMP $\nHEASC: MOV R1,SP\n DEC R1\n DEC R1\n XCH A,@R1\n ANL A,#0FH\n ADD A,#2\n MOVC A,@A+PC\n XCH A,@R1\n RET\nASCTAB: DB 30H,31H,32H,33H,34H,35H,36H,37H\n DB 38H,39H,41H,42H,43H,44H,45H,46H", "pg": "p86–89"}, {"id": "T37", "sec": "4.3.5", "src": "课件 p53 例题（第3章复习·子程序前置）", "kind": "填空", "q": "PUSH ACC / PUSH B / POP ACC / POP B，(A)=12H，(B)=34H，执行后 (A)=__，(B)=__", "opts": null, "ans": "34H，12H", "exp": "后进先出，A、B 互换。", "pg": "p86–89"}, {"id": "T38", "sec": "4.3.6", "src": "教材例4-17 原题", "kind": "选择", "q": "例4-17 中 MOV F0,C 的作用？", "opts": ["A.输出结果 ", "B.把第一个括号的运算结果暂存 ", "C.清进位 ", "D.读 P1.7"], "ans": "B", "exp": "教材注释：结果暂存于 F0。", "srclab": "例4-17", "code": " ORG 3000H\nSTART: MOV C,P1.7\n ORL C,/TF1\n ANL C,P1.6\n MOV F0,C\n MOV C,IE1\n ORL C,/21H.0\n ANL C,F0\n ANL C,21H.1\n MOV P1.0,C", "pg": "p89"}, {"id": "T39", "sec": "4.3.6", "src": "教材例4-17 变种", "kind": "填空", "q": "例4-17，P1.7=0，TF1=0，P1.6=1，IE1=1，21H.0=1，21H.1=1，执行后 P1.0=____", "opts": null, "ans": "1", "exp": "(P1.7 OR /TF1)=1，AND P1.6=1 → F0=1；(IE1 OR /21H.0)=1；1·1·21H.1(1)=1。", "srclab": "例4-17", "code": " ORG 3000H\nSTART: MOV C,P1.7\n ORL C,/TF1\n ANL C,P1.6\n MOV F0,C\n MOV C,IE1\n ORL C,/21H.0\n ANL C,F0\n ANL C,21H.1\n MOV P1.0,C", "pg": "p89"}, {"id": "T40", "sec": "4.3", "src": "教材习题12① 原题", "kind": "填空", "q": "(R0)=20H，(R1)=25H，(20H)=70H，(21H)=80H，(22H)=A0H，(25H)=A0H，(26H)=6FH，(27H)=76H，执行 CLR C / MOV R2,#3 / LOOP: MOV A,@R0 / ADDC A,@R1 / MOV @R0,A / INC R0 / INC R1 / DJNZ R2,LOOP / JNC NEXT / MOV @R0,#01H / SJMP $ / NEXT: DEC R0 / SJMP $。求 (20H)、(21H)、(22H)、(23H)、(A)、(CY)", "opts": null, "ans": "10H，F0H，16H，01H，16H，1", "exp": "三字节带进位相加：70+A0=110→10H CY=1；80+6F+1=F0H CY=0；A0+76=116→16H CY=1；最后有进位 → (23H)=01H。", "pre": "(R0)=20H，(R1)=25H，(20H)=70H，(21H)=80H，(22H)=A0H，(25H)=A0H，(26H)=6FH，(27H)=76H，执行：", "code": "CLR C\nMOV R2,#3\nLOOP: MOV A,@R0\nADDC A,@R1\nMOV @R0,A\nINC R0\nINC R1\nDJNZ R2,LOOP\nJNC NEXT\nMOV @R0,#01H\nSJMP $\nNEXT: DEC R0\nSJMP $", "post": "求 (20H)、(21H)、(22H)、(23H)、(A)、(CY)", "srclab": null, "pg": "教材习题"}, {"id": "T41", "sec": "4.3", "src": "教材习题11 变种", "kind": "填空", "q": "MOV A,2BH / ANL A,#0FH / SWAP A / MOV 20H,A / MOV A,2AH / ANL A,#0FH / ORL 20H,A，若 (2AH)=37H，(2BH)=5CH，执行后 (20H)=____", "opts": null, "ans": "C7H", "exp": "2BH 低4位 C 移到高4位；2AH 低4位 7 放低4位。", "pre": "", "code": "MOV A,2BH\nANL A,#0FH\nSWAP A\nMOV 20H,A\nMOV A,2AH\nANL A,#0FH\nORL 20H,A", "post": "若 (2AH)=37H，(2BH)=5CH，执行后 (20H)=____", "srclab": null, "pg": "教材习题"}, {"id": "T42", "sec": "4.3", "src": "教材习题7 变种", "kind": "填空", "q": "X 高/低在 41H/40H，Y 高/低在 43H/42H，Z=X+Y 存 46H、45H、44H。若 X=12F0H，Y=34A5H，则 (44H)=__，(45H)=__，(46H)=__", "opts": null, "ans": "95H，47H，00H", "exp": "低字节 F0+A5=195H → 95H CY=1；高字节 12+34+1=47H 无进位 → 46H=00H。", "pg": "教材习题"}, {"id": "T43", "sec": "4.3", "src": "教材习题2 原题", "kind": "选择", "q": "下列哪一项不是教材 4.3 讲的基本程序结构？", "opts": ["A.顺序 ", "B.分支 ", "C.循环 ", "D.递归"], "ans": "D", "exp": "教材 4.3：顺序、查表、分支、循环、子程序、位操作。", "pg": "教材习题"}];
+var QR={};QS.forEach(function(q){QR[q.id]=q;});
+function norm(x){return String(x||'').toUpperCase().replace(/\s+/g,'').replace(/H$/,'');}
+function chk(q,box){
+  var ok=false;
+  if(q.opts){var s=box.querySelector('.opt.sel');if(!s)return null;ok=s.dataset.v===q.ans;
+    box.querySelectorAll('.opt').forEach(function(x){x.classList.remove('ok','bd');if(x.dataset.v===q.ans)x.classList.add('ok');else if(x===s)x.classList.add('bd');});
+  }else{var inp=box.querySelector('.fill');
+    var a=q.ans.split(/[，,]/),u=inp.value.split(/[，,]/);
+    if(!inp.value.trim())return null;
+    ok=u.length===a.length&&a.every(function(t,i){var n=norm(u[i]);var c=[norm(t),norm(t.replace(/[µμuU].*/,'')),norm(t.replace(/（.*$/,''))];return c.indexOf(n)>=0;});}
+  return ok;
+}
+function mkq(q,mode){
+  var d=document.createElement('div');d.className='q';d.dataset.id=q.id;
+  d.innerHTML='<div class="top"><span>'+q.id+' · '+q.kind+'</span><span class="src">'+q.src+' · '+q.pg+'</span></div>'+
+    '<div class="stem"></div>';
+  d.querySelector('.stem').textContent=q.pre||q.q;
+  if(q.code){var pre=document.createElement('pre');pre.className='prog';pre.textContent=q.code;
+    if(q.pre){d.querySelector('.stem').after(pre);}
+    else{var det=document.createElement('details');det.open=true;det.innerHTML='<summary>查看教材程序（'+q.srclab+'）</summary>';det.appendChild(pre);d.querySelector('.stem').after(det);}}
+  if(q.post){var ps=document.createElement('div');ps.className='stem';ps.textContent=q.post;d.insertBefore(ps,d.children[2]||null);
+    // put post right after the pre/details block
+    var anchor=d.querySelector('.prog')?d.querySelector('.prog').parentNode:d.querySelector('.stem');
+    if(anchor&&anchor.nextSibling)d.insertBefore(ps,anchor.nextSibling);else d.appendChild(ps);}
+  if(q.opts){q.opts.forEach(function(o){var b=document.createElement('button');b.className='opt';b.type='button';b.dataset.v=o[0];b.textContent=o;d.appendChild(b);});}
+  else{var r=document.createElement('div');r.className='examrow';
+    var n=q.ans.split(/[，,]/).length;
+    r.innerHTML='<input class="fill" placeholder="'+(n>1?'多个空用逗号隔开':'填写结果')+'">'+(mode==='p'?'<button class="btn chk" type="button">核对</button><span class="verdict"></span>':'')+'';
+    d.appendChild(r);}
+  var ax=document.createElement('div');ax.className='ansx';
+  ax.innerHTML='<b>答案：'+q.ans+'</b>　'+q.exp;d.appendChild(ax);
+  if(mode==='p'){
+    d.querySelectorAll('.opt').forEach(function(b){b.addEventListener('click',function(){d.querySelectorAll('.opt').forEach(function(x){x.classList.remove('sel')});b.classList.add('sel');});});
+    var c=d.querySelector('.chk');if(c)c.addEventListener('click',function(){
+      var ok=chk(q,d);var v=d.querySelector('.verdict');
+      if(ok===null){v.textContent='先作答';return;}
+      v.textContent=ok?'✔ 对':'✘ 不对';v.style.color=ok?'#34d399':'#fb7185';
+      d.querySelector('.ansx').classList.add('on');stat(q.id,ok);});
+  }else{
+    d.querySelectorAll('.opt').forEach(function(b){b.addEventListener('click',function(){d.querySelectorAll('.opt').forEach(function(x){x.classList.remove('sel')});b.classList.add('sel');});});
+  }
+  return d;
+}
+/* practice */
+var secs=['4.3.2','4.3.3','4.3.4','4.3.5','4.3.6','4.3'];
+var secNames={'4.3.2':'4.3.2 查表','4.3.3':'4.3.3 分支','4.3.4':'4.3.4 循环','4.3.5':'4.3.5 子程序','4.3.6':'4.3.6 位操作','4.3':'综合'};
+var chips=document.getElementById('secChips');
+chips.innerHTML='<span class="chip on" data-s="">全部</span>'+secs.map(function(s){return '<span class="chip" data-s="'+s+'">'+secNames[s]+'</span>';}).join('');
+var plist=document.getElementById('plist');
+secs.forEach(function(s){
+  var h=document.createElement('div');h.className='sech';h.textContent=secNames[s];h.dataset.sec=s;plist.appendChild(h);
+  QS.filter(function(q){return q.sec===s;}).forEach(function(q){var d=mkq(q,'p');d.dataset.sec=s;plist.appendChild(d);});
+});
+chips.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(){
+  chips.querySelectorAll('.chip').forEach(function(x){x.classList.remove('on')});c.classList.add('on');
+  var s=c.dataset.s;
+  plist.querySelectorAll('.q,.sech').forEach(function(e){e.style.display=(!s||e.dataset.sec===s)?'':'none';});
+});});
+var psDone={},psOk=0,psN=0;
+function stat(id,ok){if(!(id in psDone)){psDone[id]=1;psN++;if(ok)psOk++;}
+  else if(psDone[id]!==ok){psOk+=ok?1:-1;psDone[id]=ok;}
+  document.getElementById('score').textContent='练习：已对 '+psOk+' / 已判 '+psN+'（共 '+QS.length+' 题）';}
+/* exam */
+var cur=[],timeLeft=0,tm=null,submitted=false;
+function draw(){
+  submitted=false;document.getElementById('result').innerHTML='';
+  var el=document.getElementById('elist');el.innerHTML='';cur=[];
+  var plan={'4.3.2':3,'4.3.3':6,'4.3.4':5,'4.3.5':4,'4.3.6':1,'4.3':1};
+  for(var s in plan){var pool=QS.filter(function(q){return q.sec===s;}).slice();
+    for(var i=pool.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=pool[i];pool[i]=pool[j];pool[j]=t;}
+    pool.slice(0,plan[s]).forEach(function(q){cur.push(q);});}
+  var h=document.createElement('div');h.className='sech';h.textContent='模拟卷 · '+cur.length+' 题 · 作答中不显示对错';el.appendChild(h);
+  cur.forEach(function(q,i){var d=mkq(q,'e');d.querySelector('.top').firstChild.textContent='第 '+(i+1)+' 题 · '+q.id+' · '+q.kind;el.appendChild(d);});
+  document.getElementById('submit').hidden=false;
+  if(tm){clearInterval(tm);tm=null;}
+  var lim=+document.getElementById('tlim').value,tt=document.getElementById('timer');
+  if(lim>0){timeLeft=lim;tt.textContent='倒计时 '+Math.floor(timeLeft/60)+':00';
+    tm=setInterval(function(){timeLeft--;
+      tt.textContent='倒计时 '+Math.floor(timeLeft/60)+':'+String(timeLeft%60).padStart(2,'0');
+      if(timeLeft<=0){clearInterval(tm);tm=null;tt.textContent='时间到，自动交卷';submit();}},1000);}
+  else tt.textContent='';
+  examStat();window.scrollTo(0,document.getElementById('exam').offsetTop+100);
+}
+function submit(){
+  if(submitted)return;submitted=true;
+  if(tm){clearInterval(tm);tm=null;}
+  var score=0,res={},boxes=document.querySelectorAll('#elist .q');
+  cur.forEach(function(q,i){
+    var box=boxes[i],ok=chk(q,box);if(ok===null)ok=false;
+    var m=document.createElement('span');m.className='mark';m.textContent=ok?' ✔':' ✘';m.style.color=ok?'#34d399':'#fb7185';
+    box.querySelector('.top').appendChild(m);
+    box.querySelector('.ansx').classList.add('on');
+    res[q.sec]=res[q.sec]||{n:0,ok:0};res[q.sec].n++;if(ok){res[q.sec].ok++;score+=5;}
+  });
+  document.getElementById('submit').hidden=true;
+  var r=document.getElementById('result'),h='<div class="card"><b style="font-size:28px;color:var(--am)">得分：'+score+' / 100</b>';
+  for(var s in res)h+='<div class="rk"><span class="secrate">'+secNames[s]+'</span> 得分率 <b>'+res[s].ok+'/'+res[s].n+'</b></div>';
+  h+='</div>';r.innerHTML=h;window.scrollTo(0,r.offsetTop+300);
+}
+document.getElementById('draw').addEventListener('click',draw);
+document.getElementById('redraw').addEventListener('click',draw);
+document.getElementById('submit').addEventListener('click',submit);
+document.getElementById('mP').addEventListener('click',function(){
+  document.getElementById('practice').hidden=false;document.getElementById('exam').hidden=true;
+  this.classList.add('on');document.getElementById('mE').classList.remove('on');
+  document.getElementById('score').textContent='练习：已对 '+psOk+' / 已判 '+psN+'（共 '+QS.length+' 题）';});
+function examStat(){if(document.getElementById('exam').hidden)return;
+  var a=0;document.querySelectorAll('#elist .q').forEach(function(b){var f=b.querySelector('.rvfill')||b.querySelector('.fill');
+    if(b.querySelector('.opt.sel')||(f&&f.value.trim()))a++;});
+  var sc=document.getElementById('score');
+  sc.textContent=cur.length?('模拟考 · 已答 '+a+'/'+cur.length+' 题'):'模拟考 · 请先抽卷';}
+document.addEventListener('click',examStat);document.addEventListener('input',examStat);
+document.getElementById('mE').addEventListener('click',function(){
+  document.getElementById('practice').hidden=true;document.getElementById('exam').hidden=false;
+  this.classList.add('on');document.getElementById('mP').classList.remove('on');examStat();});
+document.getElementById('fs').addEventListener('change',function(){document.body.className=this.value==='0'?'':('z'+this.value);});
+</script>
+</body></html>

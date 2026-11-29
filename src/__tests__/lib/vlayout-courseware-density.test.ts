@@ -72,8 +72,15 @@ describe('courseware density tokens', () => {
     // 新页若改用 vlayout 必须三件齐挂，缺一即失败。
     const selfContained = new Set([
       'u3/u3-review.html',
+      'u3/u3-第3章总览_单文件.html',
       'u4/u4-structures.html',
+      'u4/u4-第4章_4.3_考试题_单文件.html',
+      'u4/u4-第4章总览_单文件.html',
       'u5/u5-timer-reload.html',
+      'u5/u5-524-例53整页_单文件.html',
+      'u8/3084_第8章_模拟量接口_虚拟仿真实验台_单文件.html',
+      'u8/3084_第8章_模拟量接口_交互学习全览_单文件.html',
+      'u8/3084_第1~11章_备考大题库_交互刷题与抽卷版.html',
     ]);
     for (const path of pages) {
       const rel = path.slice(COURSEWARE.length + 1);
