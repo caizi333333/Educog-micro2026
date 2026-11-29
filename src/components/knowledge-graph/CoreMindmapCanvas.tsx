@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Maximize2, Minus, Plus, RotateCcw } from 'lucide-react';
+import { Crosshair, Maximize2, Minus, Plus, RotateCcw } from 'lucide-react';
 import {
   CORE_MINDMAP_MODULES,
   CORE_MINDMAP_STAGES,
@@ -75,6 +75,17 @@ const COL_STAGE_OFFSET = 238;
 const COL_MOD_OFFSET = 478;
 const COL_LEAF_OFFSET = 752;
 
+// 视口交互：对齐专业导图工具（XMind / Miro / MindElixir）的语义。
+// 滚轮=平移、Ctrl/⌘+滚轮或触控板捏合=缩放到光标、拖拽平移、视口边缘钳制防丢图。
+const MIN_SCALE = 0.3;
+const MAX_SCALE = 2.0;
+const EDGE_KEEP = 88;
+const FOCUS_PAD = 56;
+const MINIMAP_W = 176;
+const MINIMAP_H = 122;
+
+type ViewTransform = { x: number; y: number; scale: number };
+
 function truncateLabel(text: string, maxChars: number): string {
   return text.length > maxChars ? `${text.slice(0, maxChars - 1)}…` : text;
 }
@@ -98,10 +109,16 @@ export function CoreMindmapCanvas({
   onToggleModule,
 }: CoreMindmapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [transform, setTransform] = useState({ x: 0, y: 0, scale: 0.68 });
+  const [transform, setTransform] = useState<ViewTransform>({ x: 0, y: 0, scale: 0.68 });
   const [dragging, setDragging] = useState(false);
   const dragOrigin = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
-  const didInitFit = useRef(false);
+  const transformRef = useRef(transform);
+  transformRef.current = transform;
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; mx: number; my: number; t: ViewTransform } | null>(null);
+  const animFrame = useRef<number | null>(null);
+  const manualView = useRef(false);
+  const minimapScrub = useRef(false);
 
   const visibleNodeSet = useMemo(() => new Set(nodes.map((n) => n.id)), [nodes]);
   const chainSet = useMemo(
@@ -247,9 +264,30 @@ export function CoreMindmapCanvas({
     };
   }, [activeStageId, collapsedModules, nodes]);
 
+  // 平移/缩放统一过钳制：任何手势后内容至少留 EDGE_KEEP 像素在视口内，导图不可能"跑丢"。
+  const clampTransform = useCallback(
+    (t: ViewTransform): ViewTransform => {
+      const el = containerRef.current;
+      const cw = el?.clientWidth || 960;
+      const ch = el?.clientHeight || 620;
+      const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, t.scale));
+      const minTX = EDGE_KEEP - layout.bounds.maxX * scale;
+      const maxTX = cw - EDGE_KEEP - layout.bounds.minX * scale;
+      const minTY = EDGE_KEEP - layout.bounds.maxY * scale;
+      const maxTY = ch - EDGE_KEEP - layout.bounds.minY * scale;
+      return {
+        x: Math.min(maxTX, Math.max(minTX, t.x)),
+        y: Math.min(maxTY, Math.max(minTY, t.y)),
+        scale,
+      };
+    },
+    [layout.bounds],
+  );
+
   const fitToView = useCallback(() => {
     const el = containerRef.current;
     if (!el) return;
+    manualView.current = false;
     const cw = el.clientWidth || 960;
     const ch = el.clientHeight || 620;
     const bw = Math.max(layout.bounds.width, 320);
@@ -264,63 +302,244 @@ export function CoreMindmapCanvas({
     });
   }, [layout.bounds]);
 
+  // 只在内容集变化时自动适配（阶段筛选/搜索/学轨/链路）；折叠模块保持相机不动。
+  const fitSignature = `${activeStageId}|${nodes.length}|${activeChain?.id ?? ''}`;
+  const lastFitSignature = useRef<string | null>(null);
   useEffect(() => {
+    if (lastFitSignature.current === fitSignature) return;
+    lastFitSignature.current = fitSignature;
     fitToView();
-    didInitFit.current = true;
+  }, [fitSignature, fitToView]);
+
+  // 容器尺寸变化时，只有用户没手动移过视角才重新适配，不打断阅读位置。
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      if (!manualView.current) fitToView();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [fitToView]);
 
-  const zoomBy = useCallback((factor: number) => {
+  const zoomAt = useCallback(
+    (factor: number, mx: number, my: number) => {
+      manualView.current = true;
+      setTransform((prev) => {
+        const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, prev.scale * factor));
+        const ratio = scale / prev.scale;
+        return clampTransform({
+          x: mx - (mx - prev.x) * ratio,
+          y: my - (my - prev.y) * ratio,
+          scale,
+        });
+      });
+    },
+    [clampTransform],
+  );
+
+  const zoomBy = useCallback(
+    (factor: number) => {
+      const el = containerRef.current;
+      zoomAt(factor, (el?.clientWidth || 960) / 2, (el?.clientHeight || 620) / 2);
+    },
+    [zoomAt],
+  );
+
+  // 滚轮=平移，Ctrl/⌘+滚轮或触控板捏合（浏览器上报 ctrlKey）=缩放到光标。
+  // React 的 onWheel 是 passive，preventDefault 不生效，必须挂非 passive 监听。
+  useEffect(() => {
     const el = containerRef.current;
-    const cw = el?.clientWidth || 960;
-    const ch = el?.clientHeight || 620;
-    setTransform((prev) => {
-      const nextScale = Math.max(0.32, Math.min(1.75, prev.scale * factor));
-      const ratio = nextScale / prev.scale;
-      return {
-        x: cw / 2 - (cw / 2 - prev.x) * ratio,
-        y: ch / 2 - (ch / 2 - prev.y) * ratio,
-        scale: nextScale,
-      };
-    });
-  }, []);
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      manualView.current = true;
+      const rect = el.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      if (e.ctrlKey || e.metaKey) {
+        const unit = e.deltaMode === 1 ? 0.06 : 0.0022;
+        zoomAt(Math.exp(-e.deltaY * unit), mx, my);
+      } else {
+        setTransform((prev) =>
+          clampTransform({ ...prev, x: prev.x - e.deltaX, y: prev.y - e.deltaY }),
+        );
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [clampTransform, zoomAt]);
 
-  const handleWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
-    if (!e.ctrlKey && !e.metaKey && Math.abs(e.deltaY) < 4) return;
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.1 : 0.91;
-    const rect = containerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    setTransform((prev) => {
-      const nextScale = Math.max(0.32, Math.min(1.75, prev.scale * factor));
-      const ratio = nextScale / prev.scale;
-      return {
-        x: mx - (mx - prev.x) * ratio,
-        y: my - (my - prev.y) * ratio,
-        scale: nextScale,
+  const animateTransform = useCallback(
+    (target: ViewTransform, duration = 340) => {
+      manualView.current = true;
+      if (animFrame.current) cancelAnimationFrame(animFrame.current);
+      const from = transformRef.current;
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const k = Math.min(1, (now - t0) / duration);
+        const ease = 1 - Math.pow(1 - k, 3);
+        setTransform(
+          clampTransform({
+            x: from.x + (target.x - from.x) * ease,
+            y: from.y + (target.y - from.y) * ease,
+            scale: from.scale + (target.scale - from.scale) * ease,
+          }),
+        );
+        animFrame.current = k < 1 ? requestAnimationFrame(step) : null;
       };
-    });
-  }, []);
+      animFrame.current = requestAnimationFrame(step);
+    },
+    [clampTransform],
+  );
 
+  useEffect(
+    () => () => {
+      if (animFrame.current) cancelAnimationFrame(animFrame.current);
+    },
+    [],
+  );
+
+  // 选中节点离屏时缓动聚焦；已在视口内保持相机不动（点击不拽画布）。
+  const focusNode = useCallback(
+    (nodeId: string, force = false) => {
+      const leaf = layout.leafMap.get(nodeId);
+      const el = containerRef.current;
+      if (!leaf || !el) return;
+      const cw = el.clientWidth || 960;
+      const ch = el.clientHeight || 620;
+      const { x, y, scale } = transformRef.current;
+      const sx0 = x + (leaf.x - leaf.w / 2) * scale;
+      const sx1 = x + (leaf.x + leaf.w / 2) * scale;
+      const sy0 = y + (leaf.y - leaf.h / 2) * scale;
+      const sy1 = y + (leaf.y + leaf.h / 2) * scale;
+      const inside =
+        sx0 >= FOCUS_PAD && sx1 <= cw - FOCUS_PAD && sy0 >= FOCUS_PAD && sy1 <= ch - FOCUS_PAD;
+      if (!force && inside) return;
+      const nextScale = inside ? scale : Math.min(1.4, Math.max(scale, 0.85));
+      animateTransform({
+        x: cw / 2 - leaf.x * nextScale,
+        y: ch / 2 - leaf.y * nextScale,
+        scale: nextScale,
+      });
+    },
+    [layout.leafMap, animateTransform],
+  );
+
+  const lastFocusedId = useRef(selectedNodeId);
+  useEffect(() => {
+    if (lastFocusedId.current === selectedNodeId) return;
+    lastFocusedId.current = selectedNodeId;
+    focusNode(selectedNodeId);
+  }, [selectedNodeId, focusNode]);
+
+  // 单指拖拽平移 + 双指捏合缩放（Pointer Events 原生支持触屏）。
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('[data-canvas-interactive="true"]')) return;
-    setDragging(true);
-    dragOrigin.current = { x: e.clientX, y: e.clientY, tx: transform.x, ty: transform.y };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch { /* 个别环境捕获失败不阻断手势 */ }
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (animFrame.current) {
+      cancelAnimationFrame(animFrame.current);
+      animFrame.current = null;
+    }
+    if (pointers.current.size === 1) {
+      setDragging(true);
+      dragOrigin.current = {
+        x: e.clientX,
+        y: e.clientY,
+        tx: transformRef.current.x,
+        ty: transformRef.current.y,
+      };
+    } else if (pointers.current.size === 2) {
+      const [p1, p2] = [...pointers.current.values()];
+      const rect = e.currentTarget.getBoundingClientRect();
+      pinch.current = {
+        d: Math.hypot(p1.x - p2.x, p1.y - p2.y),
+        mx: (p1.x + p2.x) / 2 - rect.left,
+        my: (p1.y + p2.y) / 2 - rect.top,
+        t: transformRef.current,
+      };
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!pointers.current.has(e.pointerId)) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    manualView.current = true;
+    if (pointers.current.size === 2 && pinch.current) {
+      const [p1, p2] = [...pointers.current.values()];
+      const rect = e.currentTarget.getBoundingClientRect();
+      const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      const mx = (p1.x + p2.x) / 2 - rect.left;
+      const my = (p1.y + p2.y) / 2 - rect.top;
+      const st = pinch.current;
+      const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, st.t.scale * (d / Math.max(1, st.d))));
+      const ratio = scale / st.t.scale;
+      setTransform(
+        clampTransform({
+          x: mx - (st.mx - st.t.x) * ratio,
+          y: my - (st.my - st.t.y) * ratio,
+          scale,
+        }),
+      );
+      return;
+    }
     if (!dragging) return;
-    setTransform((prev) => ({
-      ...prev,
-      x: dragOrigin.current.tx + (e.clientX - dragOrigin.current.x),
-      y: dragOrigin.current.ty + (e.clientY - dragOrigin.current.y),
-    }));
+    setTransform((prev) =>
+      clampTransform({
+        ...prev,
+        x: dragOrigin.current.tx + (e.clientX - dragOrigin.current.x),
+        y: dragOrigin.current.ty + (e.clientY - dragOrigin.current.y),
+      }),
+    );
   };
 
-  const handlePointerUp = () => {
-    setDragging(false);
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    pointers.current.delete(e.pointerId);
+    if (pointers.current.size < 2) pinch.current = null;
+    if (pointers.current.size === 1) {
+      const [p] = [...pointers.current.values()];
+      dragOrigin.current = {
+        x: p.x,
+        y: p.y,
+        tx: transformRef.current.x,
+        ty: transformRef.current.y,
+      };
+    }
+    if (pointers.current.size === 0) setDragging(false);
+  };
+
+  // 双击放大到光标（Shift+双击缩小），与专业导图一致。
+  const handleDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('[data-canvas-interactive="true"]')) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    zoomAt(e.shiftKey ? 1 / 1.35 : 1.35, e.clientX - rect.left, e.clientY - rect.top);
+  };
+
+  // 小地图：整图缩略 + 当前视口框；点击/按住拖动直接把相机送过去。
+  const minimap = useMemo(() => {
+    const b = layout.bounds;
+    const scale = Math.min((MINIMAP_W - 16) / b.width, (MINIMAP_H - 16) / b.height);
+    return {
+      scale,
+      ox: (MINIMAP_W - b.width * scale) / 2 - b.minX * scale,
+      oy: (MINIMAP_H - b.height * scale) / 2 - b.minY * scale,
+    };
+  }, [layout.bounds]);
+
+  const minimapNavigate = (e: React.PointerEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const wx = (e.clientX - rect.left - minimap.ox) / minimap.scale;
+    const wy = (e.clientY - rect.top - minimap.oy) / minimap.scale;
+    const el = containerRef.current;
+    const cw = el?.clientWidth || 960;
+    const ch = el?.clientHeight || 620;
+    manualView.current = true;
+    setTransform((prev) =>
+      clampTransform({ ...prev, x: cw / 2 - wx * prev.scale, y: ch / 2 - wy * prev.scale }),
+    );
   };
 
   // Cross-chapter arcs for selected node (prereqs & downstream) or activeChain
@@ -393,11 +612,11 @@ export function CoreMindmapCanvas({
   return (
     <div
       ref={containerRef}
-      onWheel={handleWheel}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onDoubleClick={handleDoubleClick}
       className={cn(
         'relative h-[620px] w-full select-none overflow-hidden rounded-xl border border-cyan-400/20 bg-[#060b12] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_60px_rgba(0,0,0,0.45)] xl:h-[680px]',
         dragging ? 'cursor-grabbing' : 'cursor-grab',
@@ -427,7 +646,7 @@ export function CoreMindmapCanvas({
           <span className="h-2 w-2 rounded-full bg-rose-400" />
           高频大题
         </span>
-        <span className="hidden text-slate-500 sm:inline">· 拖拽平移 / 滚轮缩放 / 点击模块折叠</span>
+        <span className="hidden text-slate-500 sm:inline">· 滚轮平移 / Ctrl+滚轮或捏合缩放 / 双击放大 / 点模块折叠</span>
       </div>
 
       {/* Top-Right Floating Zoom HUD */}
@@ -455,6 +674,15 @@ export function CoreMindmapCanvas({
           <Plus className="h-3.5 w-3.5" />
         </button>
         <span className="mx-0.5 h-4 w-px bg-white/10" aria-hidden />
+        <button
+          type="button"
+          onClick={() => focusNode(selectedNodeId, true)}
+          aria-label="定位到选中节点"
+          title="把当前选中的节点移到视口中央"
+          className="grid h-8 w-8 place-items-center rounded-md text-slate-300 transition hover:bg-white/10 hover:text-cyan-100"
+        >
+          <Crosshair className="h-3.5 w-3.5" />
+        </button>
         <button
           type="button"
           onClick={fitToView}
@@ -850,6 +1078,100 @@ export function CoreMindmapCanvas({
           ))}
         </g>
       </svg>
+
+      {/* Bottom-Right Minimap：缩略全景 + 视口框，点按直接导航 */}
+      <div
+        data-canvas-interactive="true"
+        className="absolute bottom-3 right-3 z-20 rounded-lg border border-white/12 bg-[#080f18]/88 p-1 shadow-xl backdrop-blur-md"
+      >
+        <svg
+          width={MINIMAP_W}
+          height={MINIMAP_H}
+          role="img"
+          aria-label="导图缩略导航"
+          className="block cursor-crosshair"
+          onPointerDown={(e) => {
+            minimapScrub.current = true;
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch { /* 捕获失败仍可点按导航 */ }
+            minimapNavigate(e);
+          }}
+          onPointerMove={(e) => {
+            if (minimapScrub.current) minimapNavigate(e);
+          }}
+          onPointerUp={() => {
+            minimapScrub.current = false;
+          }}
+          onPointerCancel={() => {
+            minimapScrub.current = false;
+          }}
+        >
+          <rect
+            x={minimap.ox - (ROOT_W / 2) * minimap.scale}
+            y={minimap.oy - (ROOT_H / 2) * minimap.scale}
+            width={ROOT_W * minimap.scale}
+            height={ROOT_H * minimap.scale}
+            rx={2}
+            fill="rgba(34,211,238,0.35)"
+          />
+          {layout.stages.map((s) => (
+            <g key={`mm-${s.stage.id}`}>
+              <rect
+                x={minimap.ox + (s.x - s.w / 2) * minimap.scale}
+                y={minimap.oy + (s.y - s.h / 2) * minimap.scale}
+                width={s.w * minimap.scale}
+                height={s.h * minimap.scale}
+                rx={1.5}
+                fill={s.stage.color}
+                fillOpacity={0.55}
+              />
+              {s.modules.map((m) =>
+                m.leaves.map((l) => (
+                  <rect
+                    key={`mm-leaf-${l.node.id}`}
+                    x={minimap.ox + (l.x - l.w / 2) * minimap.scale}
+                    y={minimap.oy + (l.y - l.h / 2) * minimap.scale}
+                    width={l.w * minimap.scale}
+                    height={Math.max(1.4, l.h * minimap.scale)}
+                    fill={
+                      l.node.id === selectedNodeId
+                        ? '#22d3ee'
+                        : prereqIds.has(l.node.id)
+                          ? '#fbbf24'
+                          : downstreamIds.has(l.node.id)
+                            ? '#34d399'
+                            : s.stage.color
+                    }
+                    fillOpacity={l.node.id === selectedNodeId ? 1 : 0.4}
+                  />
+                )),
+              )}
+            </g>
+          ))}
+          {/* 当前视口框 */}
+          {(() => {
+            const el = containerRef.current;
+            const cw = el?.clientWidth || 960;
+            const ch = el?.clientHeight || 620;
+            const vx = -transform.x / transform.scale;
+            const vy = -transform.y / transform.scale;
+            return (
+              <rect
+                x={minimap.ox + vx * minimap.scale}
+                y={minimap.oy + vy * minimap.scale}
+                width={(cw / transform.scale) * minimap.scale}
+                height={(ch / transform.scale) * minimap.scale}
+                fill="rgba(34,211,238,0.08)"
+                stroke="#22d3ee"
+                strokeWidth={1}
+                strokeDasharray="3 2"
+                pointerEvents="none"
+              />
+            );
+          })()}
+        </svg>
+      </div>
     </div>
   );
 }
