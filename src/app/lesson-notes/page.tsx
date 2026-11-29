@@ -164,12 +164,12 @@ const U5_NOTES: readonly LessonNote[] = [
 ] as const;
 
 const U6_NOTES: readonly LessonNote[] = [
-  { file: 'u6-cheatsheet', title: '核心考点一页通（静态打印）', sub: '零动态依赖！旧浏览器/手机/考前冲刺一键看全公式、模板、多机4拍与避坑', pointId: '7', pointName: '串行通信', kind: 'cheatsheet' },
   { file: 'u6-overview', title: '第 6 章串口交互台', sub: '帧动画（低位在前）· SCON/PCON(87H) · 波特率精算 · 多机点名 · B机找茬', pointId: '7', pointName: '串行通信', kind: 'interactive', recommended: true },
   { file: 'u6-lab', title: '串行通信工程应用实验室', sub: '双机收发握手、11.0592MHz 波特率误差对比与典型工程调试沙盒', pointId: '7.3', pointName: '串口工程应用', kind: 'lab' },
   { file: 'u6-quiz', title: '随堂 15 题自诊', sub: '15题 · 串口随堂自诊 · 10单选+5填空实时判分', pointId: '7.2', pointName: '89C51串口', kind: 'quiz' },
   { file: 'u6-quiz-baud3', title: '波特率计算 3 题', sub: '3题 · 波特率精算入门（0872） · 分步判分+解析', pointId: '7.2', pointName: '89C51串口', kind: 'quiz', track: '0872' },
   { file: 'u6-quiz-baud334', title: '波特率专项题库 334 题', sub: '334题 · 波特率专项题库（0872） · 题组抽练判分', pointId: '7.2', pointName: '89C51串口', kind: 'quiz', track: '0872' },
+  { file: 'u6-cheatsheet', title: '核心考点一页通（静态打印）', sub: '零动态依赖！旧浏览器/手机/考前冲刺一键看全公式、模板、多机4拍与避坑', pointId: '7', pointName: '串行通信', kind: 'cheatsheet' },
   { file: 'u6-directory', title: '本章目录 · 全件索引', sub: '串口交互台/工程实验室/三套测验/一页通——第 6 章 6 件一页导览', pointId: '7', pointName: '串行通信', kind: 'cheatsheet' },
 ] as const;
 
