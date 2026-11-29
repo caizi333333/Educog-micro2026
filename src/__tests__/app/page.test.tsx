@@ -93,6 +93,7 @@ describe('HomePage', () => {
     render(<HomePage />);
 
     const chapter = within(document.getElementById('item-3')!);
+    fireEvent.click(chapter.getByRole('button', { name: '展开平台单元3指令系统详情' }));
     expect(chapter.getByText('已显示 10 / 12 项可用资源。另有 2 项资源尚未提供链接，暂不可打开。')).toBeInTheDocument();
     expect(chapter.queryByRole('link', { name: /学习资料 12/ })).not.toBeInTheDocument();
     expect(chapter.queryByText('尚未提供的课件')).not.toBeInTheDocument();
@@ -124,7 +125,9 @@ describe('HomePage', () => {
       : []);
     render(<HomePage />);
 
-    const nextResource = within(document.getElementById('item-3')!).getByRole('link', { name: /打开实验：指令练习/ });
+    const chapter = within(document.getElementById('item-3')!);
+    fireEvent.click(chapter.getByRole('button', { name: '展开平台单元3指令系统详情' }));
+    const nextResource = chapter.getByRole('link', { name: /打开实验：指令练习/ });
     expect(nextResource).toHaveAttribute('href', '/simulation?experiment=exp02');
     expect(nextResource).not.toHaveAttribute('target');
   });
@@ -176,7 +179,7 @@ describe('HomePage', () => {
     fireEvent.click(target);
 
     expect(screen.getByPlaceholderText('搜索单元、知识点、资源...')).toHaveValue('');
-    expect(screen.getByRole('button', { name: '展开平台单元7串行通信详情' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '收起平台单元7串行通信详情' })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('10 / 10 UNITS')).toBeInTheDocument();
   });
 
@@ -304,6 +307,7 @@ describe('HomePage', () => {
   it('routes specialized course quizzes to their formal assessment instead of a chapter fallback', () => {
     render(<HomePage />);
 
+    fireEvent.click(screen.getByRole('button', { name: '展开平台单元3指令系统详情' }));
     const unitPractice = screen.getByRole('link', { name: /平台单元 3 测验 单元练习/ });
     expect(unitPractice).toHaveAttribute('href', '/quiz?chapter=3');
     expect(screen.getByRole('link', { name: /寻址方式 练习题/ })).toHaveAttribute(

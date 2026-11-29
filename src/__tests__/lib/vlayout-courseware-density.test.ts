@@ -68,7 +68,16 @@ describe('courseware density tokens', () => {
   it('links every u2–u5 page and keeps the sampled anchors', () => {
     const pages = coursewarePages();
     expect(pages.length).toBeGreaterThan(30);
+    // 自包含单页（复习速通/结构演练/重装台）自带布局体系，不走 vlayout 三件套；
+    // 新页若改用 vlayout 必须三件齐挂，缺一即失败。
+    const selfContained = new Set([
+      'u3/u3-review.html',
+      'u4/u4-structures.html',
+      'u5/u5-timer-reload.html',
+    ]);
     for (const path of pages) {
+      const rel = path.slice(COURSEWARE.length + 1);
+      if (selfContained.has(rel)) continue;
       const html = read(path);
       expect(html).toContain('data-vlayout="density"');
       expect(html).toContain('../lib/vlayout-density.css');
