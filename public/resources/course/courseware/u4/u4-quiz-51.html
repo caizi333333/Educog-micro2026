@@ -1082,13 +1082,14 @@ tslib/tslib.es6.js:
   var CHIP = "position:fixed;z-index:9999;padding:6px 12px;border-radius:8px;font-size:12.5px;line-height:1.4;box-shadow:0 2px 10px rgba(0,0,0,.25);font-family:inherit;";
   function fill(u) {
     var v = { name: u.name || u.username, klass: u["class"] || "", sid: u.studentId || u.username };
-    [["name", ["name", "mkName"]], ["klass", ["klass"]], ["sid", ["sid", "mkSid"]]].forEach(function (p) {
+    [["name", ["name", "mkName"]], ["klass", ["klass", "mkKlass"]], ["sid", ["sid", "mkSid"]]].forEach(function (p) {
       if (!v[p[0]]) return;
       p[1].forEach(function (id) {
         var e = document.getElementById(id);
         if (e) { e.value = v[p[0]]; e.readOnly = true; e.style.opacity = ".75"; }
       });
     });
+    curSid = v.sid || "";
     var h = document.querySelector("#login h2");
     if (h) h.textContent = "已登录 · 身份自动带入";
     var tip = document.querySelector("#login .small");
@@ -1123,7 +1124,7 @@ tslib/tslib.es6.js:
     });
   }
   /* —— 成绩落库 —— */
-  var posted = false;
+  var inFlight = {};
   function slug() {
     var m = /([^\/]+)\.html?/i.exec(location.pathname);
     return m ? decodeURIComponent(m[1]) : "page";
@@ -1145,11 +1146,11 @@ tslib/tslib.es6.js:
       });
     return spec.answer != null && norm(a) === norm(spec.answer);
   }
-  function grade(answers) {
-    var Q = window.__QUIZ__ && window.__QUIZ__.defaultQuestions;
+  function grade(answers, items) {
+    var Q = items || (window.__QUIZ__ && (window.__QUIZ__.defaultQuestions || window.__QUIZ__.questions));
     if (!Q || !answers) {
       var box = document.getElementById("scoreBox") ||
-        document.querySelector("[id*=score],[class*=score]");
+        document.querySelector("[id*=score],[id*=Score],[class*=score],[class*=Score]");
       if (box) {
         var m = /(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*分/.exec(box.textContent || "");
         var c = /对\s*(\d+)/.exec(box.textContent || ""),
@@ -1181,20 +1182,25 @@ tslib/tslib.es6.js:
     });
     return { score: got, correct: correct, count: Q.length };
   }
-  function tryPost(raw) {
-    if (posted || typeof raw !== "string" || !/^https?:$/.test(location.protocol)) return;
+  var curSid = "";
+  function tryPost(raw, k0) {
+    if (typeof raw !== "string" || !/^https?:$/.test(location.protocol)) return;
     var p; try { p = JSON.parse(raw); } catch (e) { return; }
     var st = p && p.state;
     if (!st || st.submitted !== true || !st.answers) return;
-    var flag = "quiz_attempt_posted::" + slug();
-    try { if (localStorage.getItem(flag)) { posted = true; return; } } catch (e) {}
-    posted = true;
+    var _qv = window.__QUIZ__ && window.__QUIZ__.quizVersion;
+    var _rv = st.quizVersion || p.quizVersion || "";
+    if (_qv && _rv && _rv !== _qv) return;
+    var rsid = st.profile && st.profile.sid;
+    if (rsid && curSid && rsid !== curSid) return;
+    var flag = "quiz_attempt_posted::" + (k0 || slug());
+    try { if (localStorage.getItem(flag) || inFlight[flag]) { inFlight[flag] = 1; return; } } catch (e) {}
+    inFlight[flag] = 1;
     var ms = st.frozenElapsedMs || st.lastKnownElapsedMs || (st.durationSec ? st.durationSec * 1000 : 0);
-    setTimeout(function () { send(st, p, ms); }, 60);
+    setTimeout(function () { send(st, p, ms, flag); }, 60);
   }
-  function send(st, p, ms) {
-    var flag = "quiz_attempt_posted::" + slug();
-    var g = grade(st.answers) || { score: 0, correct: 0, count: 0 };
+  function send(st, p, ms, flag) {
+    var g = grade(st.answers, st.items || p.items) || { score: 0, correct: 0, count: 0 };
     fetch("/api/quiz/static-attempt", {
       method: "POST", credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -1209,14 +1215,15 @@ tslib/tslib.es6.js:
     }).then(function (r) {
       if (r && r.ok) {
         try { localStorage.setItem(flag, "1"); } catch (e) {}
+        delete inFlight[flag];
         var t = new Date();
         receipt("已计入平台档案 ✓ " + ("0" + t.getHours()).slice(-2) + ":" + ("0" + t.getMinutes()).slice(-2) + " · " + g.score + " 分", true);
       } else {
-        posted = false;
+        delete inFlight[flag];
         receipt("提交未达平台（" + (r ? r.status : "网络") + "），本次仅本机存档", false);
       }
     }).catch(function () {
-      posted = false;
+      delete inFlight[flag];
       receipt("提交未达平台，本次仅本机存档", false);
     });
   }
@@ -1224,11 +1231,11 @@ tslib/tslib.es6.js:
     var _set = localStorage.setItem;
     localStorage.setItem = function (k, v) {
       _set.call(localStorage, k, v);
-      try { tryPost(v); } catch (e) {}
+      try { tryPost(v, k); } catch (e) {}
     };
     for (var i = 0; i < localStorage.length; i++) {
       var k0 = localStorage.key(i);
-      if (k0 && k0.indexOf("quiz_attempt_posted") !== 0) tryPost(localStorage.getItem(k0));
+      if (k0 && k0.indexOf("quiz_attempt_posted") !== 0) tryPost(localStorage.getItem(k0), k0);
     }
   } catch (e) {}
   try {
