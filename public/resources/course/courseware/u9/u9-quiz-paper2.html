@@ -1120,11 +1120,17 @@ tslib/tslib.es6.js:
 
 </script>
 <script>
-/* 考核身份桥+成绩落库（同一文件两态）：平台已登录 → 自动带入姓名/班级/学号并锁定，
-   提交后按 __QUIZ__ 逐题回评并向 /api/quiz/static-attempt 落一条成绩；
-   本地双击/未登录 → fetch 静默失败，保持手工填写表单与本机存档，行为不变。
-   另：线上部署版剥离 PDF 字体包时，自动隐藏「下载PDF*」按钮。 */
+/* 考核身份桥+成绩落库（同一文件两态）：平台已登录 → 自动带入姓名/班级/学号并锁定 + 身份徽标，
+   提交后按 __QUIZ__ 逐题回评并 POST /api/quiz/static-attempt（成功回执"已计入平台档案"，
+   失败提示"仅本机存档"）；本地双击/未登录 → 静默兜底，手工表单与本机存档行为不变。 */
 (function () {
+  function chip(id, css) {
+    var b = document.getElementById(id) || document.createElement("div");
+    b.id = id; b.style.cssText = css;
+    (document.body || document.documentElement).appendChild(b);
+    return b;
+  }
+  var CHIP = "position:fixed;z-index:9999;padding:6px 12px;border-radius:8px;font-size:12.5px;line-height:1.4;box-shadow:0 2px 10px rgba(0,0,0,.25);font-family:inherit;";
   function fill(u) {
     var v = { name: u.name || u.username, klass: u["class"] || "", sid: u.studentId || u.username };
     [["name", ["name", "mkName"]], ["klass", ["klass"]], ["sid", ["sid", "mkSid"]]].forEach(function (p) {
@@ -1141,6 +1147,24 @@ tslib/tslib.es6.js:
     var note = document.querySelector(".note");
     if (note && note.textContent.indexOf("请先填写") === 0)
       note.textContent = note.textContent.replace("请先填写姓名、班级、学号，再开始作答。", "已登录平台，身份自动带入，无需再填。");
+    chip("__quiz_idchip", CHIP + "top:12px;right:12px;background:#0f172ae6;color:#e2e8f0;border:1px solid #334155;")
+      .textContent = "已登录 · " + (v.name || "") + (v.sid ? " · " + v.sid : "");
+  }
+  function metaBadge() {
+    var Q = window.__QUIZ__, n = Q && (Q.defaultQuestions || Q.questions || []).length;
+    var meta = Q && Q.meta || {};
+    var bits = [];
+    if (meta.paperTitle || meta.title) bits.push(meta.paperTitle || meta.title);
+    if (n) bits.push(n + "题");
+    if (meta.durationMin) bits.push("建议" + meta.durationMin + "分钟");
+    if (!bits.length) return;
+    chip("__quiz_metachip", CHIP + "top:12px;left:12px;background:#0f172ae6;color:#cbd5e1;border:1px solid #334155;")
+      .textContent = bits.join(" · ");
+  }
+  function receipt(text, ok) {
+    chip("__quiz_rcpt", CHIP + "bottom:12px;right:12px;border:1px solid " +
+      (ok ? "#34d399;background:#064e3be8;color:#d1fae5" : "#f59e0b;background:#78350fe8;color:#fef3c7"))
+      .textContent = text;
   }
   function hidePdf() {
     var f = window.__QUIZ_PDF_FONTS__;
@@ -1149,7 +1173,7 @@ tslib/tslib.es6.js:
       if (/PDF/i.test(b.textContent || b.value || "")) b.style.display = "none";
     });
   }
-  /* —— 成绩落库：localStorage 出现 submitted 存档 → 按 __QUIZ__ 回评 → POST —— */
+  /* —— 成绩落库 —— */
   var posted = false;
   function slug() {
     var m = /([^\/]+)\.html?/i.exec(location.pathname);
@@ -1174,7 +1198,20 @@ tslib/tslib.es6.js:
   }
   function grade(answers) {
     var Q = window.__QUIZ__ && window.__QUIZ__.defaultQuestions;
-    if (!Q || !answers) return null;
+    if (!Q || !answers) {
+      var box = document.getElementById("scoreBox") ||
+        document.querySelector("[id*=score],[class*=score]");
+      if (box) {
+        var m = /(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*分/.exec(box.textContent || "");
+        var c = /对\s*(\d+)/.exec(box.textContent || ""),
+            w = /错\s*(\d+)/.exec(box.textContent || ""),
+            b = /未作答\s*(\d+)/.exec(box.textContent || "");
+        if (m) return { score: Number(m[1]),
+          correct: c ? +c[1] : 0,
+          count: (c && w && b) ? +c[1] + +w[1] + +b[1] : 0 };
+      }
+      return null;
+    }
     var total = 0, got = 0, correct = 0;
     Q.forEach(function (q) {
       var pts = Number(q.points) || 0;
@@ -1196,15 +1233,19 @@ tslib/tslib.es6.js:
     return { score: got, correct: correct, count: Q.length };
   }
   function tryPost(raw) {
-    if (posted || typeof raw !== "string") return;
+    if (posted || typeof raw !== "string" || !/^https?:$/.test(location.protocol)) return;
     var p; try { p = JSON.parse(raw); } catch (e) { return; }
     var st = p && p.state;
     if (!st || st.submitted !== true || !st.answers) return;
     var flag = "quiz_attempt_posted::" + slug();
     try { if (localStorage.getItem(flag)) { posted = true; return; } } catch (e) {}
     posted = true;
-    var g = grade(st.answers) || { score: 0, correct: 0, count: 0 };
     var ms = st.frozenElapsedMs || st.lastKnownElapsedMs || (st.durationSec ? st.durationSec * 1000 : 0);
+    setTimeout(function () { send(st, p, ms); }, 60);
+  }
+  function send(st, p, ms) {
+    var flag = "quiz_attempt_posted::" + slug();
+    var g = grade(st.answers) || { score: 0, correct: 0, count: 0 };
     fetch("/api/quiz/static-attempt", {
       method: "POST", credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -1217,9 +1258,18 @@ tslib/tslib.es6.js:
         payload: p
       })
     }).then(function (r) {
-      if (r && r.ok) { try { localStorage.setItem(flag, "1"); } catch (e) {} }
-      else posted = false;
-    }).catch(function () { posted = false; });
+      if (r && r.ok) {
+        try { localStorage.setItem(flag, "1"); } catch (e) {}
+        var t = new Date();
+        receipt("已计入平台档案 ✓ " + ("0" + t.getHours()).slice(-2) + ":" + ("0" + t.getMinutes()).slice(-2) + " · " + g.score + " 分", true);
+      } else {
+        posted = false;
+        receipt("提交未达平台（" + (r ? r.status : "网络") + "），本次仅本机存档", false);
+      }
+    }).catch(function () {
+      posted = false;
+      receipt("提交未达平台，本次仅本机存档", false);
+    });
   }
   try {
     var _set = localStorage.setItem;
@@ -1229,12 +1279,13 @@ tslib/tslib.es6.js:
     };
     for (var i = 0; i < localStorage.length; i++) {
       var k0 = localStorage.key(i);
-      if (k0 && /quiz/i.test(k0)) tryPost(localStorage.getItem(k0));
+      if (k0 && /quiz/i.test(k0) && k0.indexOf("quiz_attempt_posted") !== 0) tryPost(localStorage.getItem(k0));
     }
   } catch (e) {}
   try {
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hidePdf);
-    else hidePdf();
+    if (document.readyState === "loading")
+      document.addEventListener("DOMContentLoaded", function () { hidePdf(); metaBadge(); });
+    else { hidePdf(); metaBadge(); }
     if (!/^https?:$/.test(location.protocol)) return;
     fetch("/api/auth/me", { credentials: "include" })
       .then(function (r) { return r.ok ? r.json() : null; })

@@ -6,6 +6,11 @@ import { prisma } from '@/lib/prisma';
 // 页面身份桥在检测到 localStorage 出现 submitted 存档时 POST 到这里，
 // 落一条 QuizAttempt（quizId 以 "static:" 前缀与原生测验区分）。
 // 认证：与 /api/auth/me 同口径——Bearer 优先，cookie accessToken 兜底。
+//
+// 重复作答语义（定死）：全记录，不覆盖不取最高——每次到达服务端的提交落一行。
+// 页面侧靠 localStorage 防重标记 quiz_attempt_posted::<slug> 挡掉同机同卷的重复
+// 上报；换机/换浏览器/清存档后的重答视为新尝试（教师按时间序列看成长轨迹）。
+// 若将来要"一卷一分"，在查询侧按 (userId, quizId) 取 latest/max，不在这里合并。
 
 const MAX_PAYLOAD_CHARS = 60_000;
 

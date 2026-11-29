@@ -151,6 +151,15 @@ Key models:
 
 ## Development Guidelines
 
+### Courseware Sync SOP（备课本地 → 线上 courseware）
+本地源在 `~/Drsun/备课/`（规范见 `备课/00_学习内容制作与管理规范.md`），线上拷贝在 `public/resources/course/courseware/uN/`。同步三段式：
+
+1. **改本地源**：在 `备课/` 侧改 HTML 源文件（测验页同一份文件两态，不要改线上拷贝）
+2. **跑部署脚本**：`node scripts/deploy-courseware.mjs` 重新生成线上版（自动剥 course-ui/剥 `__QUIZ_PDF_FONTS__` 字体块/exportPdf→print/横幅注入/路径重写）；`node scripts/deploy-courseware.mjs --check` 只做漂移检查不写文件，CI 口径为 `16 一致 / 0 漂移 / 0 缺失`
+3. **注册+测试**：新条目在 `src/lib/lesson-notes.ts` NOTES 数组补一条（quiz 用 `kind:'quiz'`），跑 `npx jest src/__tests__/lib/lesson-notes-catalog.test.ts`（落盘自检）+ `vlayout-courseware-density`（自包含页须先列入豁免集并注明理由）
+
+测验页成绩落库：页内身份桥已含 `POST /api/quiz/static-attempt` 钩子，提交后自动回写 `QuizAttempt`（`quizId` = `static:<文件名>`），无需页面侧额外接线。
+
 ### Authentication Flow
 - JWT-based with refresh tokens
 - Role-based access control (RBAC)

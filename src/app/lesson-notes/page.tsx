@@ -148,10 +148,10 @@ const U4_NOTES: readonly LessonNote[] = [
   { file: 'u4-video', title: '讲解视频', sub: '第一讲精讲版：伪指令到查表，约 25 分钟', pointId: '3.5', pointName: '控制转移（前置）', kind: 'video', recommended: true },
   { file: 'u4-classroom', title: '课堂互动台', sub: '先选回炉、两次课或自测；#p-rev / #p-run / #p-quiz 仍打开原屏', pointId: '3.5', pointName: '控制转移（前置）', kind: 'interactive', recommended: true },
   { file: 'u4-structures', title: '第 2 次课 · 4.3 基本程序结构', sub: '分支判断、JMP @A+DPTR 散转、DJNZ 循环与子程序专题步进演练', pointId: '3.5', pointName: '4.3 程序结构', kind: 'interactive' },
-  { file: 'u4-quiz-mock', title: '第 1–4 章复习摸底测试', sub: '摸底温故卷 · 实时判分与逐题解析（0872）', pointId: '3.5', pointName: '汇编程序设计', kind: 'quiz', track: '0872' },
-  { file: 'u4-quiz-51', title: '复习测试 51 题（第 1–5 章）', sub: '跨章复习卷 · 判分+薄弱点诊断（0872）', pointId: '3.5', pointName: '汇编程序设计', kind: 'quiz', track: '0872' },
-  { file: 'u4-quiz-50', title: '综合复习测试 50 题 · 重点版', sub: '高频考点浓缩版 · 判分+解析（0872）', pointId: '3.5', pointName: '汇编程序设计', kind: 'quiz', track: '0872' },
-  { file: 'u4-quiz-81', title: '综合复习测试 81 题（第 1–6 章）', sub: '最大覆盖复习卷 · 判分+逐题解析（0872）', pointId: '3.5', pointName: '汇编程序设计', kind: 'quiz', track: '0872' },
+  { file: 'u4-quiz-mock', title: '第 1–4 章复习摸底测试', sub: '31题 · 第1–4章摸底（0872） · 判分+逐题解析', pointId: '3.5', pointName: '汇编程序设计', kind: 'quiz', track: '0872' },
+  { file: 'u4-quiz-51', title: '复习测试 51 题（第 1–5 章）', sub: '51题 · 第1–5章复习（0872） · 判分+薄弱点诊断', pointId: '3.5', pointName: '汇编程序设计', kind: 'quiz', track: '0872' },
+  { file: 'u4-quiz-50', title: '综合复习测试 50 题 · 重点版', sub: '50题 · 高频考点重点版（0872） · 判分+解析', pointId: '3.5', pointName: '汇编程序设计', kind: 'quiz', track: '0872' },
+  { file: 'u4-quiz-81', title: '综合复习测试 81 题（第 1–6 章）', sub: '81题 · 第1–6章综合（0872） · 判分+逐题解析', pointId: '3.5', pointName: '汇编程序设计', kind: 'quiz', track: '0872' },
 ] as const;
 
 const U5_NOTES: readonly LessonNote[] = [
@@ -159,17 +159,17 @@ const U5_NOTES: readonly LessonNote[] = [
   { file: 'u5-knowledge', title: '知识导览', sub: '三次课入口与媒资；#int-2 等深链仍回总览', pointId: '5', pointName: '中断系统', kind: 'cheatsheet' },
   { file: 'u5-lesson-3', title: '第 3 次课 · 定时与收口', sub: '⑭装值起；÷256 拆字节在 #hex-split', pointId: '6.3', pointName: '定时器应用', kind: 'interactive', recommended: true },
   { file: 'u5-timer-reload', title: '定时器计数与重装互动台', sub: '实时观测 TH/TL 加 1 溢出、方式 1 十六位初值与方式 2 自动重装', pointId: '6.2', pointName: '定时器工作方式', kind: 'interactive' },
-  { file: 'u5-quiz-interrupt', title: '中断系统课堂小测', sub: '当堂判分+逐题解析 · 平台身份自动带入（0872）', pointId: '5', pointName: '中断系统', kind: 'quiz', track: '0872' },
-  { file: 'u5-quiz-timer', title: '定时器课堂小测', sub: '装值/方式/溢出判分 · 平台身份自动带入（0872）', pointId: '6.2', pointName: '定时器工作方式', kind: 'quiz', track: '0872' },
+  { file: 'u5-quiz-interrupt', title: '中断系统课堂小测', sub: '10题 · 中断当堂（0872） · 判分+逐题解析', pointId: '5', pointName: '中断系统', kind: 'quiz', track: '0872' },
+  { file: 'u5-quiz-timer', title: '定时器课堂小测', sub: '10题 · 定时器当堂（0872） · 装值/方式/溢出判分', pointId: '6.2', pointName: '定时器工作方式', kind: 'quiz', track: '0872' },
 ] as const;
 
 const U6_NOTES: readonly LessonNote[] = [
   { file: 'u6-cheatsheet', title: '核心考点一页通（静态打印）', sub: '零动态依赖！旧浏览器/手机/考前冲刺一键看全公式、模板、多机4拍与避坑', pointId: '7', pointName: '串行通信', kind: 'cheatsheet' },
   { file: 'u6-overview', title: '第 6 章串口交互台', sub: '帧动画（低位在前）· SCON/PCON(87H) · 波特率精算 · 多机点名 · B机找茬', pointId: '7', pointName: '串行通信', kind: 'interactive', recommended: true },
   { file: 'u6-lab', title: '串行通信工程应用实验室', sub: '双机收发握手、11.0592MHz 波特率误差对比与典型工程调试沙盒', pointId: '7.3', pointName: '串口工程应用', kind: 'lab' },
-  { file: 'u6-quiz', title: '随堂 15 题自诊', sub: '10 单选 + 5 填空实时判分与薄弱点诊断（与纸质综合卷同源）', pointId: '7.2', pointName: '89C51串口', kind: 'quiz' },
-  { file: 'u6-quiz-baud3', title: '波特率计算 3 题', sub: '精算入门小卷 · 判分+解析（0872）', pointId: '7.2', pointName: '89C51串口', kind: 'quiz', track: '0872' },
-  { file: 'u6-quiz-baud334', title: '波特率专项题库 334 题', sub: '现场交互作答 · 题组抽练拉通（0872）', pointId: '7.2', pointName: '89C51串口', kind: 'quiz', track: '0872' },
+  { file: 'u6-quiz', title: '随堂 15 题自诊', sub: '15题 · 串口随堂自诊 · 10单选+5填空实时判分', pointId: '7.2', pointName: '89C51串口', kind: 'quiz' },
+  { file: 'u6-quiz-baud3', title: '波特率计算 3 题', sub: '3题 · 波特率精算入门（0872） · 分步判分+解析', pointId: '7.2', pointName: '89C51串口', kind: 'quiz', track: '0872' },
+  { file: 'u6-quiz-baud334', title: '波特率专项题库 334 题', sub: '334题 · 波特率专项题库（0872） · 题组抽练判分', pointId: '7.2', pointName: '89C51串口', kind: 'quiz', track: '0872' },
   { file: 'u6-directory', title: '本章目录 · 全件索引', sub: '串口交互台/工程实验室/三套测验/一页通——第 6 章 6 件一页导览', pointId: '7', pointName: '串行通信', kind: 'cheatsheet' },
 ] as const;
 
@@ -180,20 +180,21 @@ const U7_NOTES: readonly LessonNote[] = [
 const U8_NOTES: readonly LessonNote[] = [
   { file: 'u8-da-ad-stepper', title: '5 段程序单步演示台', sub: 'DAC单/双缓冲 · 例8-1三角↔锯齿波 · ADC 8路查询 · 例8-2中断（含原课件Bug对比）', pointId: '8.3', pointName: 'D/A与A/D程序', kind: 'interactive', recommended: true },
   { file: 'u8-3d-workbench', title: '3D 交互演示与试教台', sub: 'CD4051 64路扩展 · LF198 定格 · DAC双曲线实时拖 · ADC 8步天平 · 图8-17联动', pointId: '8', pointName: 'A/D与D/A转换', kind: 'interactive', recommended: true },
-  { file: 'u8-quiz-part1', title: '上节随堂测 10 题（多路开关）', sub: 'A1 互动判分：CD4051双向/INH、64路扩展、IN27拆解、MT8816与LF198（附纸质卷）', pointId: '8', pointName: '多路开关与S/H', kind: 'quiz' },
-  { file: 'u8-quiz-part2', title: '下节随堂测 10 题（D/A 与 A/D）', sub: 'A2 互动判分：DAC单双极性、双缓冲同步、5.12V量化与74LS04反相器（附纸质卷）', pointId: '8.3', pointName: 'DAC0832与ADC0809', kind: 'quiz' },
+  { file: 'u8-quiz-part1', title: '上节随堂测 10 题（多路开关）', sub: '10题 · A1 多路开关随堂测 · 互动判分+附纸质卷', pointId: '8', pointName: '多路开关与S/H', kind: 'quiz' },
+  { file: 'u8-quiz-part2', title: '下节随堂测 10 题（D/A 与 A/D）', sub: '10题 · A2 DAC/ADC 随堂测 · 互动判分+附纸质卷', pointId: '8.3', pointName: 'DAC0832与ADC0809', kind: 'quiz' },
   { file: 'u8-exam-pack', title: '压轴大题与速查资料包', sub: '精选2道期末大题、5段程序一页速查卡、A3全课导图与实验一二上机单 PDF 一站下载', pointId: '8', pointName: '期末压轴资料', kind: 'cheatsheet', recommended: true },
   { file: 'u8-cheatsheet', title: '核心考点一页通（静态打印）', sub: '10秒口地址破译 · CD4051 32路直连INH · DAC公式与INC DPH · ADC双模板', pointId: '8', pointName: 'A/D与D/A转换', kind: 'cheatsheet' },
   { file: 'u8-overview', title: '三芯真DIP引脚交互台', sub: '三芯真DIP引脚透视 · 口地址拼图 · R-2R与双道船闸 · 图8-17慢动作与计算器', pointId: '8', pointName: 'A/D与D/A转换', kind: 'interactive' },
-  { file: 'u8-quiz', title: '综合 10 题小测（3084）', sub: '覆盖口地址反推、32路扩展、DAC单双极性、INC DPH与ADC查询闭环判分', pointId: '8', pointName: 'A/D与D/A转换', kind: 'quiz', track: '3084' },
-  { file: 'u8-quiz-midterm', title: '第 1–6 章前置期中复习测试', sub: '机考互动版 · 判分+逐题解析（3084）', pointId: '8', pointName: '期中复习测试', kind: 'quiz', track: '3084' },
-  { file: 'u8-directory', title: '本章目录 · 全件索引', sub: '3D试教台/5段程序单步/四套测验/速查包——第 8 章 9 件一页导览', pointId: '8', pointName: 'A/D与D/A转换', kind: 'cheatsheet' },
+  { file: 'u8-quiz', title: '综合 10 题小测（3084）', sub: '10题 · 模拟量接口综合（3084） · 判分+解析', pointId: '8', pointName: 'A/D与D/A转换', kind: 'quiz', track: '3084' },
+  { file: 'u8-quiz-midterm', title: '第 1–6 章前置期中复习测试', sub: '50题 · 第1–6章期中复习（3084） · 判分+逐题解析', pointId: '8', pointName: '期中复习测试', kind: 'quiz', track: '3084' },
+  { file: 'u8-directory', title: '本章目录 · 全件索引', sub: '3D试教台/5段程序单步/五套测验/速查包——第 8 章 10 件一页导览', pointId: '8', pointName: 'A/D与D/A转换', kind: 'cheatsheet' },
+  { file: 'u8-exam-bank', title: '备考大题库 700 题', sub: '700题 · 第1–11章刷题+随机抽卷（3084） · 判分+抽卷引擎', pointId: '8', pointName: '备考大题库', kind: 'quiz', track: '3084' },
 ] as const;
 
 const U9_NOTES: readonly LessonNote[] = [
   { file: 'u9-overview', title: '第 9 章人机接口总览', sub: '矩阵键盘行列扫描、LED/数码管动态消影与一口一题', pointId: '8', pointName: '人机交互接口', kind: 'interactive', recommended: true, track: '0872 删减 / 3084' },
-  { file: 'u9-quiz-paper1', title: '卷一 · 必考：人机接口', sub: '机电2402 分卷测试 · 判分+逐题解析', pointId: '8', pointName: '人机交互接口', kind: 'quiz', track: '3084' },
-  { file: 'u9-quiz-paper2', title: '卷二 · 选考：AD/DA 模拟量接口', sub: '机电2402 分卷测试 · 判分+逐题解析', pointId: '8', pointName: 'A/D与D/A转换', kind: 'quiz', track: '3084' },
+  { file: 'u9-quiz-paper1', title: '卷一 · 必考：人机接口', sub: '21题 · 卷一必考人机接口（3084） · 判分+逐题解析', pointId: '8', pointName: '人机交互接口', kind: 'quiz', track: '3084' },
+  { file: 'u9-quiz-paper2', title: '卷二 · 选考：AD/DA 模拟量接口', sub: '20题 · 卷二选考 ADDA（3084） · 判分+逐题解析', pointId: '8', pointName: 'A/D与D/A转换', kind: 'quiz', track: '3084' },
 ] as const;
 
 const LABS_NOTES: readonly LessonNote[] = [

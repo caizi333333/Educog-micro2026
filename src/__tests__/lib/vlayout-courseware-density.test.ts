@@ -71,22 +71,22 @@ describe('courseware density tokens', () => {
     // 自包含单页（复习速通/结构演练/重装台）自带布局体系，不走 vlayout 三件套；
     // 新页若改用 vlayout 必须三件齐挂，缺一即失败。
     const selfContained = new Set([
-      'u3/u3-review.html',
-      'u3/u3-第3章总览_单文件.html',
-      'u4/u4-structures.html',
-      'u4/u4-第4章_4.3_考试题_单文件.html',
-      'u4/u4-第4章总览_单文件.html',
-      'u5/u5-timer-reload.html',
-      'u5/u5-524-例53整页_单文件.html',
-      'u4/u4-quiz-51.html',
-      'u4/u4-quiz-50.html',
-      'u4/u4-quiz-81.html',
-      'u4/u4-quiz-mock.html',
-      'u5/u5-quiz-interrupt.html',
-      'u5/u5-quiz-timer.html',
-      'u8/3084_第8章_模拟量接口_虚拟仿真实验台_单文件.html',
-      'u8/3084_第8章_模拟量接口_交互学习全览_单文件.html',
-      'u8/3084_第1~11章_备考大题库_交互刷题与抽卷版.html',
+      'u3/u3-review.html',                          // 复习速通引擎：自管密度/面板布局
+      'u3/u3-第3章总览_单文件.html',                 // L1 章索引页：卡片网格，无正文排版需求
+      'u4/u4-structures.html',                      // 结构演练引擎：自管面板布局
+      'u4/u4-第4章_4.3_考试题_单文件.html',           // 题目交互页：自带作答布局
+      'u4/u4-第4章总览_单文件.html',                 // L1 章索引页：卡片网格
+      'u5/u5-timer-reload.html',                    // 定时器重装演练台：自管布局
+      'u5/u5-524-例53整页_单文件.html',              // 例题整页演示：自管布局
+      'u4/u4-quiz-51.html',                         // 测验引擎：登录表单+判分报告自带布局
+      'u4/u4-quiz-50.html',                         // 测验引擎：同上
+      'u4/u4-quiz-81.html',                         // 测验引擎：同上
+      'u4/u4-quiz-mock.html',                       // 测验引擎：同上
+      'u5/u5-quiz-interrupt.html',                  // 测验引擎：同上
+      'u5/u5-quiz-timer.html',                      // 测验引擎：同上
+      'u8/3084_第8章_模拟量接口_虚拟仿真实验台_单文件.html',   // 仿真实验台：canvas/控制面板自管
+      'u8/3084_第8章_模拟量接口_交互学习全览_单文件.html',     // 交互学习全览：自管章节面板布局
+      'u8/3084_第1~11章_备考大题库_交互刷题与抽卷版.html',     // 刷题/抽卷引擎：自带筛选+答题布局
     ]);
     for (const path of pages) {
       const rel = path.slice(COURSEWARE.length + 1);
