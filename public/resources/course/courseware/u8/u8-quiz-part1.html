@@ -67,6 +67,7 @@ button.primary:hover{background:#333}
   "use strict";
   var META = {"course": "0872《微控制器应用技术》", "audience": "智工 1 班 / 智工 2 班（上节随堂测）", "title": "上节测试：多分一 / 一分多电路与采样保持（10 题 / 100 分）", "durationMin": 15, "minSubmitMin": 10, "chip": "CD4051 · 74LS138 · LF198", "quizVersion": "0872-part1-mux-10q-v1", "structureSummary": "一、多分一与一分多基础（5 题，50 分） → 二、多路扩展与采样保持（5 题，50 分），不含 D/A 与 A/D 芯片细节。", "note": "共 10 题（8 单选 ＋ 2 口算填空，每题 10 分，满分 100 分），只考上节课讲过的内容。开考满 10 分钟后解锁「提交并评分」与四选项对照解析。"};
   var DEFAULT_QUESTIONS = [{"id": "Q01", "section": "一、多分一与一分多基础", "kp": "为什么需要外接多路开关", "type": "mc", "points": 10, "stem": "工业现场有 8 个温度测点，通常用 1 片多路模拟开关分时轮流接通到后级电路，而不是配 8 套独立通道，最主要的原因是：", "choices": [{"key": "A", "text": "模拟量变化较慢，可分时复用节省硬件"}, {"key": "B", "text": "单片机自带 8 路模拟口，只需再接开关"}, {"key": "C", "text": "多路开关能把 8 路电压求和后一起放大"}, {"key": "D", "text": "多路开关可直接把温度变成二进制数字"}]}, {"id": "Q02", "section": "一、多分一与一分多基础", "kp": "多路开关（多分一）的真实作用", "type": "mc", "points": 10, "stem": "在「多分一」采集电路中，8 选 1 模拟开关 CD4051 真正完成的任务是：", "choices": [{"key": "A", "text": "把 8 路电压全部量化为 8 位数字编码"}, {"key": "B", "text": "按地址分时选通 1 路模拟信号不转换"}, {"key": "C", "text": "对 8 路模拟信号进行滤波并稳压输出"}, {"key": "D", "text": "把 1 路串行数字位拆分成 8 位并行口"}]}, {"id": "Q03", "section": "一、多分一与一分多基础", "kp": "多分一 vs 一分多概念区分", "type": "mc", "points": 10, "stem": "把 1 路模拟控制信号按一定顺序分时分配到多个不同执行回路（一进多出）的电路称为：", "choices": [{"key": "A", "text": "多路开关（多进一出）"}, {"key": "B", "text": "采样保持器（电压定格）"}, {"key": "C", "text": "反多路开关（一进多出）"}, {"key": "D", "text": "电平反相器（高低翻转）"}]}, {"id": "Q04", "section": "一、多分一与一分多基础", "kp": "CD4051 双向性与地址线数量", "type": "mc", "points": 10, "stem": "关于 8 通道模拟开关 CD4051 的通道选择线数量及信号传输方向，下列说法正确的是：", "choices": [{"key": "A", "text": "需 4 根选择线控制，且只能做一进多出"}, {"key": "B", "text": "需 3 根选择线 C/B/A，只能做多进一出"}, {"key": "C", "text": "需 8 根选择线控制，且信号可双向导通"}, {"key": "D", "text": "需 3 根选择线 C/B/A，信号可双向导通"}]}, {"id": "Q05", "section": "一、多分一与一分多基础", "kp": "CD4051 禁止端 INH 与通道编码", "type": "mc", "points": 10, "stem": "要使 CD4051 正常导通并选中第 2 号通道（CH2），禁止端 INH 与选择端 C、B、A 应分别设为：", "choices": [{"key": "A", "text": "INH=0，且 C=1、B=0、A=0"}, {"key": "B", "text": "INH=1，且 C=0、B=1、A=0"}, {"key": "C", "text": "INH=0，且 C=0、B=1、A=0"}, {"key": "D", "text": "INH=1，且 C=1、B=0、A=0"}]}, {"id": "Q06", "section": "二、多路扩展与采样保持", "kp": "两片 CD4051 扩展 16 路原理", "type": "mc", "points": 10, "stem": "用两片 CD4051 组成 16 路多路开关时，地址线 D3 直接接 1# 片的 INH，经一个非门后接 2# 片的 INH。当 D3=1 时：", "choices": [{"key": "A", "text": "1# 芯片被选中，2# 芯片被禁止"}, {"key": "B", "text": "2# 芯片被选中，1# 芯片被禁止"}, {"key": "C", "text": "两片芯片同时导通并叠加输出"}, {"key": "D", "text": "两片芯片均被禁止，全部断开"}]}, {"id": "Q07", "section": "二、多路扩展与采样保持", "kp": "期末大题核心：64 路扩展三线连法", "type": "mc", "points": 10, "stem": "【期末作图必考】用 8 片 CD4051 和 1 片 3-8 译码器（74LS138）构成 64 路多路开关，下列三处连线完全正确的是：", "choices": [{"key": "A", "text": "Y0~Y7 接各片 INH，低 3 位并联 CBA，OUT/IN 全并联"}, {"key": "B", "text": "Y0~Y7 接各片 CBA，高 3 位并联 INH，OUT/IN 全分开"}, {"key": "C", "text": "Y0~Y7 接各片电源，低 3 位并联 CBA，OUT/IN 全并联"}, {"key": "D", "text": "Y0~Y7 接各片 INH，高 3 位并联 CBA，OUT/IN 全分开"}]}, {"id": "Q08", "section": "二、多路扩展与采样保持", "kp": "32 路扩展芯片数口算（填空）", "type": "fill_text", "points": 10, "stem": "【口算填空】每片 CD4051 有 8 个通道。如果要设计一个 32 路的模拟多路开关，一共需要多少片 CD4051 芯片？（直接填整数）", "choices": null}, {"id": "Q09", "section": "二、多路扩展与采样保持", "kp": "64 路扩展楼栋号口算（填空）", "type": "fill_text", "points": 10, "stem": "【口算填空】64 路扩展电路由 0#～7# 共 8 片 CD4051 组成（0# 管 IN0~IN7，1# 管 IN8~IN15……）。若要选中第 27 路（IN27），应由几号芯片导通？（填 0~7 中的整数）", "choices": null}, {"id": "Q10", "section": "二、多路扩展与采样保持", "kp": "采样-保持器（S/H）的核心作用", "type": "mc", "points": 10, "stem": "在多路模拟开关后方接入采样-保持器（S/H，如 LF198），它最核心的作用是：", "choices": [{"key": "A", "text": "将微控制器数字信号还原成正负模拟电流"}, {"key": "B", "text": "把模拟电压直接转成 8 位二进制数字码"}, {"key": "C", "text": "代替 74LS138 完成 64 路通道地址译码"}, {"key": "D", "text": "在转换期间保持电压恒定，避免转换出错"}]}];
+  window.__QUIZ__ = { meta: META, questions: DEFAULT_QUESTIONS, quizVersion: META.quizVersion, answersHidden: true };
   var VAULT_B64 = "NmEECAFhDxEkEllZQSg1M3BuEX0Md3R/bi4gKFRAOWFvGF42WV1zEBpSSi88IDs6E2Vtd7737anI1Ni3wqbaoNXPo9faktu3s7rd1LXdtrnR7737yKjTzdSP5qzptNnDr9ngt92TqLfn7rfosbrI5r3XyqnU/dSUwKTBkNT7tdT6p92nvLjq5rrpnbnA97/L+af05Neo4qXJuNf4utfqvt+ttrrn5LX8urnb7L7+xKzDyRMcbWE6SEQqWl8RX0xSQX1qYSl2cH13dXq54eyk6p/f8dmzgJmmj5e8sLnSvNS1y8mznNar/fm5x9CqzL7VwtuwtKari7K5tZrYjtO1//yyv/io3e661eem5b3VyOuwt5+njpS6uL7Rpem4/PyyhN6o8dy43Mmm76vY+uyxh5GmuoawjLTTidG4wd6xlfio7N23xs2k17DX7O+xg4alvaG5rJTUst1ybXJ2c313dXq22Nar5J7f8dmxhJCkjq5/CAh0B25wpN/B1tbKs8Tlq8bErre1q/H03qzK05n+1rOo29jfp9zx1NDuuuTTpdPDo5exqOfD3r7m3LHF2bmk0d/SY350Exxvb3h9pdvao56fov/P3ZTZ3Ybw1YS319rjpMLY1efNs8/pqcf4rr6aq83w0bDZFQB/2I+Y3ePcperZ1N7Xs+ndqd3PraWOqOfy27DBFx1/EnwVCH9yqMbN2fDiuuTFqevZo4afqP/V3bXw0L712Iyo2uvzpNrT2N/Xer7J4ar/y96MwafttdXCr9f3kd6igrft7bTZk7zN13oiYG9hKl9TJSwnGgpjF9nxgN2ItLbE27XWiLDxz7/R/Krf8deI5KbvntXMrdTTpt6ykLzQwLrenrjE0r37yKjTzdSP5qzptNfXndT7qtCAnbrswbfRgrfw+77qzanN7hEBbavil9nDr9jeo9eLvrjMwLrenrjE0rvfzajfyte43aXJlN//tBMiHBgVY29iY2h0Sn0sOysoKT1hcRESD2F5GBIiVlI6QEwVCH8+ND44HX9vMCAvIC4qJRMKbWGzkJGlvq66lKLfhfC1/dKxtOyryfS3+Oen87vW1eywt5+lu5a4pI3Sn8+1/dKxtOyi6dS6w+Wk5ZDSzd+wq5qnjbG3h5fRvPq5wci2scKi6dS79MKk5ZDW5eKzrYBs06Tv1pCW2uL8p9/20t/Pd3R/biAzP1hfIw06TFUwFwt/Sxp2EGVwY7vAqLfi+rfj1qbExNS826TprtfjtNfHn92nvLjq5rT8kLnY5bDi4KnO6dSp5aTPvNT4jtTVkdeLvhwUdWJhAH+o2vK6zdWqy6vZzNC8uKqlo5y8sLoVHn9yA3BuEX2r+Pu47eGs96tzCXdlDQFj0Yra1rS+Emxwpe/Z1MP9sMXfqsXJawkQpfT60bfP0qvbEAkX2uj/p9zx2N/XsNDvqcrvrrSBquj614zP063z2IKc1ufdpNPO1eT2seXKpPLvrbySrsPXGhxjF3J9ChgV28vJqf373uPXsPzFpPjsro2wqMbm3oLi063W1oOT1OzypMDY1vf+sNbUqcXco7KNrsPXGhxjF3V9ChgV28vJqf373uPXvNr8qtfsr4mCqPrj35f40YzS1Zez1/LIpMv83uPFsP7dbHh3B2IBe3e6hLmkr7W5pYjSn8i1y828suKu1dp9MWNjaVBeLis6ShJ5FRO3nojSjdm51cizs+ai6cIcCHtzfgDf8d6yrIWmv5m5p7PeoPG28ea9j8ao8eyw8MOmxJvX4+K8uLmqtau6o5LTit+49v27jdOq7sW79MKmyqvU8uKwt4eriJ25vZrRusm21eyxlfii6dl9MWNjaWAAfmFvGEthVF8sR11FEGVwYxF2HX9vNDs8KT83aQsQIzY5VBxjF1QnQFRWWzFye3J21PvXsNDvqPfDpI2tqOfP0Ifs0I3f1b2E3ePYDAcM3uPEuuTEqPfDrrmAqOfP14ze0L7S1Zyt2uj/pO7U1Nr+er371qf05NS4y6rQtdXand7juHxyfwoIru7d3uPBFhxrfHpya9S/wabFqdXMmtbLmNeLvrvo5bXzvLfqx7DW/qbA9tmz8Kboq9PDtxNzEBpYQis5LjwaXisoJnplbDRhChMKbWG8rKmrmp6wjKLSlsW49v2xjd+o0Ou51OChy63V6dmwsICnjbG9sKXfjMy1xPe9sdar3vG8zM1hZxESD2FvGBKqoai3n5fYjsW5xtWykeip6sW5wM6m0pnX2euzpZWmqZm3jZTRv/223c29puuo+8K57POk34TVw8i6hLynjby3hKffhvy5wci9sMyo3d62ycKgy7MSYWN3exJ5FRO5nZvQk/G//ciyu9VtZHi3++Cn9JDVwvSwsLaqsLy4i6HSlsW49v28hcCl6OW41suhy63U9cOwsICmkau9sKXQpuq49v2zlu+p7eK6w8Km76vY+uywhLCmsIKwjLDSvde35uKxlcWl4ve6xMmqzrzV1Ou6hLmgtbN9HBgVdn1qYXC9pcal+vew8NWmxLzX1vuwoZimupu6saLRp++17MV0AXB8db/g96f+59Kwz2EoFBBhVF88WFdFEGVwY7r6gbry07HL1qjB8t6M16bxotXLhdXnsN24mbr027rjnrrx1b3a/6D/w9mP1qTmg9f4qt7judeLqbvowbfcgbrpz73Q56rMxtSU16vil9X/tdTagxfSlsW49v2xudmk0NW61ees97nVyvmyi4ukjq6wjLHYjt5yPH50Ew59YXplbDRhKl9DOiYnGgpjF3V9HBgVUzwzJCIgE2VtOy0zIGNjaVRIPS80UV5hDxF92JaH1uLfYREQBW94ZHi79MakwojXz/q6hKqmuKS4m5cXCn+5wci9sMyu1dlsbKnj8tSs/abIuNf5ihEcH3oYc7zQwLT8kLnGyrzg7arM/NS/wabFqdXsidjfqtu3sH18YXA7QSskOjYRIzsmOBMKbTh3eRJ5FRO2pKHfnfC//chgEbnt7LHfxanI4taK8qb6gdX5oRFuBhjessW5wMG8u/Cq3N+w8Mem7bMQDgdhCAZ0d97judeLvrvo1XIXdWt9YGl/qPf5rr68qNPE27DBFx1/EnoVCH9yqMbN2fDiuuTFDwt3ewQBbaXNl9XMudTPod2umrvr973ovbr047znwanb5NS92KbFqdXnr9non92LsrrV8rHUs31hdXocbnVjadik1Kv6l9//r9nVn9++tbrWxLvXmbfK/73n6m9wZgkQpezE35DC0Kj334S71ufdqM7U2fnMdWB/qu/6orG5q8j834r81rHdEhQXEBtye3J21/Lusvnxo/PZefODbX51AN//udTQmtGrsn8TotLVc7zN1Bl/f2+l64jU98+9h6umvYe2sLHRufa3++27jcSp7cx/Dwt3ewQBbaftgtXMudTPod6fk7nb3rfosbrI5rfjwKnU6dmz8GNtGNj8rhFuEN2wiLvp3rrXjH98dbDg1297a9S396DVuhI+GRF9UVZUWjAiY2h0E7fj5b3gyqbX0day9KzpogNj05Hm1aSH18LQpujr2N/EdWB/pPjspI24f4HmBQisibiwjLR0dmtgdGN018fisNfTqd/Sro2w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";
   var VAULT_KEY = "MCU80C51_0872_PART1_MUX_LOCK10";
   var STORAGE_NS = "0872_ch8_part1_mux_10q";
@@ -356,6 +357,9 @@ button.primary:hover{background:#333}
    提交后按 __QUIZ__ 逐题回评并 POST /api/quiz/static-attempt（成功回执"已计入平台档案"，
    失败提示"仅本机存档"）；本地双击/未登录 → 静默兜底，手工表单与本机存档行为不变。 */
 (function () {
+  if (!window.__QUIZ__ && (window.DEFAULT_QUESTIONS || window.META)) {
+    window.__QUIZ__ = { meta: window.META || {}, questions: window.DEFAULT_QUESTIONS || [], quizVersion: (window.META && window.META.quizVersion) || "" };
+  }
   function chip(id, css) {
     var b = document.getElementById(id) || document.createElement("div");
     b.id = id; b.style.cssText = css;
@@ -430,40 +434,41 @@ button.primary:hover{background:#333}
     return spec.answer != null && norm(a) === norm(spec.answer);
   }
   function grade(answers, items) {
-    var Q = items || (window.__QUIZ__ && (window.__QUIZ__.defaultQuestions || window.__QUIZ__.questions));
-    if (!Q || !answers) {
-      var box = document.getElementById("scoreBox") ||
-        document.querySelector("[id*=score],[id*=Score],[class*=score],[class*=Score]");
-      if (box) {
-        var m = /(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*分/.exec(box.textContent || "");
-        var c = /对\s*(\d+)/.exec(box.textContent || ""),
-            w = /错\s*(\d+)/.exec(box.textContent || ""),
-            b = /未作答\s*(\d+)/.exec(box.textContent || "");
-        if (m) return { score: Number(m[1]),
-          correct: c ? +c[1] : 0,
-          count: (c && w && b) ? +c[1] + +w[1] + +b[1] : 0 };
-      }
-      return null;
+    var Qz = window.__QUIZ__ || {};
+    var Q = items || Qz.defaultQuestions || Qz.questions;
+    if (Q && Q.length && !Qz.answersHidden && answers) {
+      var total = 0, got = 0, correct = 0;
+      Q.forEach(function (q) {
+        var pts = Number(q.points) || 0;
+        total += pts;
+        var a = answers[q.id];
+        if (Array.isArray(q.steps) && q.steps.length) {
+          var all = true;
+          q.steps.forEach(function (st) {
+            var sa = a && a[st.key];
+            if (scalarOk(st, sa)) got += Number(st.points) || 0;
+            else all = false;
+          });
+          if (all) correct++;
+          return;
+        }
+        if (a == null || a === "") return;
+        if (scalarOk(q, a)) { correct++; got += pts; }
+      });
+      return { score: got, correct: correct, count: Q.length };
     }
-    var total = 0, got = 0, correct = 0;
-    Q.forEach(function (q) {
-      var pts = Number(q.points) || 0;
-      total += pts;
-      var a = answers[q.id];
-      if (Array.isArray(q.steps) && q.steps.length) {
-        var all = true;
-        q.steps.forEach(function (st) {
-          var sa = a && a[st.key];
-          if (scalarOk(st, sa)) got += Number(st.points) || 0;
-          else all = false;
-        });
-        if (all) correct++;
-        return;
-      }
-      if (a == null || a === "") return;
-      if (scalarOk(q, a)) { correct++; got += pts; }
-    });
-    return { score: got, correct: correct, count: Q.length };
+    var box = document.getElementById("scoreBox") ||
+      document.querySelector("[id*=score],[id*=Score],[class*=score],[class*=Score]");
+    if (box) {
+      var m = /(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*分/.exec(box.textContent || "");
+      var c = /对\s*(\d+)/.exec(box.textContent || ""),
+          w = /错\s*(\d+)/.exec(box.textContent || ""),
+          b = /(?:未作答|空)\s*(\d+)/.exec(box.textContent || "");
+      if (m) return { score: Number(m[1]),
+        correct: c ? +c[1] : 0,
+        count: (c && w && b) ? +c[1] + +w[1] + +b[1] : (Q && Q.length) || 0 };
+    }
+    return null;
   }
   var curSid = "";
   function tryPost(raw, k0) {

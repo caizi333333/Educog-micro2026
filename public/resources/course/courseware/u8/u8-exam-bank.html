@@ -789,6 +789,9 @@ window.__QUIZ__ = {"meta": {"course": "3084《微控制器原理及应用技术�
    提交后按 __QUIZ__ 逐题回评并 POST /api/quiz/static-attempt（成功回执"已计入平台档案"，
    失败提示"仅本机存档"）；本地双击/未登录 → 静默兜底，手工表单与本机存档行为不变。 */
 (function () {
+  if (!window.__QUIZ__ && (window.DEFAULT_QUESTIONS || window.META)) {
+    window.__QUIZ__ = { meta: window.META || {}, questions: window.DEFAULT_QUESTIONS || [], quizVersion: (window.META && window.META.quizVersion) || "" };
+  }
   function chip(id, css) {
     var b = document.getElementById(id) || document.createElement("div");
     b.id = id; b.style.cssText = css;
@@ -863,40 +866,41 @@ window.__QUIZ__ = {"meta": {"course": "3084《微控制器原理及应用技术�
     return spec.answer != null && norm(a) === norm(spec.answer);
   }
   function grade(answers, items) {
-    var Q = items || (window.__QUIZ__ && (window.__QUIZ__.defaultQuestions || window.__QUIZ__.questions));
-    if (!Q || !answers) {
-      var box = document.getElementById("scoreBox") ||
-        document.querySelector("[id*=score],[id*=Score],[class*=score],[class*=Score]");
-      if (box) {
-        var m = /(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*分/.exec(box.textContent || "");
-        var c = /对\s*(\d+)/.exec(box.textContent || ""),
-            w = /错\s*(\d+)/.exec(box.textContent || ""),
-            b = /未作答\s*(\d+)/.exec(box.textContent || "");
-        if (m) return { score: Number(m[1]),
-          correct: c ? +c[1] : 0,
-          count: (c && w && b) ? +c[1] + +w[1] + +b[1] : 0 };
-      }
-      return null;
+    var Qz = window.__QUIZ__ || {};
+    var Q = items || Qz.defaultQuestions || Qz.questions;
+    if (Q && Q.length && !Qz.answersHidden && answers) {
+      var total = 0, got = 0, correct = 0;
+      Q.forEach(function (q) {
+        var pts = Number(q.points) || 0;
+        total += pts;
+        var a = answers[q.id];
+        if (Array.isArray(q.steps) && q.steps.length) {
+          var all = true;
+          q.steps.forEach(function (st) {
+            var sa = a && a[st.key];
+            if (scalarOk(st, sa)) got += Number(st.points) || 0;
+            else all = false;
+          });
+          if (all) correct++;
+          return;
+        }
+        if (a == null || a === "") return;
+        if (scalarOk(q, a)) { correct++; got += pts; }
+      });
+      return { score: got, correct: correct, count: Q.length };
     }
-    var total = 0, got = 0, correct = 0;
-    Q.forEach(function (q) {
-      var pts = Number(q.points) || 0;
-      total += pts;
-      var a = answers[q.id];
-      if (Array.isArray(q.steps) && q.steps.length) {
-        var all = true;
-        q.steps.forEach(function (st) {
-          var sa = a && a[st.key];
-          if (scalarOk(st, sa)) got += Number(st.points) || 0;
-          else all = false;
-        });
-        if (all) correct++;
-        return;
-      }
-      if (a == null || a === "") return;
-      if (scalarOk(q, a)) { correct++; got += pts; }
-    });
-    return { score: got, correct: correct, count: Q.length };
+    var box = document.getElementById("scoreBox") ||
+      document.querySelector("[id*=score],[id*=Score],[class*=score],[class*=Score]");
+    if (box) {
+      var m = /(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*分/.exec(box.textContent || "");
+      var c = /对\s*(\d+)/.exec(box.textContent || ""),
+          w = /错\s*(\d+)/.exec(box.textContent || ""),
+          b = /(?:未作答|空)\s*(\d+)/.exec(box.textContent || "");
+      if (m) return { score: Number(m[1]),
+        correct: c ? +c[1] : 0,
+        count: (c && w && b) ? +c[1] + +w[1] + +b[1] : (Q && Q.length) || 0 };
+    }
+    return null;
   }
   var curSid = "";
   function tryPost(raw, k0) {
