@@ -31,6 +31,6 @@ describe('Zod 4 React Hook Form adapter', () => {
     const result = await resolve({ name: ' ', email: 'not-an-email', remember: false }, undefined, options);
     expect(result.values).toEqual({});
     expect(result.errors.name).toMatchObject({ message: '请输入姓名', type: 'too_small' });
-    expect(result.errors.email).toMatchObject({ message: '邮箱格式无效', type: 'invalid_string' });
+    expect(result.errors.email).toMatchObject({ message: '邮箱格式无效', type: 'invalid_format' });
   });
 });

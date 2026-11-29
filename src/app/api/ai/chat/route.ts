@@ -79,7 +79,11 @@ const prepBaseSchema = z.object({
   mode: z.literal('teacher-prep'),
   expectedUserId: z.string().trim().min(1, '请先确认当前备课账号').max(128, '账号编号无效'),
   // Existing request receipts accept UUID-shaped IDs regardless of version.
-  requestId: z.string().uuid('requestId 必须为 UUID').transform((value) => value.toLowerCase()),
+  // Zod 4 的 .uuid() 只认 RFC 9562 小写规范形，但旧客户端可能带大写 UUID，先宽松校验再统一转小写去重
+  requestId: z
+    .string()
+    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'requestId 必须为 UUID')
+    .transform((value) => value.toLowerCase()),
   kind: z.enum(['case', 'exercise', 'review']),
   pointId: z.string().regex(/^\d+(?:\.\d+){0,2}$/, '知识点编号无效'),
   slideRefId: z.string().min(1).max(100).optional(),
