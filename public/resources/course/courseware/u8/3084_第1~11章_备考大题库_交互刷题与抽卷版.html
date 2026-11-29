@@ -769,7 +769,8 @@ window.__QUIZ__ = {"meta": {"course": "3084《微控制器原理及应用技术�
 </script>
 <script>
 /* 考核身份桥（同一文件两态）：平台已登录 → 自动带入姓名/班级/学号并锁定；
-   本地双击/未登录 → fetch 静默失败，保持手工填写表单，行为不变。 */
+   本地双击/未登录 → fetch 静默失败，保持手工填写表单，行为不变。
+   另：线上部署版剥离 PDF 字体包时，自动隐藏「下载PDF*」按钮（HTML/JSON 导出不受影响）。 */
 (function () {
   function fill(u) {
     var v = { name: u.name || u.username, klass: u["class"] || "", sid: u.studentId || u.username };
@@ -788,7 +789,16 @@ window.__QUIZ__ = {"meta": {"course": "3084《微控制器原理及应用技术�
     if (note && note.textContent.indexOf("请先填写") === 0)
       note.textContent = note.textContent.replace("请先填写姓名、班级、学号，再开始作答。", "已登录平台，身份自动带入，无需再填。");
   }
+  function hidePdf() {
+    var f = window.__QUIZ_PDF_FONTS__;
+    if (f && f.serif) return;
+    document.querySelectorAll("button,a,input[type=button]").forEach(function (b) {
+      if (/PDF/i.test(b.textContent || b.value || "")) b.style.display = "none";
+    });
+  }
   try {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hidePdf);
+    else hidePdf();
     if (!/^https?:$/.test(location.protocol)) return;
     fetch("/api/auth/me", { credentials: "include" })
       .then(function (r) { return r.ok ? r.json() : null; })
