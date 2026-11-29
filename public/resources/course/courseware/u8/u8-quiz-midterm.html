@@ -1551,11 +1551,11 @@ window.__QUIZ__ = {"meta": {"course": "3084《微控制器原理及应用技术�
     var _set = localStorage.setItem;
     localStorage.setItem = function (k, v) {
       _set.call(localStorage, k, v);
-      try { if (/quiz/i.test(String(k))) tryPost(v); } catch (e) {}
+      try { tryPost(v); } catch (e) {}
     };
     for (var i = 0; i < localStorage.length; i++) {
       var k0 = localStorage.key(i);
-      if (k0 && /quiz/i.test(k0) && k0.indexOf("quiz_attempt_posted") !== 0) tryPost(localStorage.getItem(k0));
+      if (k0 && k0.indexOf("quiz_attempt_posted") !== 0) tryPost(localStorage.getItem(k0));
     }
   } catch (e) {}
   try {
