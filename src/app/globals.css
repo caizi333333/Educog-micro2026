@@ -69,6 +69,9 @@
     --space-3: 16px;
     --space-4: 24px;
     --content-max-width: 800px;
+    /* 讲义壳列宽：课件 iframe 是主角，宽到近铺满；全屏按钮再兜底真·全屏 */
+    --lesson-shell-width: 1440px;
+    --lesson-shell-practice-width: 1720px;
 
     --sidebar-background: 220 20% 6%;
     --sidebar-foreground: 190 32% 94%;
@@ -497,12 +500,14 @@
 
   /*
     Lesson-notes shell (#67). Block gaps are --space-3 / --space-4.
-    The reading column is --content-max-width. At 1280 and wider, an open
-    practice strip sits beside the courseware and stays at most 40% wide.
-    Narrower viewports keep practice above the courseware (expand-on-top).
+    The reading column is --lesson-shell-width (wide player surface; the
+    courseware iframe is the star and fullscreen is one click away).
+    At 1280 and wider, an open practice strip sits beside the courseware
+    and stays at most 40% wide. Narrower viewports keep practice above
+    the courseware (expand-on-top).
   */
   .lesson-shell__banner-inner {
-    width: min(100%, var(--content-max-width));
+    width: min(100%, var(--lesson-shell-width));
     margin-inline: auto;
     display: flex;
     flex-wrap: wrap;
@@ -513,7 +518,7 @@
   }
 
   .lesson-shell__column {
-    width: min(100%, var(--content-max-width));
+    width: min(100%, var(--lesson-shell-width));
     margin-inline: auto;
     display: flex;
     flex-direction: column;
@@ -624,7 +629,7 @@
 
   @media (min-width: 1280px) {
     .lesson-shell__column:has(.lesson-shell__stage.is-practice) {
-      width: min(100%, calc(var(--content-max-width) / 0.6));
+      width: min(100%, var(--lesson-shell-practice-width));
     }
 
     .lesson-shell__stage.is-practice {
@@ -634,14 +639,50 @@
     }
 
     .lesson-shell__stage.is-practice > [data-practice] {
-      flex: 0 1 40%;
-      max-width: 40%;
+      flex: 0 1 38%;
+      max-width: 38%;
     }
 
     .lesson-shell__stage.is-practice > .lesson-shell__courseware {
       flex: 1 1 auto;
-      max-width: var(--content-max-width);
     }
+  }
+
+  /* 课件真·全屏：iframe 顶满视口，角落留一枚显式退出按钮 */
+  .lesson-shell__courseware {
+    position: relative;
+  }
+
+  .lesson-shell__courseware:fullscreen {
+    background: #070a0d;
+  }
+
+  .lesson-shell__courseware:fullscreen iframe {
+    height: 100dvh;
+  }
+
+  .lesson-shell__courseware .lesson-shell__fs-exit {
+    display: none;
+  }
+
+  .lesson-shell__courseware:fullscreen .lesson-shell__fs-exit {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-2);
+    z-index: 10;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: 44px;
+    padding-inline: var(--space-3);
+    border: 1px solid rgb(255 255 255 / 0.18);
+    border-radius: 8px;
+    background: rgb(7 10 13 / 0.82);
+    color: #e2e8f0;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
   }
 }
 

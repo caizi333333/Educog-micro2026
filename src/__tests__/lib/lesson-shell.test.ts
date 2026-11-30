@@ -78,10 +78,10 @@ describe('lesson shell entry', () => {
     expect(css).toContain('.lesson-shell__where');
     expect(css).toContain('flex: 1 1 16rem');
     expect(css).toContain('position: sticky');
-    expect(css).toContain('width: min(100%, var(--content-max-width))');
+    expect(css).toContain('width: min(100%, var(--lesson-shell-width))');
     expect(css).toContain('gap: var(--space-4)');
     expect(css).toContain('gap: var(--space-3)');
-    expect(css).toContain('max-width: 40%');
+    expect(css).toContain('max-width: 38%');
     expect(practice).toContain('var(--space-3)');
     expect(practice).toContain('var(--space-2)');
   });

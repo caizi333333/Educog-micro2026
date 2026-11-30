@@ -32,7 +32,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ExternalLink, NotebookPen, Share2 } from 'lucide-react';
+import { ExternalLink, Maximize2, Minimize2, NotebookPen, Share2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { CellSwitch, CellSwitchItem, CoursewareSeam, SurfaceKicker, cellSurfaceClass } from '@/components/shared/Cell';
 import { PublicSiteHeader } from '@/components/shared/PublicSiteChrome';
@@ -439,10 +439,12 @@ function LessonPlaceBar({
   crumbs,
   onOpen,
   onReturn,
+  fullscreen,
 }: {
   crumbs: readonly LessonPlaceCrumb[];
   onOpen: (crumb: LessonPlaceCrumb) => void;
   onReturn: () => void;
+  fullscreen?: { active: boolean; onToggle: () => void };
 }): React.JSX.Element {
   return (
     <div className="lesson-shell__where">
@@ -476,14 +478,32 @@ function LessonPlaceBar({
           );
         })}
       </nav>
-      <button
-        type="button"
-        onClick={onReturn}
-        title="回到本章课次入口，不使用浏览器后退"
-        className="inline-flex min-h-11 shrink-0 items-center rounded-md border border-white/[0.1] bg-white/[0.04] px-[var(--space-3)] text-sm font-semibold text-slate-100 transition hover:border-amber-300/40 hover:bg-amber-300/[0.08] hover:text-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/70"
-      >
-        回课次
-      </button>
+      <div className="flex shrink-0 items-center gap-[var(--space-2)]">
+        {fullscreen ? (
+          <button
+            type="button"
+            onClick={fullscreen.onToggle}
+            title={fullscreen.active ? '退出全屏（Esc）' : '课件全屏显示'}
+            aria-pressed={fullscreen.active}
+            className="inline-flex min-h-11 items-center gap-[var(--space-1)] rounded-md border border-white/[0.1] bg-white/[0.04] px-[var(--space-3)] text-sm font-semibold text-slate-100 transition hover:border-cyan-300/40 hover:bg-cyan-300/[0.08] hover:text-cyan-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/70"
+          >
+            {fullscreen.active ? (
+              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            {fullscreen.active ? '退出全屏' : '全屏'}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={onReturn}
+          title="回到本章课次入口，不使用浏览器后退"
+          className="inline-flex min-h-11 items-center rounded-md border border-white/[0.1] bg-white/[0.04] px-[var(--space-3)] text-sm font-semibold text-slate-100 transition hover:border-amber-300/40 hover:bg-amber-300/[0.08] hover:text-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/70"
+        >
+          回课次
+        </button>
+      </div>
     </div>
   );
 }
@@ -567,9 +587,26 @@ export default function LessonNotesPage(): React.JSX.Element {
   const [catalogQuery, setCatalogQuery] = useState('');
   // Bumped after a deep link or 「回课次」 so the courseware scrolls into view.
   const [coursewareScroll, setCoursewareScroll] = useState(0);
+  const [courseFullscreen, setCourseFullscreen] = useState(false);
+  const [fullscreenSupported, setFullscreenSupported] = useState(false);
   const frames = useRef(new Map<string, HTMLIFrameElement>());
   const unitStripRef = useRef<HTMLDivElement>(null);
   const coursewareRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setFullscreenSupported(Boolean(document.fullscreenEnabled));
+    const sync = (): void => setCourseFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+
+  const toggleCourseFullscreen = useCallback((): void => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    } else {
+      void coursewareRef.current?.requestFullscreen();
+    }
+  }, []);
   const lastNavigationHref = useRef('');
   const activeFileRef = useRef(activeFile);
   const pendingAnchorAlignment = useRef<{ file: string; href: string } | null>(null);
@@ -1183,7 +1220,12 @@ export default function LessonNotesPage(): React.JSX.Element {
             </section>
           )}
 
-          <LessonPlaceBar crumbs={place} onOpen={openPlace} onReturn={returnToLesson} />
+          <LessonPlaceBar
+            crumbs={place}
+            onOpen={openPlace}
+            onReturn={returnToLesson}
+            fullscreen={fullscreenSupported ? { active: courseFullscreen, onToggle: toggleCourseFullscreen } : undefined}
+          />
 
           <div className="lesson-shell__nav">
             {/* 单元切换：笔记色。覆盖第 1–9 章 + 实验专区；窄屏横滑，宽屏整洁折行。 */}
@@ -1289,6 +1331,14 @@ export default function LessonNotesPage(): React.JSX.Element {
 
             {/* 内容区：同源 iframe。缝先占住高度，避免外壳和课件之间闪一下空框。 */}
             <div ref={coursewareRef} className="lesson-shell__courseware">
+              <button
+                type="button"
+                onClick={toggleCourseFullscreen}
+                className="lesson-shell__fs-exit"
+              >
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                退出全屏
+              </button>
               <CoursewareSeam ready={Boolean(frameReady[activeFile])} label="这一篇正在打开，版面高度保持不变。">
                 {mountedNotes.map(({ unit, note }) => (
                   <div

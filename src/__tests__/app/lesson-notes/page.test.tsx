@@ -21,7 +21,14 @@ jest.mock('next/link', () => {
 
 jest.mock('lucide-react', () => {
   const Icon = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} />;
-  return { ExternalLink: Icon, NotebookPen: Icon, Share2: Icon };
+  return new Proxy({ ExternalLink: Icon, NotebookPen: Icon, Share2: Icon } as Record<string, unknown>, {
+    get(target, key) {
+      if (typeof key === 'string' && /^[A-Z]/.test(key) && !(key in target)) {
+        target[key] = Icon;
+      }
+      return target[key as string];
+    },
+  });
 });
 
 const mockUseAuth = useAuth as jest.MockedFunction<typeof useAuth>;
