@@ -443,13 +443,6 @@ function Header({
         )}
       </div>
       <div className="flex-1" />
-      <Link
-        href="/lesson-notes?unit=6"
-        className="hidden items-center gap-1.5 rounded-full border border-cyan-300/30 bg-cyan-300/[0.1] px-3 py-1.5 text-xs font-medium text-cyan-100 transition hover:border-cyan-300/50 hover:bg-cyan-300/[0.18] md:inline-flex"
-      >
-        <NotebookPen className="h-3.5 w-3.5" aria-hidden="true" />
-        第6章串口讲义
-      </Link>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
