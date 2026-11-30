@@ -178,6 +178,7 @@ const U7_NOTES: readonly LessonNote[] = [
 ] as const;
 
 const U8_NOTES: readonly LessonNote[] = [
+  { file: 'u8-cd4051-wiring-game', title: 'CD4051 模拟通道闯关实验室（6关）', sub: '1变16/32/64 拖拽连线 · 门电路与74LS139/138双版本 · 实时示波器波形 · 随机抽查与故障排雷', pointId: '8', pointName: '多路开关与S/H', kind: 'interactive', recommended: true },
   { file: 'u8-da-ad-stepper', title: '5 段程序单步演示台', sub: 'DAC单/双缓冲 · 例8-1三角↔锯齿波 · ADC 8路查询 · 例8-2中断（含原课件Bug对比）', pointId: '8.3', pointName: 'D/A与A/D程序', kind: 'interactive', recommended: true },
   { file: 'u8-3d-workbench', title: '3D 交互演示与试教台', sub: 'CD4051 64路扩展 · LF198 定格 · DAC双曲线实时拖 · ADC 8步天平 · 图8-17联动', pointId: '8', pointName: 'A/D与D/A转换', kind: 'interactive', recommended: true },
   { file: 'u8-quiz-part1', title: '上节随堂测 10 题（多路开关）', sub: '10题 · A1 多路开关随堂测 · 互动判分+附纸质卷', pointId: '8', pointName: '多路开关与S/H', kind: 'quiz' },
