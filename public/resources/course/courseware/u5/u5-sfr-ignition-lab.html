@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>芯点火 · 80C51 寄存器拨码点火台（6关闯关 + 同桌PK）</title>
+<style>
+:root{
+  --bg:#070e1b;
+  --panel:#0f1c32;
+  --panel2:#162642;
+  --border:#233759;
+  --text:#e2e8f0;
+  --muted:#94a3b8;
+  --cyan:#38bdf8;
+  --blue:#0284c7;
+  --green:#22c55e;
+  --amber:#f59e0b;
+  --red:#ef4444;
+  --purple:#a855f7;
+  --gold:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;}
+html,body{
+  height:100%;overflow:hidden;
+  font-family:"PingFang SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--bg);color:var(--text);
+}
+.app{display:grid;grid-template-rows:52px 1fr 50px;height:100vh;width:100vw;}
+
+/* ===== TOP HUD ===== */
+.hud{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 14px;
+  background:linear-gradient(180deg,#13223b,#0a1324);border-bottom:1px solid var(--border);
+  box-shadow:0 4px 16px rgba(0,0,0,.35);z-index:25;
+}
+.hud-l,.hud-c,.hud-r{display:flex;align-items:center;gap:8px;}
+.map-btn{
+  padding:5px 11px;border-radius:8px;border:1px solid rgba(56,189,248,.5);
+  background:linear-gradient(135deg,#0369a1,#2563eb);color:#fff;
+  font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 0 12px rgba(14,165,233,.32);
+}
+.map-btn:hover{filter:brightness(1.12);}
+.lvl-pill{
+  display:flex;align-items:center;gap:7px;padding:4px 10px;border-radius:8px;
+  background:rgba(15,23,42,.8);border:1px solid var(--border);font-size:12.5px;font-weight:800;
+}
+.lvl-tag{padding:1px 6px;border-radius:4px;font-size:10px;font-weight:900;background:#0284c7;color:#fff;}
+.tele{
+  display:flex;align-items:center;gap:6px;padding:3px 9px;border-radius:10px;
+  background:rgba(6,11,22,.75);border:1px solid var(--border);
+}
+.tc{display:flex;align-items:center;gap:4px;padding:3px 7px;border-radius:6px;font-size:11.5px;font-weight:800;font-family:ui-monospace,monospace;}
+.tc.timer{color:#7dd3fc;}
+.tc.stars{color:#fbbf24;font-size:13px;letter-spacing:1px;}
+.tc.stars .dim{color:#334155;}
+.tc.xp{color:#fcd34d;}
+.hud-btn{
+  padding:5px 9px;border-radius:8px;border:1px solid var(--border);
+  background:var(--panel2);color:#cbd5e1;font-size:11.5px;font-weight:700;cursor:pointer;
+}
+.hud-btn:hover{border-color:#38bdf8;color:#fff;background:#1e3356;}
+.hud-btn.on{background:rgba(245,158,11,.2);border-color:#f59e0b;color:#fde68a;}
+
+/* ===== MAIN WORKSPACE ===== */
+.main{
+  display:grid;grid-template-columns:1fr 340px;
+  min-height:0;overflow:hidden;
+}
+
+/* LEFT: PHYSICAL SFR SWITCHBOARD */
+.board-col{
+  position:relative;padding:12px 14px;overflow-y:auto;
+  display:flex;flex-direction:column;gap:10px;
+  background:radial-gradient(circle at 20% 0%, #12213b 0%, #08101e 72%);
+}
+.mission-card{
+  padding:11px 14px;border-radius:11px;
+  background:linear-gradient(135deg,rgba(2,132,199,.16),rgba(37,99,235,.12));
+  border:1.5px solid rgba(56,189,248,.42);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+.mission-card.pk-mode{
+  background:linear-gradient(135deg,rgba(168,85,247,.2),rgba(236,72,153,.14));
+  border-color:rgba(216,180,254,.6);
+}
+.mc-title{font-size:13.5px;font-weight:900;color:#fff;margin-bottom:3px;}
+.mc-desc{font-size:12px;color:#cbd5e1;line-height:1.5;}
+.mc-desc b{color:#7dd3fc;}
+.mc-badge{
+  padding:5px 10px;border-radius:8px;font-family:ui-monospace,monospace;font-size:12px;font-weight:900;
+  background:rgba(15,23,42,.85);border:1px solid #38bdf8;color:#7dd3fc;white-space:nowrap;
+}
+
+/* Register Bank Cards */
+.reg-list{display:flex;flex-direction:column;gap:10px;}
+.reg-card{
+  background:linear-gradient(180deg,#122038,#0c1628);
+  border:1.5px solid #263d63;border-radius:12px;padding:10px 12px;
+  box-shadow:0 6px 20px rgba(0,0,0,.32);transition:.2s;
+}
+.reg-card.match{border-color:rgba(74,222,128,.55);box-shadow:0 0 18px rgba(34,197,94,.16);}
+.reg-card.warn{border-color:rgba(248,113,113,.65);box-shadow:0 0 18px rgba(239,68,68,.2);}
+.reg-hdr{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;
+}
+.reg-name-wrap{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.reg-name{font-size:15px;font-weight:900;color:#fff;font-family:ui-monospace,monospace;}
+.reg-addr{
+  padding:2px 6px;border-radius:5px;font-size:11px;font-weight:800;font-family:ui-monospace,monospace;
+  background:rgba(56,189,248,.16);color:#7dd3fc;border:1px solid rgba(56,189,248,.35);
+}
+.bit-badge{
+  padding:2px 7px;border-radius:5px;font-size:10.5px;font-weight:800;
+}
+.bit-badge.yes{background:rgba(34,197,94,.16);color:#86efac;border:1px solid rgba(74,222,128,.35);}
+.bit-badge.no{background:rgba(245,158,11,.18);color:#fde68a;border:1px solid rgba(245,158,11,.45);}
+.reg-hex{
+  font-family:ui-monospace,monospace;font-size:15px;font-weight:900;color:#fbbf24;
+  padding:2px 9px;border-radius:6px;background:#070e1b;border:1px solid #294168;
+}
+
+/* 8-Bit Physical DIP Switch Row */
+.bits-row{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;}
+.bit-sw{
+  position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:7px 4px;border-radius:9px;cursor:pointer;
+  background:#091120;border:1.5px solid #253a5e;transition:.14s;
+}
+.bit-sw:hover:not(.unused){border-color:#38bdf8;transform:translateY(-1px);}
+.bit-sw.on{
+  background:linear-gradient(180deg,rgba(14,165,233,.28),rgba(2,132,199,.14));
+  border-color:#38bdf8;box-shadow:0 0 14px rgba(56,189,248,.28);
+}
+.bit-sw.hi-group{border-top:2.5px solid #f59e0b;}
+.bit-sw.lo-group{border-top:2.5px solid #38bdf8;}
+.bit-sw.unused{opacity:.38;cursor:not-allowed;}
+.bit-sw.hint-glow{
+  border-color:#fbbf24!important;box-shadow:0 0 16px rgba(251,191,36,.65)!important;
+  animation:pulseGold .9s infinite;
+}
+.b-pos{font-size:9.5px;color:#64748b;font-family:ui-monospace,monospace;font-weight:700;}
+.b-lbl{font-size:12px;font-weight:900;color:#e2e8f0;font-family:ui-monospace,monospace;text-align:center;}
+.b-track{
+  width:34px;height:22px;border-radius:6px;background:#1a2942;border:1px solid #2d446b;
+  display:grid;place-items:center;font-family:ui-monospace,monospace;font-size:13px;font-weight:900;color:#94a3b8;
+  transition:.14s;
+}
+.bit-sw.on .b-track{background:#0ea5e9;color:#fff;border-color:#7dd3fc;box-shadow:0 0 10px rgba(56,189,248,.55);}
+.b-sub{font-size:9.5px;color:#94a3b8;text-align:center;line-height:1.15;min-height:12px;}
+
+/* Tooltip */
+.tip{
+  position:fixed;z-index:80;pointer-events:none;display:none;
+  padding:6px 10px;border-radius:8px;max-width:290px;
+  background:rgba(10,18,34,.96);border:1px solid #38bdf8;
+  color:#f1f5f9;font-size:11.5px;line-height:1.45;
+  box-shadow:0 10px 26px rgba(0,0,0,.55);
+}
+
+/* RIGHT: LIVE HARDWARE INSTRUMENT RACK */
+.rack{
+  background:linear-gradient(180deg,#0e1b30,#091222);
+  border-left:1px solid var(--border);
+  padding:10px;display:flex;flex-direction:column;gap:9px;
+  overflow-y:auto;min-height:0;
+}
+.crt-box{
+  background:#040a11;border:1.5px solid #264166;border-radius:11px;padding:8px;
+  box-shadow:inset 0 0 20px rgba(0,0,0,.85);
+}
+.crt-hdr{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:11px;font-weight:800;color:#7dd3fc;margin-bottom:6px;font-family:ui-monospace,monospace;
+}
+.crt-led{padding:1px 7px;border-radius:99px;font-size:10px;font-weight:900;background:rgba(34,197,94,.18);color:#4ade80;}
+.crt-led.warn{background:rgba(245,158,11,.2);color:#fcd34d;}
+.crt-led.err{background:rgba(239,68,68,.24);color:#f87171;}
+canvas#scope{width:100%;height:152px;display:block;border-radius:7px;background:#020a08;border:1px solid #163b36;}
+.crt-diag{
+  margin-top:7px;padding:7px 9px;border-radius:7px;font-size:11.5px;line-height:1.45;
+  background:rgba(15,23,42,.85);border-left:3px solid #38bdf8;color:#e2e8f0;
+}
+.crt-diag.ok{border-left-color:#22c55e;background:rgba(22,163,74,.14);color:#bbf7d0;}
+.crt-diag.err{border-left-color:#ef4444;background:rgba(220,38,38,.18);color:#fecaca;}
+
+/* Live Assembly Output Box */
+.asm-box{
+  background:#070f1d;border:1px solid var(--border);border-radius:10px;padding:9px 10px;
+}
+.asm-h{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:800;color:#cbd5e1;margin-bottom:6px;}
+.asm-code{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.6;
+  color:#7dd3fc;white-space:pre-wrap;
+}
+.asm-code .kw{color:#c084fc;font-weight:800;}
+.asm-code .num{color:#fbbf24;font-weight:800;}
+.asm-code .cm{color:#64748b;}
+
+/* Vector / Status Mini Panel */
+.vec-box{
+  background:rgba(18,32,56,.75);border:1px solid var(--border);border-radius:10px;padding:9px 10px;
+}
+.vec-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px;}
+.vec-pill{
+  padding:5px 2px;border-radius:6px;text-align:center;font-family:ui-monospace,monospace;
+  background:#08101e;border:1px solid #1f3354;color:#64748b;font-size:9.5px;font-weight:800;
+}
+.vec-pill.on{background:rgba(34,197,94,.18);border-color:#4ade80;color:#86efac;}
+.vec-pill.hi{background:rgba(245,158,11,.22);border-color:#fbbf24;color:#fde047;box-shadow:0 0 10px rgba(251,191,36,.35);}
+
+/* ===== BOTTOM ACTION DOCK ===== */
+.dock{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 14px;
+  background:linear-gradient(180deg,#0f1c33,#08101e);border-top:1px solid var(--border);z-index:25;
+}
+.dock-g{display:flex;align-items:center;gap:7px;}
+.act-btn{
+  padding:7px 12px;border-radius:8px;border:1px solid var(--border);
+  background:#152440;color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer;
+  display:flex;align-items:center;gap:5px;white-space:nowrap;
+}
+.act-btn:hover{border-color:#38bdf8;color:#fff;background:#1e3459;}
+.act-btn.hint{background:rgba(245,158,11,.16);border-color:#f59e0b;color:#fde68a;}
+.act-btn.quiz{background:linear-gradient(135deg,#4f46e5,#2563eb);border-color:#93c5fd;color:#fff;}
+.act-btn.pk{background:linear-gradient(135deg,#9333ea,#db2777);border-color:#f0abfc;color:#fff;}
+.act-btn.ignite{
+  padding:8px 20px;border-radius:9px;font-size:13px;font-weight:900;
+  background:linear-gradient(135deg,#16a34a,#059669);border:1px solid #86efac;color:#fff;
+  box-shadow:0 0 18px rgba(34,197,94,.45);
+}
+.act-btn.ignite:hover{transform:translateY(-1px);box-shadow:0 4px 22px rgba(34,197,94,.65);}
+
+/* ===== CAMPAIGN MAP OVERLAY ===== */
+.map-overlay{
+  position:fixed;inset:0;z-index:60;
+  background:radial-gradient(circle at 50% 22%, #182c4f 0%, #091224 62%, #050a14 100%);
+  display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px;overflow-y:auto;
+}
+.map-overlay.show{display:flex;}
+.map-shell{width:min(1120px,96vw);display:flex;flex-direction:column;gap:16px;}
+.map-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(56,189,248,.22);padding-bottom:12px;}
+.map-logo{font-size:25px;font-weight:900;color:#fff;display:flex;align-items:center;gap:10px;}
+.map-logo .tag{font-size:11px;padding:3px 8px;border-radius:6px;background:rgba(14,165,233,.2);border:1px solid rgba(56,189,248,.45);color:#7dd3fc;}
+.map-sub{font-size:13px;color:#94a3b8;margin-top:4px;}
+.map-nodes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+.node-card{
+  border-radius:14px;padding:14px;background:linear-gradient(180deg,#152542,#0e192d);
+  border:1.5px solid #294168;display:flex;flex-direction:column;gap:8px;cursor:pointer;transition:.18s;
+}
+.node-card:hover:not(.locked){transform:translateY(-3px);border-color:#38bdf8;box-shadow:0 10px 26px rgba(14,165,233,.26);}
+.node-card.cleared{border-color:rgba(74,222,128,.55);background:linear-gradient(180deg,#122d36,#0c1b26);}
+.node-card.next-up{border-color:#38bdf8;box-shadow:0 0 20px rgba(14,165,233,.32);}
+.node-card.locked{opacity:.48;cursor:not-allowed;filter:grayscale(.45);}
+.node-card.shake{animation:shake .35s ease;}
+.node-top{display:flex;align-items:center;justify-content:space-between;}
+.node-num{width:27px;height:27px;border-radius:8px;display:grid;place-items:center;font-size:13px;font-weight:900;background:#1e3a5f;color:#7dd3fc;}
+.node-card.cleared .node-num{background:#16a34a;color:#fff;}
+.node-stars{font-size:14px;letter-spacing:1px;color:#334155;}
+.node-stars .lit{color:#fbbf24;}
+.node-name{font-size:14.5px;font-weight:900;color:#fff;}
+.node-desc{font-size:11.5px;color:#94a3b8;line-height:1.45;flex:1;}
+.node-meta{display:flex;justify-content:space-between;font-size:10.5px;color:#7dd3fc;font-family:ui-monospace,monospace;padding-top:6px;border-top:1px solid rgba(148,163,184,.14);}
+.node-cta{padding:6px;border-radius:8px;text-align:center;font-size:12px;font-weight:800;background:rgba(14,165,233,.18);color:#7dd3fc;border:1px solid rgba(56,189,248,.35);}
+.node-card.next-up .node-cta{background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;}
+.node-card.cleared .node-cta{background:rgba(22,163,74,.2);color:#86efac;border-color:rgba(74,222,128,.45);}
+.node-card.locked .node-cta{background:rgba(15,23,42,.5);color:#64748b;border-color:#1e293b;}
+
+.trophy-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 15px;
+  border-radius:12px;background:rgba(15,25,44,.82);border:1px solid var(--border);
+}
+.trophies{display:flex;gap:9px;flex-wrap:wrap;}
+.trophy{padding:5px 10px;border-radius:8px;background:#0a1324;border:1px solid #1e293b;color:#475569;font-size:11.5px;font-weight:800;}
+.trophy.got{background:rgba(245,158,11,.15);border-color:rgba(251,191,36,.55);color:#fde68a;}
+
+/* ===== MODALS ===== */
+.modal-bg{
+  position:fixed;inset:0;z-index:75;background:rgba(4,9,18,.78);backdrop-filter:blur(5px);
+  display:none;align-items:center;justify-content:center;padding:16px;
+}
+.modal-bg.show{display:flex;}
+.modal{
+  width:min(530px,94vw);background:linear-gradient(180deg,#15233d,#0d1729);
+  border:1.5px solid #33507d;border-radius:16px;box-shadow:0 24px 64px rgba(0,0,0,.65);overflow:hidden;
+}
+.modal-top{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:rgba(8,15,28,.55);}
+.modal-title{font-size:16px;font-weight:900;color:#fff;}
+.modal-close{width:28px;height:28px;border-radius:7px;border:1px solid var(--border);background:#1e293b;color:#cbd5e1;cursor:pointer;font-weight:800;}
+.modal-body{padding:15px 18px;display:flex;flex-direction:column;gap:11px;}
+.modal-foot{padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;background:rgba(8,15,28,.45);}
+.m-btn{padding:8px 15px;border-radius:9px;border:1px solid var(--border);background:#1e293b;color:#e2e8f0;font-size:12.5px;font-weight:800;cursor:pointer;}
+.m-btn:hover{border-color:#38bdf8;color:#fff;}
+.m-btn.primary{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#7dd3fc;color:#fff;}
+.m-btn.next{background:linear-gradient(135deg,#16a34a,#059669);border-color:#86efac;color:#fff;}
+.stars-big{text-align:center;font-size:34px;letter-spacing:8px;color:#334155;}
+.stars-big .lit{color:#fbbf24;text-shadow:0 0 18px rgba(251,191,36,.75);}
+.rub-row{padding:8px 10px;border-radius:8px;font-size:12px;background:rgba(15,23,42,.7);border-left:3px solid #22c55e;line-height:1.5;}
+.rub-row.bad{border-left-color:#ef4444;background:rgba(127,29,29,.26);}
+.pk-input{
+  width:100%;padding:10px 12px;border-radius:9px;border:1.5px solid #33507d;
+  background:#070e1b;color:#fff;font-size:15px;font-weight:900;letter-spacing:3px;
+  font-family:ui-monospace,monospace;text-transform:uppercase;outline:none;
+}
+.pk-code-box{
+  padding:12px;border-radius:10px;text-align:center;
+  background:rgba(147,51,234,.18);border:1.5px solid #c084fc;
+  font-family:ui-monospace,monospace;font-size:22px;font-weight:900;color:#fde047;letter-spacing:4px;
+}
+
+@keyframes pulseGold{0%,100%{transform:scale(1);}50%{transform:scale(1.04);}}
+@keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-4px);}75%{transform:translateX(4px);}}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP HUD -->
+  <header class="hud">
+    <div class="hud-l">
+      <button class="map-btn" onclick="openMap()">🗺 关卡地图</button>
+      <div class="lvl-pill">
+        <span class="lvl-tag" id="hudNum">第1关</span>
+        <span id="hudTitle">定时器心脏（TMOD + TCON）</span>
+      </div>
+    </div>
+    <div class="hud-c">
+      <div class="tele">
+        <div class="tc timer">⏱ <span id="timerVal">00:00</span></div>
+        <div class="tc stars" id="liveStars">★★★</div>
+        <div class="tc xp">⚡ <span id="xpVal">0</span> XP</div>
+      </div>
+    </div>
+    <div class="hud-r">
+      <button class="hud-btn" id="sfxBtn" onclick="toggleSfx()">🔊 音效</button>
+      <button class="hud-btn" id="teacherBtn" onclick="toggleTeacher()">🔑 教师模式</button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="main">
+    <section class="board-col">
+      <div class="mission-card" id="missionCard">
+        <div>
+          <div class="mc-title" id="mcTitle">🎯 任务目标</div>
+          <div class="mc-desc" id="mcDesc"></div>
+        </div>
+        <div class="mc-badge" id="mcBadge">11.0592 MHz</div>
+      </div>
+
+      <div class="reg-list" id="regList"></div>
+    </section>
+
+    <aside class="rack">
+      <div class="crt-box">
+        <div class="crt-hdr">
+          <span id="crtTitle">📺 实时硬件示波器</span>
+          <span class="crt-led warn" id="crtLed">STANDBY</span>
+        </div>
+        <canvas id="scope" width="600" height="304"></canvas>
+        <div class="crt-diag" id="crtDiag">请根据左侧任务目标拨动寄存器开关，实时观察波形与硬件状态。</div>
+      </div>
+
+      <div class="asm-box">
+        <div class="asm-h">
+          <span>💻 实时生成 80C51 汇编配置</span>
+          <span style="font-size:10px;color:#7dd3fc;">可直接对照考卷</span>
+        </div>
+        <div class="asm-code" id="asmCode"></div>
+      </div>
+
+      <div class="vec-box">
+        <div class="asm-h" style="margin-bottom:2px;">
+          <span>🧭 5 大中断入口向量表（亮绿=允许 · 亮金=高优）</span>
+        </div>
+        <div class="vec-grid" id="vecGrid"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- BOTTOM DOCK -->
+  <footer class="dock">
+    <div class="dock-g">
+      <button class="act-btn hint" onclick="hintOne()">💡 提示一位</button>
+      <button class="act-btn" onclick="resetSwitches()">↺ 开关全清零</button>
+      <button class="act-btn" id="demoBtn" style="display:none;border-color:#38bdf8;color:#7dd3fc;" onclick="fillAnswerDemo()">📖 教师一键示范</button>
+    </div>
+
+    <div style="font-size:11px;color:#94a3b8;">悬停任意位查看定义 · 留意「不可位寻址」考点</div>
+
+    <div class="dock-g">
+      <button class="act-btn quiz" onclick="startQuiz()">🎯 极速随机抽查</button>
+      <button class="act-btn pk" onclick="openPkModal()">⚔️ 同桌出题PK</button>
+      <button class="act-btn ignite" id="igniteBtn" onclick="verifyIgnition()">🚀 点火验收闯关</button>
+    </div>
+  </footer>
+</div>
+
+<!-- CAMPAIGN MAP -->
+<div class="map-overlay show" id="mapOverlay">
+  <div class="map-shell">
+    <div class="map-hero">
+      <div>
+        <div class="map-logo">
+          <span>🔥 芯点火 · 80C51 寄存器拨码点火台</span>
+          <span class="tag">第 5~6 章核心死穴 · 6关+同桌PK</span>
+        </div>
+        <div class="map-sub">告别死背 TMOD / TCON / IE / IP / SCON / PCON！亲手拨开关看波形、听报错、自动生成汇编代码，还能生成挑战码跟同桌 PK</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div class="tc xp" style="background:#111d33;border:1px solid #2b4066;padding:6px 11px;">⚡ <span id="mapXp">0</span> XP</div>
+        <div class="tc" style="background:#111d33;border:1px solid #2b4066;padding:6px 11px;color:#fcd34d;" id="mapRank">寄存器见习生</div>
+        <button class="hud-btn" id="mapTeacherBtn" onclick="toggleTeacher()">🔑 教师模式</button>
+      </div>
+    </div>
+
+    <div class="map-nodes" id="mapNodes"></div>
+
+    <div class="trophy-bar">
+      <div style="font-size:12px;font-weight:900;color:#cbd5e1;">🏆 勋章墙</div>
+      <div class="trophies" id="trophyShelf"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TEACHER PIN MODAL -->
+<div class="modal-bg" id="pinModal">
+  <div class="modal" style="width:min(360px,92vw);">
+    <div class="modal-top"><div class="modal-title">🔑 教师模式口令</div><button class="modal-close" onclick="closeModal('pinModal')">✕</button></div>
+    <div class="modal-body">
+      <div style="font-size:12px;color:#94a3b8;">解锁后可自由进入全 6 关，并启用「教师一键示范」。</div>
+      <input class="pk-input" id="pinInput" type="password" inputmode="numeric" placeholder="输入教师口令..." onkeydown="if(event.key==='Enter')submitPin()"/>
+      <div id="pinErr" style="font-size:11.5px;color:#f87171;min-height:16px;font-weight:700;"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="m-btn" onclick="closeModal('pinModal')">取消</button>
+      <button class="m-btn primary" onclick="submitPin()">🔓 解锁</button>
+    </div>
+  </div>
+</div>
+
+<!-- PK BATTLE MODAL -->
+<div class="modal-bg" id="pkModal">
+  <div class="modal">
+    <div class="modal-top"><div class="modal-title">⚔️ 同桌出题 PK（6位挑战码对战）</div><button class="modal-close" onclick="closeModal('pkModal')">✕</button></div>
+    <div class="modal-body">
+      <div style="font-size:12.5px;color:#cbd5e1;line-height:1.55;">
+        <b>玩法</b>：随机生成一道高难综合寄存器配置题，发给同桌 6 位挑战码，看谁用时更短、零失误一次点火成功！
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div style="padding:11px;border-radius:10px;background:rgba(15,23,42,.75);border:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:12.5px;font-weight:900;color:#f0abfc;">🎲 我要出题考同桌</div>
+          <div class="pk-code-box" id="genPkCode">------</div>
+          <button class="m-btn primary" onclick="generatePkCode()">生成新挑战码并自己先试</button>
+        </div>
+        <div style="padding:11px;border-radius:10px;background:rgba(15,23,42,.75);border:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:12.5px;font-weight:900;color:#7dd3fc;">🛡️ 输入挑战码接招</div>
+          <input class="pk-input" id="joinPkInput" maxlength="8" placeholder="如 PK-3B7" onkeydown="if(event.key==='Enter')joinPkCode()"/>
+          <button class="m-btn next" onclick="joinPkCode()">⚡ 60秒限时接招！</button>
+        </div>
+      </div>
+      <div id="pkMsg" style="font-size:11.5px;color:#fbbf24;min-height:16px;font-weight:700;"></div>
+    </div>
+    <div class="modal-foot"><button class="m-btn" onclick="closeModal('pkModal')">关闭</button></div>
+  </div>
+</div>
+
+<!-- RESULT MODAL -->
+<div class="modal-bg" id="resModal">
+  <div class="modal">
+    <div class="modal-top"><div class="modal-title" id="rmTitle">🏆 点火验收</div><button class="modal-close" onclick="closeModal('resModal')">✕</button></div>
+    <div class="modal-body">
+      <div class="stars-big" id="rmStars">★ ★ ★</div>
+      <div id="rmSummary" style="padding:10px 12px;border-radius:9px;background:rgba(14,165,233,.14);border:1px solid rgba(56,189,248,.35);font-size:12.5px;font-weight:700;color:#bae6fd;line-height:1.5;"></div>
+      <div id="rmRows" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+    <div class="modal-foot" id="rmFoot"></div>
+  </div>
+</div>
+
+<div class="tip" id="tipBox"></div>
+
+<script>
+/* =========================================================================
+   80C51 SFR DEFINITIONS (100% 教材权威定义)
+   ========================================================================= */
+const REG_DEFS = {
+  TMOD: {
+    name: 'TMOD', addr: '89H', bitAddr: false, title: '定时器/计数器方式控制寄存器',
+    bits: [
+      { n:'GATE', g:'hi', sub:'T1门控', tip:'T1 门控位：0=仅由 TR1 软件启动；1=需 TR1=1 且 INT1=1 共同启动' },
+      { n:'C/T',  g:'hi', sub:'T1定/计', tip:'T1 功能选择：0=内部时钟定时；1=外部引脚 T1(P3.5) 计数' },
+      { n:'M1',   g:'hi', sub:'T1方式高', tip:'T1 方式高位：00=方式0(13位)，01=方式1(16位)，10=方式2(8位自动重装)，11=方式3' },
+      { n:'M0',   g:'hi', sub:'T1方式低', tip:'T1 方式低位（与 M1 组合决定 T1 工作方式）' },
+      { n:'GATE', g:'lo', sub:'T0门控', tip:'T0 门控位：0=仅由 TR0 软件启动；1=需 TR0=1 且 INT0=1 共同启动' },
+      { n:'C/T',  g:'lo', sub:'T0定/计', tip:'T0 功能选择：0=内部时钟定时；1=外部引脚 T0(P3.4) 计数' },
+      { n:'M1',   g:'lo', sub:'T0方式高', tip:'T0 方式高位：00=方式0，01=方式1(16位)，10=方式2(8位自动重装)，11=方式3' },
+      { n:'M0',   g:'lo', sub:'T0方式低', tip:'T0 方式低位（与 M1 组合决定 T0 工作方式）' },
+    ]
+  },
+  TCON: {
+    name: 'TCON', addr: '88H', bitAddr: true, title: '定时/外中断控制寄存器',
+    bits: [
+      { n:'TF1', g:'hi', sub:'T1溢出', tip:'T1 溢出标志（硬件置位，进中断自动清0）', ro: true },
+      { n:'TR1', g:'hi', sub:'启停T1', tip:'T1 运行控制位：1=启动 T1 计数/定时；0=停止' },
+      { n:'TF0', g:'hi', sub:'T0溢出', tip:'T0 溢出标志（硬件置位）', ro: true },
+      { n:'TR0', g:'hi', sub:'启停T0', tip:'T0 运行控制位：1=启动 T0 计数/定时；0=停止' },
+      { n:'IE1', g:'lo', sub:'INT1标', tip:'外中断 1 请求标志（硬件自动管理）', ro: true },
+      { n:'IT1', g:'lo', sub:'INT1沿', tip:'INT1 触发方式：0=低电平触发；1=下降沿触发（常用！）' },
+      { n:'IE0', g:'lo', sub:'INT0标', tip:'外中断 0 请求标志', ro: true },
+      { n:'IT0', g:'lo', sub:'INT0沿', tip:'INT0 触发方式：0=低电平触发；1=下降沿触发' },
+    ]
+  },
+  IE: {
+    name: 'IE', addr: 'A8H', bitAddr: true, title: '中断允许寄存器',
+    bits: [
+      { n:'EA',  g:'hi', sub:'总开关!', tip:'中断总允许开关（总闸）：1=开放所有已允许中断；0=屏蔽全部中断！' },
+      { n:'—',   g:'hi', sub:'保留',   tip:'保留未用位', unused: true },
+      { n:'ET2', g:'hi', sub:'T2中断', tip:'8052 专用 T2 中断（80C51 未用）', unused: true },
+      { n:'ES',  g:'lo', sub:'串口断', tip:'串行口中断允许位（入口 0023H）：1=允许' },
+      { n:'ET1', g:'lo', sub:'T1中断', tip:'定时器 T1 溢出中断允许位（入口 001BH）：1=允许' },
+      { n:'EX1', g:'lo', sub:'INT1断', tip:'外中断 1 允许位（入口 0013H）：1=允许' },
+      { n:'ET0', g:'lo', sub:'T0中断', tip:'定时器 T0 溢出中断允许位（入口 000BH）：1=允许' },
+      { n:'EX0', g:'lo', sub:'INT0断', tip:'外中断 0 允许位（入口 0003H）：1=允许' },
+    ]
+  },
+  IP: {
+    name: 'IP', addr: 'B8H', bitAddr: true, title: '中断优先级寄存器',
+    bits: [
+      { n:'—',   g:'hi', sub:'保留',   tip:'保留位', unused: true },
+      { n:'—',   g:'hi', sub:'保留',   tip:'保留位', unused: true },
+      { n:'PT2', g:'hi', sub:'保留',   tip:'8052 专用', unused: true },
+      { n:'PS',  g:'lo', sub:'串口高', tip:'串口中断优先级：1=高优先级（可抢占低优先级中断）' },
+      { n:'PT1', g:'lo', sub:'T1高优', tip:'T1 中断优先级：1=高优先级' },
+      { n:'PX1', g:'lo', sub:'INT1高', tip:'INT1 中断优先级：1=高优先级' },
+      { n:'PT0', g:'lo', sub:'T0高优', tip:'T0 中断优先级：1=高优先级' },
+      { n:'PX0', g:'lo', sub:'INT0高', tip:'INT0 中断优先级：1=高优先级' },
+    ]
+  },
+  SCON: {
+    name: 'SCON', addr: '98H', bitAddr: true, title: '串行口控制寄存器',
+    bits: [
+      { n:'SM0', g:'hi', sub:'方式高', tip:'串口方式高位：00=方式0(同步移位)，01=方式1(10位异步)，10=方式2(11位固定)，11=方式3(11位可变)' },
+      { n:'SM1', g:'hi', sub:'方式低', tip:'串口方式低位（与 SM0 组合决定串口工作方式）' },
+      { n:'SM2', g:'hi', sub:'多机位', tip:'多机通信控制位：方式2/3下 SM2=1 时只接收 RB8=1 的地址帧，忽略数据帧' },
+      { n:'REN', g:'hi', sub:'允许收', tip:'串行接收允许位：1=允许接收（忘了开就只能发不能收！）' },
+      { n:'TB8', g:'lo', sub:'发第9位', tip:'方式 2/3 发送的第 9 位数据（多机通信中：1=地址帧，0=数据帧）' },
+      { n:'RB8', g:'lo', sub:'收第9位', tip:'方式 2/3 接收到的第 9 位（只读）', ro: true },
+      { n:'TI',  g:'lo', sub:'发完标', tip:'发送中断标志（必须软件清 0！）', ro: true },
+      { n:'RI',  g:'lo', sub:'收完标', tip:'接收中断标志（必须软件清 0！）', ro: true },
+    ]
+  },
+  PCON: {
+    name: 'PCON', addr: '87H', bitAddr: false, title: '电源控制寄存器（波特率加倍）',
+    bits: [
+      { n:'SMOD', g:'hi', sub:'倍频!', tip:'波特率加倍位：1=方式1/2/3 波特率翻倍（×2）；注意 PCON 不可位寻址，只能 MOV/ORL！' },
+      { n:'—', g:'hi', sub:'未用', tip:'未用', unused: true },
+      { n:'—', g:'hi', sub:'未用', tip:'未用', unused: true },
+      { n:'—', g:'hi', sub:'未用', tip:'未用', unused: true },
+      { n:'GF1', g:'lo', sub:'通用1', tip:'通用标志位 1', unused: true },
+      { n:'GF0', g:'lo', sub:'通用0', tip:'通用标志位 0', unused: true },
+      { n:'PD',  g:'lo', sub:'掉电', tip:'掉电模式控制位', unused: true },
+      { n:'IDL', g:'lo', sub:'待机', tip:'待机模式控制位', unused: true },
+    ]
+  }
+};
+
+/* =========================================================================
+   6-STAGE CAMPAIGN LEVELS
+   ========================================================================= */
+const LEVELS = [
+  {
+    id: 'lv1', num: 1, short: '定时器心脏', title: 'T0 方式 1 定时启动（TMOD + TCON）',
+    badge: '🏅 定时入门', parSec: 45, regs: ['TMOD', 'TCON'], mode: 'timer',
+    cardDesc: '配置 T0 为内部 16 位定时（方式 1）、软件启动并合上 TR0，让示波器起振出方波！',
+    mission: '将 <b>T0</b> 设为 <b>方式 1（16位内部定时，GATE=0）</b>，并置位 <b>TR0</b> 启动定时！',
+    target: { TMOD: { mask: 0x0F, val: 0x01 }, TCON: { mask: 0x10, val: 0x10 } },
+    takeaway: '📝 考场必背：TMOD(89H) 不可位寻址，高 4 位管 T1、低 4 位管 T0；T0 方式 1 定时 = MOV TMOD, #01H + SETB TR0。'
+  },
+  {
+    id: 'lv2', num: 2, short: '定时+中断双核', title: 'T1 方式 2 + INT1 下降沿中断',
+    badge: '🏅 中断指挥官', parSec: 60, regs: ['TMOD', 'TCON', 'IE'], mode: 'irq',
+    cardDesc: '同时驾驭 T1 8位自动重装 + 外中断 INT1 下降沿触发，千万别忘合上总闸 EA！',
+    mission: '配置 <b>T1 方式 2（8位自动重装定时）</b>并启动 <b>TR1</b>；允许 <b>T1 中断</b> 与 <b>INT1 下降沿中断</b>（记得开总闸 <b>EA</b>）！',
+    target: { TMOD: { mask: 0xF0, val: 0x20 }, TCON: { mask: 0x44, val: 0x44 }, IE: { mask: 0x8C, val: 0x8C } },
+    takeaway: '📝 考场必背：中断生效必须「总闸 EA=1 + 分闸 ET1/EX1=1」双开；INT1 下降沿必须置 IT1=1（TCON.2）。'
+  },
+  {
+    id: 'lv3', num: 3, short: '中断优先级抢占', title: '串口高优先级抢占 T0 嵌套',
+    badge: '🏅 抢占大师', parSec: 50, regs: ['IE', 'IP'], mode: 'preempt',
+    cardDesc: '同时打开 EX0、ET0、ES，让串口中断（0023H）设为高优先级，实时演示中断嵌套！',
+    mission: '开放总中断 <b>EA</b> 及 <b>EX0、ET0、ES</b>；将 <b>串口中断（PS）</b> 设为 <b>高优先级</b>，其余保持低优先级！',
+    target: { IE: { mask: 0x93, val: 0x93 }, IP: { mask: 0x1F, val: 0x10 } },
+    takeaway: '📝 考场必背：只有「高优先级」能打断正在执行的「低优先级」实现嵌套；同级之间绝不互相打断！'
+  },
+  {
+    id: 'lv4', num: 4, short: '串口波特率引擎', title: '11.0592MHz 下 19200bps 串口方式 1',
+    badge: '🏅 波特率专家', parSec: 75, regs: ['SCON', 'PCON', 'TMOD', 'TCON'], mode: 'uart',
+    cardDesc: '经典期末大题！串口方式 1 允许接收 + T1 方式 2 自动重装 + SMOD=1 波特率翻倍！',
+    mission: '配置 <b>串口方式 1（10位异步）+ 允许接收 REN</b>，配 <b>T1 方式 2 启动 TR1</b>，并置 <b>SMOD=1</b> 实现 <b>19200 bps</b>！',
+    target: { SCON: { mask: 0xD0, val: 0x50 }, PCON: { mask: 0x80, val: 0x80 }, TMOD: { mask: 0xF0, val: 0x20 }, TCON: { mask: 0x40, val: 0x40 } },
+    takeaway: '📝 考场必背：11.0592MHz 下 9600bps 用 TH1=FDH (SMOD=0)，19200bps 必须把 PCON(87H) 最高位 SMOD=1（ORL PCON, #80H）！'
+  },
+  {
+    id: 'lv5', num: 5, short: '多机通信点名', title: '方式 3 多机点名（SM2 + TB8）',
+    badge: '🏅 通信总控', parSec: 60, regs: ['SCON', 'IE'], mode: 'multi',
+    cardDesc: '彻底搞懂 SM2 与 TB8！配置串口方式 3（11位）、多机监听并由主机发出地址帧！',
+    mission: '配置 <b>串口方式 3（SM0=1, SM1=1）+ 允许接收 REN + 多机监听 SM2=1 + 发地址帧 TB8=1</b>，并开放串口中断（<b>EA+ES</b>）！',
+    target: { SCON: { mask: 0xF8, val: 0xF8 }, IE: { mask: 0x90, val: 0x90 } },
+    takeaway: '📝 考场必背：多机通信口诀——「发地址 TB8=1，发数据 TB8=0；从机待命 SM2=1，被点中清 SM2=0」！'
+  },
+  {
+    id: 'lv6', num: 6, short: '压轴·故障排雷', title: '工业测控系统 3 处暗坑排雷',
+    badge: '🏅 寄存器之王', parSec: 75, regs: ['TMOD', 'TCON', 'IE', 'SCON'], mode: 'fix', isFix: true,
+    cardDesc: '一块已报错的工业测控配置：T0 停转、中断哑火、串口只发不收！找出 3 处错误位并修复！',
+    mission: '<b>排雷任务</b>：系统需要「T0 方式 1 内部定时 + TR0 启动 + T0 中断 + 串口方式 1 允许接收」，请修正预置配置里的 <b>3 处错误位</b>！',
+    initial: { TMOD: 0x05, TCON: 0x10, IE: 0x02, SCON: 0x40 }, // Bug1: C/T=1 (05H vs 01H); Bug2: EA=0 (02H vs 82H); Bug3: REN=0 (40H vs 50H)
+    target: { TMOD: { mask: 0x0F, val: 0x01 }, TCON: { mask: 0x10, val: 0x10 }, IE: { mask: 0x82, val: 0x82 }, SCON: { mask: 0xD0, val: 0x50 } },
+    takeaway: '📝 考场必背：查错三斧头——定时不走查 C/T 和 TR；中断不进查总闸 EA；串口收不到查 REN！'
+  }
+];
+
+/* =========================================================================
+   RANDOM QUIZ & PK BATTLE POOL (deterministic 6-char codes!)
+   ========================================================================= */
+const QUIZ_BANK = [
+  { desc: '设置 <b>T0 方式 2（8位自动重装定时）</b>并启动 <b>TR0</b>', regs:['TMOD','TCON'], target:{ TMOD:{mask:0x0F,val:0x02}, TCON:{mask:0x10,val:0x10} } },
+  { desc: '设置 <b>T1 方式 1 外部计数（C/T=1）</b>并启动 <b>TR1</b>', regs:['TMOD','TCON'], target:{ TMOD:{mask:0xF0,val:0x50}, TCON:{mask:0x40,val:0x40} } },
+  { desc: '设置 <b>T0 方式 1 门控测脉宽（GATE=1, 内部定时）</b>并置 <b>TR0=1</b>', regs:['TMOD','TCON'], target:{ TMOD:{mask:0x0F,val:0x09}, TCON:{mask:0x10,val:0x10} } },
+  { desc: '开放 <b>外中断 INT0 下降沿触发</b> 并设为 <b>高优先级</b>（别忘 EA！）', regs:['TCON','IE','IP'], target:{ TCON:{mask:0x01,val:0x01}, IE:{mask:0x81,val:0x81}, IP:{mask:0x01,val:0x01} } },
+  { desc: '配置 <b>串口方式 0（同步移位扩展 74LS164）</b>且关闭接收（仅发）', regs:['SCON'], target:{ SCON:{mask:0xD0,val:0x00} } },
+  { desc: '配置 <b>串口方式 1 允许接收 + 波特率翻倍（SMOD=1）</b>', regs:['SCON','PCON'], target:{ SCON:{mask:0xD0,val:0x50}, PCON:{mask:0x80,val:0x80} } },
+  { desc: '开放 <b>T0 与 T1 双中断</b>，且让 <b>T1 抢占 T0（PT1=1, PT0=0）</b>', regs:['IE','IP'], target:{ IE:{mask:0x8A,val:0x8A}, IP:{mask:0x0A,val:0x08} } },
+  { desc: '配置 <b>串口方式 2（11位固定波特率）+ 允许接收 + 多机监听 SM2=1</b>', regs:['SCON'], target:{ SCON:{mask:0xF0,val:0xB0} } }
+];
+
+/* ===== PERSISTENT STATE ===== */
+const STORAGE_KEY = 'sfr_ignition_v1';
+let progress = loadProg();
+function loadProg(){
+  try{ const r = JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}'); return { unlocked: Math.max(1, r.unlocked||1), stars: r.stars||{}, bestTime: r.bestTime||{}, xp: r.xp||0 }; }
+  catch{ return { unlocked: 1, stars: {}, bestTime: {}, xp: 0 }; }
+}
+function saveProg(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); }catch{} }
+
+let curIdx = 0;
+let teacherMode = false;
+let sfxOn = true;
+let regVals = { TMOD:0, TCON:0, IE:0, IP:0, SCON:0, PCON:0 };
+let hintKey = null;
+let mistakes = 0, hints = 0, startTs = Date.now();
+let activeMode = 'campaign'; // 'campaign' | 'quiz' | 'pk'
+let quizState = { list: [], idx: 0 };
+let pkState = { code: '', qIdx: 0, deadline: 0 };
+let audioCtx = null;
+
+function ensureAudio(){
+  if(!sfxOn) return null;
+  if(!audioCtx){ const C = window.AudioContext || window.webkitAudioContext; if(C) audioCtx = new C(); }
+  if(audioCtx && audioCtx.state==='suspended') audioCtx.resume();
+  return audioCtx;
+}
+function tone(f, d=0.07, t='triangle', v=0.12, to=null){
+  const c = ensureAudio(); if(!c) return;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = t; o.frequency.setValueAtTime(f, c.currentTime);
+  if(to) o.frequency.exponentialRampToValueAtTime(to, c.currentTime + d);
+  g.gain.setValueAtTime(v, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + d);
+  o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + d);
+}
+function sfxWin(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,0.14,'triangle',0.14), i*85)); }
+function sfxErr(){ tone(220,0.12,'sawtooth',0.11); setTimeout(()=>tone(175,0.15,'sawtooth',0.11), 115); }
+
+function getCurSpec(){
+  if(activeMode === 'quiz') return quizState.list[quizState.idx];
+  if(activeMode === 'pk') return QUIZ_BANK[pkState.qIdx];
+  return LEVELS[curIdx];
+}
+
+/* =========================================================================
+   HARDWARE LOGIC DIAGNOSTICS & 60FPS CRT OSCILLOSCOPE
+   ========================================================================= */
+function analyzeHardware(){
+  const spec = getCurSpec();
+  const mode = spec.mode || 'generic';
+  const TMOD = regVals.TMOD, TCON = regVals.TCON, IE = regVals.IE, IP = regVals.IP, SCON = regVals.SCON, PCON = regVals.PCON;
+  const check = checkSpecMatch(spec);
+
+  let status = check.ok ? 'ok' : 'warn';
+  let led = check.ok ? 'IGNITED ✓' : 'STANDBY';
+  let diag = '';
+
+  if(mode === 'timer'){
+    const m0 = TMOD & 0x03, ct0 = (TMOD>>2)&1, gate0 = (TMOD>>3)&1, tr0 = (TCON>>4)&1;
+    if(ct0){ status='err'; led='EXT CNT!'; diag='⚠ C/T=1 已切到外部引脚计数，内部时钟停转！请拨回 0。'; }
+    else if(gate0){ status='err'; led='GATED!'; diag='⚠ GATE=1 门控打开，必须外部 INT0=1 才能走，请拨回 0。'; }
+    else if(!tr0){ status='warn'; led='STOPPED'; diag='定时器方式已配置，但 TR0=0 尚未启动（合上 TR0 起振！）。'; }
+    else if(m0 !== 1){ status='warn'; led=`MODE ${m0}`; diag=`当前为 T0 方式 ${m0}，目标要求方式 1（M1=0, M0=1，16位定时）。`; }
+    else { status='ok'; led='16-BIT RUN'; diag='✅ T0 方式 1 内部 16 位定时正常运行，示波器输出稳定方波！'; }
+  } else if(mode === 'irq'){
+    const ea = (IE>>7)&1, et1 = (IE>>3)&1, ex1 = (IE>>2)&1, it1 = (TCON>>2)&1, m1 = (TMOD>>4)&3, tr1 = (TCON>>6)&1;
+    if(!ea){ status='err'; led='EA=0 OFF'; diag='⚠ 中断总闸 EA=0 未合上！所有中断全部被屏蔽哑火。'; }
+    else if(!et1 || !ex1){ status='warn'; led='PARTIAL'; diag=`总闸已开，但分开关未齐：ET1=${et1}、EX1=${ex1}。`; }
+    else if(!it1){ status='warn'; led='LEVEL TRIG'; diag='⚠ IT1=0 当前为低电平触发，目标要求下降沿触发（IT1=1）！'; }
+    else if(m1 !== 2 || !tr1){ status='warn'; led='T1 WAIT'; diag='中断已就绪，请检查 T1 是否设为方式 2（M1=1,M0=0）并置 TR1=1。'; }
+    else { status='ok'; led='DUAL IRQ ✓'; diag='✅ T1(001BH) 与 INT1(0013H) 双中断同步点火成功！'; }
+  } else if(mode === 'preempt'){
+    const ea = (IE>>7)&1, ps = (IP>>4)&1;
+    if(!ea){ status='err'; led='EA=0 OFF'; diag='⚠ 总中断开关 EA=0 未打开！'; }
+    else if(!check.ok){ status='warn'; led='NO NEST'; diag=ps ? 'PS=1 已设高优，请检查 IE 是否准确开放 EX0、ET0、ES，且 IP 其余位为 0。' : '当前均为低优先级，同级无法嵌套抢占！请把串口 PS 置 1。'; }
+    else { status='ok'; led='NESTING ✓'; diag='✅ 串口(0023H)高优先级成功抢占低优先级 T0，嵌套时序完美！'; }
+  } else if(mode === 'uart'){
+    const sm = (SCON>>6)&3, ren = (SCON>>4)&1, smod = (PCON>>7)&1, m1 = (TMOD>>4)&3, tr1 = (TCON>>6)&1;
+    const baud = (m1===2 && tr1) ? (smod ? 19200 : 9600) : 0;
+    if(sm !== 1){ status='err'; led=`MODE ${sm}`; diag=`当前为串口方式 ${sm}，目标要求方式 1（10位异步：SM0=0, SM1=1）。`; }
+    else if(!ren){ status='err'; led='RX OFF!'; diag='⚠ REN=0 禁止接收！串口只能发不能收，请置 REN=1。'; }
+    else if(baud === 0){ status='warn'; led='NO CLK'; diag='缺少波特率发生器时钟：请设 T1 方式 2 自动重装并启动 TR1=1。'; }
+    else if(baud !== 19200){ status='warn'; led='9600 bps'; diag='当前波特率 9600 bps（SMOD=0），目标要求 19200 bps，请置位 PCON.7(SMOD)！'; }
+    else { status='ok'; led='19200 bps'; diag='✅ 10 位 UART 帧锁波！11.0592MHz 下精确 19200 bps（误差 0.00%）。'; }
+  } else if(mode === 'multi'){
+    const sm = (SCON>>6)&3, sm2 = (SCON>>5)&1, ren = (SCON>>4)&1, tb8 = (SCON>>3)&1, ea=(IE>>7)&1, es=(IE>>4)&1;
+    if(sm !== 3){ status='warn'; led=`MODE ${sm}`; diag='请先设串口方式 3（SM0=1, SM1=1，11 位可变波特率）。'; }
+    else if(!tb8){ status='err'; led='TB8=0 DATA'; diag='⚠ TB8=0 发送的是数据帧，3 台待命从机（SM2=1）全部静默不响应！'; }
+    else if(!sm2 || !ren || !ea || !es){ status='warn'; led='INCOMPLETE'; diag=`还差：SM2=${sm2}、REN=${ren}、EA=${ea}、ES=${es}。`; }
+    else { status='ok'; led='ADDR CALL✓'; diag='✅ 主机发出地址帧（TB8=1），目标从机成功唤醒响应！'; }
+  } else if(mode === 'fix'){
+    const errs = [];
+    if((TMOD>>2)&1) errs.push('T0 误设成外部计数(C/T=1)');
+    if(!((IE>>7)&1)) errs.push('总中断 EA=0 哑火');
+    if(!((SCON>>4)&1)) errs.push('串口未允许接收(REN=0)');
+    if(errs.length){ status='err'; led=`${errs.length} FAULTS!`; diag=`🚨 检测到 ${errs.length} 处故障：` + errs.join('；') + '！'; }
+    else if(!check.ok){ status='warn'; led='CHECK BITS'; diag='3 处暗坑已排，但有其他位被误改，请核对目标要求。'; }
+    else { status='ok'; led='ALL CLEAR✓'; diag='✅ 全部 3 处故障修复完毕！测控系统恢复全速运行！'; }
+  } else {
+    if(check.ok){ status='ok'; led='LOCKED ✓'; diag='✅ 寄存器配置完全命中！点击「点火验收」提交成绩！'; }
+    else { status='warn'; led='TUNING'; diag=`已匹配 ${check.okCount}/${check.totalRegs} 个目标寄存器，继续微调开关！`; }
+  }
+  return { status, led, diag, check };
+}
+
+function checkSpecMatch(spec){
+  let okCount = 0, totalRegs = 0;
+  const details = [];
+  for(const [rName, rule] of Object.entries(spec.target)){
+    totalRegs++;
+    const cur = regVals[rName] & rule.mask;
+    const ok = cur === (rule.val & rule.mask);
+    if(ok) okCount++;
+    details.push({ reg: rName, ok, cur: regVals[rName], exp: rule.val, mask: rule.mask });
+  }
+  return { ok: okCount === totalRegs, okCount, totalRegs, details };
+}
+
+/* ===== 60FPS CRT OSCILLOSCOPE ===== */
+const scope = document.getElementById('scope'), sCtx = scope.getContext('2d');
+let phase = 0;
+function drawScope(){
+  const w = scope.width, h = scope.height;
+  sCtx.fillStyle = '#020b09'; sCtx.fillRect(0, 0, w, h);
+  sCtx.strokeStyle = 'rgba(34,197,94,0.13)'; sCtx.lineWidth = 1;
+  for(let x=0;x<=w;x+=w/10){ sCtx.beginPath(); sCtx.moveTo(x,0); sCtx.lineTo(x,h); sCtx.stroke(); }
+  for(let y=0;y<=h;y+=h/6){ sCtx.beginPath(); sCtx.moveTo(0,y); sCtx.lineTo(w,y); sCtx.stroke(); }
+
+  phase += 0.06;
+  const hw = analyzeHardware();
+  const col = hw.status === 'ok' ? '#4ade80' : (hw.status === 'err' ? '#ef4444' : '#fbbf24');
+  const spec = getCurSpec();
+  const mode = spec.mode || 'generic';
+
+  sCtx.strokeStyle = col; sCtx.shadowColor = col; sCtx.shadowBlur = 9; sCtx.lineWidth = 3;
+
+  if(mode === 'preempt' && hw.status === 'ok'){
+    // Draw Low-priority T0 bar interrupted in the middle by High-priority UART!
+    sCtx.shadowBlur = 0;
+    sCtx.fillStyle = 'rgba(56,189,248,0.28)'; sCtx.fillRect(30, 170, 160, 48); sCtx.fillRect(390, 170, 160, 48);
+    sCtx.fillStyle = '#38bdf8'; sCtx.font = 'bold 18px ui-monospace,monospace';
+    sCtx.fillText('T0 低优执行', 44, 200); sCtx.fillText('T0 继续返回', 406, 200);
+    sCtx.fillStyle = 'rgba(251,191,36,0.32)'; sCtx.fillRect(190, 74, 200, 56);
+    sCtx.strokeStyle = '#fbbf24'; sCtx.strokeRect(190, 74, 200, 56);
+    sCtx.fillStyle = '#fde047'; sCtx.fillText('⚡ UART 0023H 抢占!', 200, 108);
+    sCtx.strokeStyle = '#4ade80'; sCtx.beginPath();
+    sCtx.moveTo(190, 170); sCtx.lineTo(190, 130); sCtx.moveTo(390, 130); sCtx.lineTo(390, 170); sCtx.stroke();
+  } else if(mode === 'multi'){
+    // Draw 1 Master + 3 Slaves
+    sCtx.shadowBlur = 0;
+    const ok = hw.status === 'ok';
+    sCtx.fillStyle = '#0f294a'; sCtx.strokeStyle = '#38bdf8'; sCtx.lineWidth = 2.5;
+    sCtx.fillRect(28, 102, 128, 90); sCtx.strokeRect(28, 102, 128, 90);
+    sCtx.fillStyle = '#fff'; sCtx.font = 'bold 18px sans-serif'; sCtx.fillText('主机 80C51', 42, 142);
+    sCtx.fillStyle = ok ? '#4ade80' : '#f87171'; sCtx.font = 'bold 16px ui-monospace,monospace';
+    sCtx.fillText(`TB8=${(regVals.SCON>>3)&1}`, 62, 172);
+    for(let i=0;i<3;i++){
+      const sy = 36 + i*86;
+      const hit = ok && i === 1;
+      sCtx.fillStyle = hit ? 'rgba(22,163,74,0.3)' : '#0d1a2e';
+      sCtx.strokeStyle = hit ? '#4ade80' : '#475569';
+      sCtx.fillRect(390, sy, 180, 62); sCtx.strokeRect(390, sy, 180, 62);
+      sCtx.fillStyle = hit ? '#86efac' : '#94a3b8'; sCtx.font = 'bold 17px sans-serif';
+      sCtx.fillText(`从机 0${i+1}H ${hit?'✓ 唤醒!':'(静默)'}`, 406, sy + 37);
+      sCtx.beginPath(); sCtx.moveTo(156, 146); sCtx.lineTo(390, sy+31);
+      sCtx.strokeStyle = hit ? '#4ade80' : '#334155'; sCtx.stroke();
+    }
+  } else if(hw.status === 'err'){
+    // Faulty flatline / jittery red alarm
+    sCtx.beginPath();
+    for(let x=0;x<w;x+=5){
+      const y = h*0.58 + (Math.random()-0.5)*28;
+      if(x===0) sCtx.moveTo(x,y); else sCtx.lineTo(x,y);
+    }
+    sCtx.stroke();
+    sCtx.shadowBlur = 0; sCtx.fillStyle = '#f87171'; sCtx.font = 'bold 22px ui-monospace,monospace';
+    sCtx.fillText(`! ${hw.led} !`, 200, 56);
+  } else {
+    // Crisp digital square wave / UART frame!
+    const freq = mode === 'uart' ? ((regVals.PCON>>7)&1 ? 0.085 : 0.045) : 0.042;
+    const amp = hw.status === 'ok' ? 76 : 36;
+    const mid = h * 0.54;
+    sCtx.beginPath();
+    let prevY = mid;
+    for(let x=0;x<w;x+=2){
+      const bit = Math.sin(x * freq - phase * 2.2) >= 0 ? 1 : -1;
+      const y = mid - bit * amp;
+      if(x===0) sCtx.moveTo(x,y); else { if(y!==prevY) sCtx.lineTo(x, prevY); sCtx.lineTo(x,y); }
+      prevY = y;
+    }
+    sCtx.stroke();
+    sCtx.shadowBlur = 0;
+    sCtx.fillStyle = col; sCtx.font = 'bold 17px ui-monospace,monospace';
+    sCtx.fillText(hw.led, 18, 30);
+  }
+  requestAnimationFrame(drawScope);
+}
+requestAnimationFrame(drawScope);
+
+/* =========================================================================
+   RENDER UI
+   ========================================================================= */
+function hex2(v){
+  const s = v.toString(16).toUpperCase().padStart(2,'0') + 'H';
+  return /^[A-F]/.test(s) ? '0' + s : s;
+}
+
+function renderAll(){
+  const spec = getCurSpec();
+  const hw = analyzeHardware();
+
+  // HUD
+  document.getElementById('xpVal').textContent = progress.xp;
+  document.getElementById('sfxBtn').textContent = sfxOn ? '🔊 音效' : '🔇 静音';
+  document.getElementById('teacherBtn').classList.toggle('on', teacherMode);
+  document.getElementById('teacherBtn').textContent = teacherMode ? '🔓 教师全开' : '🔑 教师模式';
+  document.getElementById('demoBtn').style.display = teacherMode ? 'flex' : 'none';
+
+  if(activeMode === 'campaign'){
+    const lv = LEVELS[curIdx];
+    document.getElementById('hudNum').textContent = `第${lv.num}关`;
+    document.getElementById('hudTitle').textContent = lv.title;
+    document.getElementById('missionCard').classList.remove('pk-mode');
+    document.getElementById('mcTitle').textContent = `🎯 第 ${lv.num} 关任务目标`;
+    document.getElementById('mcDesc').innerHTML = lv.mission;
+    document.getElementById('mcBadge').textContent = lv.isFix ? '排雷模式' : '11.0592 MHz';
+  } else if(activeMode === 'quiz'){
+    document.getElementById('hudNum').textContent = `抽查 ${quizState.idx+1}/3`;
+    document.getElementById('hudTitle').textContent = '极速随机抽查';
+    document.getElementById('missionCard').classList.add('pk-mode');
+    document.getElementById('mcTitle').textContent = `⚡ 随机快问快拨（第 ${quizState.idx+1} / 3 题）`;
+    document.getElementById('mcDesc').innerHTML = spec.desc;
+    document.getElementById('mcBadge').textContent = '3题连答';
+  } else {
+    document.getElementById('hudNum').textContent = `⚔️ PK`;
+    document.getElementById('hudTitle').textContent = `挑战码 ${pkState.code}`;
+    document.getElementById('missionCard').classList.add('pk-mode');
+    document.getElementById('mcTitle').textContent = `⚔️ 同桌挑战赛 · 挑战码 ${pkState.code}`;
+    document.getElementById('mcDesc').innerHTML = spec.desc;
+    document.getElementById('mcBadge').textContent = '60s 冲刺';
+  }
+
+  // Register Switchboard
+  const rList = document.getElementById('regList');
+  rList.innerHTML = spec.regs.map(rName => {
+    const def = REG_DEFS[rName];
+    const val = regVals[rName];
+    const rule = spec.target[rName];
+    const isMatch = rule && ((val & rule.mask) === (rule.val & rule.mask));
+    const cardCls = ['reg-card', isMatch?'match':''].filter(Boolean).join(' ');
+    const bitsHtml = def.bits.map((b, i) => {
+      const bitPos = 7 - i;
+      const isOn = (val >> bitPos) & 1;
+      const disabled = b.unused || b.ro;
+      const isHint = hintKey === `${rName}_${bitPos}`;
+      const cls = ['bit-sw', isOn?'on':'', b.g==='hi'?'hi-group':'lo-group', disabled?'unused':'', isHint?'hint-glow':''].filter(Boolean).join(' ');
+      return `<div class="${cls}" onclick="${disabled?'':`toggleBit('${rName}',${bitPos})`}"
+        onmouseenter="showTip(event,'${rName}.${bitPos} (${b.n})：${b.tip}')" onmouseleave="hideTip()">
+        <div class="b-pos">D${bitPos}</div>
+        <div class="b-lbl">${b.n}</div>
+        <div class="b-track">${isOn}</div>
+        <div class="b-sub">${b.sub}</div>
+      </div>`;
+    }).join('');
+    return `<div class="${cardCls}">
+      <div class="reg-hdr">
+        <div class="reg-name-wrap">
+          <span class="reg-name">${def.name}</span>
+          <span class="reg-addr">${def.addr}</span>
+          <span class="bit-badge ${def.bitAddr?'yes':'no'}">${def.bitAddr?'✓ 可位寻址':'⚠ 不可位寻址(整字节)'}</span>
+          <span style="font-size:11.5px;color:#94a3b8;">${def.title}</span>
+        </div>
+        <div class="reg-hex">${hex2(val)}</div>
+      </div>
+      <div class="bits-row">${bitsHtml}</div>
+    </div>`;
+  }).join('');
+
+  // Right CRT diagnostics
+  const led = document.getElementById('crtLed');
+  led.className = 'crt-led ' + (hw.status==='ok'?'':hw.status);
+  led.textContent = hw.led;
+  const dg = document.getElementById('crtDiag');
+  dg.className = 'crt-diag ' + (hw.status==='ok'?'ok':(hw.status==='err'?'err':''));
+  dg.textContent = hw.diag;
+
+  // Live Assembly Generator
+  const lines = [];
+  spec.regs.forEach(r => {
+    const v = regVals[r];
+    if(r === 'TMOD') lines.push(`<span class="kw">MOV</span>  TMOD, <span class="num">#${hex2(v)}</span>  <span class="cm">; 不可位寻址，必须整字节写</span>`);
+    else if(r === 'PCON') lines.push(v&0x80 ? `<span class="kw">ORL</span>  PCON, <span class="num">#80H</span>  <span class="cm">; SMOD=1 波特率翻倍</span>` : `<span class="kw">MOV</span>  PCON, <span class="num">#00H</span>  <span class="cm">; SMOD=0 不倍频</span>`);
+    else if(r === 'SCON') lines.push(`<span class="kw">MOV</span>  SCON, <span class="num">#${hex2(v)}</span>  <span class="cm">; 方式${(v>>6)&3}, REN=${(v>>4)&1}</span>`);
+    else if(r === 'TCON') {
+      const ops = [];
+      if(v&0x10) ops.push('SETB TR0'); if(v&0x40) ops.push('SETB TR1');
+      if(v&0x01) ops.push('SETB IT0'); if(v&0x04) ops.push('SETB IT1');
+      lines.push(ops.length ? ops.map(x=>`<span class="kw">${x.split(' ')[0]}</span> ${x.split(' ')[1]}`).join('  /  ') : `<span class="cm">; TCON = 00H（暂未置位）</span>`);
+    } else if(r === 'IE') lines.push(`<span class="kw">MOV</span>  IE,   <span class="num">#${hex2(v)}</span>  <span class="cm">; EA=${(v>>7)&1}</span>`);
+    else if(r === 'IP') lines.push(`<span class="kw">MOV</span>  IP,   <span class="num">#${hex2(v)}</span>`);
+  });
+  document.getElementById('asmCode').innerHTML = lines.join('\n');
+
+  // Interrupt Vector Table
+  const ea = (regVals.IE >> 7) & 1;
+  const vecs = [
+    { name:'INT0', addr:'0003H', en: ea && ((regVals.IE>>0)&1), hi: (regVals.IP>>0)&1 },
+    { name:'T0',   addr:'000BH', en: ea && ((regVals.IE>>1)&1), hi: (regVals.IP>>1)&1 },
+    { name:'INT1', addr:'0013H', en: ea && ((regVals.IE>>2)&1), hi: (regVals.IP>>2)&1 },
+    { name:'T1',   addr:'001BH', en: ea && ((regVals.IE>>3)&1), hi: (regVals.IP>>3)&1 },
+    { name:'UART', addr:'0023H', en: ea && ((regVals.IE>>4)&1), hi: (regVals.IP>>4)&1 },
+  ];
+  document.getElementById('vecGrid').innerHTML = vecs.map(v =>
+    `<div class="vec-pill ${v.en ? (v.hi?'hi':'on') : ''}"><div>${v.name}</div><div>${v.addr}</div></div>`
+  ).join('');
+}
+
+function toggleBit(reg, pos){
+  ensureAudio();
+  regVals[reg] ^= (1 << pos);
+  hintKey = null;
+  tone(((regVals[reg]>>pos)&1) ? 620 : 410, 0.055, 'triangle', 0.1);
+  renderAll();
+}
+
+function resetSwitches(){
+  regVals = { TMOD:0, TCON:0, IE:0, IP:0, SCON:0, PCON:0 };
+  if(activeMode === 'campaign' && LEVELS[curIdx].initial) Object.assign(regVals, LEVELS[curIdx].initial);
+  hintKey = null; tone(320, 0.06, 'square', 0.07);
+  renderAll();
+}
+
+function hintOne(){
+  hints++;
+  const spec = getCurSpec();
+  for(const [rName, rule] of Object.entries(spec.target)){
+    for(let b=7;b>=0;b--){
+      if(((rule.mask>>b)&1) && (((regVals[rName]>>b)&1) !== ((rule.val>>b)&1))){
+        hintKey = `${rName}_${b}`;
+        tone(740, 0.08, 'sine', 0.1, 880);
+        renderAll();
+        return;
+      }
+    }
+  }
+}
+
+function fillAnswerDemo(){
+  const spec = getCurSpec();
+  for(const [rName, rule] of Object.entries(spec.target)){
+    regVals[rName] = (regVals[rName] & ~rule.mask) | (rule.val & rule.mask);
+  }
+  tone(780, 0.09, 'triangle', 0.13);
+  renderAll();
+}
+
+/* =========================================================================
+   VERIFICATION, CAMPAIGN UNLOCK, QUIZ & PK BATTLE
+   ========================================================================= */
+function verifyIgnition(){
+  const spec = getCurSpec();
+  const res = checkSpecMatch(spec);
+  const elapsed = Math.max(1, Math.floor((Date.now() - startTs)/1000));
+
+  if(!res.ok){
+    mistakes++; sfxErr();
+    document.getElementById('rmTitle').textContent = '🔧 点火失败 · 请核对以下寄存器';
+    document.getElementById('rmStars').innerHTML = '★ ★ ★';
+    document.getElementById('rmSummary').textContent = analyzeHardware().diag;
+    document.getElementById('rmRows').innerHTML = res.details.map(d =>
+      `<div class="rub-row ${d.ok?'':'bad'}"><b>${d.reg}（${REG_DEFS[d.reg].addr}）</b>：当前 ${hex2(d.cur)} — ${d.ok?'✓ 完全正确':'✕ 存在错位，请对照任务核查'}</div>`
+    ).join('');
+    document.getElementById('rmFoot').innerHTML = `<button class="m-btn primary" onclick="closeModal('resModal')">返回调整拨码</button>`;
+    document.getElementById('resModal').classList.add('show');
+    return;
+  }
+
+  sfxWin();
+  if(activeMode === 'quiz'){
+    progress.xp += 80; saveProg();
+    quizState.idx++;
+    if(quizState.idx < quizState.list.length){
+      regVals = { TMOD:0, TCON:0, IE:0, IP:0, SCON:0, PCON:0 };
+      renderAll();
+      return;
+    }
+    activeMode = 'campaign';
+    document.getElementById('rmTitle').textContent = '🎯 3 题极速随机抽查全中！';
+    document.getElementById('rmStars').innerHTML = '<span class="lit">★ ★ ★</span>';
+    document.getElementById('rmSummary').textContent = `总用时 ${elapsed} 秒，奖励 +240 XP！寄存器肌肉记忆已形成！`;
+    document.getElementById('rmRows').innerHTML = '';
+    document.getElementById('rmFoot').innerHTML = `<button class="m-btn primary" onclick="closeModal('resModal');selectLevel(${curIdx})">返回当前关</button>`;
+    document.getElementById('resModal').classList.add('show');
+    return;
+  }
+
+  if(activeMode === 'pk'){
+    progress.xp += 150; saveProg();
+    document.getElementById('rmTitle').textContent = `⚔️ 挑战码 ${pkState.code} 点火成功！`;
+    document.getElementById('rmStars').innerHTML = '<span class="lit">★ ★ ★</span>';
+    document.getElementById('rmSummary').innerHTML = `🏆 战绩：用时 <b>${elapsed} 秒</b> · 失误 <b>${mistakes} 次</b>！快把截图发给同桌 PK 谁更快！`;
+    document.getElementById('rmRows').innerHTML = res.details.map(d => `<div class="rub-row"><b>${d.reg}</b> = ${hex2(d.cur)} ✓</div>`).join('');
+    document.getElementById('rmFoot').innerHTML = `<button class="m-btn" onclick="closeModal('resModal');openPkModal()">再来一局 PK</button><button class="m-btn primary" onclick="closeModal('resModal');openMap()">返回地图</button>`;
+    document.getElementById('resModal').classList.add('show');
+    return;
+  }
+
+  // Campaign mode clear
+  const lv = LEVELS[curIdx];
+  const stars = (mistakes === 0 && hints === 0 && elapsed <= lv.parSec) ? 3 : (mistakes <= 1 ? 2 : 1);
+  progress.stars[lv.id] = Math.max(progress.stars[lv.id]||0, stars);
+  if(!progress.bestTime[lv.id] || elapsed < progress.bestTime[lv.id]) progress.bestTime[lv.id] = elapsed;
+  if(lv.num >= progress.unlocked && lv.num < LEVELS.length) progress.unlocked = lv.num + 1;
+  progress.xp += 120 + stars * 40;
+  saveProg(); renderAll();
+
+  document.getElementById('rmTitle').textContent = `🏆 STAGE CLEAR！获得 ${lv.badge}`;
+  document.getElementById('rmStars').innerHTML = [1,2,3].map(n=>`<span class="${n<=stars?'lit':''}">★</span>`).join(' ');
+  document.getElementById('rmSummary').textContent = lv.takeaway;
+  document.getElementById('rmRows').innerHTML = res.details.map(d =>
+    `<div class="rub-row"><b>${d.reg}（${REG_DEFS[d.reg].addr}）</b> = ${hex2(d.cur)} ✓（用时 ${elapsed}s）</div>`
+  ).join('');
+  document.getElementById('rmFoot').innerHTML = curIdx < LEVELS.length - 1
+    ? `<button class="m-btn" onclick="closeModal('resModal');openMap()">查看勋章墙</button><button class="m-btn next" onclick="closeModal('resModal');selectLevel(${curIdx+1})">▶ 解锁第 ${lv.num+1} 关：${LEVELS[curIdx+1].short}</button>`
+    : `<button class="m-btn next" onclick="closeModal('resModal');openMap()">🏆 集齐全部 6 枚勋章！</button>`;
+  document.getElementById('resModal').classList.add('show');
+}
+
+/* ===== QUIZ & PK CODE ===== */
+function startQuiz(){
+  const pool = [...QUIZ_BANK].sort(()=>Math.random()-0.5).slice(0,3);
+  activeMode = 'quiz'; quizState = { list: pool, idx: 0 };
+  regVals = { TMOD:0, TCON:0, IE:0, IP:0, SCON:0, PCON:0 };
+  mistakes = 0; hints = 0; startTs = Date.now();
+  closeMap(); renderAll();
+}
+function openPkModal(){
+  document.getElementById('pkMsg').textContent = '';
+  document.getElementById('pkModal').classList.add('show');
+}
+function generatePkCode(){
+  const qIdx = Math.floor(Math.random() * QUIZ_BANK.length);
+  const salt = Math.floor(Math.random() * 90 + 10);
+  const code = `PK-${qIdx}${salt}`;
+  document.getElementById('genPkCode').textContent = code;
+  document.getElementById('pkMsg').textContent = `已生成挑战码 ${code}！把这串码发给同桌，点关闭后即可先自己开跑！`;
+  startPkChallenge(code, qIdx);
+}
+function joinPkCode(){
+  const raw = document.getElementById('joinPkInput').value.trim().toUpperCase();
+  const m = raw.match(/^PK-([0-7])\d{2}$/);
+  if(!m){ sfxErr(); document.getElementById('pkMsg').textContent = '❌ 挑战码格式不正确（示例：PK-342）'; return; }
+  closeModal('pkModal'); closeMap();
+  startPkChallenge(raw, Number(m[1]));
+}
+function startPkChallenge(code, qIdx){
+  activeMode = 'pk'; pkState = { code, qIdx, deadline: Date.now() + 60000 };
+  regVals = { TMOD:0, TCON:0, IE:0, IP:0, SCON:0, PCON:0 };
+  mistakes = 0; hints = 0; startTs = Date.now();
+  renderAll();
+}
+
+/* ===== MAP, NAV & TEACHER PIN (8051) ===== */
+function renderMap(){
+  const n = Object.keys(progress.stars).length;
+  const ranks = ['寄存器见习生','定时学徒','中断指挥官','波特率工程师','多机专家','逻辑大师','80C51 点火宗师'];
+  document.getElementById('mapXp').textContent = progress.xp;
+  document.getElementById('mapRank').textContent = ranks[Math.min(n, 6)];
+  const mtb = document.getElementById('mapTeacherBtn');
+  mtb.classList.toggle('on', teacherMode);
+  mtb.textContent = teacherMode ? '🔓 教师全开' : '🔑 教师模式';
+
+  document.getElementById('mapNodes').innerHTML = LEVELS.map((lv, idx) => {
+    const unlocked = teacherMode || lv.num <= progress.unlocked;
+    const st = progress.stars[lv.id] || 0;
+    const isNext = unlocked && st === 0 && lv.num === progress.unlocked;
+    const cls = ['node-card', st>0?'cleared':'', isNext?'next-up':'', !unlocked?'locked':''].filter(Boolean).join(' ');
+    const best = progress.bestTime[lv.id] ? `最佳 ${progress.bestTime[lv.id]}s` : `限时 ${lv.parSec}s`;
+    return `<div class="${cls}" id="mn_${idx}" onclick="enterLevel(${idx})">
+      <div class="node-top"><div class="node-num">${lv.num}</div><div class="node-stars">${[1,2,3].map(k=>`<span class="${k<=st?'lit':''}">★</span>`).join('')}</div></div>
+      <div class="node-name">${lv.short}</div>
+      <div class="node-desc">${lv.cardDesc}</div>
+      <div class="node-meta"><span>${lv.regs.join(' · ')}</span><span>${best}</span></div>
+      <div class="node-cta">${!unlocked?`🔒 通关第${lv.num-1}关解锁`:(st>0?'↻ 刷新纪录':'▶ 点火挑战')}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('trophyShelf').innerHTML = LEVELS.map(lv =>
+    `<div class="trophy ${(progress.stars[lv.id]||0)>0?'got':''}">${lv.badge}</div>`
+  ).join('');
+}
+
+function openMap(){ renderMap(); document.getElementById('mapOverlay').classList.add('show'); }
+function closeMap(){ document.getElementById('mapOverlay').classList.remove('show'); }
+function enterLevel(idx){
+  const lv = LEVELS[idx];
+  if(!teacherMode && lv.num > progress.unlocked){
+    sfxErr(); const c = document.getElementById(`mn_${idx}`);
+    if(c){ c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); }
+    return;
+  }
+  closeMap(); selectLevel(idx);
+}
+function selectLevel(idx){
+  activeMode = 'campaign'; curIdx = idx;
+  regVals = { TMOD:0, TCON:0, IE:0, IP:0, SCON:0, PCON:0 };
+  if(LEVELS[idx].initial) Object.assign(regVals, LEVELS[idx].initial);
+  mistakes = 0; hints = 0; hintKey = null; startTs = Date.now();
+  renderAll();
+}
+
+function checkPin(code){
+  let h = 5381; for(let i=0;i<code.length;i++) h = ((h<<5)+h) ^ code.charCodeAt(i);
+  return (h >>> 0) === 2086133161; // hash('8051')
+}
+function toggleTeacher(){
+  if(teacherMode){ teacherMode = false; renderAll(); renderMap(); return; }
+  document.getElementById('pinInput').value = '';
+  document.getElementById('pinErr').textContent = '';
+  document.getElementById('pinModal').classList.add('show');
+  setTimeout(()=>document.getElementById('pinInput').focus(), 50);
+}
+function submitPin(){
+  if(checkPin(document.getElementById('pinInput').value.trim())){
+    teacherMode = true; closeModal('pinModal'); tone(880, 0.1, 'triangle', 0.14);
+    renderAll(); renderMap();
+  } else {
+    sfxErr(); document.getElementById('pinErr').textContent = '❌ 口令错误（学生请逐关挑战）';
+  }
+}
+function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+function toggleSfx(){ sfxOn = !sfxOn; renderAll(); }
+function showTip(evt, txt){
+  const t = document.getElementById('tipBox');
+  t.textContent = txt; t.style.display = 'block';
+  t.style.left = Math.min(evt.clientX + 12, window.innerWidth - 305) + 'px';
+  t.style.top = Math.max(12, evt.clientY - 48) + 'px';
+}
+function hideTip(){ document.getElementById('tipBox').style.display = 'none'; }
+
+setInterval(()=>{
+  if(document.getElementById('mapOverlay').classList.contains('show')) return;
+  const sec = Math.floor((Date.now() - startTs)/1000);
+  document.getElementById('timerVal').textContent = `${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;
+  const par = activeMode === 'campaign' ? LEVELS[curIdx].parSec : 60;
+  const st = (mistakes===0 && hints===0 && sec<=par) ? 3 : (mistakes<=1 ? 2 : 1);
+  document.getElementById('liveStars').innerHTML = [1,2,3].map(n=>n<=st?'★':'<span class="dim">★</span>').join('');
+}, 500);
+
+renderMap();
+renderAll();
+</script>
+</body>
+</html>

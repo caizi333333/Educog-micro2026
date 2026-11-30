@@ -155,6 +155,7 @@ const U4_NOTES: readonly LessonNote[] = [
 ] as const;
 
 const U5_NOTES: readonly LessonNote[] = [
+  { file: 'u5-sfr-ignition-lab', title: '芯点火 · 80C51 寄存器拨码点火台（6关+PK）', sub: 'TMOD/TCON/IE/IP/SCON/PCON 实体拨码 · 实时示波器/抢占/多机演示 · 汇编实时生成 · 同桌6位挑战码PK', pointId: '5', pointName: '中断与定时核心死穴', kind: 'interactive', recommended: true },
   { file: 'u5-overview', title: '第 5 章交互总览', sub: '先选中断或定时，再进第 1–3 次课；⑭装值见课堂页 #hex-split', pointId: '5', pointName: '中断系统', kind: 'interactive', recommended: true },
   { file: 'u5-knowledge', title: '知识导览', sub: '三次课入口与媒资；#int-2 等深链仍回总览', pointId: '5', pointName: '中断系统', kind: 'cheatsheet' },
   { file: 'u5-lesson-3', title: '第 3 次课 · 定时与收口', sub: '⑭装值起；÷256 拆字节在 #hex-split', pointId: '6.3', pointName: '定时器应用', kind: 'interactive', recommended: true },
