@@ -2217,7 +2217,7 @@ function renderDac3A() {
   }
 
   const vout1 = -(dacVref / 256) * dacD;
-  const vout2 = (dacVref / 128) * (dacD - 128);
+  const vout2 = -(2 * vout1 + dacVref);
   const vActive = dacMode === "uni" ? vout1 : vout2;
   const lsb = (dacMode === "uni" ? Math.abs(dacVref) : 2 * Math.abs(dacVref)) / 256;
   const iOutPct = dacD / 255;
@@ -2313,7 +2313,7 @@ function renderDac3A() {
   document.getElementById("dacMetrics").innerHTML = `
     <div class="metric"><div class="m-k">${dacMode === "uni" ? "单极性输出 VOUT1" : "双极性输出 VOUT2"}</div><div class="m-v" style="color:var(--ok);">${vActive >= 0 ? "+" : ""}${vActive.toFixed(3)} V</div></div>
     <div class="metric"><div class="m-k">1 LSB 最小步进</div><div class="m-v">${(lsb * 1000).toFixed(2)} mV</div></div>
-    <div class="metric"><div class="m-k">满码 FFH (255)</div><div class="m-v" style="color:var(--warn);">${(dacMode === "uni" ? -(dacVref * 255 / 256) : (dacVref * 127 / 128)).toFixed(3)} V</div></div>
+    <div class="metric"><div class="m-k">满码 FFH (255)</div><div class="m-v" style="color:var(--warn);">${(dacMode === "uni" ? -(dacVref * 255 / 256) : (dacVref * 254 / 256)).toFixed(3)} V</div></div>
   `;
 
   const fNote = document.getElementById("dacFormulaNote");
@@ -2323,7 +2323,7 @@ function renderDac3A() {
       (dacD === 255 ? `<br>⚠️ <b>期末高频陷阱！</b>8 位最大码 <code>FFH = 255</code> 不是 256，所以满码永远比 <code>-${dacVref}V</code> 少 <b>1 LSB (${(lsb * 1000).toFixed(2)}mV)</b>！` : "");
   } else {
     fNote.className = "callout ok";
-    fNote.innerHTML = `<b>双极性公式（偏移二进制码）：</b><code>VOUT2 = (VREF / 128) × (D - 128) = (${dacVref} / 128) × (${dacD} - 128) = <b>${vout2 >= 0 ? "+" : ""}${vout2.toFixed(3)} V</b></code>（三锚点：<code>00H→${(-dacVref).toFixed(1)}V</code> | <code>80H→0V</code> | <code>FFH→+${(dacVref * 127 / 128).toFixed(2)}V</code>）`;
+    fNote.innerHTML = `<b>双极性公式（以 256 为底两步算）：</b><code>VOUT1 = −(${dacVref}/256)×${dacD} = ${vout1.toFixed(3)}V → VOUT2 = −(2×${vout1.toFixed(3)} + ${dacVref}) = <b>${vout2 >= 0 ? "+" : ""}${vout2.toFixed(3)} V</b></code>（三锚点：<code>00H→${(-dacVref).toFixed(1)}V</code> | <code>80H→0V</code> | <code>FFH→+${(dacVref * 254 / 256).toFixed(2)}V</code>）`;
   }
 
   // Synced live 80C51 Assembly
@@ -2372,7 +2372,7 @@ function drawDacCurve(vActive) {
 
   // Transfer line
   const vStart = dacMode === "uni" ? 0 : -dacVref;
-  const vEnd = dacMode === "uni" ? -(dacVref * 255 / 256) : (dacVref * 127 / 128);
+  const vEnd = dacMode === "uni" ? -(dacVref * 255 / 256) : (dacVref * 254 / 256);
   ctx.strokeStyle = c.analog; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(mapX(0), mapY(vStart)); ctx.lineTo(mapX(255), mapY(vEnd)); ctx.stroke();
 
@@ -3617,7 +3617,7 @@ function renderGlobalBus() {
 
   const vDac = currentTab === "lab1"
     ? computeLab1().dacV
-    : (dacMode === "uni" ? -(dacVref / 256) * dacD : (dacVref / 128) * (dacD - 128));
+    : (dacMode === "uni" ? -(dacVref / 256) * dacD : -(2 * (-(dacVref / 256) * dacD) + dacVref));
   document.getElementById("gbDacTxt").textContent = `${vDac >= 0 ? "+" : ""}${vDac.toFixed(3)} V`;
 }
 

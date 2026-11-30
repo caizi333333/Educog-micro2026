@@ -126,7 +126,7 @@ li{margin-bottom:3px}
       <ul>
         <li><b>本质特征</b>：8 位 <code>R-2R</code> <b>电流输出型</b>芯片（无内置运放！须外接反相运放并利用片内 9 脚反馈电阻 <code>Rfb</code> 变电压；<code>AGND</code> 与 <code>DGND</code> 独立引出）。</li>
         <li><b>单极性输出（一级运放）</b>：<code>VOUT1 = −VREF × (D / 256)</code>（<b>正负相反、分母必为 256！</b>）。当 <code>VREF=−5V</code> 时：<code>00H→0V</code>，<code>40H→+1.25V</code>，<code>80H→+2.50V</code>，<code>FFH→+4.98V</code>（差 1 LSB）。</li>
-        <li><b>双极性输出（两级运放）</b>：<code>VOUT2 = VREF × (D − 128) / 128</code>（偏移二进制码：<code>00H → −VREF</code>，<b><code>80H(128) → 0V</code></b>，步长翻倍）。</li>
+        <li><b>双极性输出（两级运放）</b>：先算 <code>VOUT1 = −VREF·D/256</code>，再算 <code>VOUT2 = −(2·VOUT1 + VREF)</code>（偏移二进制码：<code>00H → −VREF</code>，<b><code>80H(128) → 0V</code></b>，步长翻倍）。</li>
         <li><b>直通方式禁区</b>：80C51 的 <code>P0</code> 口地址/数据分时复用，<b>绝不能将直通方式的 DAC0832 直接挂 P0 口</b>。</li>
       </ul>
     </div>

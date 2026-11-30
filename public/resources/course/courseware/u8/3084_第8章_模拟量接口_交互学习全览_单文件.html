@@ -877,8 +877,8 @@ html[data-theme="light"] .rulepill{background:#f8fafc}
           anim: function(s){ play(s, [["第1步预装 0FDFFH/0FEFFH → 第2步 0FBFFH 同步输出", '<div class="bx">' + cell("INC DPH", "0FEFFH", "ok") + '<span class="arw">→</span>' + cell("写 0FBFFH", "X/Y 同时跳变!", "ok") + "</div>"]]); }
         }
       ],
-      ans: "① 电压转换：1 级运放得<b>单极性 <span class='mono'>V<sub>OUT1</sub> = −V<sub>REF</sub>·D/256</span></b>；加第 2 级运放得<b>双极性 <span class='mono'>V<sub>OUT2</sub> = V<sub>REF</sub>·(D−128)/128</span></b>（<b class='mono'>00H→−V<sub>REF</sub>, 80H→0V, FFH→+127/128·V<sub>REF</sub></b>）。<br>② 多路同步：用<b>双缓冲方式</b>，跨页切地址 <b class='mono'>0FDFFH→0FEFFH</b> 必须用 <b><span class='mono'>INC DPH</span></b>。",
-      why: "<b>两级硬件 + KCL 因果：</b>① 51 仅有 1 组 8 位 P0 总线，X、Y 必须分时写入；两级锁存器把<b>「输入信箱（先收数）」</b>与<b>「DAC 发令枪（/WR2 同响齐跳）」</b>彻底解耦。② 第二级反相求和 <b class='mono'>R₁=2R, R₂=R, R₃=2R</b> 由 KCL 得 <b class='mono'>V<sub>OUT2</sub> = −(V<sub>REF</sub>/2R + V<sub>OUT1</sub>/R)·2R = −V<sub>REF</sub> − 2·V<sub>OUT1</sub> = V<sub>REF</sub>·(D−128)/128</b>，把单极性乘 2 并上抬 −V<sub>REF</sub>，使 80H 精确落于 0V。"
+      ans: "① 电压转换：1 级运放得<b>单极性 <span class='mono'>V<sub>OUT1</sub> = −V<sub>REF</sub>·D/256</span></b>；加第 2 级运放得<b>双极性 <span class='mono'>V<sub>OUT2</sub> = −(2·V<sub>OUT1</sub> + V<sub>REF</sub>)（先算 V<sub>OUT1</sub> = −V<sub>REF</sub>·D/256）</span></b>（<b class='mono'>00H→−V<sub>REF</sub>, 80H→0V, FFH→+254/256·V<sub>REF</sub></b>）。<br>② 多路同步：用<b>双缓冲方式</b>，跨页切地址 <b class='mono'>0FDFFH→0FEFFH</b> 必须用 <b><span class='mono'>INC DPH</span></b>。",
+      why: "<b>两级硬件 + KCL 因果：</b>① 51 仅有 1 组 8 位 P0 总线，X、Y 必须分时写入；两级锁存器把<b>「输入信箱（先收数）」</b>与<b>「DAC 发令枪（/WR2 同响齐跳）」</b>彻底解耦。② 第二级反相求和 <b class='mono'>R₁=2R, R₂=R, R₃=2R</b> 由 KCL 得 <b class='mono'>V<sub>OUT2</sub> = −(V<sub>REF</sub>/2R + V<sub>OUT1</sub>/R)·2R = −V<sub>REF</sub> − 2·V<sub>OUT1</sub> = V<sub>REF</sub>·(2D−256)/256</b>，把单极性乘 2 并上抬 −V<sub>REF</sub>，使 80H 精确落于 0V。"
     },
     {
       q: "CPU 执行 <span class='mono'>MOVX @DPTR,A</span> 启动 ADC0809 后，<em>怎么握住 EOC 信号</em>才不会读到上一次的旧数据？",
@@ -1135,9 +1135,9 @@ html[data-theme="light"] .rulepill{background:#f8fafc}
       });
       var d = dacSt.d, vref = dacSt.vref;
       var vout1 = -vref * (d / 256);
-      var vout2 = vref * ((d - 128) / 128);
+      var vout2 = -(2 * vout1 + vref);
       var lsbUni = Math.abs(vref) / 256;
-      var lsbBip = Math.abs(vref) / 128;
+      var lsbBip = (2 * Math.abs(vref)) / 256;
       // 设片内 R = Rfb = 10 kΩ 便于具象展示真实电流(mA)
       var rK = 10.0;
       var iTotMa = vref / rK; // 正数表示流入 DAC 开关方向
@@ -1157,8 +1157,8 @@ html[data-theme="light"] .rulepill{background:#f8fafc}
         $("#dacSteps").innerHTML =
           '<div><span class="n">1</span><b>第 1 级运放（单极性起点）</b>：与左图完全相同，<b class="mono">VOUT1 = −VREF × D/256 = ' + fmtV4(vout1) + "</b>（范围仅偏于 0 ～ −VREF 单侧）。</div>" +
           '<div><span class="n">2</span><b>第 2 级 KCL 反相求和（看图 8-11 电阻 2R / R / 2R）</b>：输入偏置流 <b class="mono">I₁ = VREF/2R = ' + i1Ma.toFixed(3) + ' mA</b>，反馈级流 <b class="mono">I₂ = VOUT1/R = ' + i2Ma.toFixed(3) + ' mA</b>，共经反馈 <b class="mono">R₃ = 2R</b>。</div>' +
-          '<div><span class="n">3</span><b>两行推出对称公式</b>：<b class="mono">VOUT2 = −(I₁+I₂)×2R = −VREF − 2·VOUT1 = VREF × (D−128)/128 = ' + fmtV4(vout2) + "</b>（相当于把单极性区间放大 −2 倍再下移 VREF！）。</div>" +
-          '<div><span class="n">4</span><b>三大锚点自检（1 LSB = ' + (lsbBip * 1000).toFixed(2) + ' mV）</b>：<b class="mono">00H → ' + (-vref).toFixed(2) + "V</b>，<b class='mono'>80H(128) → 0.00V</b>（两电流恰好抵消！），<b class='mono'>FFH → " + (vref * 127 / 128).toFixed(3) + "V</b>。</div>";
+          '<div><span class="n">3</span><b>两行推出对称公式</b>：<b class="mono">VOUT2 = −(I₁+I₂)×2R = −(2·VOUT1 + VREF) = VREF×(2D−256)/256 = ' + fmtV4(vout2) + "</b>（相当于把单极性区间放大 −2 倍再下移 VREF！）。</div>" +
+          '<div><span class="n">4</span><b>三大锚点自检（1 LSB = ' + (lsbBip * 1000).toFixed(2) + ' mV）</b>：<b class="mono">00H → ' + (-vref).toFixed(2) + "V</b>，<b class='mono'>80H(128) → 0.00V</b>（两电流恰好抵消！），<b class='mono'>FFH → " + (vref * 254 / 256).toFixed(3) + "V</b>。</div>";
       }
 
       // 渲染高信息密度物理原理 SVG (R-2R + 开关 + 运放 KCL)
@@ -1299,7 +1299,7 @@ html[data-theme="light"] .rulepill{background:#f8fafc}
           '<circle cx="' + px.toFixed(1) + '" cy="284" r="5" fill="var(--svg-em)"/>' +
           '<text x="310" y="302" font-family="Consolas,monospace" font-size="9.5" fill="var(--svg-mut)">00H(' + (-vref).toFixed(1) + 'V)</text>' +
           '<text x="440" y="302" text-anchor="middle" font-family="Consolas,monospace" font-size="9.5" fill="var(--svg-am)">80H=0V</text>' +
-          '<text x="570" y="302" text-anchor="end" font-family="Consolas,monospace" font-size="9.5" fill="var(--svg-mut)">FFH(+' + (vref * 127 / 128).toFixed(2) + 'V)</text>';
+          '<text x="570" y="302" text-anchor="end" font-family="Consolas,monospace" font-size="9.5" fill="var(--svg-mut)">FFH(+' + (vref * 254 / 256).toFixed(2) + 'V)</text>';
       }
 
       $("#dacSvgBox").innerHTML =
@@ -1943,9 +1943,9 @@ html[data-theme="light"] .rulepill{background:#f8fafc}
         var vref2 = st.vref;
         if(st.dir === "f"){
           var d2 = parseHexByte(st.dHex);
-          var v2 = vref2 * (d2 - 128) / 128;
-          steps.push("<b>第 1 步（写出双极性两级运放公式）</b>：<b class='mono'>V<sub>OUT2</sub> = V<sub>REF</sub> × (D − 128) / 128</b>（中点 80H=128 对应 0V）。");
-          steps.push("<b>第 2 步（换算十进制与零点偏移）</b>：<b class='mono'>" + H2(d2) + " = " + d2 + "</b>，偏移量 <b class='mono'>D − 128 = " + (d2 - 128) + "</b>。");
+          var v2 = -(2 * (-vref2 * d2 / 256) + vref2);
+          steps.push("<b>第 1 步（写出双极性两级运放公式）</b>：<b class='mono'>V<sub>OUT2</sub> = V<sub>REF</sub> × (2D − 256) / 256</b>（中点 80H=128 对应 0V）。");
+          var v1Step = -vref2 * d2 / 256; steps.push("<b>第 2 步（先算单极性 VOUT1）</b>：<b class='mono'>" + H2(d2) + " = " + d2 + "</b> → <b class='mono'>VOUT1 = −" + vref2 + "×" + d2 + "/256 = " + fmtV4(v1Step) + "</b>。");
           steps.push("<b>第 3 步（代入求值）</b>：<b class='mono'>V<sub>OUT2</sub> = " + vref2 + " × (" + (d2 - 128) + ") / 128 = " + (v2 >= 0 ? "+" : "") + v2.toFixed(4) + " V</b>。");
           finalStr = "VOUT2 = " + (v2 >= 0 ? "+" : "") + v2.toFixed(3) + " V";
           asm = ["MOV  DPTR, #0BFFFH", "MOV  A, #" + HA2(d2), "MOVX @DPTR, A"];
@@ -1953,8 +1953,8 @@ html[data-theme="light"] .rulepill{background:#f8fafc}
         } else {
           var rawD2 = 128 + (st.vTarget * 128 / vref2);
           var nearD2 = Math.max(0, Math.min(255, Math.round(rawD2)));
-          steps.push("<b>第 1 步（列双极性方程）</b>：<b class='mono'>" + vref2 + " × (D − 128) / 128 = " + st.vTarget + "</b>。");
-          steps.push("<b>第 2 步（解出十进制 D）</b>：<b class='mono'>D − 128 = " + (st.vTarget * 128 / vref2).toFixed(2) + " → D = 128 + (" + (st.vTarget * 128 / vref2).toFixed(2) + ") = " + nearD2 + "</b>。");
+          steps.push("<b>第 1 步（列双极性方程）</b>：<b class='mono'>" + vref2 + " × (2D−256)/256 = " + st.vTarget + "</b>。");
+          var v1Need = -(st.vTarget + vref2) / 2; steps.push("<b>第 2 步（两步反算 D）</b>：由 <b class='mono'>−(2·VOUT1+VREF) = " + st.vTarget.toFixed(2) + "</b> 得 <b class='mono'>VOUT1 = " + v1Need.toFixed(3) + "V</b> → <b class='mono'>D = −VOUT1×256/VREF = " + dRaw.toFixed(2) + "</b>。");
           steps.push("<b>第 3 步（转十六进制）</b>：<b class='mono'>" + nearD2 + " = " + (nearD2 >> 4) + "×16 + " + (nearD2 & 15) + " = " + H2(nearD2) + "</b>。");
           finalStr = "D = " + H2(nearD2) + " (" + nearD2 + ")";
           asm = ["MOV  DPTR, #0BFFFH", "MOV  A, #" + HA2(nearD2) + "      ; 双极性输出 " + st.vTarget + "V", "MOVX @DPTR, A"];
@@ -2019,7 +2019,7 @@ html[data-theme="light"] .rulepill{background:#f8fafc}
       ["74LS139", "8.1 胶水译码", 2, "配角：双 2-4 线译码器（低有效）", "把 A4A3 译成4个「独热低有效」/Y0~/Y3 直连 4 片 CD4051 的 INH；严禁加非门！"],
       ["74LS373", "地址总线胶水", 2, "配角：8位 D 锁存器（分时拆总线）", "51 的 P0 分时传地址与数据，靠 ALE 上升/高电平把低 8 位地址(含 CBA)锁存在 373 输出端不丢。"],
       ["LF198 / LF398", "8.1 采样保持", 2, "配角：高速相机 S/H（198军品/398民品）", "8脚=1跟踪、=0靠聚苯乙烯电容 CH 锁住100μs防晃动；前后 A1/A2 跟随运放防止泄漏。"],
-      ["R-2R + 运放A2", "8.2 电平偏移", 2, "配角：双极性 2R/R/2R 运放电路", "把单极性区间「×(−2) 再减 VREF」，得 VOUT2=VREF·(D−128)/128，00H→−VREF，80H→0V。"],
+      ["R-2R + 运放A2", "8.2 电平偏移", 2, "配角：双极性 2R/R/2R 运放电路", "把单极性区间「×(−2) 再减 VREF」，得 VOUT2 = −(2·VOUT1 + VREF)（VOUT1 = −VREF·D/256），00H→−VREF，80H→0V。"],
       ["CD4067B", "8.1 多路拓展", 1, "兄弟：16选1 双向模拟开关", "把 CD4051 的 3 根选线 CBA 加 1 根变成 4 根 DCBA（2⁴=16路），原理完全一致，仅选线多 1 位。"],
       ["CD4052 / 4097B", "8.1 差动开关", 1, "兄弟：双 4选1 / 双 8选1 差动开关", "两路同步一起切，专门用来切「正/负差动微弱电压信号（如热电偶两端）」。"],
       ["AD7501 / 7506", "8.1 老单向开关", 1, "旁系：早期单向 8选1 / 16选1", "只能当多路开关（多到一送 A/D），内部非对称不可反过来当多路分配器。"],
@@ -2245,7 +2245,7 @@ html[data-theme="light"] .rulepill{background:#f8fafc}
     var QUIZ = [
       { t: "1. 在 32 路 CD4051 + 74LS139 扩展电路中，若某片 CD4051 的 /INH 引脚为高电平 1，且 C B A = 101B，该片处于什么状态？", o: ["A. 选通片内 IN5 通道", "B. 选通片内 IN2 通道", "C. 8 路通道全部断开，输出呈高阻态", "D. 输出固定为 0V 接地电平"], a: 2, e: "CD4051 第一铁律：/INH=1（禁止）时，不管 CBA 给什么编码，8 路开关全部断开呈高阻态。" },
       { t: "2. DAC0832 单极性输出电路 VOUT1 = −VREF×D/256，当 VREF = −5.0V、输入 D = 80H 时，VOUT1 等于：", o: ["A. −2.50 V", "B. +2.50 V", "C. +2.51 V", "D. 0.00 V"], a: 1, e: "80H = 128；VOUT1 = −(−5.0) × 128 / 256 = +2.50V（负参考与运放反相负负得正）。" },
-      { t: "3. 双极性两级运放 DAC0832 电路（VREF = +5V），要让输出 VOUT2 恰好为 0.00V，应写入十六进制码：", o: ["A. 00H", "B. 7FH", "C. 80H", "D. FFH"], a: 2, e: "双极性公式 VOUT2 = VREF×(D−128)/128，当 D = 128 = 80H 时输出恰好为 0V（00H 对应 −5V）。" },
+      { t: "3. 双极性两级运放 DAC0832 电路（VREF = +5V），要让输出 VOUT2 恰好为 0.00V，应写入十六进制码：", o: ["A. 00H", "B. 7FH", "C. 80H", "D. FFH"], a: 2, e: "双极性公式 VOUT2 = −(2·VOUT1 + VREF)（VOUT1 = −VREF·D/256），当 D = 128 = 80H 时输出恰好为 0V（00H 对应 −5V）。" },
       { t: "4. ADC0809 接 VREF(+) = 5.12V、VREF(−) = 0V，1 LSB 等于多少？读回 01H 时的理想电压中心值是多少？", o: ["A. 1 LSB = 20 mV，中心值 20 mV", "B. 1 LSB = 19.5 mV，中心值 19.5 mV", "C. 1 LSB = 10 mV，中心值 10 mV", "D. 1 LSB = 20 mV，中心值 40 mV"], a: 0, e: "5.12V / 256 = 0.02V = 20mV；01H = 1 → 中心值 1 × 20mV = 20mV。" },
       { t: "5. 图 8-17 中 ADC0809 的 EOC 经反相器接 P3.3，启动转换后查询等待转换结束的正确指令是：", o: ["A. WAIT: JNB P3.3, WAIT", "B. WAIT: JB P3.3, WAIT", "C. WAIT: JZ WAIT", "D. WAIT: JC WAIT"], a: 1, e: "转换期间 EOC=0，经过反相器后 P3.3=1，故忙时应使用 JB P3.3, WAIT 原地等待，直到转完变 0。" },
       { t: "6. 在外中断 1 服务程序里读完 ADC0809 并送 DAC0832 时，若因 JC OUT_LOW 跳过了 MOV DPTR,#7FFFH，会发生什么？", o: ["A. 汇编器直接报错无法生成 HEX", "B. DPTR 仍指向 ADC 口地址，把数据误写回 ADC 端口", "C. 自动把数据写进片内 RAM 7FH", "D. 没有任何影响，DAC 照常更新"], a: 1, e: "JC 跳过了改写 DPTR 的语句，导致 DPTR 仍保持开头读 ADC 时的 7FF8H，结果 MOVX @DPTR,A 把控制量误写回了 ADC！" }

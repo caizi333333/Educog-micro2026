@@ -235,8 +235,8 @@ export const subjectiveQuestions: SubjectiveQuestion[] = [
     "points": 10,
     "level": "进阶/综合",
     "title": "两级运放双极性 DAC0832：KCL 推导与精确零点反算",
-    "questionText": "在教材图 8-11 DAC0832 两级运放双极性电压输出电路中，第一级输出 VOUT1 = −VREF·D/256，第二级反相求和放大器取输入电阻 R1=2R（接 VREF）、R2=R（接 VOUT1）、反馈电阻 R3=2R。\n① 应用基尔霍夫电流定律（KCL）和运放虚短虚断，三步推导出 VOUT2 = VREF·(D−128)/128；\n② 若 VREF = +5.000V，分别求 00H、80H、C0H、FFH 对应的输出 VOUT2；要输出 −2.500V 需向 CPU 端口送出什么十六进制数？",
-    "correctAnswer": "① 由虚短 V−=V+=0V，虚断 I−=0，KCL 节点方程：VREF/(2R) + VOUT1/R + VOUT2/(2R) = 0。\n   两边同乘 2R：VREF + 2·VOUT1 + VOUT2 = 0 → VOUT2 = −VREF − 2·(−VREF·D/256) = VREF·(D/128 − 1) = VREF·(D−128)/128。\n② VREF=+5V 时：\n   00H(0) → −5.0000 V；\n   80H(128) → 0.0000 V（精确零偏！）；\n   C0H(192) → +2.5000 V；\n   FFH(255) → +5×127/128 = +4.9609 V。\n   反求 −2.500V：5×(D−128)/128 = −2.5 → D−128 = −64 → D = 64 = 40H！",
+    "questionText": "在教材图 8-11 DAC0832 两级运放双极性电压输出电路中，第一级输出 VOUT1 = −VREF·D/256，第二级反相求和放大器取输入电阻 R1=2R（接 VREF）、R2=R（接 VOUT1）、反馈电阻 R3=2R。\n① 应用基尔霍夫电流定律（KCL）和运放虚短虚断，推导出双极性输出公式 VOUT2 = −(2·VOUT1 + VREF)（并写出代入 VOUT1 后以 256 为底的表达式）；\n② 若 VREF = +5.000V，按“先算 VOUT1、再算 VOUT2”两步法分别求 00H、80H、C0H、FFH 对应的输出 VOUT2；要输出 −2.500V 需向 CPU 端口送出什么十六进制数？",
+    "correctAnswer": "① 由虚短 V−=V+=0V，虚断 I−=0，KCL 节点方程：VREF/(2R) + VOUT1/R + VOUT2/(2R) = 0。\n   两边同乘 2R：VREF + 2·VOUT1 + VOUT2 = 0 → VOUT2 = −(2·VOUT1 + VREF)。\n   代入 VOUT1 = −VREF·D/256，得 VOUT2 = VREF·(2D − 256)/256。\n② VREF=+5V 时（先算 VOUT1 = −5·D/256，再算 VOUT2 = −(2·VOUT1 + 5)）：\n   00H(0)：VOUT1 = 0V → VOUT2 = −5.0000 V；\n   80H(128)：VOUT1 = −2.5000V → VOUT2 = −(−5 + 5) = 0.0000 V（精确零偏！）；\n   C0H(192)：VOUT1 = −3.7500V → VOUT2 = −(−7.5 + 5) = +2.5000 V；\n   FFH(255)：VOUT1 = −5×255/256 ≈ −4.9805V → VOUT2 = +5×254/256 ≈ +4.9609 V。\n   反求 −2.500V：由 −(2·VOUT1 + 5) = −2.5 → VOUT1 = −1.25V；再由 −5·D/256 = −1.25 → D = 64 = 40H！",
     "rubric": "① KCL 列式与化简推导占 4 分；② 四个电压值与反求 40H 共占 6 分。"
   },
   {

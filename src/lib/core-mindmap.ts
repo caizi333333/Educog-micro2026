@@ -1341,7 +1341,7 @@ export const CORE_MINDMAP_NODES: readonly CoreMindmapNode[] = [
     prereqs: ['3.2', '7.7'],
     keyPoints: [
       'R-2R 电阻网络 + 8 个二选一电子开关输出电流 `IOUT1`（`IOUT1 + IOUT2 = 常数`），外接一级反相运放转单极性电压：`VOUT1 = −(VREF / 256) × D`（满码 `FFH = 255` 永远少 1 LSB！）。',
-      '双极性（加二级求和运放，偏移二进制码）：`VOUT2 = (VREF / 128) × (D − 128)`；三锚点速记：`00H → −VREF`、`80H → 0V`、`FFH → +VREF − 1LSB`。',
+      '双极性（加二级求和运放，与教材统一以 256 为底两步算）：先算 `VOUT1 = −(VREF / 256) × D`，再算 `VOUT2 = −(2·VOUT1 + VREF)`；三锚点速记：`00H → −VREF`、`80H → 0V`、`FFH → +VREF × 254/256`（差 1 LSB）。',
       '三种方式：直通（无锁存，禁直挂总线）、单缓冲（单路，写一次即变）、**双缓冲（多路同步如 X-Y 绘图仪：“双道船闸”先写 `0DFFFH`、再写 `0BFFFH`，最后写 `7FFFH + MOVX @DPTR,A` 同步开二号闸！）**。',
       '例 8-1 波形发生：三角波 = `UP (INC R7)` + `DOWN (DEC R7)`；**一键删去 `DOWN` 段直接回 `WL` 即变锯齿波！**',
     ],

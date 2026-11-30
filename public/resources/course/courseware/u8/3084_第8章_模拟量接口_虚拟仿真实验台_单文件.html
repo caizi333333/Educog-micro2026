@@ -929,7 +929,7 @@ function renderM3(){
     svg.appendChild(el("text",{x:xe+6,y:bus2+4,"font-size":11.5,"font-weight":"bold",fill:em},"=地(0V)"));
     svg.appendChild(el("text",{x:opX-36,y:bus1-10,"text-anchor":"end","font-size":11.5,"font-weight":"bold",fill:em},"虚地(0V)等电位"));
 
-    var v1=-m3.vref*m3.d/256, v2=m3.vref*(m3.d-128)/128, vshow=(m3.pol==="u")?v1:v2;
+    var v1=-m3.vref*m3.d/256, v2=-(2*v1+m3.vref), vshow=(m3.pol==="u")?v1:v2;
     /* Op-Amp A1 */
     svg.appendChild(el("polygon",{points:(opX-28)+","+(opY-24)+" "+(opX-28)+","+(opY+32)+" "+(opX+26)+","+(opY+4),fill:surf,stroke:fg,"stroke-width":2}));
     svg.appendChild(el("text",{x:opX-18,y:opY-4,"font-size":14,"font-weight":"bold",fill:ro},"−"));
@@ -982,10 +982,10 @@ function renderM3(){
       svg.appendChild(el("text",{x:395,y:ay+58,"text-anchor":"middle","font-size":13.5,fill:ro},
         "单极性 FFH 止于 255/256×(−VREF)，永远差 1 LSB ("+(Math.abs(m3.vref)*1000/256).toFixed(1)+"mV)"));
     }else{
-      svg.appendChild(el("rect",{x:X(0),y:ay-20,width:X(m3.vref*127/128)-X(0),height:8,fill:em,opacity:0.45}));
+      svg.appendChild(el("rect",{x:X(0),y:ay-20,width:X(m3.vref*254/256)-X(0),height:8,fill:em,opacity:0.45}));
       svg.appendChild(el("rect",{x:X(-m3.vref),y:ay-20,width:X(0)-X(-m3.vref),height:8,fill:ro,opacity:0.45}));
       svg.appendChild(el("text",{x:395,y:ay+58,"text-anchor":"middle","font-size":13.5,fill:am},
-        "双极性：VOUT2 = −2·VOUT1 − VREF = VREF×(D−128)/128（80H→0V）"));
+        "双极性：VOUT2 = −(2·VOUT1 + VREF)（先算 VOUT1=−VREF·D/256，80H→0V）"));
     }
     var mx=X(vshow);
     svg.appendChild(el("polygon",{points:mx+","+(ay-8)+" "+(mx-8)+","+(ay-22)+" "+(mx+8)+","+(ay-22),fill:vshow>=0?em:ro}));
