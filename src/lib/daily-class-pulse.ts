@@ -90,10 +90,11 @@ export type DailyClassPulse = {
   };
 };
 
-/** 0872 在课表里称智工；3084 保持班号。 */
+/** 0872 在课表里称智工，3084 称机电；其余班保持班号。 */
 export function officialClassLabel(code: string): string {
   const normalized = normalizeClassName(code);
   if (normalized.startsWith('0872')) return `智工 ${normalized}`;
+  if (normalized.startsWith('3084')) return `机电 ${normalized}`;
   return normalized;
 }
 

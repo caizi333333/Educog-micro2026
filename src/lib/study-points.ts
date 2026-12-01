@@ -87,7 +87,7 @@ export function describeStudyPoints(totalStudySeconds: number): StudyPointsStatu
 export async function awardDailyLogin(
   userId: string,
   now: Date,
-  source: 'login' | 'learning-progress',
+  source: 'login' | 'learning-progress' | 'workshop',
 ): Promise<DailyLoginAward> {
   const dateKey = campusDateKey(now);
   const points = POINTS_CONFIG.DAILY_LOGIN;

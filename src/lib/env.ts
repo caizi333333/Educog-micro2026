@@ -25,6 +25,11 @@ const envSchema = z.object({
   // 教学数据身份。当前竞赛演示环境必须显式标注为 DEMO，避免把种子数据写成真实成效。
   PLATFORM_DATA_MODE: z.enum(['DEMO', 'REAL', 'MIXED']).default('DEMO'),
   
+  // 心智工坊跨站登录桥（可选；缺省时用 JWT_SECRET 签名、内置工坊域名白名单）
+  WORKSHOP_SITE_URL: z.string().url().optional(),
+  WORKSHOP_ALLOWED_ORIGINS: z.string().optional(),
+  WORKSHOP_TOKEN_SECRET: z.string().min(32).optional(),
+
   // NextAuth 配置
   NEXTAUTH_SECRET: z.string().min(32, 'NEXTAUTH_SECRET must be at least 32 characters long').optional(),
   NEXTAUTH_URL: z.string().url().optional(),

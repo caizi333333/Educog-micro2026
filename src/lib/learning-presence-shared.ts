@@ -21,8 +21,11 @@ export const PRESENCE_CLIENT_FLUSH_MS = 180 * 1000;
 export const PRESENCE_SUMMARY_WINDOW_DAYS = 7;
 
 export const STUDIED_EVENT_TYPES = ['SECTION_VISIT', 'COMPLETE_QUIZ', 'RESOURCE_OPENED', 'RESOURCE_COMPLETED', 'PRACTICE_CLEAR', 'SUBJECTIVE_SELF_ASSESS'] as const;
+// 心智工坊（实操仿真平台）上报的事件统一为 workshop.* 前缀，计入活跃度但不计入学习成效。
+export const WORKSHOP_ACTIVITY_EVENT_TYPES = ['workshop.session_start', 'workshop.heartbeat', 'workshop.experiment_open'] as const;
 export const ACTIVITY_EVENT_TYPES = [
   ...STUDIED_EVENT_TYPES,
+  ...WORKSHOP_ACTIVITY_EVENT_TYPES,
   'PAGE_VIEW',
   'SESSION_HEARTBEAT',
   'LOGIN',

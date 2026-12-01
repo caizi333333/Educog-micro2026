@@ -1401,6 +1401,69 @@ function CourseChaptersView({
   );
 }
 
+/**
+ * 「心智工坊」入口卡：调用 /api/workshop/launch 换一次性 launchToken，
+ * 再跳转到 51 孙延才.com 实操仿真平台完成免密登录。
+ */
+function WorkshopEntryCard() {
+  const [launching, setLaunching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const launch = async (): Promise<void> => {
+    if (launching) return;
+    setLaunching(true);
+    setError(null);
+    try {
+      const token = getStoredAccessToken();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      // COOKIE_AUTH_MARKER 表示走 HttpOnly Cookie 登录态，不附加 Bearer。
+      if (token && token !== 'cookie-session') headers.Authorization = `Bearer ${token}`;
+      const res = await fetch('/api/workshop/launch', {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.launchUrl) {
+        setError(json?.error || '进入心智工坊失败，请稍后重试');
+        return;
+      }
+      window.location.href = json.launchUrl;
+    } catch {
+      setError('网络异常，无法连接心智工坊');
+    } finally {
+      setLaunching(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={() => void launch()}
+      disabled={launching}
+      className="glass-hover transition-all mb-5 flex w-full items-center gap-4 rounded-md border border-violet-300/25 bg-violet-300/[0.07] p-4 text-left hover:border-violet-200/50 disabled:cursor-wait disabled:opacity-70"
+    >
+      <span className="chip-mark flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-violet-300/15">
+        <Monitor aria-hidden="true" className="h-5 w-5 text-violet-200" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 text-sm font-semibold text-slate-50">
+          心智工坊
+          <span className="rounded border border-violet-200/30 bg-violet-200/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-violet-200">实操仿真</span>
+        </span>
+        <span className="mt-0.5 block text-xs leading-5 text-slate-400">
+          51 孙延才.com · 8051 编译仿真 / 3D 实板 / 接线闯关，登录态自动同步
+        </span>
+        {error && <span className="mt-1 block text-xs text-amber-200" role="alert">{error}</span>}
+      </span>
+      <span className="inline-flex h-10 shrink-0 items-center gap-2 rounded-md bg-violet-300 px-4 text-sm font-semibold text-[#12081f]">
+        {launching ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : <ArrowRight aria-hidden="true" className="h-4 w-4" />}
+        {launching ? '正在进入…' : '进入工坊'}
+      </span>
+    </button>
+  );
+}
+
 export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {}) {
   const { user, loading: authLoading } = useAuth();
   const showPersonalProgress = !authLoading && user?.role === 'STUDENT';
@@ -1659,6 +1722,7 @@ export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {})
           />
         ) : (
           <div className="order-1 min-w-0 lg:order-2">
+          {!isPublicShell && <WorkshopEntryCard />}
           {continueLab && (
             <Link
               href={continueLab.href}

@@ -40,10 +40,10 @@ function event(partial: Partial<DailyPulseEvent> & Pick<DailyPulseEvent, 'userId
 }
 
 describe('daily class pulse', () => {
-  it('labels 0872 as 智工 and leaves 3084 as the class code', () => {
+  it('labels 0872 as 智工 and 3084 as 机电', () => {
     expect(officialClassLabel('0872-001')).toBe('智工 0872-001');
     expect(officialClassLabel(' 0872-002 ')).toBe('智工 0872-002');
-    expect(officialClassLabel('3084-001')).toBe('3084-001');
+    expect(officialClassLabel('3084-001')).toBe('机电 3084-001');
   });
 
   it('recognizes TEST, demo_, and 测试- accounts without hiding ordinary names', () => {
@@ -94,8 +94,8 @@ describe('daily class pulse', () => {
     expect(pulse.classes.map((classGroup) => classGroup.label)).toEqual([
       '智工 0872-001',
       '智工 0872-002',
-      '3084-001',
-      '3084-002',
+      '机电 3084-001',
+      '机电 3084-002',
     ]);
 
     expect(pulse.classes[0]).toMatchObject({
