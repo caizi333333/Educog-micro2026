@@ -3,9 +3,12 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { verifyWorkshopSessionToken, workshopCorsHeaders } from '@/lib/workshop-auth';
 import { awardDailyLogin, awardTimeMilestones } from '@/lib/study-points';
+import { campusDayBounds } from '@/lib/campus-time';
 
 // 心智工坊心跳事件：单条最多计 5 分钟，防止客户端时钟/伪造拖时长刷分
 const WORKSHOP_HEARTBEAT_MAX_SECONDS = 300;
+// 每日（北京时间）工坊计时上限 4 小时：足够一整天的真实实验课，同时封死挂机刷分天花板
+const WORKSHOP_DAILY_CREDIT_CAP_SECONDS = 4 * 60 * 60;
 // 工坊学习时长挂在合成行 (moduleId='workshop', chapterId='workshop') 的 LearningProgress 上，
 // 与课程模块行互不干扰，但 awardTimeMilestones 按全行汇总，工坊时长自然并入平台小时阶梯。
 const WORKSHOP_PROGRESS_MODULE = 'workshop';
@@ -33,9 +36,34 @@ async function settleWorkshopPoints(
     }
   }
 
-  const heartbeatSeconds = events
+  const rawHeartbeatSeconds = events
     .filter((e) => e.eventType === 'workshop.heartbeat' && typeof e.duration === 'number')
     .reduce((sum, e) => sum + Math.min(Math.max(0, e.duration ?? 0), WORKSHOP_HEARTBEAT_MAX_SECONDS), 0);
+  if (rawHeartbeatSeconds <= 0) return result;
+
+  // 当日已计时长（以入馆的 LearningEvent 为准），超出每日上限的部分不计分。
+  // 事件仍写入 LearningEvent 供教师端看活跃度，只是不再产生时长积分。
+  // 注意：本批事件在上面的 createMany 已落库，统计里包含本批，需先减掉再算额度。
+  let heartbeatSeconds = rawHeartbeatSeconds;
+  try {
+    const { start, end } = campusDayBounds(now);
+    const todays = await prisma.learningEvent.findMany({
+      where: {
+        userId,
+        eventType: 'workshop.heartbeat',
+        createdAt: { gte: start, lt: end },
+      },
+      select: { duration: true },
+    });
+    const cappedSum = (rows: Array<{ duration: number | null }>) =>
+      rows.reduce((sum, row) => sum + Math.min(Math.max(0, row.duration ?? 0), WORKSHOP_HEARTBEAT_MAX_SECONDS), 0);
+    const creditedIncludingBatch = cappedSum(todays);
+    const creditedBeforeBatch = Math.max(0, creditedIncludingBatch - rawHeartbeatSeconds);
+    const allowance = Math.max(0, WORKSHOP_DAILY_CREDIT_CAP_SECONDS - creditedBeforeBatch);
+    heartbeatSeconds = Math.min(rawHeartbeatSeconds, allowance);
+  } catch (error) {
+    console.error('[workshop/points] daily cap check failed:', error);
+  }
   if (heartbeatSeconds <= 0) return result;
 
   try {
