@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { WORKSHOP_PRIMARY } from '@/lib/workshop-rollout';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { getStoredAccessToken } from '@/lib/auth-storage';
@@ -388,7 +389,7 @@ function CourseSideNav({
       <button type="button" aria-pressed={activeSection === 'labs'} className={navClass(activeSection === 'labs')} onClick={() => setSection('labs')}>
         <LayoutGrid className="h-3.5 w-3.5" />
         实验工作台
-        <span className="ml-auto font-mono text-xs text-slate-400">{labs.length}</span>
+        {!WORKSHOP_PRIMARY && <span className="ml-auto font-mono text-xs text-slate-400">{labs.length}</span>}
       </button>
 
       {activeSection === 'chapters' && (
@@ -408,7 +409,7 @@ function CourseSideNav({
         </>
       )}
 
-      {activeSection === 'labs' && (
+      {activeSection === 'labs' && !WORKSHOP_PRIMARY && (
         <>
       <button type="button" aria-pressed={activeView === 'all' && activeTopic === 'all'} className={navClass(activeView === 'all' && activeTopic === 'all')} onClick={() => { setView('all'); setTopic('all'); }}>
         <LayoutGrid className="h-3.5 w-3.5" />
@@ -1693,7 +1694,7 @@ export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {})
         ) : (
           <div className="order-1 min-w-0 lg:order-2">
           {!isPublicShell && <WorkshopEntryCard />}
-          {continueLab && (
+          {!WORKSHOP_PRIMARY && continueLab && (
             <Link
               href={continueLab.href}
               className="glass-hover transition-all mb-5 grid gap-4 overflow-hidden rounded-md border border-cyan-300/25 bg-cyan-300/[0.07] p-4 hover:border-cyan-200/50 md:grid-cols-[1fr_auto]"
@@ -1712,6 +1713,14 @@ export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {})
             </Link>
           )}
 
+          {WORKSHOP_PRIMARY ? (
+            <div className="rounded-md border border-slate-500/20 bg-slate-400/[0.04] p-4 text-xs leading-6 text-slate-400">
+              实验实操已统一升级为上方「心智工坊」数字孪生实验台：33 套实板实验、3D 接线、闯关积分，实操时长计入学时。
+              旧版 2D 仿真实验的历史记录仍保留在你的学习档案中
+              （<Link href="/simulation" className="text-slate-500 underline underline-offset-2 hover:text-slate-300">查看归档</Link>）。
+            </div>
+          ) : (
+          <>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
               <span className="chip-mark flex h-7 w-7 items-center justify-center rounded-md"><LayoutGrid className="h-4 w-4 text-cyan-200" /></span>
@@ -1743,6 +1752,8 @@ export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {})
                 清除搜索与筛选
               </button>
             </div>
+          )}
+          </>
           )}
           </div>
         )}
