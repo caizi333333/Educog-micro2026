@@ -113,13 +113,13 @@ export function AssignmentDetailClient() {
   }, [detail, answers]);
 
   if (loading) {
-    return <div className="flex justify-center py-24"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>;
+    return <div className="flex justify-center py-24"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   }
   if (!detail) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-16 text-center text-sm text-slate-400">
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center text-sm text-muted-foreground">
         {error || '作业不存在'}
-        <div className="mt-4"><Link href="/assignments" className="text-indigo-500 hover:underline">返回作业列表</Link></div>
+        <div className="mt-4"><Link href="/assignments" className="text-primary hover:underline">返回作业列表</Link></div>
       </div>
     );
   }
@@ -129,43 +129,43 @@ export function AssignmentDetailClient() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">
       <div className="mb-5 flex items-center gap-3">
-        <Link href="/assignments" className="rounded-lg p-2 hover:bg-slate-100"><ArrowLeft className="h-5 w-5 text-slate-500" /></Link>
+        <Link href="/assignments" className="rounded-lg p-2 hover:bg-muted"><ArrowLeft className="h-5 w-5 text-muted-foreground" /></Link>
         <div>
-          <h1 className="text-xl font-bold text-slate-800">{detail.title}</h1>
-          <p className="text-sm text-slate-500">{detail.className} · 满分 {detail.totalScore}</p>
+          <h1 className="text-xl font-bold text-foreground">{detail.title}</h1>
+          <p className="text-sm text-muted-foreground">{detail.className} · 满分 {detail.totalScore}</p>
         </div>
       </div>
 
       {detail.description && (
-        <div className="mb-4 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600">{detail.description}</div>
+        <div className="mb-4 rounded-lg bg-muted/50 px-4 py-3 text-sm text-muted-foreground">{detail.description}</div>
       )}
 
       {/* 成绩条 */}
       {submission && (
-        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50/60 px-5 py-4">
+        <div className="mb-5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-5 py-4">
           <div className="flex flex-wrap items-center gap-3 text-sm">
             {submission.objectiveScore !== null && (
-              <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">客观题 {submission.objectiveScore} 分</span>
+              <span className="rounded-full bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-400">客观题 {submission.objectiveScore} 分</span>
             )}
             {submission.manualScore !== null && (
-              <span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-medium text-violet-700">主观题 {submission.manualScore} 分</span>
+              <span className="rounded-full bg-violet-500/15 px-3 py-1 text-xs font-medium text-violet-400">主观题 {submission.manualScore} 分</span>
             )}
             {submission.totalScore !== null ? (
-              <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-700">总分 {submission.totalScore}</span>
+              <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-sm font-bold text-emerald-500">总分 {submission.totalScore}</span>
             ) : (
-              <span className="text-xs text-slate-500">主观题待教师批改后出总分</span>
+              <span className="text-xs text-muted-foreground">主观题待教师批改后出总分</span>
             )}
           </div>
-          {submission.feedback && <div className="mt-2 text-xs text-slate-600">教师评语：{submission.feedback}</div>}
+          {submission.feedback && <div className="mt-2 text-xs text-muted-foreground">教师评语：{submission.feedback}</div>}
         </div>
       )}
 
       {overdue && !submission && (
-        <div className="mb-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-600">
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-sm text-rose-400">
           <Lock className="h-4 w-4" /> 已过截止时间，无法提交
         </div>
       )}
-      {error && <div className="mb-4 rounded-lg bg-rose-50 px-4 py-2 text-sm text-rose-600">{error}</div>}
+      {error && <div className="mb-4 rounded-lg bg-rose-500/10 px-4 py-2 text-sm text-rose-400">{error}</div>}
 
       {/* 题目 */}
       <div className="space-y-4">
@@ -173,14 +173,14 @@ export function AssignmentDetailClient() {
           const result = resultFor(item.id);
           const myAnswer = submission ? (submission.answers as Record<string, unknown>)[item.id] : answers[item.id];
           return (
-            <div key={item.id} className="rounded-xl border border-slate-200 bg-white p-5">
+            <div key={item.id} className="rounded-xl border border-border bg-card p-5">
               <div className="mb-3 flex items-start justify-between gap-3">
-                <div className="text-sm font-medium text-slate-800">
-                  <span className="mr-2 text-slate-400">{idx + 1}.</span>
+                <div className="text-sm font-medium text-foreground">
+                  <span className="mr-2 text-muted-foreground">{idx + 1}.</span>
                   <span className="whitespace-pre-wrap">{item.question}</span>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="text-xs text-slate-400">{item.score}分</span>
+                  <span className="text-xs text-muted-foreground">{item.score}分</span>
                   {result?.autoGraded && (
                     result.earned >= result.max
                       ? <CheckCircle2 className="h-4 w-4 text-emerald-500" />
@@ -200,17 +200,17 @@ export function AssignmentDetailClient() {
                     return (
                       <label key={oi} className={cn(
                         'flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm transition',
-                        readOnly ? 'cursor-default' : 'cursor-pointer hover:border-indigo-300',
-                        chosen && !result ? 'border-indigo-400 bg-indigo-50/50' : 'border-slate-200',
-                        result && isCorrectOption ? 'border-emerald-400 bg-emerald-50/60' : '',
-                        result && chosen && !isCorrectOption ? 'border-rose-300 bg-rose-50/50' : '',
+                        readOnly ? 'cursor-default' : 'cursor-pointer hover:border-primary/50',
+                        chosen && !result ? 'border-primary/60 bg-primary/10' : 'border-border',
+                        result && isCorrectOption ? 'border-emerald-500/60 bg-emerald-500/15' : '',
+                        result && chosen && !isCorrectOption ? 'border-rose-500/50 bg-rose-500/10' : '',
                       )}>
                         <input type="radio" disabled={readOnly} checked={chosen}
                           onChange={() => setAnswers((prev) => ({ ...prev, [item.id]: oi }))}
-                          className="h-4 w-4 accent-indigo-600" />
-                        <span className="text-slate-500">{String.fromCharCode(65 + oi)}.</span>
+                          className="h-4 w-4 accent-cyan-500" />
+                        <span className="text-muted-foreground">{String.fromCharCode(65 + oi)}.</span>
                         <span className="flex-1">{opt}</span>
-                        {result && isCorrectOption && <span className="text-xs text-emerald-600">正确答案</span>}
+                        {result && isCorrectOption && <span className="text-xs text-emerald-500">正确答案</span>}
                       </label>
                     );
                   })}
@@ -227,7 +227,7 @@ export function AssignmentDetailClient() {
                       : String(((answers[item.id] as Record<string, string>) ?? {})[key] ?? '');
                     return (
                       <div key={key} className="flex items-center gap-2">
-                        <span className="w-8 text-center text-xs font-medium text-slate-400">({key})</span>
+                        <span className="w-8 text-center text-xs font-medium text-muted-foreground">({key})</span>
                         <input
                           value={val}
                           disabled={readOnly}
@@ -238,11 +238,11 @@ export function AssignmentDetailClient() {
                           placeholder="填写数值/十六进制"
                           className={cn(
                             'w-48 rounded-lg border px-3 py-2 text-sm outline-none',
-                            blankResult ? (blankResult.correct ? 'border-emerald-400 bg-emerald-50/50' : 'border-rose-300 bg-rose-50/50') : 'border-slate-200 focus:border-indigo-400',
+                            blankResult ? (blankResult.correct ? 'border-emerald-500/60 bg-emerald-50/50' : 'border-rose-500/50 bg-rose-500/10') : 'border-border focus:border-primary',
                           )}
                         />
                         {blankResult && !blankResult.correct && (
-                          <span className="text-xs text-slate-400">参考答案：{blankResult.expected}</span>
+                          <span className="text-xs text-muted-foreground">参考答案：{blankResult.expected}</span>
                         )}
                         {blankResult?.correct && <CheckCircle2 className="h-4 w-4 text-emerald-500" />}
                       </div>
@@ -259,12 +259,12 @@ export function AssignmentDetailClient() {
                   onChange={(e) => setAnswers((prev) => ({ ...prev, [item.id]: e.target.value }))}
                   placeholder="在此作答，可分点叙述"
                   rows={5}
-                  className="w-full resize-y rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400 disabled:bg-slate-50"
+                  className="w-full resize-y rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary disabled:bg-muted/50"
                 />
               )}
 
               {result && (
-                <div className="mt-2 text-xs text-slate-400">本题得分 {result.earned}/{result.max}</div>
+                <div className="mt-2 text-xs text-muted-foreground">本题得分 {result.earned}/{result.max}</div>
               )}
             </div>
           );
@@ -273,12 +273,12 @@ export function AssignmentDetailClient() {
 
       {/* 提交条 */}
       {!readOnly && !overdue && (
-        <div className="mt-6 flex items-center justify-between rounded-xl border border-slate-200 bg-white px-5 py-4">
-          <p className="text-xs text-slate-400">提交后不可修改，客观题立即出分。每人题目数值不同，请独立完成。</p>
+        <div className="mt-6 flex items-center justify-between rounded-xl border border-border bg-card px-5 py-4">
+          <p className="text-xs text-muted-foreground">提交后不可修改，客观题立即出分。每人题目数值不同，请独立完成。</p>
           <button
             onClick={() => { if (window.confirm('确认提交？提交后不可修改。')) void submit(); }}
             disabled={submitting}
-            className="flex items-center gap-2 rounded-lg bg-indigo-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             提交作业

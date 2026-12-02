@@ -145,22 +145,22 @@ export function TeacherAssignmentsClient() {
     <div className="mx-auto max-w-4xl px-4 py-6">
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">作业管理</h1>
-          <p className="mt-1 text-sm text-slate-500">布置作业、查看提交、批改主观题</p>
+          <h1 className="text-xl font-bold text-foreground">作业管理</h1>
+          <p className="mt-1 text-sm text-muted-foreground">布置作业、查看提交、批改主观题</p>
         </div>
         <button
           onClick={() => setView('create')}
-          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+          className="flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
         >
           <Plus className="h-4 w-4" /> 布置作业
         </button>
       </div>
 
-      {error && <div className="mb-4 rounded-lg bg-rose-50 px-4 py-2 text-sm text-rose-600">{error}</div>}
+      {error && <div className="mb-4 rounded-lg bg-rose-500/10 px-4 py-2 text-sm text-rose-400">{error}</div>}
       {loading ? (
-        <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>
+        <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
       ) : rows.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 py-16 text-center text-sm text-slate-400">
+        <div className="rounded-xl border border-dashed border-border py-16 text-center text-sm text-muted-foreground">
           还没有布置过作业，点右上角「布置作业」开始
         </div>
       ) : (
@@ -169,18 +169,18 @@ export function TeacherAssignmentsClient() {
             <button
               key={row.id}
               onClick={() => void openDetail(row.id)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-5 py-4 text-left transition hover:border-indigo-300 hover:shadow-sm"
+              className="w-full rounded-xl border border-border bg-card px-5 py-4 text-left transition hover:border-primary/50 hover:shadow-sm"
             >
               <div className="flex items-center justify-between">
-                <div className="font-medium text-slate-800">{row.title}</div>
+                <div className="font-medium text-foreground">{row.title}</div>
                 <span className={cn(
                   'rounded-full px-2.5 py-0.5 text-xs',
-                  row.status === 'PUBLISHED' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500',
+                  row.status === 'PUBLISHED' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-muted text-muted-foreground',
                 )}>
                   {row.status === 'PUBLISHED' ? '已发布' : row.status === 'DRAFT' ? '草稿' : '已关闭'}
                 </span>
               </div>
-              <div className="mt-2 flex items-center gap-4 text-xs text-slate-500">
+              <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1"><Users className="h-3.5 w-3.5" />{row.className}</span>
                 <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{fmtDeadline(row.deadline)}</span>
                 <span className="flex items-center gap-1">
@@ -316,38 +316,38 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
     <div className="mx-auto max-w-4xl px-4 py-6">
       <div className="mb-6 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <button onClick={onCancel} className="rounded-lg p-2 hover:bg-slate-100"><ArrowLeft className="h-5 w-5 text-slate-500" /></button>
-          <h1 className="text-xl font-bold text-slate-800">布置作业</h1>
+          <button onClick={onCancel} className="rounded-lg p-2 hover:bg-muted"><ArrowLeft className="h-5 w-5 text-muted-foreground" /></button>
+          <h1 className="text-xl font-bold text-foreground">布置作业</h1>
         </div>
-        <button onClick={loadExample} className="flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 hover:bg-indigo-100">
+        <button onClick={loadExample} className="flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/15">
           <Sparkles className="h-3.5 w-3.5" /> 载入参数化示例
         </button>
       </div>
 
       {/* 基本信息 */}
-      <div className="mb-6 rounded-xl border border-slate-200 bg-white p-5">
+      <div className="mb-6 rounded-xl border border-border bg-card p-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-600">标题 *</span>
+            <span className="mb-1 block text-sm font-medium text-muted-foreground">标题 *</span>
             <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="如：作业1 数制与编码"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400" />
+              className="w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-600">面向班级 *</span>
+            <span className="mb-1 block text-sm font-medium text-muted-foreground">面向班级 *</span>
             <select value={classId} onChange={(e) => setClassId(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400">
+              className="w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary">
               {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-600">截止时间</span>
+            <span className="mb-1 block text-sm font-medium text-muted-foreground">截止时间</span>
             <input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400" />
+              className="w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-600">说明（可选）</span>
+            <span className="mb-1 block text-sm font-medium text-muted-foreground">说明（可选）</span>
             <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="答题要求、注意事项"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400" />
+              className="w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary" />
           </label>
         </div>
       </div>
@@ -363,20 +363,20 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
       <div className="mt-4 flex items-center gap-3">
         <button
           onClick={() => setItems((prev) => [...prev, blankItem(prev.length + 1)])}
-          className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600 hover:bg-slate-50"
+          className="flex items-center gap-1.5 rounded-lg border border-border px-4 py-2 text-sm text-muted-foreground hover:bg-muted/50"
         >
           <Plus className="h-4 w-4" /> 添加题目
         </button>
       </div>
 
-      {error && <div className="mt-4 rounded-lg bg-rose-50 px-4 py-2 text-sm text-rose-600">{error}</div>}
+      {error && <div className="mt-4 rounded-lg bg-rose-500/10 px-4 py-2 text-sm text-rose-400">{error}</div>}
 
-      <div className="mt-6 flex items-center justify-end gap-3 border-t border-slate-100 pt-5">
-        <button onClick={onCancel} className="rounded-lg px-4 py-2 text-sm text-slate-500 hover:bg-slate-100">取消</button>
+      <div className="mt-6 flex items-center justify-end gap-3 border-t border-border pt-5">
+        <button onClick={onCancel} className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted">取消</button>
         <button
           onClick={() => void submit()}
           disabled={submitting}
-          className="flex items-center gap-2 rounded-lg bg-indigo-600 px-6 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+          className="flex items-center gap-2 rounded-lg bg-primary px-6 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
           {submitting && <Loader2 className="h-4 w-4 animate-spin" />} 发布作业
         </button>
@@ -395,26 +395,26 @@ function ItemEditor({
   onPatch: (patch: Partial<ItemDraft>) => void;
   onRemove: () => void;
 }) {
-  const inputCls = 'w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400';
+  const inputCls = 'w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary';
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5">
+    <div className="rounded-xl border border-border bg-card p-5">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-semibold text-slate-700">第 {index + 1} 题</span>
+          <span className="text-sm font-semibold text-foreground">第 {index + 1} 题</span>
           <select value={item.type} onChange={(e) => onPatch({ type: e.target.value as ItemDraft['type'] })}
-            className="rounded-lg border border-slate-200 px-2 py-1 text-xs outline-none">
+            className="rounded-lg border border-border px-2 py-1 text-xs outline-none">
             <option value="mcq">单选题</option>
             <option value="numeric">数值填空</option>
             <option value="subjective">主观简答</option>
           </select>
         </div>
         <div className="flex items-center gap-2">
-          <label className="flex items-center gap-1 text-xs text-slate-500">
+          <label className="flex items-center gap-1 text-xs text-muted-foreground">
             分值
             <input value={item.score} onChange={(e) => onPatch({ score: e.target.value })}
-              className="w-14 rounded border border-slate-200 px-2 py-1 text-center text-xs outline-none" />
+              className="w-14 rounded border border-border px-2 py-1 text-center text-xs outline-none" />
           </label>
-          <button onClick={onRemove} className="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-500">
+          <button onClick={onRemove} className="rounded p-1.5 text-muted-foreground hover:bg-rose-500/10 hover:text-rose-400">
             <Trash2 className="h-4 w-4" />
           </button>
         </div>
@@ -429,7 +429,7 @@ function ItemEditor({
           {item.options.map((opt, oi) => (
             <div key={oi} className="flex items-center gap-2">
               <input type="radio" name={`ans-${index}`} checked={item.answer === oi} onChange={() => onPatch({ answer: oi })}
-                className="h-4 w-4 accent-indigo-600" title="设为正确答案" />
+                className="h-4 w-4 accent-cyan-500" title="设为正确答案" />
               <input value={opt}
                 onChange={(e) => onPatch({ options: item.options.map((o, i) => (i === oi ? e.target.value : o)) })}
                 placeholder={`选项 ${String.fromCharCode(65 + oi)}（点左侧圆圈标为正确答案）`}
@@ -445,7 +445,7 @@ function ItemEditor({
             <div key={bi} className="flex items-center gap-2">
               <input value={blank.key}
                 onChange={(e) => onPatch({ blanks: item.blanks.map((b, i) => (i === bi ? { ...b, key: e.target.value } : b)) })}
-                placeholder="空位" className="w-16 rounded-lg border border-slate-200 px-2 py-2 text-center text-sm outline-none" />
+                placeholder="空位" className="w-16 rounded-lg border border-border px-2 py-2 text-center text-sm outline-none" />
               <input value={blank.answer}
                 onChange={(e) => onPatch({ blanks: item.blanks.map((b, i) => (i === bi ? { ...b, answer: e.target.value } : b)) })}
                 placeholder="标准答案，支持表达式如 {TC(x)}"
@@ -453,7 +453,7 @@ function ItemEditor({
             </div>
           ))}
           <button onClick={() => onPatch({ blanks: [...item.blanks, { key: String.fromCharCode(97 + item.blanks.length), answer: '' }] })}
-            className="text-xs text-indigo-500 hover:underline">+ 添加空位</button>
+            className="text-xs text-primary hover:underline">+ 添加空位</button>
         </div>
       )}
 
@@ -464,35 +464,35 @@ function ItemEditor({
       )}
 
       {/* 参数化折叠区 */}
-      <div className="mt-3 border-t border-slate-100 pt-3">
+      <div className="mt-3 border-t border-border pt-3">
         <button onClick={() => onPatch({ showParams: !item.showParams })}
-          className="flex items-center gap-1 text-xs font-medium text-violet-600 hover:text-violet-700">
+          className="flex items-center gap-1 text-xs font-medium text-violet-400 hover:text-violet-400">
           {item.showParams ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
           参数化防抄（每生数值不同）
         </button>
         {item.showParams && (
           <div className="mt-2 space-y-2 rounded-lg bg-violet-50/60 p-3">
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               题干/选项/答案中用 {'{参数名}'} 引用；可用函数：BCD(n)、TC(x)补码、HEX、四则运算。每位学生看到不同数值。
             </p>
             {item.params.map((p, pi) => (
               <div key={pi} className="flex items-center gap-2">
                 <input value={p.name}
                   onChange={(e) => onPatch({ params: item.params.map((x, i) => (i === pi ? { ...x, name: e.target.value } : x)) })}
-                  placeholder="名" className="w-16 rounded border border-slate-200 px-2 py-1 text-center text-xs outline-none" />
+                  placeholder="名" className="w-16 rounded border border-border px-2 py-1 text-center text-xs outline-none" />
                 <input value={p.min}
                   onChange={(e) => onPatch({ params: item.params.map((x, i) => (i === pi ? { ...x, min: e.target.value } : x)) })}
-                  placeholder="最小" className="w-20 rounded border border-slate-200 px-2 py-1 text-center text-xs outline-none" />
-                <span className="text-xs text-slate-400">~</span>
+                  placeholder="最小" className="w-20 rounded border border-border px-2 py-1 text-center text-xs outline-none" />
+                <span className="text-xs text-muted-foreground">~</span>
                 <input value={p.max}
                   onChange={(e) => onPatch({ params: item.params.map((x, i) => (i === pi ? { ...x, max: e.target.value } : x)) })}
-                  placeholder="最大" className="w-20 rounded border border-slate-200 px-2 py-1 text-center text-xs outline-none" />
+                  placeholder="最大" className="w-20 rounded border border-border px-2 py-1 text-center text-xs outline-none" />
                 <button onClick={() => onPatch({ params: item.params.filter((_, i) => i !== pi) })}
-                  className="text-xs text-slate-400 hover:text-rose-500">删除</button>
+                  className="text-xs text-muted-foreground hover:text-rose-400">删除</button>
               </div>
             ))}
             <button onClick={() => onPatch({ params: [...item.params, { name: `n${item.params.length + 1}`, min: '10', max: '99' }] })}
-              className="text-xs text-violet-600 hover:underline">+ 添加参数</button>
+              className="text-xs text-violet-400 hover:underline">+ 添加参数</button>
           </div>
         )}
       </div>
@@ -536,15 +536,15 @@ function DetailView({ detail, onBack, onRefresh }: { detail: DetailData; onBack:
   return (
     <div className="mx-auto max-w-4xl px-4 py-6">
       <div className="mb-5 flex items-center gap-3">
-        <button onClick={onBack} className="rounded-lg p-2 hover:bg-slate-100"><ArrowLeft className="h-5 w-5 text-slate-500" /></button>
+        <button onClick={onBack} className="rounded-lg p-2 hover:bg-muted"><ArrowLeft className="h-5 w-5 text-muted-foreground" /></button>
         <div>
-          <h1 className="text-xl font-bold text-slate-800">{detail.title}</h1>
-          <p className="text-sm text-slate-500">{detail.className} · 满分 {detail.totalScore} · 已交 {detail.submissions.length} · 未交 {detail.missingStudents.length}</p>
+          <h1 className="text-xl font-bold text-foreground">{detail.title}</h1>
+          <p className="text-sm text-muted-foreground">{detail.className} · 满分 {detail.totalScore} · 已交 {detail.submissions.length} · 未交 {detail.missingStudents.length}</p>
         </div>
       </div>
 
       {hasSubjective && (
-        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-700">
+        <div className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs text-amber-400">
           含 {subjectiveItems.length} 道主观题：客观题已自动批改，主观题需在下方面人工给分。
         </div>
       )}
@@ -554,20 +554,20 @@ function DetailView({ detail, onBack, onRefresh }: { detail: DetailData; onBack:
           const name = sub.user.name ?? sub.user.username;
           const draft = grading[sub.id] ?? { score: '', feedback: '' };
           return (
-            <div key={sub.id} className="rounded-xl border border-slate-200 bg-white p-5">
+            <div key={sub.id} className="rounded-xl border border-border bg-card p-5">
               <div className="flex items-center justify-between">
-                <div className="font-medium text-slate-800">
-                  {name} <span className="ml-1 text-xs text-slate-400">{sub.user.studentId ?? sub.user.username}</span>
+                <div className="font-medium text-foreground">
+                  {name} <span className="ml-1 text-xs text-muted-foreground">{sub.user.studentId ?? sub.user.username}</span>
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   {sub.objectiveScore !== null && (
-                    <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs text-blue-600">客观 {sub.objectiveScore}</span>
+                    <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs text-blue-400">客观 {sub.objectiveScore}</span>
                   )}
                   {sub.manualScore !== null && (
-                    <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs text-violet-600">主观 {sub.manualScore}</span>
+                    <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs text-violet-400">主观 {sub.manualScore}</span>
                   )}
                   {sub.totalScore !== null && (
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-600">总分 {sub.totalScore}</span>
+                    <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-500">总分 {sub.totalScore}</span>
                   )}
                   <span className={cn('text-xs', sub.status === 'GRADED' ? 'text-emerald-500' : 'text-amber-500')}>
                     {sub.status === 'GRADED' ? '已批改' : '待批改'}
@@ -581,12 +581,12 @@ function DetailView({ detail, onBack, onRefresh }: { detail: DetailData; onBack:
                   {subjectiveItems.map((it) => {
                     const ans = (sub.answers as Record<string, unknown>)[it.id];
                     return (
-                      <div key={it.id} className="rounded-lg bg-slate-50 px-3 py-2">
-                        <div className="text-xs font-medium text-slate-500">{it.question.slice(0, 60)}{it.question.length > 60 ? '…' : ''}（{it.score}分）</div>
-                        <div className="mt-1 whitespace-pre-wrap text-sm text-slate-700">
-                          {typeof ans === 'string' && ans.trim() ? ans : <span className="text-slate-300">（未作答）</span>}
+                      <div key={it.id} className="rounded-lg bg-muted/50 px-3 py-2">
+                        <div className="text-xs font-medium text-muted-foreground">{it.question.slice(0, 60)}{it.question.length > 60 ? '…' : ''}（{it.score}分）</div>
+                        <div className="mt-1 whitespace-pre-wrap text-sm text-foreground">
+                          {typeof ans === 'string' && ans.trim() ? ans : <span className="text-muted-foreground">（未作答）</span>}
                         </div>
-                        {it.reference && <div className="mt-1 border-t border-slate-200 pt-1 text-xs text-slate-400">参考：{it.reference}</div>}
+                        {it.reference && <div className="mt-1 border-t border-border pt-1 text-xs text-muted-foreground">参考：{it.reference}</div>}
                       </div>
                     );
                   })}
@@ -595,23 +595,23 @@ function DetailView({ detail, onBack, onRefresh }: { detail: DetailData; onBack:
 
               {/* 批改操作 */}
               {hasSubjective && sub.status !== 'GRADED' && (
-                <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
+                <div className="mt-3 flex items-center gap-2 border-t border-border pt-3">
                   <input
                     value={draft.score}
                     onChange={(e) => setGrading((prev) => ({ ...prev, [sub.id]: { ...draft, score: e.target.value } }))}
                     placeholder="主观分"
-                    className="w-20 rounded-lg border border-slate-200 px-2 py-1.5 text-center text-sm outline-none focus:border-indigo-400"
+                    className="w-20 rounded-lg border border-border px-2 py-1.5 text-center text-sm outline-none focus:border-primary"
                   />
                   <input
                     value={draft.feedback}
                     onChange={(e) => setGrading((prev) => ({ ...prev, [sub.id]: { ...draft, feedback: e.target.value } }))}
                     placeholder="评语（可选）"
-                    className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-sm outline-none focus:border-indigo-400"
+                    className="flex-1 rounded-lg border border-border px-3 py-1.5 text-sm outline-none focus:border-primary"
                   />
                   <button
                     onClick={() => void grade(sub.id)}
                     disabled={saving === sub.id}
-                    className="flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700 disabled:opacity-50"
+                    className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                   >
                     {saving === sub.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PenSquare className="h-3.5 w-3.5" />}
                     批改
@@ -619,7 +619,7 @@ function DetailView({ detail, onBack, onRefresh }: { detail: DetailData; onBack:
                 </div>
               )}
               {sub.status === 'GRADED' && sub.feedback && (
-                <div className="mt-2 text-xs text-slate-400">评语：{sub.feedback}</div>
+                <div className="mt-2 text-xs text-muted-foreground">评语：{sub.feedback}</div>
               )}
             </div>
           );
@@ -627,11 +627,11 @@ function DetailView({ detail, onBack, onRefresh }: { detail: DetailData; onBack:
       </div>
 
       {detail.missingStudents.length > 0 && (
-        <div className="mt-6 rounded-xl border border-dashed border-slate-200 p-4">
-          <div className="mb-2 text-sm font-medium text-slate-500">未提交（{detail.missingStudents.length}人）</div>
+        <div className="mt-6 rounded-xl border border-dashed border-border p-4">
+          <div className="mb-2 text-sm font-medium text-muted-foreground">未提交（{detail.missingStudents.length}人）</div>
           <div className="flex flex-wrap gap-2">
             {detail.missingStudents.map((s) => (
-              <span key={s.id} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500">
+              <span key={s.id} className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
                 {s.name ?? s.username}
               </span>
             ))}
