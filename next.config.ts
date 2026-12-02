@@ -11,7 +11,7 @@ const contentSecurityPolicy = [
   // CodeBrick and Bilibili players are iframed on that same page.
   "media-src 'self' data: blob: https://videos.sunyancai.top",
   "worker-src 'self' blob:",
-  "frame-src 'self' blob: https://player.bilibili.com https://www.codebrick.tech",
+  "frame-src 'self' blob: https://player.bilibili.com https://www.codebrick.tech https://51.sunyancai.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
