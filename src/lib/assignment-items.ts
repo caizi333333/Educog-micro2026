@@ -571,24 +571,31 @@ export function validateItems(items: unknown): { ok: true; items: AssignmentItem
           return { ok: false, error: `题目 ${item.id} 参数 ${p.name} 范围非法` };
         }
       }
-      const sample: ResolvedParams = {};
-      for (const p of item.params) sample[p.name] = Math.round((p.min + p.max) / 2);
-      const probe = (rawText: string) => {
-        // 先剔除 {{空位}} 标记，避免把空位 key 当表达式试算
-        const text = rawText.replace(/\{\{[^{}]*\}\}/g, '');
-        const found = text.match(PLACEHOLDER_RE) ?? [];
-        for (const ph of found) {
-          const expr = ph.slice(1, -1);
-          if (expr.startsWith('{')) continue; // 空位标记
-          evalExpr(expr, sample); // 抛错即校验失败
-        }
-      };
+      // 角落值探测：中位数 + 各参数分别取 min/max（其余取中位）。
+      // 只试中位数会漏掉边界——例如 BCD(n+16) 在 n 取最大值时越界，
+      // 学生会在选项里看到未替换的模板原文。
+      const mid: ResolvedParams = {};
+      for (const p of item.params) mid[p.name] = Math.round((p.min + p.max) / 2);
+      const samples: ResolvedParams[] = [{ ...mid }];
+      for (const p of item.params) {
+        samples.push({ ...mid, [p.name]: p.min });
+        samples.push({ ...mid, [p.name]: p.max });
+      }
       try {
-        probe(item.question);
-        if (item.type === 'mcq' && Array.isArray(item.options)) item.options.forEach(probe);
-        if (item.type === 'numeric' && Array.isArray(item.blanks)) item.blanks.forEach((b) => probe(b.answer));
+        for (const sample of samples) {
+          const probeWith = (text: string) => {
+            const text2 = text.replace(/\{\{[^{}]*\}\}/g, '');
+            const found = text2.match(PLACEHOLDER_RE) ?? [];
+            for (const ph of found) {
+              evalExpr(ph.slice(1, -1), sample);
+            }
+          };
+          probeWith(item.question);
+          if (item.type === 'mcq' && Array.isArray(item.options)) item.options.forEach(probeWith);
+          if (item.type === 'numeric' && Array.isArray(item.blanks)) item.blanks.forEach((b) => probeWith(b.answer));
+        }
       } catch (err) {
-        return { ok: false, error: `题目 ${item.id} 表达式错误: ${err instanceof Error ? err.message : '未知'}` };
+        return { ok: false, error: `题目 ${item.id} 表达式错误: ${err instanceof Error ? err.message : '未知'}（请检查参数边界）` };
       }
     }
   }

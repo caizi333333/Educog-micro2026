@@ -350,6 +350,33 @@ describe('MCQ 选项按生洗牌', () => {
   });
 });
 
+// ============ 角落值探测（回归） ============
+
+describe('validateItems 参数角落值探测', () => {
+  it('干扰项在参数取最大值时越界 → 出题时被拦截', () => {
+    const result = validateItems([
+      {
+        id: 'q1', type: 'mcq', question: 'BCD 码是',
+        options: ['{BCD(n)}B', '{BCD(n+16)}B'], answer: 0, score: 10,
+        params: [{ name: 'n', min: 30, max: 99 }], // n+16 可达 115，越 BCD 0-99 域
+      },
+    ]);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('边界');
+  });
+
+  it('参数范围留足余量 → 通过', () => {
+    const result = validateItems([
+      {
+        id: 'q1', type: 'mcq', question: 'BCD 码是',
+        options: ['{BCD(n)}B', '{BCD(n+16)}B'], answer: 0, score: 10,
+        params: [{ name: 'n', min: 30, max: 83 }], // 83+16=99 恰好不越界
+      },
+    ]);
+    expect(result.ok).toBe(true);
+  });
+});
+
 // ============ 空位标记不干扰出题校验（回归） ============
 
 describe('validateItems 空位标记', () => {

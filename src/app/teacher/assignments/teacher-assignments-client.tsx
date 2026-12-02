@@ -236,7 +236,7 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
         answer: 0,
         blanks: [{ key: 'a', answer: '' }],
         reference: '',
-        params: [{ name: 'n', min: '30', max: '99' }],
+        params: [{ name: 'n', min: '30', max: '83' }], // +16 余量：n+16 ≤ 99 不越 BCD 域
         showParams: true,
       },
       {
