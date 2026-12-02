@@ -39,7 +39,12 @@ export async function GET(
   }
 
   const items = assignment.items as unknown as AssignmentItem[];
-  const publicItems = items.map((item) => toPublicItem(item, resolveParams(item, payload.userId, assignment.id)));
+  const publicItems = items.map((item) =>
+    toPublicItem(item, resolveParams(item, payload.userId, assignment.id), {
+      userId: payload.userId,
+      assignmentId: assignment.id,
+    }),
+  );
 
   const submission = await prisma.assignmentSubmission.findUnique({
     where: { assignmentId_userId: { assignmentId: assignment.id, userId: payload.userId } },

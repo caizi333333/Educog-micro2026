@@ -75,13 +75,13 @@ describe('evalExpr 白名单求值器', () => {
   });
 
   it('领域函数：BCD/TC', () => {
-    expect(evalExpr('BCD(92)', {})).toBe(10010010);
+    expect(evalExpr('BCD(92)', {})).toBe('10010010'); // 字符串，保前导零
     expect(evalExpr('TC(-1)', {})).toBe(255); // FFH
     expect(evalExpr('TC(-4)', {})).toBe(252); // FCH
   });
 
   it('函数嵌套与运算混合', () => {
-    expect(evalExpr('BCD(n+1)', { n: 91 })).toBe(10010010);
+    expect(evalExpr('BCD(n+1)', { n: 91 })).toBe('10010010');
     expect(evalExpr('TC(x)*1', { x: -1 })).toBe(255);
   });
 
@@ -145,6 +145,15 @@ describe('normalizeNumericAnswer', () => {
   it('不同值不会误判相等', () => {
     expect(normalizeNumericAnswer('1CH')).not.toBe(normalizeNumericAnswer('2CH'));
   });
+
+  it('hexHint 下十六进制 1BH 不坍缩（回归：瞎写 1 不能蒙对）', () => {
+    // 无 hexHint 时的历史行为会剥成 1；带 hexHint 必须保住 B
+    expect(normalizeNumericAnswer('1BH', true)).toBe('1B');
+    expect(normalizeNumericAnswer('1', true)).toBe('1');
+    expect(normalizeNumericAnswer('1BH', true)).not.toBe(normalizeNumericAnswer('1', true));
+    // 二进制语义（hexHint=false）照常剥 B
+    expect(normalizeNumericAnswer('10010010B', false)).toBe('10010010');
+  });
 });
 
 // ============ 批改 ============
@@ -207,15 +216,29 @@ describe('gradeNumeric 参数化判分', () => {
   it('空答案不得分', () => {
     expect(gradeNumeric(item, resolveParams(item, 'u', 'a'), {}).earned).toBe(0);
   });
+
+  it('key 定向归一：答案 1BH 时学生写 1 不得分（回归）', () => {
+    const hexItem: NumericItem = {
+      id: 'qh', type: 'numeric', question: '',
+      blanks: [{ key: 'a', answer: '1BH' }],
+      score: 10,
+    };
+    expect(gradeNumeric(hexItem, {}, { a: '1BH' }).earned).toBe(10);
+    expect(gradeNumeric(hexItem, {}, { a: '1' }).earned).toBe(0); // 坍缩误判已修复
+  });
 });
 
 describe('gradeSubmission 整卷', () => {
-  it('客观题合计、主观题留待教师', () => {
+  it('客观题合计、主观题留待教师', async () => {
+    const { shuffleMcqOrder } = await import('@/lib/assignment-items');
     const items = [
       { id: 'q1', type: 'mcq' as const, question: '', options: ['a', 'b'], answer: 0, score: 10 },
       { id: 'q2', type: 'subjective' as const, question: '', score: 20 },
     ];
-    const out = gradeSubmission(items, 'asg', 'user', { q1: 0, q2: '我的作答' });
+    // 提交的是洗牌后的显示下标：先查出原正确项对该生的显示位置
+    const mcq = items[0] as McqItem;
+    const correctDisplay = shuffleMcqOrder(mcq, 'user', 'asg').indexOf(0);
+    const out = gradeSubmission(items, 'asg', 'user', { q1: correctDisplay, q2: '我的作答' });
     expect(out.objectiveScore).toBe(10);
     expect(out.results.find((r) => r.itemId === 'q2')?.autoGraded).toBe(false);
   });
@@ -287,5 +310,57 @@ describe('toPublicItem 答案不下发', () => {
     expect(pub).not.toHaveProperty('blanks');
     expect(pub.blankKeys).toEqual(['a']);
     expect(JSON.stringify(pub)).not.toContain('42');
+  });
+});
+
+// ============ 选择题选项洗牌 ============
+
+describe('MCQ 选项按生洗牌', () => {
+  const item: McqItem = {
+    id: 'q1', type: 'mcq', question: '', options: ['对', '错1', '错2', '错3'], answer: 0, score: 10,
+  };
+
+  it('同一学生洗牌结果恒定，不同学生多数不同', async () => {
+    const { shuffleMcqOrder } = await import('@/lib/assignment-items');
+    const a1 = shuffleMcqOrder(item, 'userA', 'asg1');
+    const a2 = shuffleMcqOrder(item, 'userA', 'asg1');
+    expect(a1).toEqual(a2);
+    const orders = new Set<string>();
+    for (let i = 0; i < 20; i++) {
+      orders.add(shuffleMcqOrder(item, `u${i}`, 'asg1').join(','));
+    }
+    expect(orders.size).toBeGreaterThan(3); // 24 种排列，20 人必然多种
+  });
+
+  it('洗牌后作答显示下标判分正确', async () => {
+    const { shuffleMcqOrder, gradeMcq: gm } = await import('@/lib/assignment-items');
+    const order = shuffleMcqOrder(item, 'userA', 'asg1');
+    const correctDisplay = order.indexOf(0); // 原正确项 0 的显示位置
+    const ctx = { userId: 'userA', assignmentId: 'asg1' };
+    expect(gm(item, {}, correctDisplay, ctx).earned).toBe(10);
+    const wrongDisplay = (correctDisplay + 1) % 4;
+    expect(gm(item, {}, wrongDisplay, ctx).earned).toBe(0);
+    // 结果中的 correctOption 是显示口径，供前端高亮
+    expect(gm(item, {}, correctDisplay, ctx).correctOption).toBe(correctDisplay);
+  });
+
+  it('无洗牌上下文时按原下标判分（向后兼容）', () => {
+    expect(gradeMcq(item, {}, 0).earned).toBe(10);
+    expect(gradeMcq(item, {}, 1).earned).toBe(0);
+  });
+});
+
+// ============ 空位标记不干扰出题校验（回归） ============
+
+describe('validateItems 空位标记', () => {
+  it('参数化填空题题干含 {{a}} 标记不误报', () => {
+    const result = validateItems([
+      {
+        id: 'q1', type: 'numeric', question: '计算结果填入 {{a}}，值为 {n}',
+        blanks: [{ key: 'a', answer: '{n}' }], score: 10,
+        params: [{ name: 'n', min: 1, max: 10 }],
+      },
+    ]);
+    expect(result.ok).toBe(true);
   });
 });

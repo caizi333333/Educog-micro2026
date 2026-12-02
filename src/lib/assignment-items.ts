@@ -97,6 +97,18 @@ export function resolveParams(
   return out;
 }
 
+/** 选择题选项按学生播种洗牌：返回 显示位置→原始下标 的映射。
+ * 使用独立随机流（:opts 后缀），不影响参数流。 */
+export function shuffleMcqOrder(item: McqItem, userId: string, assignmentId: string): number[] {
+  const rng = mulberry32(fnv1a(`${userId}:${assignmentId}:${item.id}:opts`));
+  const order = item.options.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
 // ============ 白名单表达式求值器 ============
 
 type Token =
@@ -105,18 +117,16 @@ type Token =
   | { kind: 'op'; op: string };
 
 const DOMAIN_FUNCS: Record<string, (args: number[]) => number | string> = {
-  // 十进制 → BCD 码（8bit 二进制串按位输出数值，如 BCD(92) → 10010010）
+  // 十进制 → BCD 码二进制串（如 BCD(92) → '10010010'）。
+  // 返回字符串而非数值：8bit 前导零是 BCD 位数语义的一部分，parseInt 会丢。
   BCD: ([n]) => {
     if (!Number.isInteger(n) || n < 0 || n > 99) throw new Error('BCD 仅支持 0-99');
-    return parseInt(
-      n
-        .toString()
-        .padStart(2, '0')
-        .split('')
-        .map((d) => parseInt(d, 10).toString(2).padStart(4, '0'))
-        .join(''),
-      10,
-    );
+    return n
+      .toString()
+      .padStart(2, '0')
+      .split('')
+      .map((d) => parseInt(d, 10).toString(2).padStart(4, '0'))
+      .join('');
   },
   HEX: ([n]) => n, // 十进制值本身；格式化在插值层按 H 后缀处理（见 interpolate）
   BIN: ([n]) => n,
@@ -276,7 +286,9 @@ const PLACEHOLDER_RE = /\{([^{}]+)\}/g;
 function formatValue(raw: string, value: number | string): string {
   // 顶层就是 HEX(x)/TC(x) 形式时按十六进制大写+H后缀输出；BCD 二进制串；其余数值原样。
   const trimmed = raw.replace(/\s+/g, '');
-  const topFunc = trimmed.match(/^([A-Za-z]+)\(/);
+  // 仅当整个表达式就是单一函数调用（如 TC(x)）时才按进制格式化；
+  // TC(x)+1 这类混合运算输出数值，避免误格式化
+  const topFunc = trimmed.match(/^([A-Za-z]+)\([\s\S]*\)$/);
   if (topFunc) {
     const fname = topFunc[1].toUpperCase();
     if (HEX_FORMAT_FUNCS.has(fname) && typeof value === 'number') {
@@ -313,13 +325,22 @@ export type PublicNumericItem = Omit<NumericItem, 'blanks' | 'explanation'> & {
 export type PublicSubjectiveItem = Omit<SubjectiveItem, 'reference'>;
 export type PublicItem = PublicMcqItem | PublicNumericItem | PublicSubjectiveItem;
 
-export function toPublicItem(item: AssignmentItem, params: ResolvedParams): PublicItem {
+export function toPublicItem(
+  item: AssignmentItem,
+  params: ResolvedParams,
+  shuffleCtx?: { userId: string; assignmentId: string },
+): PublicItem {
   if (item.type === 'mcq') {
+    const interpolated = item.options.map((o) => interpolate(o, params));
+    // 有洗牌上下文时按学生播种打乱选项顺序——正确项位置因人而异
+    const options = shuffleCtx
+      ? shuffleMcqOrder(item, shuffleCtx.userId, shuffleCtx.assignmentId).map((origIdx) => interpolated[origIdx])
+      : interpolated;
     return {
       id: item.id,
       type: 'mcq',
       question: interpolate(item.question, params),
-      options: item.options.map((o) => interpolate(o, params)),
+      options,
       score: item.score,
       params: undefined,
     } as PublicMcqItem;
@@ -345,8 +366,12 @@ export function toPublicItem(item: AssignmentItem, params: ResolvedParams): Publ
 
 // ============ 批改 ============
 
-/** 数字/十六进制答案归一化：大小写、进制前缀后缀、前导零、空白全部抹平。 */
-export function normalizeNumericAnswer(input: string): string {
+/**
+ * 数字/十六进制答案归一化：大小写、进制前缀后缀、前导零、空白全部抹平。
+ * hexHint=true（由标准答案的语义决定）时不剥二进制 B 后缀——
+ * 否则十六进制答案 1BH 会坍缩成 1，学生瞎写 1 也判对。
+ */
+export function normalizeNumericAnswer(input: string, hexHint = false): string {
   let s = input.trim().toUpperCase().replace(/[\s_，,]/g, '');
   // 0x1C / 1CH / 1Ch → 1C（去掉进制标记后统一按裸数字串比较）
   s = s.replace(/^0X/, '');
@@ -355,14 +380,34 @@ export function normalizeNumericAnswer(input: string): string {
   } else if (/^[0-9]+H$/.test(s)) {
     s = s.slice(0, -1);
   }
-  if (/^[01]+B$/.test(s) && s.length > 1) {
-    // 二进制串：1B 结尾仅当长度>2 且全是01（避免与十六进制 B 混淆——含 A-F 的不会进这里）
+  if (!hexHint && /^[01]+B$/.test(s) && s.length > 1) {
+    // 二进制串后缀（如 10010010B）；仅在 key 非十六进制语义时剥除
     s = s.slice(0, -1);
   }
   // 去前导零（纯数字情形）
   if (/^[0-9]+$/.test(s)) s = s.replace(/^0+(?=\d)/, '');
   if (/^[0-9A-F]+$/.test(s) && /[A-F]/.test(s)) s = s.replace(/^0+(?=[0-9A-F])/, '');
   return s;
+}
+
+/**
+ * 从标准答案原文判定进制语义并归一化。
+ * 规则：显式 H 后缀/0x 前缀 → 十六进制；尾部 B 且主干全是 0/1 → 二进制；
+ * 其余含 A-F 字母 → 十六进制；纯数字 → 十进制。
+ * 必须先定语义再归一：否则 1BH 会先坍缩成 1，语义就丢了。
+ */
+function analyzeExpected(raw: string): { normalized: string; hex: boolean } {
+  const s = raw.trim().toUpperCase().replace(/[\s_，,]/g, '').replace(/^0X/, '');
+  const hasHMarker = /^[0-9A-F]+H$/.test(s);
+  const stem = hasHMarker ? s.slice(0, -1) : s;
+  let hex: boolean;
+  if (hasHMarker) {
+    hex = true;
+  } else {
+    const looksBinary = stem.endsWith('B') && /^[01]+$/.test(stem.slice(0, -1));
+    hex = !looksBinary && /[A-F]/.test(stem);
+  }
+  return { normalized: normalizeNumericAnswer(raw, hex), hex };
 }
 
 export type BlankVerdict = { key: string; correct: boolean; expected: string; got: string };
@@ -378,16 +423,30 @@ export type ItemGradeResult = {
   choseOption?: number;
 };
 
-export function gradeMcq(item: McqItem, params: ResolvedParams, answer: unknown): ItemGradeResult {
+export function gradeMcq(
+  item: McqItem,
+  params: ResolvedParams,
+  answer: unknown,
+  shuffleCtx?: { userId: string; assignmentId: string },
+): ItemGradeResult {
+  void params;
   const chose = typeof answer === 'number' ? answer : typeof answer === 'string' ? parseInt(answer, 10) : NaN;
-  const correct = chose === item.answer;
+  // 学生作答的是洗牌后的显示下标；correctOption 也按显示口径返回，方便前端对照展示
+  let correctDisplay = item.answer;
+  let choseOriginal = chose;
+  if (shuffleCtx) {
+    const order = shuffleMcqOrder(item, shuffleCtx.userId, shuffleCtx.assignmentId);
+    correctDisplay = order.indexOf(item.answer);
+    choseOriginal = Number.isNaN(chose) ? NaN : order[chose];
+  }
+  const correct = choseOriginal === item.answer;
   return {
     itemId: item.id,
     type: 'mcq',
     earned: correct ? item.score : 0,
     max: item.score,
     autoGraded: true,
-    correctOption: item.answer,
+    correctOption: correctDisplay,
     choseOption: Number.isNaN(chose) ? undefined : chose,
   };
 }
@@ -406,8 +465,8 @@ export function gradeNumeric(
     const gotRaw = typeof record[blank.key] === 'string' ? (record[blank.key] as string) : '';
     let correct = false;
     if (gotRaw.trim() !== '') {
-      const normExpected = normalizeNumericAnswer(expectedRaw);
-      const normGot = normalizeNumericAnswer(gotRaw);
+      const { normalized: normExpected, hex } = analyzeExpected(expectedRaw);
+      const normGot = normalizeNumericAnswer(gotRaw, hex);
       if (normExpected === normGot) {
         correct = true;
       } else {
@@ -435,8 +494,13 @@ export function gradeNumeric(
   };
 }
 
-export function gradeItem(item: AssignmentItem, params: ResolvedParams, answer: unknown): ItemGradeResult {
-  if (item.type === 'mcq') return gradeMcq(item, params, answer);
+export function gradeItem(
+  item: AssignmentItem,
+  params: ResolvedParams,
+  answer: unknown,
+  shuffleCtx?: { userId: string; assignmentId: string },
+): ItemGradeResult {
+  if (item.type === 'mcq') return gradeMcq(item, params, answer, shuffleCtx);
   if (item.type === 'numeric') return gradeNumeric(item, params, answer);
   return { itemId: item.id, type: 'subjective', earned: 0, max: item.score, autoGraded: false };
 }
@@ -454,7 +518,7 @@ export function gradeSubmission(
   for (const item of items) {
     const params = resolveParams(item, userId, assignmentId);
     paramsByItem[item.id] = params;
-    const result = gradeItem(item, params, answers[item.id]);
+    const result = gradeItem(item, params, answers[item.id], { userId, assignmentId });
     results.push(result);
     if (result.autoGraded) objective += result.earned;
   }
@@ -509,8 +573,9 @@ export function validateItems(items: unknown): { ok: true; items: AssignmentItem
       }
       const sample: ResolvedParams = {};
       for (const p of item.params) sample[p.name] = Math.round((p.min + p.max) / 2);
-      const probe = (text: string) => {
-        PLACEHOLDER_RE.lastIndex = 0;
+      const probe = (rawText: string) => {
+        // 先剔除 {{空位}} 标记，避免把空位 key 当表达式试算
+        const text = rawText.replace(/\{\{[^{}]*\}\}/g, '');
         const found = text.match(PLACEHOLDER_RE) ?? [];
         for (const ph of found) {
           const expr = ph.slice(1, -1);
