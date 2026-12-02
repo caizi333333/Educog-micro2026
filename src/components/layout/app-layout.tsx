@@ -81,6 +81,7 @@ const sharedLearningItems = [
   // WORKSHOP_PRIMARY 开启时主入口直达嵌入式数字孪生工坊；旧 /simulation 保留不删
   { href: WORKSHOP_PRIMARY ? '/workshop' : '/simulation', label: '实验仿真', icon: Cpu },
   { href: '/quiz', label: '在线测评', icon: ClipboardCheck },
+  { href: '/assignments', label: '我的作业', icon: ClipboardList },
   { href: '/subjective', label: '大题特训', icon: FileText },
 ];
 
@@ -104,6 +105,7 @@ const adminItems = [
   { href: '/teacher', label: '教学仪表板', icon: LayoutDashboard },
   { href: '/teacher/daily', label: '今日动态', icon: Clock },
   { href: '/teacher/class-activity', label: '班级学情', icon: Activity },
+  { href: '/teacher/assignments', label: '作业管理', icon: ClipboardList },
   { href: '/teacher/subjective', label: '大题薄弱', icon: ClipboardCheck },
   { href: '/teacher/feedback', label: '学生反馈', icon: MessageSquare },
   { href: '/obe/teacher', label: '达成度看板', icon: GraduationCap },

@@ -46,6 +46,7 @@ model User {
   ilabUploadLogs     IlabUploadLog[]
   simulationSessions SimulationSession[]
   subjectiveAttempts SubjectiveAttempt[]
+  assignmentSubmissions AssignmentSubmission[]
   learningEvents     LearningEvent[]
   pointsTransactions UserPointsTransaction[]
   siteFeedback       SiteFeedback[]
@@ -72,6 +73,7 @@ model ClassGroup {
   teacher        User?             @relation("ClassTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
   enrollments    ClassEnrollment[]
   learningEvents LearningEvent[]
+  assignments    Assignment[]
 
   @@index([teacherId])
   @@index([status])
@@ -615,4 +617,48 @@ model SubjectiveAttempt {
 
   @@index([userId])
   @@index([userId, questionId])
+}
+
+model Assignment {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  classId     String
+  creatorId   String
+  status      String   @default("PUBLISHED") // DRAFT | PUBLISHED | CLOSED
+  deadline    DateTime?
+  items       Json     // AssignmentItem[]，题型结构见 src/lib/assignment-items.ts
+  totalScore  Float    @default(100)
+  publishedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  classGroup  ClassGroup            @relation(fields: [classId], references: [id], onDelete: Cascade)
+  submissions AssignmentSubmission[]
+
+  @@index([classId])
+  @@index([creatorId])
+  @@index([status])
+}
+
+model AssignmentSubmission {
+  id             String    @id @default(cuid())
+  assignmentId   String
+  userId         String
+  params         Json?     // 每生参数快照：{ itemId: { name: value } }，记录学生实际看到的参数
+  answers        Json      // { itemId: answer }
+  objectiveScore Float?    // 客观题自动批改得分
+  manualScore    Float?    // 教师手动批改得分（主观题）
+  totalScore     Float?
+  feedback       String?
+  status         String    @default("SUBMITTED") // SUBMITTED | GRADED
+  submittedAt    DateTime  @default(now())
+  gradedAt       DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  assignment     Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, userId])
+  @@index([userId])
+  @@index([assignmentId])
 }
