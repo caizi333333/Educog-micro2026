@@ -1,0 +1,113 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ClipboardList, Clock, Loader2, CheckCircle2, AlertCircle, PenSquare } from 'lucide-react';
+import { getStoredAccessToken } from '@/lib/auth-storage';
+import { cn } from '@/lib/utils';
+
+type AssignmentRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  deadline: string | null;
+  totalScore: number;
+  className: string;
+  overdue: boolean;
+  submission: {
+    status: string;
+    totalScore: number | null;
+    objectiveScore: number | null;
+    submittedAt: string;
+  } | null;
+};
+
+function fmtDeadline(s: string | null): string {
+  if (!s) return '无截止时间';
+  const d = new Date(s);
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 截止`;
+}
+
+export function AssignmentsClient() {
+  const [rows, setRows] = useState<AssignmentRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const token = getStoredAccessToken();
+        const res = await fetch('/api/assignments', { headers: { Authorization: `Bearer ${token}` } });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error ?? '加载失败');
+        setRows(body.data);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : '加载失败');
+      } finally {
+        setLoading(false);
+      }
+    })().catch(() => undefined);
+  }, []);
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-6">
+      <div className="mb-6">
+        <h1 className="text-xl font-bold text-slate-800">我的作业</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          作业计入平时成绩。题目数值因人而异，请独立完成——提交记录会进入学习档案。
+        </p>
+      </div>
+
+      {error && <div className="mb-4 rounded-lg bg-rose-50 px-4 py-2 text-sm text-rose-600">{error}</div>}
+      {loading ? (
+        <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>
+      ) : rows.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-300 py-16 text-center text-sm text-slate-400">
+          目前没有布置中的作业
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {rows.map((row) => {
+            const done = row.submission !== null;
+            return (
+              <Link
+                key={row.id}
+                href={`/assignments/${row.id}`}
+                className="block rounded-xl border border-slate-200 bg-white px-5 py-4 transition hover:border-indigo-300 hover:shadow-sm"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="font-medium text-slate-800">{row.title}</div>
+                  {done ? (
+                    row.submission!.status === 'GRADED' ? (
+                      <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-600">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> 已出分 {row.submission!.totalScore}
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs text-blue-600">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> 已提交·待批改
+                      </span>
+                    )
+                  ) : row.overdue ? (
+                    <span className="flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs text-rose-600">
+                      <AlertCircle className="h-3.5 w-3.5" /> 已逾期
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs text-amber-600">
+                      <PenSquare className="h-3.5 w-3.5" /> 待完成
+                    </span>
+                  )}
+                </div>
+                <div className="mt-2 flex items-center gap-4 text-xs text-slate-500">
+                  <span>{row.className}</span>
+                  <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{fmtDeadline(row.deadline)}</span>
+                  <span className="flex items-center gap-1"><ClipboardList className="h-3.5 w-3.5" />满分 {row.totalScore}</span>
+                </div>
+                {row.description && <div className="mt-2 text-xs text-slate-400">{row.description}</div>}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

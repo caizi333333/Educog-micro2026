@@ -1,0 +1,70 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { verifyToken } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { resolveParams, toPublicItem, type AssignmentItem } from '@/lib/assignment-items';
+
+// 学生查看作业详情：按自己学号播种的参数渲染题目，答案不下发。
+// 已提交过则连同自己的得分/批改结果一起返回。
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+): Promise<NextResponse> {
+  const authorization = request.headers.get('authorization');
+  if (!authorization?.startsWith('Bearer ')) {
+    return NextResponse.json({ error: '未授权' }, { status: 401 });
+  }
+  const payload = await verifyToken(authorization.substring(7));
+  if (!payload) return NextResponse.json({ error: '无效的令牌' }, { status: 401 });
+
+  const { id } = await params;
+  const assignment = await prisma.assignment.findUnique({
+    where: { id },
+    select: {
+      id: true, title: true, description: true, status: true, deadline: true,
+      totalScore: true, items: true, classId: true,
+      classGroup: { select: { name: true } },
+    },
+  });
+  if (!assignment || assignment.status !== 'PUBLISHED') {
+    return NextResponse.json({ error: '作业不存在或未发布' }, { status: 404 });
+  }
+
+  // 必须是我所在班级的作业
+  const enrollment = await prisma.classEnrollment.findFirst({
+    where: { userId: payload.userId, classId: assignment.classId, status: 'ACTIVE' },
+    select: { id: true },
+  });
+  if (!enrollment) {
+    return NextResponse.json({ error: '该作业不面向你所在班级' }, { status: 403 });
+  }
+
+  const items = assignment.items as unknown as AssignmentItem[];
+  const publicItems = items.map((item) =>
+    toPublicItem(item, resolveParams(item, payload.userId, assignment.id), {
+      userId: payload.userId,
+      assignmentId: assignment.id,
+    }),
+  );
+
+  const submission = await prisma.assignmentSubmission.findUnique({
+    where: { assignmentId_userId: { assignmentId: assignment.id, userId: payload.userId } },
+    select: {
+      answers: true, objectiveScore: true, manualScore: true, totalScore: true,
+      feedback: true, status: true, submittedAt: true,
+    },
+  });
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      id: assignment.id,
+      title: assignment.title,
+      description: assignment.description,
+      deadline: assignment.deadline,
+      totalScore: assignment.totalScore,
+      className: assignment.classGroup.name,
+      items: publicItems,
+      submission,
+    },
+  });
+}
