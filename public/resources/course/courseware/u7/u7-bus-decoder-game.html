@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>芯总线 · 80C51 × 74LS138 地址译码与三总线连线实验室</title>
+<style>
+:root{
+  --bg:#09111f;
+  --panel:#0f1b30;
+  --panel2:#162540;
+  --sheet:#0c1829;
+  --border:#233554;
+  --text:#e2e8f0;
+  --muted:#94a3b8;
+  --cyan:#0ea5e9;
+  --green:#22c55e;
+  --amber:#f59e0b;
+  --red:#ef4444;
+  --gold:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;}
+html,body{
+  height:100%;overflow:hidden;
+  font-family:"PingFang SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--bg);color:var(--text);
+}
+.app{display:grid;grid-template-rows:50px 1fr 50px;height:100vh;width:100vw;}
+
+.hud{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;
+  background:linear-gradient(180deg,#122038,#0b1426);border-bottom:1px solid var(--border);
+  box-shadow:0 4px 16px rgba(0,0,0,.35);z-index:25;
+}
+.hud-left,.hud-center,.hud-right{display:flex;align-items:center;gap:8px;min-width:0;}
+.map-btn{
+  min-height:40px;padding:5px 12px;border-radius:8px;border:1px solid rgba(56,189,248,.45);
+  background:linear-gradient(135deg,#0369a1,#1d4ed8);color:#fff;
+  font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:5px;white-space:nowrap;
+}
+.lvl-title-pill{
+  display:flex;align-items:center;gap:7px;padding:5px 10px;border-radius:8px;
+  background:rgba(15,23,42,.82);border:1px solid var(--border);font-size:12.5px;font-weight:800;color:#f8fafc;
+}
+.lvl-badge{padding:2px 7px;border-radius:4px;font-size:10.5px;font-weight:900;background:#0284c7;color:#fff;}
+.tele-bar{
+  display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:10px;
+  background:rgba(7,12,24,.75);border:1px solid var(--border);
+}
+.tele-chip{display:flex;align-items:center;gap:4px;padding:3px 7px;border-radius:6px;font-size:12px;font-weight:800;font-family:ui-monospace,monospace;}
+.tele-chip.timer{color:#7dd3fc;}
+.tele-chip.stars{color:#fbbf24;letter-spacing:1px;font-size:13px;}
+.tele-chip.stars .dim{color:#475569;}
+.tele-chip.combo{color:#38bdf8;}
+.tele-chip.combo.hot{background:rgba(245,158,11,.22);color:#fde047;}
+.tele-chip.xp{color:#fcd34d;}
+.hud-btn{
+  min-height:40px;padding:5px 11px;border-radius:8px;border:1px solid var(--border);
+  background:var(--panel2);color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+}
+.hud-btn:hover{border-color:#38bdf8;color:#fff;background:#1e3254;}
+
+.main{display:grid;grid-template-columns:1fr 286px;min-height:0;overflow:hidden;}
+.stage-wrap{position:relative;overflow:hidden;background:#070e1a;padding:8px;display:flex;align-items:center;justify-content:center;}
+.sheet-frame{
+  position:relative;width:100%;height:100%;border-radius:12px;overflow:hidden;
+  border:1.5px solid #1e3a5f;background:#0c1829;box-shadow:0 12px 34px rgba(0,0,0,.5);
+}
+.sheet-frame.alarm{animation:boardShake .28s ease;box-shadow:0 0 0 2px #ef4444,0 0 28px rgba(239,68,68,.55);}
+svg#board{width:100%;height:100%;display:block;cursor:crosshair;}
+canvas#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8;}
+
+.mission-strip{
+  position:absolute;top:8px;left:10px;z-index:6;max-width:calc(100% - 170px);
+  padding:5px 12px;border-radius:8px;background:rgba(15,23,42,.88);backdrop-filter:blur(6px);
+  border:1px solid rgba(56,189,248,.35);color:#f1f5f9;font-size:12px;font-weight:600;pointer-events:none;
+}
+.mission-strip b{color:#7dd3fc;}
+.prog-chip{
+  position:absolute;top:8px;right:10px;z-index:6;
+  padding:5px 11px;border-radius:8px;background:rgba(15,23,42,.9);
+  border:1px solid rgba(74,222,128,.4);color:#86efac;
+  font-family:ui-monospace,monospace;font-size:12px;font-weight:800;
+}
+.alarm-banner{
+  position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:12;
+  display:none;align-items:center;gap:8px;padding:7px 14px;border-radius:9px;
+  background:rgba(153,27,27,.95);border:1.5px solid #fca5a5;color:#fff;font-size:12px;font-weight:700;
+}
+.alarm-banner.show{display:flex;animation:popIn .18s ease;}
+
+.rack{
+  background:linear-gradient(180deg,#0f1c31,#0a1322);border-left:1px solid var(--border);
+  padding:9px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;
+}
+.mod{background:rgba(20,33,56,.78);border:1px solid var(--border);border-radius:9px;padding:8px;}
+.mod-h{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:800;color:#f1f5f9;margin-bottom:6px;}
+.mod-tag{font-size:10px;font-family:ui-monospace,monospace;color:#7dd3fc;padding:2px 6px;border-radius:4px;background:rgba(56,189,248,.14);}
+
+.dip-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px;}
+.dip{
+  min-height:44px;border-radius:7px;border:1px solid #2b446e;background:#08101d;color:#cbd5e1;
+  cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-family:ui-monospace,monospace;font-weight:800;
+}
+.dip.hi{background:rgba(14,165,233,.24);border-color:#38bdf8;color:#fff;}
+
+.mem-map{display:flex;flex-direction:column;gap:4px;}
+.mem-row{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  padding:5px 7px;border-radius:6px;background:#08101d;border:1px solid #1e293b;
+  font-family:ui-monospace,monospace;font-size:10.5px;
+}
+.mem-row.hit{border-color:#22c55e;background:rgba(22,163,74,.16);color:#bbf7d0;}
+.mem-row.conflict{border-color:#ef4444;background:rgba(220,38,38,.25);color:#fecaca;}
+.mem-row.cur{outline:1.5px solid #38bdf8;}
+
+.info-box{font-size:11.5px;line-height:1.55;color:#cbd5e1;background:#08101d;border:1px solid #1e3150;border-radius:7px;padding:8px;}
+.info-box b{color:#7dd3fc;}
+
+.dock{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;
+  background:linear-gradient(180deg,#0e192d,#08101e);border-top:1px solid var(--border);z-index:25;
+}
+.dock-group{display:flex;align-items:center;gap:7px;}
+.act-btn{
+  min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--border);
+  background:#15233d;color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+}
+.act-btn:hover{border-color:#38bdf8;background:#1e3356;color:#fff;}
+.act-btn.hint{background:rgba(245,158,11,.16);border-color:#f59e0b;color:#fde68a;}
+.act-btn.verify{
+  background:linear-gradient(135deg,#16a34a,#059669);border-color:#86efac;color:#fff;
+  box-shadow:0 0 14px rgba(34,197,94,.4);font-weight:800;
+}
+
+.map-overlay{
+  position:fixed;inset:0;z-index:60;
+  background:radial-gradient(circle at 50% 25%, #16294a 0%, #091224 62%, #050a14 100%);
+  display:none;flex-direction:column;align-items:center;justify-content:center;padding:22px;overflow-y:auto;
+}
+.map-overlay.show{display:flex;}
+.map-shell{width:min(1080px,96vw);display:flex;flex-direction:column;gap:18px;}
+.map-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;border-bottom:1px solid rgba(56,189,248,.22);padding-bottom:14px;flex-wrap:wrap;}
+.map-logo{font-size:25px;font-weight:900;color:#fff;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.map-logo .tag{font-size:11px;padding:3px 8px;border-radius:6px;background:rgba(14,165,233,.2);border:1px solid rgba(56,189,248,.45);color:#7dd3fc;font-weight:800;}
+.map-nodes{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;}
+.node-card{
+  border-radius:14px;padding:15px 14px;background:linear-gradient(180deg,#152542,#0e192d);
+  border:1.5px solid #294168;display:flex;flex-direction:column;gap:8px;cursor:pointer;transition:.2s;
+}
+.node-card:hover{transform:translateY(-3px);border-color:#38bdf8;box-shadow:0 12px 30px rgba(14,165,233,.26);}
+.node-card.cleared{border-color:rgba(74,222,128,.6);background:linear-gradient(180deg,#122d36,#0c1b26);}
+.node-top{display:flex;align-items:center;justify-content:space-between;}
+.node-num{padding:3px 9px;border-radius:7px;font-size:11.5px;font-weight:900;background:#1e3a5f;color:#7dd3fc;}
+.node-card.cleared .node-num{background:#16a34a;color:#fff;}
+.node-stars{font-size:15px;letter-spacing:1px;color:#475569;}
+.node-stars .lit{color:#fbbf24;}
+.node-name{font-size:15px;font-weight:900;color:#fff;}
+.node-desc{font-size:12px;color:#cbd5e1;line-height:1.5;flex:1;}
+.node-cta{min-height:40px;display:grid;place-items:center;border-radius:8px;font-size:12.5px;font-weight:800;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;border:1px solid #7dd3fc;}
+
+.modal-bg{position:fixed;inset:0;z-index:70;background:rgba(4,9,18,.8);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:16px;}
+.modal-bg.show{display:flex;}
+.modal{width:min(540px,95vw);background:linear-gradient(180deg,#15233d,#0d1729);border:1.5px solid #33507d;border-radius:16px;overflow:hidden;}
+.modal-top{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:rgba(8,15,28,.65);}
+.modal-title{font-size:16px;font-weight:900;color:#fff;}
+.modal-close{min-width:40px;min-height:40px;border-radius:8px;border:1px solid var(--border);background:#1e293b;color:#e2e8f0;cursor:pointer;font-size:15px;font-weight:800;}
+.modal-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px;}
+.modal-foot{padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;}
+.m-btn{min-height:40px;padding:8px 16px;border-radius:9px;border:1px solid var(--border);background:#1e293b;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;}
+.m-btn.primary{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#7dd3fc;color:#fff;}
+.m-btn.next{background:linear-gradient(135deg,#16a34a,#059669);border-color:#86efac;color:#fff;}
+.stars-big{text-align:center;font-size:34px;letter-spacing:8px;color:#475569;}
+.stars-big .lit{color:#fbbf24;}
+.score-banner{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-radius:10px;background:rgba(15,23,42,.85);border:1px solid var(--border);}
+.score-num{font-size:28px;font-weight:900;font-family:ui-monospace,monospace;color:#4ade80;}
+.wire-hit{fill:none;stroke:transparent;stroke-width:16;cursor:pointer;}
+@keyframes dashFlow{to{stroke-dashoffset:-28;}}
+.wire-pulse{stroke-dasharray:8 6;animation:dashFlow .85s linear infinite;}
+@keyframes popIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+@keyframes boardShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@media (max-width:960px){.main{grid-template-columns:1fr;grid-template-rows:1fr 220px;}.map-nodes{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hud">
+    <div class="hud-left">
+      <button class="map-btn" id="btnMap" type="button">🗺️ 关卡地图</button>
+      <div class="lvl-title-pill">
+        <span class="lvl-badge" id="lvlBadge">第1/4关</span>
+        <span id="lvlTitle">三总线锁存骨架</span>
+      </div>
+    </div>
+    <div class="hud-center">
+      <div class="tele-bar">
+        <div class="tele-chip timer">⏱ <span id="timerVal">00:00</span></div>
+        <div class="tele-chip stars" id="liveStars">★★★</div>
+        <div class="tele-chip combo" id="comboChip">连击 x0</div>
+        <div class="tele-chip xp">⚡ <span id="xpVal">0</span></div>
+      </div>
+    </div>
+    <div class="hud-right">
+      <button class="hud-btn" id="btnSound" type="button">🔊 音效开</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="stage-wrap">
+      <div class="sheet-frame" id="sheetFrame">
+        <div class="mission-strip" id="missionStrip">加载中...</div>
+        <div class="prog-chip" id="progChip">0/8</div>
+        <svg id="board" viewBox="0 0 1160 660" preserveAspectRatio="xMidYMid meet"></svg>
+        <canvas id="fx"></canvas>
+        <div class="alarm-banner" id="alarmBanner"></div>
+      </div>
+    </section>
+
+    <aside class="rack">
+      <div class="mod">
+        <div class="mod-h">
+          <span>高位地址拨码试验 (A15–A13)</span>
+          <span class="mod-tag" id="addrOutTag">/Y0 有效</span>
+        </div>
+        <div class="dip-row" id="dipRow"></div>
+        <div style="font-size:11px;color:#94a3b8;" id="addrHexPreview">当前地址段：0000H–1FFFH</div>
+      </div>
+
+      <div class="mod" style="flex:1;">
+        <div class="mod-h">
+          <span>64KB 地址空间实时映射</span>
+          <span class="mod-tag" id="conflictTag">无冲突</span>
+        </div>
+        <div class="mem-map" id="memMap"></div>
+      </div>
+
+      <div class="mod">
+        <div class="mod-h">
+          <span>引脚手册 & 译码速查</span>
+          <span class="mod-tag">74LS138</span>
+        </div>
+        <div class="info-box" id="manualBox">
+          悬停或点击芯片引脚，查看总线功能；单击已连导线可将其拆除。
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="dock">
+    <div class="dock-group">
+      <button class="act-btn" id="btnUndo" type="button">↩ 撤销导线</button>
+      <button class="act-btn" id="btnReset" type="button">↺ 重置本关</button>
+      <button class="act-btn hint" id="btnHint" type="button">💡 下一步提示</button>
+    </div>
+    <div class="dock-group">
+      <span style="font-size:11.5px;color:#94a3b8;">拖拽引脚或点选双端连线 · 单击导线可剪断重接</span>
+      <button class="act-btn verify" id="btnVerify" type="button">⚡ 通电译码巡检</button>
+    </div>
+  </footer>
+</div>
+
+<div class="map-overlay show" id="mapOverlay">
+  <div class="map-shell">
+    <div class="map-hero">
+      <div>
+        <div class="map-logo">
+          <span>🔌 芯总线 · 80C51 × 74LS138 地址译码与三总线连线实验室</span>
+          <span class="tag">第7章 · 硬件原理图连线闯关</span>
+        </div>
+        <div style="font-size:13px;color:#cbd5e1;margin-top:5px;">
+          延续 CD4051 标杆玩法：拖拽连接 74LS373 锁存器、74LS138 译码器、6264 RAM、2764 EPROM 与 8255A，实时观测 64KB 片选映射！
+        </div>
+      </div>
+      <div class="tele-bar">
+        <div class="tele-chip stars" id="mapStars">★ 0/12</div>
+        <div class="tele-chip xp">⚡ <span id="mapXp">0</span> XP</div>
+      </div>
+    </div>
+    <div class="map-nodes" id="mapNodes"></div>
+    <div style="display:flex;justify-content:flex-end;">
+      <button class="map-btn" id="btnCloseMap" type="button">进入当前关卡 ▶</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="resultModal">
+  <div class="modal">
+    <div class="modal-top">
+      <div class="modal-title" id="resTitle">验机通过</div>
+      <button class="modal-close" id="btnResClose" type="button">✕</button>
+    </div>
+    <div class="modal-body" id="resBody"></div>
+    <div class="modal-foot" id="resFoot"></div>
+  </div>
+</div>
+
+<script>
+/* ===== INLINE OFFLINE-SAFE GAME BRIDGE (§5.3 & §5.5) ===== */
+(function (global) {
+  'use strict';
+  var lastSentAt = Object.create(null);
+  function clamp(v, lo, hi) { var n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo; }
+  function calcScore(opts) {
+    var o = opts || {}, ac = clamp(o.accuracy == null ? 1 : o.accuracy, 0, 1), el = Math.max(0, Number(o.elapsedSec) || 0), ps = Math.max(10, Number(o.parSec) || 90);
+    var sb = ac >= 0.5 ? (el <= ps ? 20 : Math.max(0, Math.round(20 * (1 - (el - ps) / (ps * 1.5))))) : 0;
+    var bn = Math.max(0, 20 - Math.max(0, Number(o.mistakes) || 0) * 4);
+    return Math.min(100, Math.round(60 * ac + sb + bn));
+  }
+  function calcStars(score) { var s = Number(score) || 0; return s >= 90 ? 3 : s >= 75 ? 2 : s >= 60 ? 1 : 0; }
+  function showToast(text) {
+    var old = document.getElementById('edu-game-bridge-toast');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var el = document.createElement('div');
+    el.id = 'edu-game-bridge-toast'; el.textContent = text;
+    el.style.cssText = 'position:fixed;right:16px;bottom:60px;z-index:9999;padding:8px 14px;border-radius:10px;background:rgba(15,27,48,.96);border:1px solid rgba(56,189,248,.5);color:#e2e8f0;font-size:12px;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,.45);pointer-events:none;';
+    document.body.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3200);
+  }
+  function reportAttempt(opts) {
+    var o = opts || {}, slug = String(o.slug || '').trim();
+    if (!slug || !/^https?:$/.test(location.protocol)) return Promise.resolve({ ok: false });
+    var now = Date.now(); var dkey = slug + ':' + (o.level || 1); if (lastSentAt[dkey] && now - lastSentAt[dkey] < 2000) return Promise.resolve({ ok: false });
+    lastSentAt[dkey] = now;
+    var sc = Math.round(clamp(o.score, 0, 100)), st = o.stars == null ? calcStars(sc) : Math.round(clamp(o.stars, 0, 3));
+    var du = Math.max(0, Math.round(Number(o.durationSec) || 0)), to = Math.max(1, Math.round(Number(o.totalCount) || 1));
+    var co = Math.round(clamp(o.correctCount == null ? to : o.correctCount, 0, to));
+    var dt = Object.assign({}, o.detail || {}, { stars: st, level: o.level || 1, totalLevels: o.totalLevels || 1, flaggedFast: sc >= 95 && du < (o.minPlausibleSec || 3) });
+    return fetch('/api/quiz/static-attempt', {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quizId: 'game:' + slug, quizVersion: o.version || 'v1', score: sc, totalQuestions: to, correctAnswers: co, timeSpentSec: du, duration: du, payload: dt, detail: dt })
+    }).then(function (r) { if (r && r.ok) showToast('✓ 已同步平台成绩 · ' + sc + ' 分 ' + '★'.repeat(st)); return { ok: !!(r && r.ok) }; }).catch(function () { return { ok: false }; });
+  }
+  global.EduGameBridge = { calcScore: calcScore, calcStars: calcStars, reportAttempt: reportAttempt };
+})(window);
+
+(function () {
+  'use strict';
+  const SLUG = 'u7-bus-decoder-game';
+  const STORAGE_KEY = 'educog_u7_bus_decoder_v1';
+  let progress = { stars: {}, bestScore: {}, xp: 0 };
+  try {
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (s) progress = { stars: s.stars || {}, bestScore: s.bestScore || {}, xp: s.xp || 0 };
+  } catch (e) {}
+  function saveProgress() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) {} }
+
+  let soundOn = true, audioCtx = null;
+  function tone(freq, dur, type, slideTo) {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  const fxCanvas = document.getElementById('fx'), fxCtx = fxCanvas.getContext('2d');
+  let particles = [];
+  function resizeFx() {
+    const r = document.getElementById('sheetFrame').getBoundingClientRect();
+    fxCanvas.width = Math.max(1, r.width); fxCanvas.height = Math.max(1, r.height);
+  }
+  window.addEventListener('resize', resizeFx);
+  function spawnBurst(sx, sy, color, count) {
+    const r = document.getElementById('board').getBoundingClientRect();
+    const px = (sx / 1160) * r.width, py = (sy / 660) * r.height;
+    for (let i = 0; i < (count || 16); i++) {
+      const a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 4;
+      particles.push({ x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, color: color || '#38bdf8', sz: 2.5 + Math.random() * 2.5 });
+    }
+  }
+  function spawnConfetti() {
+    const cols = ['#38bdf8', '#22c55e', '#fbbf24', '#c084fc'];
+    for (let i = 0; i < 65; i++) particles.push({ x: Math.random() * fxCanvas.width, y: -10, vx: (Math.random() - 0.5) * 4, vy: 2.5 + Math.random() * 4.5, life: 1.8, color: cols[i % cols.length], sz: 4 + Math.random() * 4 });
+  }
+
+  const LEVELS = [
+    {
+      id: 'lv1', num: '第 1 关', badge: '三总线锁存骨架', title: '80C51 + 74LS373 + 6264 RAM 扩展',
+      parSec: 95, has138: false,
+      desc: '完成 P0 分时复用锁存与 6264(8KB RAM) 控制总线接线：ALE 锁存低8位地址，/RD、/WR 分别接 /OE、/WE。',
+      takeaway: '记住：P0 口既送低8位地址又传数据！必须靠 ALE 接 74LS373 的 G 端锁存地址，P2.0-P2.4 直连 A8-A12。',
+      required: [
+        ['MCU_P0', 'LATCH_D'], ['MCU_P0', 'RAM_D'], ['MCU_ALE', 'LATCH_G'],
+        ['LATCH_Q', 'RAM_AL'], ['MCU_P2L', 'RAM_AH'], ['MCU_RD', 'RAM_OE'],
+        ['MCU_WR', 'RAM_WE'], ['GND', 'RAM_CS']
+      ]
+    },
+    {
+      id: 'lv2', num: '第 2 关', badge: '74LS138 译码扩展', title: '三片 6264 连续占 0000H–5FFFH',
+      parSec: 110, has138: true,
+      desc: '用 74LS138 把 A15/A14/A13 译码成 /Y0~/Y7，使 1#~3# 6264 依次占用 0000H-1FFFH、2000H-3FFFH、4000H-5FFFH！（注意干扰非门）',
+      takeaway: '74LS138 使能铁律：G1 接高电平 VCC，/G2A 与 /G2B 接低电平 GND；输出 /Y 低有效直连 6264 /CS，不要多加非门！',
+      required: [
+        ['MCU_A15', 'DEC_C'], ['MCU_A14', 'DEC_B'], ['MCU_A13', 'DEC_A'],
+        ['VCC', 'DEC_G1'], ['GND', 'DEC_G2A'], ['GND', 'DEC_G2B'],
+        ['DEC_Y0', 'R1_CS'], ['DEC_Y1', 'R2_CS'], ['DEC_Y2', 'R3_CS']
+      ]
+    },
+    {
+      id: 'lv3', num: '第 3 关', badge: '混合系统扩展', title: '2764 EPROM + 6264 RAM + 8255A 并行口',
+      parSec: 125, has138: true,
+      desc: '接入三类不同芯片：2764(/Y0: 0000-1FFF)、6264(/Y1: 2000-3FFF)、8255A(/Y4: 8000-9FFF)。注意区分 /PSEN 与 /RD！',
+      takeaway: '考场最爱挖的坑：程序存储器 2764 的读选通 /OE 必须接 /PSEN，而 RAM(6264) 与 I/O(8255A) 接 /RD 和 /WR！',
+      required: [
+        ['MCU_A15', 'DEC_C'], ['MCU_A14', 'DEC_B'], ['MCU_A13', 'DEC_A'],
+        ['VCC', 'DEC_G1'], ['GND', 'DEC_G2A'], ['GND', 'DEC_G2B'],
+        ['DEC_Y0', 'EP_CS'], ['DEC_Y1', 'R1_CS'], ['DEC_Y4', 'IO_CS'],
+        ['MCU_PSEN', 'EP_OE'], ['MCU_RD', 'R1_OE'], ['MCU_RD', 'IO_RD'],
+        ['MCU_WR', 'R1_WE'], ['MCU_WR', 'IO_WR']
+      ]
+    },
+    {
+      id: 'lv4', num: '第 4 关', badge: '总线冲突排雷', title: '修复预设错线，消除片选冲突',
+      parSec: 115, has138: true,
+      desc: '机房里有一块接线报错的扩展板：G1 接错、地址位反接、两片 RAM 撞进同一地址！单击错线剪断并重新接正确（1#: /Y0, 2#: /Y1, 3#: /Y4）。',
+      takeaway: '排雷三步：先查 138 使能脚(G1=1, G2A=G2B=0)，再核 C/B/A 权重顺序(A15→C, A14→B, A13→A)，最后防多片并接同一 /Y！',
+      preset: [
+        ['GND', 'DEC_G1'], ['MCU_A13', 'DEC_C'], ['MCU_A14', 'DEC_B'], ['MCU_A15', 'DEC_A'],
+        ['GND', 'DEC_G2A'], ['GND', 'DEC_G2B'],
+        ['DEC_Y0', 'R1_CS'], ['DEC_Y0', 'R2_CS'], ['DEC_Y4', 'R3_CS']
+      ],
+      required: [
+        ['MCU_A15', 'DEC_C'], ['MCU_A14', 'DEC_B'], ['MCU_A13', 'DEC_A'],
+        ['VCC', 'DEC_G1'], ['GND', 'DEC_G2A'], ['GND', 'DEC_G2B'],
+        ['DEC_Y0', 'R1_CS'], ['DEC_Y1', 'R2_CS'], ['DEC_Y4', 'R3_CS']
+      ]
+    }
+  ];
+
+  let curIdx = 0, wires = [], selPin = null, dragFrom = null, dragPos = null, dragStartClient = null;
+  let elapsedSec = 0, timerHandle = null, combo = 0, mistakes = 0, finished = false;
+  let addrBits = { A15: 0, A14: 0, A13: 0 };
+  let layout = null;
+
+  const dom = {
+    board: document.getElementById('board'),
+    sheetFrame: document.getElementById('sheetFrame'),
+    missionStrip: document.getElementById('missionStrip'),
+    progChip: document.getElementById('progChip'),
+    alarmBanner: document.getElementById('alarmBanner'),
+    lvlBadge: document.getElementById('lvlBadge'),
+    lvlTitle: document.getElementById('lvlTitle'),
+    timerVal: document.getElementById('timerVal'),
+    liveStars: document.getElementById('liveStars'),
+    comboChip: document.getElementById('comboChip'),
+    xpVal: document.getElementById('xpVal'),
+    dipRow: document.getElementById('dipRow'),
+    addrOutTag: document.getElementById('addrOutTag'),
+    addrHexPreview: document.getElementById('addrHexPreview'),
+    memMap: document.getElementById('memMap'),
+    conflictTag: document.getElementById('conflictTag'),
+    manualBox: document.getElementById('manualBox'),
+    mapOverlay: document.getElementById('mapOverlay'),
+    mapNodes: document.getElementById('mapNodes'),
+    mapStars: document.getElementById('mapStars'),
+    mapXp: document.getElementById('mapXp'),
+    resultModal: document.getElementById('resultModal'),
+    resTitle: document.getElementById('resTitle'),
+    resBody: document.getElementById('resBody'),
+    resFoot: document.getElementById('resFoot')
+  };
+
+  function fmtTime(s) { return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+  function pairKey(a, b) { return a < b ? `${a}|${b}` : `${b}|${a}`; }
+
+  function buildLayout(lvl) {
+    const pins = {}, boxes = [];
+    const addPin = (id, x, y, label, color, desc, side) => { pins[id] = { id, x, y, label, color, desc, side }; };
+
+    if (!lvl.has138) {
+      boxes.push({ title: '80C51 MCU', sub: '三总线主机', x: 54, y: 78, w: 220, h: 490, color: '#38bdf8' });
+      addPin('MCU_P0', 274, 146, 'P0.0-P0.7', '#38bdf8', 'P0 分时复用总线（T1送低8位地址，T2传数据）', 'right');
+      addPin('MCU_ALE', 274, 218, 'ALE', '#f59e0b', '地址锁存允许脉冲，接 74LS373 的 G(11脚)', 'right');
+      addPin('MCU_P2L', 274, 304, 'P2.0-P2.4', '#c084fc', '高5位地址线 A8–A12（8KB 6264 共需 13根地址线）', 'right');
+      addPin('MCU_RD', 274, 392, '/RD', '#22c55e', '片外 RAM 读选通 (P3.7)，接 /OE', 'right');
+      addPin('MCU_WR', 274, 456, '/WR', '#22c55e', '片外 RAM 写选通 (P3.6)，接 /WE', 'right');
+      addPin('GND', 274, 524, 'GND (0V)', '#94a3b8', '低电平参考地，单芯片可直接拉低 /CS', 'right');
+
+      boxes.push({ title: '74LS373', sub: '8位地址锁存器', x: 430, y: 82, w: 200, h: 190, color: '#f59e0b' });
+      addPin('LATCH_D', 430, 152, 'D0-D7', '#38bdf8', '373 数据输入端，接 MCU P0', 'left');
+      addPin('LATCH_G', 430, 224, 'G (LE)', '#f59e0b', '锁存使能端，接 MCU ALE', 'left');
+      addPin('LATCH_Q', 630, 188, 'Q0-Q7 (A0-7)', '#38bdf8', '锁存输出低8位地址 A0–A7', 'right');
+
+      boxes.push({ title: '6264 (8KB RAM)', sub: '0000H–1FFFH', x: 800, y: 100, w: 250, h: 460, color: '#22c55e' });
+      addPin('RAM_AL', 800, 188, 'A0-A7', '#38bdf8', '低8位地址输入（来自 74LS373 Q）', 'left');
+      addPin('RAM_AH', 800, 258, 'A8-A12', '#c084fc', '高5位地址输入（直连 MCU P2.0-P2.4）', 'left');
+      addPin('RAM_D', 800, 326, 'D0-D7', '#38bdf8', '8位双向数据总线（直连 MCU P0）', 'left');
+      addPin('RAM_OE', 800, 392, '/OE', '#22c55e', '输出允许（低有效，接 /RD）', 'left');
+      addPin('RAM_WE', 800, 456, '/WE', '#22c55e', '写允许（低有效，接 /WR）', 'left');
+      addPin('RAM_CS', 800, 524, '/CS1', '#94a3b8', '片选输入（低有效）', 'left');
+    } else {
+      boxes.push({ title: '80C51 地址/控制源', sub: 'A15–A13 & 选通', x: 50, y: 66, w: 204, h: 528, color: '#38bdf8' });
+      addPin('MCU_A15', 254, 114, 'P2.7 (A15)', '#f59e0b', '最高位地址 A15，应接 138 的权重最高脚 C', 'right');
+      addPin('MCU_A14', 254, 166, 'P2.6 (A14)', '#f59e0b', '次高位地址 A14，应接 138 的 B', 'right');
+      addPin('MCU_A13', 254, 218, 'P2.5 (A13)', '#f59e0b', '地址 A13，应接 138 的最低权脚 A', 'right');
+      addPin('VCC', 254, 286, 'VCC (+5V)', '#ef4444', '高电平 +5V（接 138 正使能脚 G1）', 'right');
+      addPin('GND', 254, 342, 'GND (0V)', '#94a3b8', '参考地 0V（接 138 负使能脚 /G2A、/G2B）', 'right');
+      if (lvl.id === 'lv3') {
+        addPin('MCU_PSEN', 254, 434, '/PSEN', '#38bdf8', '程序存储器读选通 (29脚)，专供 EPROM /OE', 'right');
+        addPin('MCU_RD', 254, 492, '/RD', '#22c55e', '外部数据/IO 读选通，接 RAM /OE 与 8255 /RD', 'right');
+        addPin('MCU_WR', 254, 548, '/WR', '#22c55e', '外部数据/IO 写选通，接 RAM /WE 与 8255 /WR', 'right');
+      }
+
+      boxes.push({ title: '74LS138', sub: '3-8 地址译码器', x: 396, y: 58, w: 210, h: 404, color: '#f59e0b' });
+      addPin('DEC_C', 396, 134, 'C (2^2)', '#f59e0b', '74LS138 最高权输入 C', 'left');
+      addPin('DEC_B', 396, 186, 'B (2^1)', '#f59e0b', '74LS138 中位输入 B', 'left');
+      addPin('DEC_A', 396, 238, 'A (2^0)', '#f59e0b', '74LS138 最低权输入 A', 'left');
+      addPin('DEC_G1', 396, 298, 'G1 (高有效)', '#ef4444', '使能脚 G1，必须接 VCC(+5V)', 'left');
+      addPin('DEC_G2A', 396, 352, '/G2A (低有效)', '#94a3b8', '使能脚 /G2A，必须接 GND', 'left');
+      addPin('DEC_G2B', 396, 406, '/G2B (低有效)', '#94a3b8', '使能脚 /G2B，必须接 GND', 'left');
+      for (let i = 0; i < 8; i++) {
+        addPin(`DEC_Y${i}`, 606, 124 + i * 42, `/Y${i}`, '#38bdf8', `/Y${i} 低有效片选输出 (${(i * 0x2000).toString(16).toUpperCase().padStart(4, '0')}H–${(i * 0x2000 + 0x1FFF).toString(16).toUpperCase().padStart(4, '0')}H)`, 'right');
+      }
+
+      if (lvl.id === 'lv2') {
+        boxes.push({ title: '干扰非门 (74LS04)', sub: '陷阱器件 · 勿接', x: 424, y: 492, w: 154, h: 98, color: '#64748b' });
+        addPin('NOT_IN', 424, 560, '入', '#64748b', '干扰器件：/Y 已是低有效，不需要反相！', 'left');
+        addPin('NOT_OUT', 578, 560, '出', '#64748b', '干扰器件输出', 'right');
+      }
+
+      if (lvl.id === 'lv3') {
+        boxes.push({ title: '1# 2764 (8KB EPROM)', sub: '目标: 0000H–1FFFH', x: 816, y: 72, w: 266, h: 148, color: '#38bdf8' });
+        addPin('EP_CS', 816, 118, '/CE (/CS)', '#38bdf8', '2764 片选（0000H–1FFFH 接 /Y0）', 'left');
+        addPin('EP_OE', 816, 178, '/OE (读程序)', '#38bdf8', 'EPROM 输出允许，必须接 /PSEN！', 'left');
+
+        boxes.push({ title: '2# 6264 (8KB RAM)', sub: '目标: 2000H–3FFFH', x: 816, y: 244, w: 266, h: 168, color: '#22c55e' });
+        addPin('R1_CS', 816, 284, '/CS', '#22c55e', '6264 片选（2000H–3FFFH 接 /Y1）', 'left');
+        addPin('R1_OE', 816, 332, '/OE', '#22c55e', 'RAM 读允许，接 /RD', 'left');
+        addPin('R1_WE', 816, 380, '/WE', '#22c55e', 'RAM 写允许，接 /WR', 'left');
+
+        boxes.push({ title: '3# 8255A 并行口', sub: '目标: 8000H–9FFFH', x: 816, y: 436, w: 266, h: 168, color: '#c084fc' });
+        addPin('IO_CS', 816, 476, '/CS', '#c084fc', '8255A 片选（8000H–9FFFH 接 /Y4）', 'left');
+        addPin('IO_RD', 816, 524, '/RD', '#c084fc', '8255A 读信号，接 /RD', 'left');
+        addPin('IO_WR', 816, 572, '/WR', '#c084fc', '8255A 写信号，接 /WR', 'left');
+      } else {
+        const chips = lvl.id === 'lv4'
+          ? [
+              { id: 'R1_CS', title: '1# 6264 RAM', sub: '目标: 0000H–1FFFH (/Y0)', y: 84 },
+              { id: 'R2_CS', title: '2# 6264 RAM', sub: '目标: 2000H–3FFFH (/Y1)', y: 262 },
+              { id: 'R3_CS', title: '3# 6264 RAM', sub: '目标: 8000H–9FFFH (/Y4)', y: 440 }
+            ]
+          : [
+              { id: 'R1_CS', title: '1# 6264 RAM', sub: '目标: 0000H–1FFFH (/Y0)', y: 84 },
+              { id: 'R2_CS', title: '2# 6264 RAM', sub: '目标: 2000H–3FFFH (/Y1)', y: 262 },
+              { id: 'R3_CS', title: '3# 6264 RAM', sub: '目标: 4000H–5FFFH (/Y2)', y: 440 }
+            ];
+        chips.forEach(ch => {
+          boxes.push({ title: ch.title, sub: ch.sub, x: 826, y: ch.y, w: 254, h: 140, color: '#22c55e' });
+          addPin(ch.id, 826, ch.y + 82, '/CS (片选)', '#22c55e', `${ch.title} 片选端，${ch.sub}`, 'left');
+        });
+      }
+    }
+    return { pins, boxes };
+  }
+
+  function ortho(x1, y1, x2, y2, idx) {
+    const offset = ((idx % 5) - 2) * 14;
+    const mx = (x1 + x2) / 2 + offset;
+    return `M ${x1} ${y1} L ${mx} ${y1} L ${mx} ${y2} L ${x2} ${y2}`;
+  }
+
+  function renderRack() {
+    const lvl = LEVELS[curIdx];
+    const code = (addrBits.A15 << 2) | (addrBits.A14 << 1) | addrBits.A13;
+    const loHex = (code * 0x2000).toString(16).toUpperCase().padStart(4, '0') + 'H';
+    const hiHex = (code * 0x2000 + 0x1FFF).toString(16).toUpperCase().padStart(4, '0') + 'H';
+    dom.addrOutTag.textContent = `/Y${code} 选中`;
+    dom.addrHexPreview.textContent = `A15..A13 = ${addrBits.A15}${addrBits.A14}${addrBits.A13}B → 地址段 ${loHex}–${hiHex}`;
+
+    dom.dipRow.innerHTML = ['A15', 'A14', 'A13'].map(k => `
+      <button type="button" class="dip ${addrBits[k] ? 'hi' : ''}" data-bit="${k}">
+        <span style="font-size:10px;color:#94a3b8;">${k}</span>
+        <span style="font-size:14px;">${addrBits[k]}</span>
+      </button>
+    `).join('');
+    dom.dipRow.querySelectorAll('.dip').forEach(b => {
+      b.addEventListener('click', () => {
+        addrBits[b.dataset.bit] ^= 1;
+        tone(540, 0.05, 'sine');
+        renderRack();
+      });
+    });
+
+    // Compute live 64KB block map from actual wires!
+    let hasConflict = false;
+    const findSrc = (targetPin) => {
+      const w = wires.find(x => x.a === targetPin || x.b === targetPin);
+      return w ? (w.a === targetPin ? w.b : w.a) : null;
+    };
+    const enabled = !lvl.has138 || (findSrc('DEC_G1') === 'VCC' && findSrc('DEC_G2A') === 'GND' && findSrc('DEC_G2B') === 'GND');
+    const cPin = findSrc('DEC_C'), bPin = findSrc('DEC_B'), aPin = findSrc('DEC_A');
+
+    let rowsHtml = '';
+    for (let blk = 0; blk < 8; blk++) {
+      const lo = (blk * 0x2000).toString(16).toUpperCase().padStart(4, '0') + 'H';
+      const hi = (blk * 0x2000 + 0x1FFF).toString(16).toUpperCase().padStart(4, '0') + 'H';
+      const hits = [];
+      if (!lvl.has138) {
+        if (blk === 0 && findSrc('RAM_CS') === 'GND') hits.push('6264');
+      } else if (enabled && cPin && bPin && aPin) {
+        // Compute which /Y activates for this blk's A15,A14,A13
+        const vals = { MCU_A15: (blk >> 2) & 1, MCU_A14: (blk >> 1) & 1, MCU_A13: blk & 1 };
+        const yIdx = ((vals[cPin] || 0) << 2) | ((vals[bPin] || 0) << 1) | (vals[aPin] || 0);
+        const yPin = `DEC_Y${yIdx}`;
+        wires.forEach(w => {
+          const other = w.a === yPin ? w.b : (w.b === yPin ? w.a : null);
+          if (other === 'EP_CS') hits.push('2764');
+          if (other === 'R1_CS') hits.push('1#6264');
+          if (other === 'R2_CS') hits.push('2#6264');
+          if (other === 'R3_CS') hits.push('3#6264');
+          if (other === 'IO_CS') hits.push('8255A');
+        });
+      }
+      if (hits.length > 1) hasConflict = true;
+      const cls = hits.length > 1 ? 'conflict' : (hits.length === 1 ? 'hit' : '');
+      const curCls = blk === code ? ' cur' : '';
+      const txt = hits.length > 1 ? `💥 冲突(${hits.join('+')})` : (hits.length === 1 ? `✓ ${hits[0]}` : '空闲');
+      rowsHtml += `<div class="mem-row ${cls}${curCls}"><span>${lo}–${hi}</span><span>${txt}</span></div>`;
+    }
+    dom.memMap.innerHTML = rowsHtml;
+    dom.conflictTag.textContent = hasConflict ? '⚠ 存在冲突' : (enabled ? '译码就绪' : '138未使能');
+    dom.conflictTag.style.color = hasConflict ? '#fca5a5' : (enabled ? '#4ade80' : '#fde68a');
+  }
+
+  function renderBoard() {
+    const lvl = LEVELS[curIdx];
+    const reqSet = new Set(lvl.required.map(([a, b]) => pairKey(a, b)));
+    const curSet = new Set(wires.map(w => pairKey(w.a, w.b)));
+    const matched = lvl.required.filter(([a, b]) => curSet.has(pairKey(a, b))).length;
+    dom.progChip.textContent = `${matched}/${lvl.required.length} 条连线`;
+
+    let svg = `
+      <defs>
+        <pattern id="bpGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+          <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(56,189,248,0.08)" stroke-width="1"/>
+        </pattern>
+      </defs>
+      <rect width="1160" height="660" fill="url(#bpGrid)"/>
+    `;
+
+    layout.boxes.forEach(bx => {
+      svg += `
+        <g>
+          <rect x="${bx.x}" y="${bx.y}" width="${bx.w}" height="${bx.h}" rx="12" fill="#101e36" stroke="${bx.color}" stroke-width="2"/>
+          <text x="${bx.x + 14}" y="${bx.y + 26}" fill="#f8fafc" font-size="14" font-weight="900">${bx.title}</text>
+          <text x="${bx.x + 14}" y="${bx.y + 44}" fill="#94a3b8" font-size="11" font-weight="700">${bx.sub}</text>
+        </g>
+      `;
+    });
+
+    // Wires
+    wires.forEach((w, idx) => {
+      const pa = layout.pins[w.a], pb = layout.pins[w.b];
+      if (!pa || !pb) return;
+      const isOk = reqSet.has(pairKey(w.a, w.b));
+      const col = isOk ? '#22c55e' : '#ef4444';
+      const d = ortho(pa.x, pa.y, pb.x, pb.y, idx);
+      svg += `<path d="${d}" fill="none" stroke="${col}" stroke-width="4.5" opacity="0.28"/>`;
+      svg += `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" class="wire-pulse"/>`;
+      svg += `<path d="${d}" class="wire-hit" data-widx="${idx}"/>`;
+    });
+
+    if (dragFrom && dragPos && layout.pins[dragFrom]) {
+      const pa = layout.pins[dragFrom];
+      svg += `<path d="${ortho(pa.x, pa.y, dragPos.x, dragPos.y, 0)}" fill="none" stroke="#fde047" stroke-width="3" stroke-dasharray="6 4"/>`;
+    }
+
+    // Pins
+    Object.values(layout.pins).forEach(p => {
+      const isSel = selPin === p.id;
+      const isLeft = p.side === 'left';
+      const wired = wires.some(w => w.a === p.id || w.b === p.id);
+      const hitX = isLeft ? p.x - 20 : p.x - 108;
+      svg += `
+        <g class="pin-g" data-pin="${p.id}" style="cursor:pointer;">
+          <circle cx="${p.x}" cy="${p.y}" r="${isSel ? 11 : 8}" fill="${isSel ? '#fde047' : (wired ? '#22c55e' : p.color)}" stroke="#f8fafc" stroke-width="2"/>
+          <text x="${isLeft ? p.x + 14 : p.x - 14}" y="${p.y + 4}" text-anchor="${isLeft ? 'start' : 'end'}" fill="#f1f5f9" font-size="11.5" font-weight="800" font-family="ui-monospace,monospace">${p.label}</text>
+          <rect x="${hitX}" y="${p.y - 16}" width="128" height="32" fill="transparent"/>
+        </g>
+      `;
+    });
+
+    dom.board.innerHTML = svg;
+
+    dom.board.querySelectorAll('.wire-hit').forEach(el => {
+      el.addEventListener('click', e => {
+        e.stopPropagation();
+        const i = Number(el.dataset.widx);
+        wires.splice(i, 1);
+        tone(340, 0.08, 'triangle');
+        renderBoard(); renderRack();
+      });
+    });
+
+    dom.board.querySelectorAll('.pin-g').forEach(el => {
+      const pid = el.dataset.pin;
+      el.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        const p = layout.pins[pid];
+        dom.manualBox.innerHTML = `<b>${p.label}</b><br>${p.desc}`;
+        if (selPin && selPin !== pid) {
+          addWire(selPin, pid);
+          return;
+        }
+        selPin = pid; dragFrom = pid; dragStartClient = { x: e.clientX, y: e.clientY }; dragPos = svgPoint(e);
+        tone(520, 0.05, 'sine');
+        renderBoard();
+      });
+    });
+  }
+
+  function addWire(a, b) {
+    selPin = null; dragFrom = null; dragPos = null;
+    if (a === b) { renderBoard(); return; }
+    const k = pairKey(a, b);
+    if (wires.some(w => pairKey(w.a, w.b) === k)) { renderBoard(); return; }
+    const lvl = LEVELS[curIdx];
+    const isGood = lvl.required.some(([ra, rb]) => pairKey(ra, rb) === k);
+    wires.push({ a, b });
+    if (isGood) {
+      combo++; progress.xp += 18; saveProgress();
+      const pb = layout.pins[b];
+      spawnBurst(pb.x, pb.y, '#22c55e', 16);
+      tone(600 + combo * 35, 0.1, 'sine', 900);
+    } else {
+      mistakes++; combo = 0;
+      tone(200, 0.2, 'sawtooth', 110);
+      dom.sheetFrame.classList.remove('alarm'); void dom.sheetFrame.offsetWidth; dom.sheetFrame.classList.add('alarm');
+      dom.alarmBanner.textContent = `⚠ 连线 [${layout.pins[a].label} ↔ ${layout.pins[b].label}] 与目标不符（点击红线可拆除）`;
+      dom.alarmBanner.classList.add('show');
+      clearTimeout(addWire._t); addWire._t = setTimeout(() => dom.alarmBanner.classList.remove('show'), 2800);
+    }
+    updateTelemetry();
+    renderBoard(); renderRack();
+  }
+
+  function svgPoint(e) {
+    const pt = dom.board.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    const ctm = dom.board.getScreenCTM();
+    return ctm ? pt.matrixTransform(ctm.inverse()) : { x: 0, y: 0 };
+  }
+
+  dom.board.addEventListener('pointermove', e => {
+    if (dragFrom && dragStartClient && Math.hypot(e.clientX - dragStartClient.x, e.clientY - dragStartClient.y) >= 6) {
+      dragPos = svgPoint(e); renderBoard();
+    }
+  });
+  dom.board.addEventListener('pointerup', e => {
+    if (dragFrom) {
+      const moved = dragStartClient ? Math.hypot(e.clientX - dragStartClient.x, e.clientY - dragStartClient.y) : 0;
+      if (moved >= 10) {
+        const pt = svgPoint(e);
+        const hit = Object.values(layout.pins).find(p => p.id !== dragFrom && Math.hypot(pt.x - p.x, pt.y - p.y) < 30);
+        if (hit) { addWire(dragFrom, hit.id); return; }
+      }
+      dragFrom = null; dragPos = null; dragStartClient = null; renderBoard();
+    }
+  });
+
+  function updateTelemetry() {
+    const lv = LEVELS[curIdx];
+    dom.timerVal.textContent = fmtTime(elapsedSec);
+    dom.xpVal.textContent = String(progress.xp);
+    dom.comboChip.textContent = `连击 x${combo}`;
+    dom.comboChip.classList.toggle('hot', combo >= 3);
+    const est = window.EduGameBridge.calcScore({ accuracy: Math.max(0.5, 1 - mistakes * 0.08), elapsedSec, parSec: lv.parSec, mistakes });
+    const stars = window.EduGameBridge.calcStars(est);
+    dom.liveStars.innerHTML = [1, 2, 3].map(n => `<span class="${n <= stars ? '' : 'dim'}">★</span>`).join('');
+  }
+
+  function startLevel(idx) {
+    curIdx = idx;
+    const lv = LEVELS[curIdx];
+    clearInterval(timerHandle);
+    elapsedSec = 0; combo = 0; mistakes = 0; finished = false;
+    selPin = null; dragFrom = null; dragPos = null;
+    wires = (lv.preset || []).map(([a, b]) => ({ a, b }));
+    layout = buildLayout(lv);
+    dom.lvlBadge.textContent = `第 ${curIdx + 1}/${LEVELS.length} 关`;
+    dom.lvlTitle.textContent = lv.title;
+    dom.missionStrip.innerHTML = `<b>${lv.badge}：</b>${lv.desc}`;
+    dom.resultModal.classList.remove('show');
+    dom.alarmBanner.classList.remove('show');
+    renderBoard(); renderRack(); updateTelemetry();
+    timerHandle = setInterval(() => { if (!finished) { elapsedSec++; updateTelemetry(); } }, 1000);
+  }
+
+  function verifyLevel() {
+    const lv = LEVELS[curIdx];
+    const curSet = new Set(wires.map(w => pairKey(w.a, w.b)));
+    const missing = lv.required.filter(([a, b]) => !curSet.has(pairKey(a, b)));
+    const reqSet = new Set(lv.required.map(([a, b]) => pairKey(a, b)));
+    const extraBad = wires.filter(w => !reqSet.has(pairKey(w.a, w.b)));
+    if (missing.length > 0 || extraBad.length > 0) {
+      mistakes++;
+      const msg = extraBad.length > 0
+        ? `存在 ${extraBad.length} 条错误/多余导线（红色），请单击红线剪断！`
+        : `还有 ${missing.length} 条必需总线未接通（如 ${layout.pins[missing[0][0]].label} ↔ ${layout.pins[missing[0][1]].label}）。`;
+      dom.alarmBanner.textContent = '⚠ ' + msg; dom.alarmBanner.classList.add('show');
+      tone(190, 0.22, 'sawtooth', 95);
+      updateTelemetry();
+      return;
+    }
+
+    finished = true; clearInterval(timerHandle);
+    const score = window.EduGameBridge.calcScore({ accuracy: Math.max(0.55, 1 - mistakes * 0.08), elapsedSec, parSec: lv.parSec, mistakes });
+    const stars = Math.max(1, window.EduGameBridge.calcStars(score));
+    progress.stars[lv.id] = Math.max(progress.stars[lv.id] || 0, stars);
+    progress.bestScore[lv.id] = Math.max(progress.bestScore[lv.id] || 0, score);
+    progress.xp += 150 + stars * 50;
+    saveProgress();
+    spawnConfetti();
+    tone(523, 0.14, 'sine', 1046);
+
+    const avgBest = LEVELS.reduce((s, l) => s + (progress.bestScore[l.id] || 0), 0) / LEVELS.length;
+    const reportScore = Math.max(score, Math.round(avgBest));
+    window.EduGameBridge.reportAttempt({
+      slug: SLUG, version: 'v1', score: reportScore, stars: window.EduGameBridge.calcStars(reportScore),
+      level: curIdx + 1, totalLevels: LEVELS.length, correctCount: lv.required.length, totalCount: lv.required.length,
+      durationSec: elapsedSec, minPlausibleSec: 5, detail: { levelId: lv.id, mistakes, levelScore: score }
+    });
+
+    dom.resTitle.textContent = `🏆 译码巡检全绿通过 · ${lv.title}`;
+    dom.resBody.innerHTML = `
+      <div class="stars-big">${[1, 2, 3].map(n => `<span class="${n <= stars ? 'lit' : ''}">★</span>`).join(' ')}</div>
+      <div class="score-banner">
+        <div>
+          <div style="font-size:12px;color:#94a3b8;">本关评分（§5.5 标准）</div>
+          <div style="font-size:12px;color:#cbd5e1;margin-top:3px;">用时 ${fmtTime(elapsedSec)} · 误连 ${mistakes} 次</div>
+        </div>
+        <div class="score-num">${score}</div>
+      </div>
+      <div class="info-box"><b style="color:#4ade80;">📝 考场口诀：</b>${lv.takeaway}</div>
+    `;
+    dom.resFoot.innerHTML = '';
+    const replay = document.createElement('button'); replay.type = 'button'; replay.className = 'm-btn'; replay.textContent = '再练一次';
+    replay.addEventListener('click', () => startLevel(curIdx));
+    dom.resFoot.appendChild(replay);
+    if (curIdx + 1 < LEVELS.length) {
+      const nxt = document.createElement('button'); nxt.type = 'button'; nxt.className = 'm-btn next'; nxt.textContent = `下一关：${LEVELS[curIdx + 1].badge} ▶`;
+      nxt.addEventListener('click', () => startLevel(curIdx + 1));
+      dom.resFoot.appendChild(nxt);
+    } else {
+      const mp = document.createElement('button'); mp.type = 'button'; mp.className = 'm-btn primary'; mp.textContent = '返回关卡地图';
+      mp.addEventListener('click', () => { dom.resultModal.classList.remove('show'); openMap(); });
+      dom.resFoot.appendChild(mp);
+    }
+    dom.resultModal.classList.add('show');
+  }
+
+  function openMap() {
+    let totalStars = 0;
+    dom.mapNodes.innerHTML = '';
+    LEVELS.forEach((lv, idx) => {
+      const st = progress.stars[lv.id] || 0; totalStars += st;
+      const card = document.createElement('div');
+      card.className = 'node-card' + (st > 0 ? ' cleared' : '');
+      card.innerHTML = `
+        <div class="node-top">
+          <span class="node-num">${lv.num} · ${lv.badge}</span>
+          <span class="node-stars">${[1, 2, 3].map(n => `<span class="${n <= st ? 'lit' : ''}">★</span>`).join('')}</span>
+        </div>
+        <div class="node-name">${lv.title}</div>
+        <div class="node-desc">${lv.desc}</div>
+        <div class="node-cta">${st > 0 ? '再次挑战 ↺' : '开始接线 ▶'}</div>
+      `;
+      card.addEventListener('click', () => { dom.mapOverlay.classList.remove('show'); startLevel(idx); });
+      dom.mapNodes.appendChild(card);
+    });
+    dom.mapStars.textContent = `★ ${totalStars}/${LEVELS.length * 3}`;
+    dom.mapXp.textContent = String(progress.xp);
+    dom.mapOverlay.classList.add('show');
+  }
+
+  function animLoop() {
+    fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i]; p.x += p.vx; p.y += p.vy; p.life -= 0.03;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      fxCtx.globalAlpha = Math.min(1, p.life); fxCtx.fillStyle = p.color;
+      fxCtx.fillRect(p.x, p.y, p.sz, p.sz);
+    }
+    fxCtx.globalAlpha = 1;
+    requestAnimationFrame(animLoop);
+  }
+
+  document.getElementById('btnMap').addEventListener('click', openMap);
+  document.getElementById('btnCloseMap').addEventListener('click', () => dom.mapOverlay.classList.remove('show'));
+  document.getElementById('btnReset').addEventListener('click', () => startLevel(curIdx));
+  document.getElementById('btnUndo').addEventListener('click', () => { if (wires.length) { wires.pop(); renderBoard(); renderRack(); } });
+  document.getElementById('btnVerify').addEventListener('click', verifyLevel);
+  document.getElementById('btnHint').addEventListener('click', () => {
+    const lv = LEVELS[curIdx];
+    const curSet = new Set(wires.map(w => pairKey(w.a, w.b)));
+    const mis = lv.required.find(([a, b]) => !curSet.has(pairKey(a, b)));
+    if (mis) {
+      dom.manualBox.innerHTML = `<b style="color:#fde68a;">💡 建议连线：</b>把 <b>${layout.pins[mis[0]].label}</b> 接到 <b>${layout.pins[mis[1]].label}</b>`;
+    } else {
+      dom.manualBox.innerHTML = `<b style="color:#4ade80;">✓ 连线已全部就绪！</b>请检查有无多余红线，然后点击右下角「⚡ 通电译码巡检」。`;
+    }
+  });
+  document.getElementById('btnResClose').addEventListener('click', () => dom.resultModal.classList.remove('show'));
+  document.getElementById('btnSound').addEventListener('click', function () { soundOn = !soundOn; this.textContent = soundOn ? '🔊 音效开' : '🔇 静音'; });
+
+  resizeFx();
+  openMap();
+  startLevel(0);
+  animLoop();
+})();
+</script>
+</body>
+</html>

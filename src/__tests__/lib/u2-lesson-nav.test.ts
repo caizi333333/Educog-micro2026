@@ -24,7 +24,10 @@ function read(name: string): string {
 
 describe('chapter 2 lesson navigation', () => {
   const notes = readFileSync(NOTES, 'utf8');
-  const pages = readdirSync(COURSEWARE).filter((name) => name.endsWith('.html'));
+  // 独立趣味闯关页（如 u2-chip-memory-lab.html）归属 /games 与 Unit 12 专区，不属第 2 章三课讲义。
+  const pages = readdirSync(COURSEWARE).filter(
+    (name) => name.endsWith('.html') && !name.endsWith('-lab.html') && !name.endsWith('-game.html'),
+  );
 
   it('groups the six pages into three lessons without dropping a topic', () => {
     expect(U2_LESSONS).toHaveLength(3);

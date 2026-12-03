@@ -78,6 +78,9 @@ describe('courseware density tokens', () => {
       'u4/u4-第4章总览_单文件.html',                 // L1 章索引页：卡片网格
       'u5/u5-timer-reload.html',                    // 定时器重装演练台：自管布局
       'u5/u5-524-例53整页_单文件.html',              // 例题整页演示：自管布局
+      'u2/u2-chip-memory-lab.html',                 // 芯封装闯关台：自管全屏实验室布局
+      'u5/u5-timer-minesweeper.html',               // 芯排雷实验室：自管 SVG 框图+示波器布局
+      'u5/u5-sfr-ignition-lab.html',                // 芯点火拨码台：自管 6 关拨码+示波器布局
       'u4/u4-quiz-51.html',                         // 测验引擎：登录表单+判分报告自带布局
       'u4/u4-quiz-50.html',                         // 测验引擎：同上
       'u4/u4-quiz-81.html',                         // 测验引擎：同上

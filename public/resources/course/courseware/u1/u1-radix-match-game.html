@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>芯译码 · 80C51 数制与编码速配实验室</title>
+<style>
+:root{
+  --bg:#09111f;
+  --panel:#0f1b30;
+  --panel2:#162540;
+  --border:#233554;
+  --text:#e2e8f0;
+  --muted:#94a3b8;
+  --cyan:#0ea5e9;
+  --green:#22c55e;
+  --amber:#f59e0b;
+  --red:#ef4444;
+  --gold:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;}
+html,body{
+  height:100%;overflow:hidden;
+  font-family:"PingFang SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--bg);color:var(--text);
+}
+.app{
+  display:grid;
+  grid-template-rows:52px 1fr 52px;
+  height:100vh;width:100vw;
+}
+
+/* ===== TOP HUD ===== */
+.hud{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:0 12px;
+  background:linear-gradient(180deg,#122038,#0b1426);
+  border-bottom:1px solid var(--border);
+  box-shadow:0 4px 16px rgba(0,0,0,.35);
+  z-index:25;
+}
+.hud-left,.hud-center,.hud-right{display:flex;align-items:center;gap:8px;min-width:0;}
+.map-btn{
+  min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid rgba(56,189,248,.45);
+  background:linear-gradient(135deg,#0369a1,#1d4ed8);color:#fff;
+  font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:5px;
+  box-shadow:0 0 12px rgba(14,165,233,.32);transition:.15s;white-space:nowrap;
+}
+.map-btn:hover{filter:brightness(1.12);}
+.lvl-title-pill{
+  display:flex;align-items:center;gap:7px;
+  padding:5px 10px;border-radius:8px;
+  background:rgba(15,23,42,.82);border:1px solid var(--border);
+  font-size:12.5px;font-weight:800;color:#f8fafc;white-space:nowrap;
+}
+.lvl-badge{
+  padding:2px 7px;border-radius:4px;font-size:10.5px;font-weight:900;
+  background:#0284c7;color:#fff;
+}
+.tele-bar{
+  display:flex;align-items:center;gap:6px;
+  padding:3px 8px;border-radius:10px;
+  background:rgba(7,12,24,.75);border:1px solid var(--border);
+}
+.tele-chip{
+  display:flex;align-items:center;gap:4px;padding:3px 7px;border-radius:6px;
+  font-size:12px;font-weight:800;font-family:ui-monospace,monospace;white-space:nowrap;
+}
+.tele-chip.timer{color:#7dd3fc;}
+.tele-chip.stars{color:#fbbf24;letter-spacing:1px;font-size:13px;}
+.tele-chip.stars .dim{color:#475569;}
+.tele-chip.combo{color:#38bdf8;transition:.18s;}
+.tele-chip.combo.hot{background:rgba(245,158,11,.22);color:#fde047;transform:scale(1.06);}
+.tele-chip.xp{color:#fcd34d;}
+
+.hud-btn{
+  min-height:40px;padding:6px 11px;border-radius:8px;border:1px solid var(--border);
+  background:var(--panel2);color:#e2e8f0;font-size:12px;font-weight:700;
+  cursor:pointer;transition:.15s;display:flex;align-items:center;gap:5px;white-space:nowrap;
+}
+.hud-btn:hover{border-color:#38bdf8;color:#fff;background:#1e3254;}
+
+/* ===== MAIN ===== */
+.main{
+  display:grid;
+  grid-template-columns:1fr 292px;
+  min-height:0;overflow:hidden;
+}
+.stage-wrap{
+  position:relative;overflow:hidden;
+  background:#070e1a;padding:10px;
+  display:flex;flex-direction:column;gap:8px;min-height:0;
+}
+.mission-strip{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:8px 14px;border-radius:10px;
+  background:linear-gradient(90deg,rgba(15,27,48,.96),rgba(22,37,64,.9));
+  border:1px solid rgba(56,189,248,.35);flex-shrink:0;
+}
+.mission-text{font-size:12.5px;font-weight:700;color:#f1f5f9;}
+.mission-text b{color:#7dd3fc;}
+.mission-prog{font-family:ui-monospace,monospace;font-size:12.5px;font-weight:800;color:#4ade80;white-space:nowrap;}
+
+.board-frame{
+  position:relative;flex:1;min-height:0;
+  border-radius:12px;border:1.5px solid #263c61;
+  background:radial-gradient(circle at 50% 20%, #10213d 0%, #091324 72%);
+  box-shadow:inset 0 0 36px rgba(0,0,0,.5),0 10px 30px rgba(0,0,0,.4);
+  padding:14px;display:flex;align-items:center;justify-content:center;overflow:auto;
+}
+.board-frame.alarm{
+  animation:boardShake .28s ease;
+  box-shadow:0 0 0 2px #ef4444,0 0 28px rgba(239,68,68,.55);
+}
+
+/* Mode 1: Connect */
+.connect-stage{
+  position:relative;width:min(760px,100%);height:100%;min-height:360px;
+  display:grid;grid-template-columns:1fr 160px 1fr;align-items:center;
+}
+svg#wireSvg{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;
+}
+.pin-col{
+  display:flex;flex-direction:column;justify-content:space-around;gap:10px;height:100%;z-index:3;
+}
+.pin-card{
+  min-height:46px;padding:8px 12px;border-radius:10px;
+  border:1.5px solid #2d4670;background:linear-gradient(180deg,#152643,#0f1c33);
+  color:#f8fafc;font-family:ui-monospace,monospace;font-size:13.5px;font-weight:800;
+  cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  transition:.15s;position:relative;
+}
+.pin-card:hover:not(.matched){border-color:#38bdf8;background:#1a3154;}
+.pin-card.selected{border-color:#38bdf8;box-shadow:0 0 16px rgba(14,165,233,.45);background:#173259;}
+.pin-card.matched{border-color:rgba(34,197,94,.7);background:rgba(20,83,45,.42);color:#bbf7d0;cursor:default;}
+.pin-card.wrong{border-color:#ef4444;background:rgba(127,29,29,.45);}
+.pin-dot{
+  width:12px;height:12px;border-radius:50%;background:#334155;border:2px solid #7dd3fc;flex-shrink:0;
+}
+.pin-card.matched .pin-dot{background:#22c55e;border-color:#bbf7d0;box-shadow:0 0 8px #22c55e;}
+.pin-tag{
+  font-size:10px;padding:2px 6px;border-radius:4px;
+  background:rgba(56,189,248,.14);color:#7dd3fc;font-weight:700;
+}
+
+/* Mode 2 & 3: Eliminate & Memory Grids */
+.card-grid{
+  width:min(760px,100%);display:grid;gap:10px;
+}
+.card-grid.cols-4{grid-template-columns:repeat(4,1fr);}
+.tile-card{
+  min-height:76px;padding:10px 8px;border-radius:12px;
+  border:1.5px solid #2b446e;background:linear-gradient(180deg,#152643,#0e1b31);
+  color:#f8fafc;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  transition:transform .14s,border-color .15s,opacity .25s,box-shadow .15s;
+}
+.tile-card:hover:not(.gone):not(.matched){transform:translateY(-2px);border-color:#38bdf8;}
+.tile-card.selected{border-color:#38bdf8;background:#17335e;box-shadow:0 0 18px rgba(14,165,233,.4);}
+.tile-card.wrong{border-color:#ef4444;background:rgba(127,29,29,.5);}
+.tile-card.matched{border-color:#22c55e;background:rgba(20,83,45,.45);color:#bbf7d0;cursor:default;}
+.tile-card.gone{opacity:.14;pointer-events:none;border-color:#1e293b;}
+.tile-card.facedown{
+  background:linear-gradient(135deg,#12223d,#0c172b);border-color:#26416b;
+}
+.tile-val{font-family:ui-monospace,monospace;font-size:15px;font-weight:900;color:#f8fafc;text-align:center;}
+.tile-sub{font-size:10.5px;color:#94a3b8;font-weight:700;}
+.tile-back{font-size:18px;font-weight:900;color:#38bdf8;font-family:ui-monospace,monospace;}
+
+/* ===== RACK ===== */
+.rack{
+  background:linear-gradient(180deg,#0f1c31,#0a1322);
+  border-left:1px solid var(--border);
+  padding:10px;display:flex;flex-direction:column;gap:9px;
+  overflow-y:auto;min-height:0;
+}
+.mod{
+  background:rgba(20,33,56,.78);border:1px solid var(--border);
+  border-radius:10px;padding:9px;
+}
+.mod-h{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:11.5px;font-weight:800;color:#f1f5f9;margin-bottom:7px;
+}
+.mod-tag{
+  font-size:10px;font-family:ui-monospace,monospace;color:#7dd3fc;
+  padding:2px 6px;border-radius:4px;background:rgba(56,189,248,.14);
+}
+.bit-row{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:6px;}
+.bit-btn{
+  min-height:42px;border-radius:7px;border:1px solid #2b446e;
+  background:#091221;color:#cbd5e1;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-family:ui-monospace,monospace;transition:.12s;
+}
+.bit-btn:hover{border-color:#38bdf8;}
+.bit-btn.on{background:rgba(14,165,233,.25);border-color:#38bdf8;color:#fff;box-shadow:0 0 10px rgba(14,165,233,.35);}
+.bit-w{font-size:9.5px;color:#94a3b8;}
+.bit-btn.on .bit-w{color:#7dd3fc;}
+.bit-v{font-size:13px;font-weight:900;}
+.calc-readout{
+  display:grid;grid-template-columns:1fr 1fr;gap:5px;
+  font-family:ui-monospace,monospace;font-size:11px;
+}
+.calc-cell{
+  padding:5px 7px;border-radius:6px;background:#08101d;border:1px solid #1e293b;
+  display:flex;justify-content:space-between;align-items:center;
+}
+.calc-cell span:first-child{color:#94a3b8;}
+.calc-cell span:last-child{color:#7dd3fc;font-weight:900;}
+
+.explain-box{
+  font-size:12px;line-height:1.55;color:#cbd5e1;
+  background:#08101d;border:1px solid #1e3150;border-radius:8px;padding:8px;
+}
+.explain-box b{color:#4ade80;}
+
+/* ===== DOCK ===== */
+.dock{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:0 12px;
+  background:linear-gradient(180deg,#0e192d,#08101e);
+  border-top:1px solid var(--border);z-index:25;
+}
+.dock-group{display:flex;align-items:center;gap:8px;}
+.act-btn{
+  min-height:40px;padding:7px 12px;border-radius:8px;border:1px solid var(--border);
+  background:#15233d;color:#e2e8f0;font-size:12px;font-weight:700;
+  cursor:pointer;transition:.15s;display:flex;align-items:center;gap:5px;white-space:nowrap;
+}
+.act-btn:hover{border-color:#38bdf8;background:#1e3356;color:#fff;}
+.act-btn.seed{background:rgba(14,165,233,.18);border-color:#38bdf8;color:#e0f2fe;}
+
+/* ===== OVERLAY & MODAL ===== */
+.map-overlay{
+  position:fixed;inset:0;z-index:60;
+  background:radial-gradient(circle at 50% 25%, #16294a 0%, #091224 62%, #050a14 100%);
+  display:none;flex-direction:column;align-items:center;justify-content:center;
+  padding:22px;overflow-y:auto;
+}
+.map-overlay.show{display:flex;}
+.map-shell{width:min(1020px,96vw);display:flex;flex-direction:column;gap:18px;}
+.map-hero{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:14px;
+  border-bottom:1px solid rgba(56,189,248,.22);padding-bottom:14px;flex-wrap:wrap;
+}
+.map-logo{font-size:25px;font-weight:900;color:#fff;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.map-logo .tag{
+  font-size:11px;padding:3px 8px;border-radius:6px;
+  background:rgba(14,165,233,.2);border:1px solid rgba(56,189,248,.45);color:#7dd3fc;font-weight:800;
+}
+.map-sub{font-size:13px;color:#cbd5e1;margin-top:5px;}
+.map-nodes{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+.node-card{
+  border-radius:14px;padding:15px 14px;
+  background:linear-gradient(180deg,#152542,#0e192d);
+  border:1.5px solid #294168;
+  display:flex;flex-direction:column;gap:9px;cursor:pointer;transition:.2s;
+}
+.node-card:hover{transform:translateY(-3px);border-color:#38bdf8;box-shadow:0 12px 30px rgba(14,165,233,.26);}
+.node-card.cleared{border-color:rgba(74,222,128,.6);background:linear-gradient(180deg,#122d36,#0c1b26);}
+.node-top{display:flex;align-items:center;justify-content:space-between;}
+.node-num{padding:3px 9px;border-radius:7px;font-size:11.5px;font-weight:900;background:#1e3a5f;color:#7dd3fc;}
+.node-card.cleared .node-num{background:#16a34a;color:#fff;}
+.node-stars{font-size:15px;letter-spacing:1px;color:#475569;}
+.node-stars .lit{color:#fbbf24;}
+.node-name{font-size:15px;font-weight:900;color:#fff;}
+.node-desc{font-size:12px;color:#cbd5e1;line-height:1.5;flex:1;}
+.node-cta{
+  min-height:40px;display:grid;place-items:center;border-radius:8px;font-size:12.5px;font-weight:800;
+  background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;border:1px solid #7dd3fc;
+}
+.node-card.cleared .node-cta{background:rgba(22,163,74,.22);color:#86efac;border-color:rgba(74,222,128,.5);}
+
+.modal-bg{
+  position:fixed;inset:0;z-index:70;
+  background:rgba(4,9,18,.8);backdrop-filter:blur(5px);
+  display:none;align-items:center;justify-content:center;padding:16px;
+}
+.modal-bg.show{display:flex;}
+.modal{
+  width:min(520px,95vw);
+  background:linear-gradient(180deg,#15233d,#0d1729);
+  border:1.5px solid #33507d;border-radius:16px;overflow:hidden;
+}
+.modal-top{
+  padding:14px 18px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;background:rgba(8,15,28,.65);
+}
+.modal-title{font-size:16px;font-weight:900;color:#fff;}
+.modal-close{
+  min-width:40px;min-height:40px;border-radius:8px;border:1px solid var(--border);
+  background:#1e293b;color:#e2e8f0;cursor:pointer;font-size:15px;font-weight:800;
+}
+.modal-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px;}
+.modal-foot{padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;}
+.m-btn{
+  min-height:40px;padding:8px 16px;border-radius:9px;border:1px solid var(--border);
+  background:#1e293b;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;
+}
+.m-btn.primary{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#7dd3fc;color:#fff;}
+.m-btn.next{background:linear-gradient(135deg,#16a34a,#059669);border-color:#86efac;color:#fff;}
+.stars-big{text-align:center;font-size:34px;letter-spacing:8px;color:#475569;}
+.stars-big .lit{color:#fbbf24;}
+.score-banner{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 14px;border-radius:10px;background:rgba(15,23,42,.85);border:1px solid var(--border);
+}
+.score-num{font-size:28px;font-weight:900;font-family:ui-monospace,monospace;color:#4ade80;}
+
+@media (max-width:960px){
+  .main{grid-template-columns:1fr;grid-template-rows:1fr 220px;}
+  .rack{border-left:none;border-top:1px solid var(--border);}
+  .map-nodes{grid-template-columns:1fr;}
+}
+@keyframes boardShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hud">
+    <div class="hud-left">
+      <button class="map-btn" id="btnMap" type="button">🗺️ 关卡地图</button>
+      <div class="lvl-title-pill">
+        <span class="lvl-badge" id="lvlBadge">关卡 1/3</span>
+        <span id="lvlTitle">加载中...</span>
+      </div>
+    </div>
+    <div class="hud-center">
+      <div class="tele-bar">
+        <div class="tele-chip timer">⏱ <span id="timerVal">00:00</span></div>
+        <div class="tele-chip stars" id="liveStars">★★★</div>
+        <div class="tele-chip combo" id="comboChip">连击 x0</div>
+        <div class="tele-chip xp">⚡ <span id="xpVal">0</span></div>
+      </div>
+    </div>
+    <div class="hud-right">
+      <button class="hud-btn" id="btnNewSeed" type="button">🎲 换新题面</button>
+      <button class="hud-btn" id="btnSound" type="button">🔊 音效开</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="stage-wrap">
+      <div class="mission-strip">
+        <div class="mission-text" id="missionText">正在载入关卡...</div>
+        <div class="mission-prog">已完成：<b id="matchedNum">0</b>/<b id="totalPairs">6</b></div>
+      </div>
+      <div class="board-frame" id="boardFrame"></div>
+    </section>
+
+    <aside class="rack">
+      <div class="mod">
+        <div class="mod-h">
+          <span>8-Bit 位权手拨验算器</span>
+          <span class="mod-tag" id="calcHexTag">00H</span>
+        </div>
+        <div class="bit-row" id="bitRowHi"></div>
+        <div class="bit-row" id="bitRowLo"></div>
+        <div class="calc-readout">
+          <div class="calc-cell"><span>无符号DEC</span><span id="calcDec">0</span></div>
+          <div class="calc-cell"><span>8位补码</span><span id="calcSigned">0</span></div>
+          <div class="calc-cell"><span>8421 BCD</span><span id="calcBcd">00</span></div>
+          <div class="calc-cell"><span>十六进制</span><span id="calcHex">00H</span></div>
+        </div>
+        <button class="act-btn" id="btnClearBits" type="button" style="width:100%;justify-content:center;margin-top:7px;">清零拨码</button>
+      </div>
+
+      <div class="mod" style="flex:1;">
+        <div class="mod-h">
+          <span>配对解析与位权提示</span>
+          <span class="mod-tag" id="seedTag">SEED</span>
+        </div>
+        <div class="explain-box" id="explainBox">
+          完成任意一对速配后，这里会自动展示位权展开过程，帮你把进制心算变成条件反射！
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="dock">
+    <div class="dock-group">
+      <button class="act-btn" id="btnReset" type="button">↺ 重开本关</button>
+      <button class="act-btn seed" id="btnShuffleSeed" type="button">🎲 生成防抄新种子</button>
+    </div>
+    <div style="font-size:11.5px;color:#cbd5e1;">
+      支持鼠标点选配对与触控操作 · 参数化防撞车生成 · 成绩自动同步平台
+    </div>
+  </footer>
+</div>
+
+<!-- MAP OVERLAY -->
+<div class="map-overlay show" id="mapOverlay">
+  <div class="map-shell">
+    <div class="map-hero">
+      <div>
+        <div class="map-logo">
+          <span>🔢 芯译码 · 80C51 数制与编码速配实验室</span>
+          <span class="tag">第1章 · 三模式引擎</span>
+        </div>
+        <div class="map-sub">
+          涵盖二/十/十六进制连线、8421 BCD 与 8 位补码消除、核心寄存器常数翻牌记忆。题目支持种子随机化！
+        </div>
+      </div>
+      <div class="tele-bar">
+        <div class="tele-chip stars" id="mapStarsTotal">★ 0/9</div>
+        <div class="tele-chip xp">⚡ <span id="mapXp">0</span> XP</div>
+      </div>
+    </div>
+    <div class="map-nodes" id="mapNodes"></div>
+    <div style="display:flex;justify-content:flex-end;">
+      <button class="m-btn primary" id="btnCloseMap" type="button">开始当前关卡 ▶</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULT MODAL -->
+<div class="modal-bg" id="resultModal">
+  <div class="modal">
+    <div class="modal-top">
+      <div class="modal-title" id="resTitle">关卡通关</div>
+      <button class="modal-close" id="btnResClose" type="button">✕</button>
+    </div>
+    <div class="modal-body" id="resBody"></div>
+    <div class="modal-foot" id="resFoot"></div>
+  </div>
+</div>
+
+<!-- DATA-DRIVEN SCHEMA (§5.4 matchgame-data.json) -->
+<script type="application/json" id="matchgame-data">
+{
+  "title": "80C51 数制与编码速配实验室",
+  "slug": "u1-radix-match-game",
+  "version": "v1",
+  "levels": [
+    {
+      "id": "lv1",
+      "num": "第 1 关",
+      "title": "进制端子连连看",
+      "mode": "connect",
+      "timeLimitSec": 90,
+      "minPlausibleSec": 5,
+      "desc": "左侧是十六进制/二进制，右侧混有干扰项——把数值完全相等的两端用导线连起来！",
+      "seededParams": { "enabled": true, "generator": "radix-8bit", "count": 6 },
+      "pairs": [
+        { "left": "5CH", "right": "92", "distractors": ["91"] },
+        { "left": "0A5H", "right": "165", "distractors": ["163"] },
+        { "left": "01011110B", "right": "5EH", "distractors": ["5FH"] },
+        { "left": "7FH", "right": "127", "distractors": [] },
+        { "left": "11000011B", "right": "0C3H", "distractors": [] },
+        { "left": "3AH", "right": "58", "distractors": [] }
+      ]
+    },
+    {
+      "id": "lv2",
+      "num": "第 2 关",
+      "title": "BCD 与补码消除战",
+      "mode": "eliminate",
+      "timeLimitSec": 110,
+      "minPlausibleSec": 6,
+      "desc": "16 宫格中藏着 8 对等价的 8421 BCD 码与 8 位有符号补码，连续配对消除刷高连击！",
+      "seededParams": { "enabled": true, "generator": "bcd-and-twos", "count": 8 },
+      "pairs": [
+        { "left": "BCD 0101 1001", "right": "十进制 59", "distractors": [] },
+        { "left": "BCD 1001 0011", "right": "十进制 93", "distractors": [] },
+        { "left": "BCD 0010 0111", "right": "十进制 27", "distractors": [] },
+        { "left": "BCD 1000 0100", "right": "十进制 84", "distractors": [] },
+        { "left": "-1 (8位补码)", "right": "FFH", "distractors": [] },
+        { "left": "-28 (8位补码)", "right": "E4H", "distractors": [] },
+        { "left": "-128 (8位补码)", "right": "80H", "distractors": [] },
+        { "left": "-5 (8位补码)", "right": "FBH", "distractors": [] }
+      ]
+    },
+    {
+      "id": "lv3",
+      "num": "第 3 关",
+      "title": "寄存器常数翻牌记忆",
+      "mode": "memory",
+      "timeLimitSec": 120,
+      "minPlausibleSec": 6,
+      "desc": "翻开两张背面朝上的芯片卡，把 80C51 常见地址/容量/端口常数精确配对！",
+      "seededParams": { "enabled": false, "note": "精选第1-2章高频固定常数" },
+      "pairs": [
+        { "left": "8 位最大值", "right": "FFH (255)", "explain": "8位无符号数范围 0~255，全1即 FFH" },
+        { "left": "1 KB 存储容量", "right": "1024 字节", "explain": "2^10 = 1024B，地址跨度 0000H~03FFH" },
+        { "left": "4 KB 片内 ROM", "right": "0000H~0FFFH", "explain": "80C51 片内 4KB Flash 占 4096 字节" },
+        { "left": "带进位 -1 补码", "right": "1111 1111B", "explain": "100H - 1 = FFH = 11111111B" },
+        { "left": "半字节 BCD 上限", "right": "9 (1001B)", "explain": "8421 BCD 每4位只用 0000~1001" },
+        { "left": "TMOD 初值 20H", "right": "0010 0000B", "explain": "高4位 0010B = T1 方式 2 自动重装" }
+      ]
+    }
+  ]
+}
+</script>
+
+<script>
+/* ===== INLINE OFFLINE-SAFE GAME BRIDGE (§5.3 & §5.5) ===== */
+(function (global) {
+  'use strict';
+  var lastSentAt = Object.create(null);
+  function clamp(v, lo, hi) {
+    var n = Number(v);
+    return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo;
+  }
+  function calcScore(opts) {
+    var o = opts || {};
+    var accuracy = clamp(o.accuracy == null ? 1 : o.accuracy, 0, 1);
+    var elapsed = Math.max(0, Number(o.elapsedSec) || 0);
+    var parSec = Math.max(10, Number(o.parSec) || 90);
+    var speedBonus = accuracy >= 0.5
+      ? (elapsed <= parSec ? 20 : Math.max(0, Math.round(20 * (1 - (elapsed - parSec) / (parSec * 1.5)))))
+      : 0;
+    var bonus = typeof o.streakRatio === 'number'
+      ? Math.round(20 * clamp(o.streakRatio, 0, 1))
+      : Math.max(0, 20 - Math.max(0, Number(o.mistakes) || 0) * 4);
+    return Math.min(100, Math.round(60 * accuracy + speedBonus + bonus));
+  }
+  function calcStars(score) {
+    var s = Number(score) || 0;
+    return s >= 90 ? 3 : s >= 75 ? 2 : s >= 60 ? 1 : 0;
+  }
+  function showToast(text) {
+    var old = document.getElementById('edu-game-bridge-toast');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var el = document.createElement('div');
+    el.id = 'edu-game-bridge-toast';
+    el.textContent = text;
+    el.style.cssText = 'position:fixed;right:16px;bottom:62px;z-index:9999;padding:8px 14px;border-radius:10px;background:rgba(15,27,48,.96);border:1px solid rgba(56,189,248,.5);color:#e2e8f0;font-size:12px;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,.45);pointer-events:none;';
+    document.body.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3200);
+  }
+  function reportAttempt(opts) {
+    var o = opts || {};
+    var slug = String(o.slug || '').trim();
+    if (!slug || !/^https?:$/.test(location.protocol)) return Promise.resolve({ ok: false, offline: true });
+    var now = Date.now();
+    var dkey = slug + ':' + (o.level || 1);
+    if (lastSentAt[dkey] && now - lastSentAt[dkey] < 2000) return Promise.resolve({ ok: false, deduped: true });
+    lastSentAt[dkey] = now;
+    var score = Math.round(clamp(o.score, 0, 100));
+    var stars = o.stars == null ? calcStars(score) : Math.round(clamp(o.stars, 0, 3));
+    var dur = Math.max(0, Math.round(Number(o.durationSec) || 0));
+    var total = Math.max(1, Math.round(Number(o.totalCount) || 1));
+    var correct = Math.round(clamp(o.correctCount == null ? total : o.correctCount, 0, total));
+    var detail = Object.assign({}, o.detail || {}, {
+      stars: stars, level: o.level || 1, totalLevels: o.totalLevels || 1,
+      flaggedFast: score >= 95 && dur < (o.minPlausibleSec || 3)
+    });
+    return fetch('/api/quiz/static-attempt', {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        quizId: 'game:' + slug, quizVersion: o.version || 'v1',
+        score: score, totalQuestions: total, correctAnswers: correct,
+        timeSpentSec: dur, duration: dur, payload: detail, detail: detail
+      })
+    }).then(function (r) {
+      if (r && r.ok) showToast('✓ 已同步平台成绩 · ' + score + ' 分 ' + '★'.repeat(stars));
+      return { ok: !!(r && r.ok) };
+    }).catch(function () { return { ok: false }; });
+  }
+  global.EduGameBridge = { calcScore: calcScore, calcStars: calcStars, reportAttempt: reportAttempt };
+})(window);
+
+/* ===== MATCH / ELIMINATE / MEMORY ENGINE ===== */
+(function () {
+  'use strict';
+  const DATA = JSON.parse(document.getElementById('matchgame-data').textContent);
+  const STORAGE_KEY = 'educog_u1_radix_match_v1';
+
+  let progress = { stars: {}, bestScore: {}, xp: 0 };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      progress = { stars: saved.stars || {}, bestScore: saved.bestScore || {}, xp: saved.xp || 0 };
+    }
+  } catch (e) {}
+  function saveProgress() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) {}
+  }
+
+  let soundOn = true;
+  let audioCtx = null;
+  function tone(freq, dur, type, slideTo) {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  function mulberry32(a) {
+    return function () {
+      let t = a += 0x6D2B79F5;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function shuffleWithRng(arr, rng) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp;
+    }
+    return copy;
+  }
+  function fmtHex(n) {
+    const h = (n & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+    return (/^[A-F]/.test(h) ? '0' + h : h) + 'H';
+  }
+  function fmtBin(n) {
+    return (n & 0xFF).toString(2).padStart(8, '0') + 'B';
+  }
+  function fmtBcd(n) {
+    const hi = Math.floor(n / 10).toString(2).padStart(4, '0');
+    const lo = (n % 10).toString(2).padStart(4, '0');
+    return `${hi} ${lo}`;
+  }
+
+  function buildSeededPairs(lv, seed) {
+    if (!lv.seededParams || !lv.seededParams.enabled) {
+      return lv.pairs.map((p, idx) => ({ id: 'p' + idx, left: p.left, right: p.right, distractors: p.distractors || [], explain: p.explain || '' }));
+    }
+    const rng = mulberry32(seed);
+    const usedVals = new Set();
+    const out = [];
+    if (lv.seededParams.generator === 'radix-8bit') {
+      const candidates = [];
+      for (let v = 18; v <= 245; v++) candidates.push(v);
+      const pool = shuffleWithRng(candidates, rng);
+      const chosen = pool.slice(0, lv.seededParams.count);
+      chosen.forEach(v => usedVals.add(v));
+      for (let i = 0; i < lv.seededParams.count; i++) {
+        const val = chosen[i];
+        const modePick = i % 3;
+        let left, right, explain;
+        if (modePick === 0) {
+          left = fmtHex(val); right = String(val);
+          explain = `${left} = ${Math.floor(val / 16)}×16 + ${val % 16} = ${val}`;
+        } else if (modePick === 1) {
+          left = fmtBin(val); right = fmtHex(val);
+          explain = `${left.slice(0, 4)}_${left.slice(4, 8)} 分四位合写即 ${right}`;
+        } else {
+          left = fmtBin(val); right = String(val);
+          explain = `${left} 按 128·64·32·16·8·4·2·1 求和 = ${val}`;
+        }
+        let distractors = [];
+        if (i < 2) {
+          let dVal = (val + (rng() > 0.5 ? 1 : 16)) & 0xFF;
+          if (dVal < 16) dVal += 16;
+          while (usedVals.has(dVal)) dVal = ((dVal + 1) & 0xFF) || 18;
+          usedVals.add(dVal);
+          const dist = modePick === 1 ? fmtHex(dVal) : String(dVal);
+          distractors = [dist];
+        }
+        out.push({ id: 'p' + i, left, right, distractors, explain, val });
+      }
+      return out;
+    }
+
+    // bcd-and-twos: 4 BCD pairs + 4 negative 8-bit two's complement pairs (zero collision guaranteed)
+    const bcdNums = shuffleWithRng(Array.from({ length: 89 }, (_, i) => i + 10), rng).slice(0, 4);
+    bcdNums.forEach((n, idx) => {
+      out.push({
+        id: 'bcd' + idx,
+        left: 'BCD ' + fmtBcd(n),
+        right: '十进制 ' + n,
+        distractors: [],
+        explain: `高4位 ${Math.floor(n / 10).toString(2).padStart(4, '0')}=${Math.floor(n / 10)}，低4位 ${(n % 10).toString(2).padStart(4, '0')}=${n % 10} → ${n}`
+      });
+    });
+    const negNums = shuffleWithRng(Array.from({ length: 120 }, (_, i) => i + 1), rng).slice(0, 4);
+    negNums.forEach((m, idx) => {
+      const code = (256 - m) & 0xFF;
+      out.push({
+        id: 'neg' + idx,
+        left: `-${m} (8位补码)`,
+        right: fmtHex(code),
+        distractors: [],
+        explain: `[-${m}]补 = 256 - ${m} = ${code} = ${fmtHex(code)}`
+      });
+    });
+    return out;
+  }
+
+  let lvIdx = 0;
+  let currentSeed = 202612;
+  let activePairs = [];
+  let elapsedSec = 0;
+  let timerHandle = null;
+  let combo = 0;
+  let maxCombo = 0;
+  let mistakes = 0;
+  let matchedCount = 0;
+  let finished = false;
+  let calcByte = 0;
+
+  // Mode states
+  let selectedLeft = null;
+  let matchedIds = new Set();
+  let wiredConnections = []; // { leftId, rightId, pairId }
+  let selectedTile = null;
+  let lockFlip = false;
+  let flippedIndices = [];
+
+  const dom = {
+    lvlBadge: document.getElementById('lvlBadge'),
+    lvlTitle: document.getElementById('lvlTitle'),
+    timerVal: document.getElementById('timerVal'),
+    liveStars: document.getElementById('liveStars'),
+    comboChip: document.getElementById('comboChip'),
+    xpVal: document.getElementById('xpVal'),
+    missionText: document.getElementById('missionText'),
+    matchedNum: document.getElementById('matchedNum'),
+    totalPairs: document.getElementById('totalPairs'),
+    boardFrame: document.getElementById('boardFrame'),
+    explainBox: document.getElementById('explainBox'),
+    seedTag: document.getElementById('seedTag'),
+    mapOverlay: document.getElementById('mapOverlay'),
+    mapNodes: document.getElementById('mapNodes'),
+    mapStarsTotal: document.getElementById('mapStarsTotal'),
+    mapXp: document.getElementById('mapXp'),
+    resultModal: document.getElementById('resultModal'),
+    resTitle: document.getElementById('resTitle'),
+    resBody: document.getElementById('resBody'),
+    resFoot: document.getElementById('resFoot')
+  };
+
+  function fmtTime(sec) {
+    return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+  }
+
+  function renderBitCalc() {
+    const hi = document.getElementById('bitRowHi');
+    const lo = document.getElementById('bitRowLo');
+    hi.innerHTML = '';
+    lo.innerHTML = '';
+    for (let b = 7; b >= 0; b--) {
+      const bit = (calcByte >> b) & 1;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bit-btn' + (bit ? ' on' : '');
+      btn.innerHTML = `<span class="bit-w">${1 << b}</span><span class="bit-v">${bit}</span>`;
+      btn.addEventListener('click', () => {
+        calcByte ^= (1 << b);
+        tone(bit ? 420 : 620, 0.06, 'sine');
+        renderBitCalc();
+      });
+      (b >= 4 ? hi : lo).appendChild(btn);
+    }
+    const hex = calcByte.toString(16).toUpperCase().padStart(2, '0') + 'H';
+    const signed = calcByte >= 128 ? calcByte - 256 : calcByte;
+    const bcdHi = (calcByte >> 4) & 0xF, bcdLo = calcByte & 0xF;
+    const bcdTxt = (bcdHi <= 9 && bcdLo <= 9) ? `${bcdHi}${bcdLo}` : '非法BCD';
+    document.getElementById('calcHexTag').textContent = hex;
+    document.getElementById('calcDec').textContent = String(calcByte);
+    document.getElementById('calcSigned').textContent = String(signed);
+    document.getElementById('calcBcd').textContent = bcdTxt;
+    document.getElementById('calcHex').textContent = hex;
+  }
+
+  function updateTelemetry() {
+    const lv = DATA.levels[lvIdx];
+    dom.timerVal.textContent = fmtTime(elapsedSec);
+    dom.matchedNum.textContent = String(matchedCount);
+    dom.totalPairs.textContent = String(activePairs.length);
+    dom.xpVal.textContent = String(progress.xp);
+    dom.comboChip.textContent = `连击 x${combo}`;
+    dom.comboChip.classList.toggle('hot', combo >= 3);
+
+    const acc = Math.max(0.4, activePairs.length / Math.max(activePairs.length, activePairs.length + mistakes));
+    const est = window.EduGameBridge.calcScore({ accuracy: acc, elapsedSec, parSec: lv.timeLimitSec, mistakes });
+    const stars = window.EduGameBridge.calcStars(est);
+    dom.liveStars.innerHTML = [1, 2, 3].map(n => `<span class="${n <= stars ? '' : 'dim'}">★</span>`).join('');
+  }
+
+  function onMatchSuccess(pair) {
+    matchedCount += 1;
+    combo += 1;
+    maxCombo = Math.max(maxCombo, combo);
+    progress.xp += 15 + Math.min(combo, 6) * 5;
+    saveProgress();
+    tone(620 + combo * 40, 0.11, 'sine', 880);
+    dom.explainBox.innerHTML = `<b>✓ 配对成功：</b>${pair.left} ↔ ${pair.right}<br>${pair.explain || ''}`;
+    updateTelemetry();
+    if (matchedCount >= activePairs.length) {
+      finishLevel();
+    }
+  }
+
+  function onMatchFail() {
+    mistakes += 1;
+    combo = 0;
+    tone(180, 0.2, 'sawtooth', 110);
+    dom.boardFrame.classList.remove('alarm');
+    void dom.boardFrame.offsetWidth;
+    dom.boardFrame.classList.add('alarm');
+    dom.explainBox.innerHTML = `<span style="color:#fca5a5;font-weight:700;">✗ 数值不等！可用右侧 8-Bit 验算器拨码核对。</span>`;
+    updateTelemetry();
+  }
+
+  function renderConnectBoard() {
+    const rng = mulberry32(currentSeed + 99);
+    const leftItems = shuffleWithRng(activePairs.map(p => ({ pairId: p.id, label: p.left, side: 'L' })), rng);
+    const rightRaw = [];
+    activePairs.forEach(p => {
+      rightRaw.push({ id: 'R_' + p.id, pairId: p.id, label: p.right, isDistractor: false });
+      (p.distractors || []).forEach((d, di) => {
+        rightRaw.push({ id: `D_${p.id}_${di}`, pairId: null, label: d, isDistractor: true });
+      });
+    });
+    const rightItems = shuffleWithRng(rightRaw, rng);
+
+    dom.boardFrame.innerHTML = `
+      <div class="connect-stage" id="connectStage">
+        <svg id="wireSvg"></svg>
+        <div class="pin-col" id="leftCol"></div>
+        <div></div>
+        <div class="pin-col" id="rightCol"></div>
+      </div>
+    `;
+    const leftCol = document.getElementById('leftCol');
+    const rightCol = document.getElementById('rightCol');
+
+    let draggingLeft = null, dragPt = null, dragStartPt = null;
+    function connectLeftToRight(lBtn, lPairId, rBtn, rItem) {
+      if (rItem.pairId && matchedIds.has(rItem.pairId)) return;
+      if (rItem.pairId === lPairId) {
+        matchedIds.add(rItem.pairId);
+        lBtn.classList.remove('selected');
+        lBtn.classList.add('matched');
+        rBtn.classList.add('matched');
+        wiredConnections.push({ leftEl: lBtn, rightEl: rBtn });
+        const pair = activePairs.find(p => p.id === rItem.pairId);
+        selectedLeft = null;
+        drawWires();
+        onMatchSuccess(pair);
+      } else {
+        rBtn.classList.add('wrong');
+        setTimeout(() => rBtn.classList.remove('wrong'), 420);
+        onMatchFail();
+      }
+    }
+
+    leftItems.forEach(item => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pin-card';
+      btn.dataset.pairId = item.pairId;
+      btn.innerHTML = `<span class="pin-tag">待译</span><span>${item.label}</span><span class="pin-dot"></span>`;
+      btn.addEventListener('pointerdown', e => {
+        if (matchedIds.has(item.pairId) || finished) return;
+        leftCol.querySelectorAll('.pin-card').forEach(el => el.classList.remove('selected'));
+        selectedLeft = { pairId: item.pairId, el: btn };
+        btn.classList.add('selected');
+        draggingLeft = { pairId: item.pairId, el: btn };
+        dragStartPt = { x: e.clientX, y: e.clientY };
+        dragPt = { x: e.clientX, y: e.clientY };
+        tone(520, 0.05, 'sine');
+      });
+      leftCol.appendChild(btn);
+    });
+
+    rightItems.forEach(item => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pin-card';
+      btn.dataset.id = item.id;
+      btn._itemData = item;
+      btn.innerHTML = `<span class="pin-dot"></span><span>${item.label}</span><span class="pin-tag">目标</span>`;
+      btn.addEventListener('click', () => {
+        if (!selectedLeft || finished) return;
+        connectLeftToRight(selectedLeft.el, selectedLeft.pairId, btn, item);
+      });
+      rightCol.appendChild(btn);
+    });
+
+    const stageEl = document.getElementById('connectStage');
+    stageEl.addEventListener('pointermove', e => {
+      if (!draggingLeft || !dragStartPt) return;
+      if (Math.hypot(e.clientX - dragStartPt.x, e.clientY - dragStartPt.y) < 8) return;
+      dragPt = { x: e.clientX, y: e.clientY };
+      drawWires(draggingLeft.el, dragPt);
+    });
+    window.addEventListener('pointerup', e => {
+      if (!draggingLeft) return;
+      const moved = dragStartPt ? Math.hypot(e.clientX - dragStartPt.x, e.clientY - dragStartPt.y) : 0;
+      const curDrag = draggingLeft;
+      draggingLeft = null; dragPt = null; dragStartPt = null;
+      if (moved >= 10) {
+        const hitBtn = [...rightCol.querySelectorAll('.pin-card')].find(rb => {
+          const r = rb.getBoundingClientRect();
+          return e.clientX >= r.left - 8 && e.clientX <= r.right + 8 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6;
+        });
+        if (hitBtn) connectLeftToRight(curDrag.el, curDrag.pairId, hitBtn, hitBtn._itemData);
+      }
+      drawWires();
+    });
+    window.addEventListener('resize', () => drawWires(), { passive: true });
+  }
+
+  function drawWires(previewLeftEl, previewClientPt) {
+    const stage = document.getElementById('connectStage');
+    const svg = document.getElementById('wireSvg');
+    if (!stage || !svg) return;
+    const sr = stage.getBoundingClientRect();
+    svg.innerHTML = '';
+    wiredConnections.forEach(c => {
+      const lr = c.leftEl.querySelector('.pin-dot').getBoundingClientRect();
+      const rr = c.rightEl.querySelector('.pin-dot').getBoundingClientRect();
+      const x1 = lr.left + lr.width / 2 - sr.left;
+      const y1 = lr.top + lr.height / 2 - sr.top;
+      const x2 = rr.left + rr.width / 2 - sr.left;
+      const y2 = rr.top + rr.height / 2 - sr.top;
+      const mx = (x1 + x2) / 2;
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', '#22c55e');
+      path.setAttribute('stroke-width', '3.5');
+      path.setAttribute('stroke-linecap', 'round');
+      svg.appendChild(path);
+    });
+    if (previewLeftEl && previewClientPt) {
+      const lr = previewLeftEl.querySelector('.pin-dot').getBoundingClientRect();
+      const x1 = lr.left + lr.width / 2 - sr.left, y1 = lr.top + lr.height / 2 - sr.top;
+      const x2 = previewClientPt.x - sr.left, y2 = previewClientPt.y - sr.top;
+      const mx = (x1 + x2) / 2;
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d', `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`);
+      p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#fde047');
+      p.setAttribute('stroke-width', '3'); p.setAttribute('stroke-dasharray', '6 4');
+      svg.appendChild(p);
+    }
+  }
+
+  function renderEliminateBoard() {
+    const rng = mulberry32(currentSeed + 202);
+    const cards = [];
+    activePairs.forEach(p => {
+      cards.push({ pairId: p.id, label: p.left, side: 'A' });
+      cards.push({ pairId: p.id, label: p.right, side: 'B' });
+    });
+    const shuffled = shuffleWithRng(cards, rng);
+    dom.boardFrame.innerHTML = `<div class="card-grid cols-4" id="elimGrid"></div>`;
+    const grid = document.getElementById('elimGrid');
+    shuffled.forEach((c, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tile-card';
+      btn.dataset.idx = String(idx);
+      btn.innerHTML = `<span class="tile-val">${c.label}</span><span class="tile-sub">点击配对消除</span>`;
+      btn.addEventListener('click', () => {
+        if (finished || btn.classList.contains('gone')) return;
+        if (selectedTile && selectedTile.idx === idx) {
+          btn.classList.remove('selected');
+          selectedTile = null;
+          return;
+        }
+        if (!selectedTile) {
+          selectedTile = { idx, c, el: btn };
+          btn.classList.add('selected');
+          tone(500, 0.05, 'sine');
+          return;
+        }
+        if (selectedTile.c.pairId === c.pairId) {
+          selectedTile.el.classList.remove('selected');
+          selectedTile.el.classList.add('gone');
+          btn.classList.add('gone');
+          const pair = activePairs.find(p => p.id === c.pairId);
+          selectedTile = null;
+          onMatchSuccess(pair);
+        } else {
+          const prevEl = selectedTile.el;
+          prevEl.classList.remove('selected');
+          prevEl.classList.add('wrong');
+          btn.classList.add('wrong');
+          selectedTile = null;
+          setTimeout(() => {
+            prevEl.classList.remove('wrong');
+            btn.classList.remove('wrong');
+          }, 420);
+          onMatchFail();
+        }
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function renderMemoryBoard() {
+    const rng = mulberry32(currentSeed + 303);
+    const cards = [];
+    activePairs.forEach(p => {
+      cards.push({ pairId: p.id, label: p.left });
+      cards.push({ pairId: p.id, label: p.right });
+    });
+    const shuffled = shuffleWithRng(cards, rng);
+    dom.boardFrame.innerHTML = `<div class="card-grid cols-4" id="memGrid"></div>`;
+    const grid = document.getElementById('memGrid');
+    shuffled.forEach((c, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tile-card facedown';
+      btn.innerHTML = `<span class="tile-back">8051</span><span class="tile-sub">点击翻牌</span>`;
+      btn.addEventListener('click', () => {
+        if (finished || lockFlip || btn.classList.contains('matched')) return;
+        if (flippedIndices.some(f => f.idx === idx)) return;
+        btn.classList.remove('facedown');
+        btn.innerHTML = `<span class="tile-val">${c.label}</span>`;
+        tone(540, 0.06, 'sine');
+        flippedIndices.push({ idx, c, el: btn });
+        if (flippedIndices.length === 2) {
+          const [f1, f2] = flippedIndices;
+          if (f1.c.pairId === f2.c.pairId) {
+            f1.el.classList.add('matched');
+            f2.el.classList.add('matched');
+            const pair = activePairs.find(p => p.id === c.pairId);
+            flippedIndices = [];
+            onMatchSuccess(pair);
+          } else {
+            lockFlip = true;
+            f1.el.classList.add('wrong');
+            f2.el.classList.add('wrong');
+            onMatchFail();
+            setTimeout(() => {
+              [f1, f2].forEach(f => {
+                f.el.classList.remove('wrong');
+                f.el.classList.add('facedown');
+                f.el.innerHTML = `<span class="tile-back">8051</span><span class="tile-sub">点击翻牌</span>`;
+              });
+              flippedIndices = [];
+              lockFlip = false;
+            }, 650);
+          }
+        }
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function startLevel(idx) {
+    lvIdx = idx;
+    const lv = DATA.levels[lvIdx];
+    clearInterval(timerHandle);
+    elapsedSec = 0;
+    combo = 0;
+    maxCombo = 0;
+    mistakes = 0;
+    matchedCount = 0;
+    finished = false;
+    selectedLeft = null;
+    matchedIds = new Set();
+    wiredConnections = [];
+    selectedTile = null;
+    flippedIndices = [];
+    lockFlip = false;
+    activePairs = buildSeededPairs(lv, currentSeed + lvIdx * 17);
+
+    dom.lvlBadge.textContent = `关卡 ${lvIdx + 1}/${DATA.levels.length}`;
+    dom.lvlTitle.textContent = lv.title;
+    dom.missionText.innerHTML = `<b>${lv.num}：</b>${lv.desc}`;
+    dom.seedTag.textContent = lv.seededParams && lv.seededParams.enabled ? `SEED #${currentSeed % 1000}` : 'FIXED';
+    dom.resultModal.classList.remove('show');
+    dom.explainBox.textContent = '选中并配对两个等价数值，右侧实时记录位权展开解析！';
+
+    if (lv.mode === 'connect') renderConnectBoard();
+    else if (lv.mode === 'eliminate') renderEliminateBoard();
+    else renderMemoryBoard();
+
+    updateTelemetry();
+    timerHandle = setInterval(() => {
+      if (!finished) {
+        elapsedSec += 1;
+        updateTelemetry();
+      }
+    }, 1000);
+  }
+
+  function finishLevel() {
+    finished = true;
+    clearInterval(timerHandle);
+    const lv = DATA.levels[lvIdx];
+    const total = activePairs.length;
+    const accuracy = Math.max(0.5, total / Math.max(total, total + mistakes));
+    const score = window.EduGameBridge.calcScore({
+      accuracy,
+      elapsedSec,
+      parSec: lv.timeLimitSec,
+      mistakes
+    });
+    const stars = Math.max(1, window.EduGameBridge.calcStars(score));
+    progress.stars[lv.id] = Math.max(progress.stars[lv.id] || 0, stars);
+    progress.bestScore[lv.id] = Math.max(progress.bestScore[lv.id] || 0, score);
+    progress.xp += 100 + stars * 40;
+    saveProgress();
+    tone(587, 0.15, 'sine', 1174);
+
+    const avgBest = DATA.levels.reduce((s, l) => s + (progress.bestScore[l.id] || 0), 0) / DATA.levels.length;
+    const reportScore = Math.max(score, Math.round(avgBest));
+    window.EduGameBridge.reportAttempt({
+      slug: DATA.slug,
+      version: DATA.version,
+      score: reportScore,
+      stars: window.EduGameBridge.calcStars(reportScore),
+      level: lvIdx + 1,
+      totalLevels: DATA.levels.length,
+      correctCount: total,
+      totalCount: total + mistakes,
+      durationSec: elapsedSec,
+      minPlausibleSec: lv.minPlausibleSec,
+      detail: { levelId: lv.id, mode: lv.mode, seed: currentSeed, maxCombo, mistakes, levelScore: score }
+    });
+
+    dom.resTitle.textContent = `🎉 通关 · ${lv.title}`;
+    dom.resBody.innerHTML = `
+      <div class="stars-big">${[1, 2, 3].map(n => `<span class="${n <= stars ? 'lit' : ''}">★</span>`).join(' ')}</div>
+      <div class="score-banner">
+        <div>
+          <div style="font-size:12px;color:#94a3b8;">本关评分（§5.5 统一规则）</div>
+          <div style="font-size:12px;color:#cbd5e1;margin-top:3px;">用时 ${fmtTime(elapsedSec)} · 最高连击 x${maxCombo} · 失误 ${mistakes} 次</div>
+        </div>
+        <div class="score-num">${score}</div>
+      </div>
+    `;
+    dom.resFoot.innerHTML = '';
+    const replay = document.createElement('button');
+    replay.type = 'button';
+    replay.className = 'm-btn';
+    replay.textContent = '换种子再刷一次';
+    replay.addEventListener('click', () => {
+      currentSeed = (currentSeed * 1664525 + 1013904223) >>> 0;
+      startLevel(lvIdx);
+    });
+    dom.resFoot.appendChild(replay);
+    if (lvIdx + 1 < DATA.levels.length) {
+      const next = document.createElement('button');
+      next.type = 'button';
+      next.className = 'm-btn next';
+      next.textContent = '下一关 ▶';
+      next.addEventListener('click', () => startLevel(lvIdx + 1));
+      dom.resFoot.appendChild(next);
+    } else {
+      const mapBtn = document.createElement('button');
+      mapBtn.type = 'button';
+      mapBtn.className = 'm-btn primary';
+      mapBtn.textContent = '返回关卡地图';
+      mapBtn.addEventListener('click', () => {
+        dom.resultModal.classList.remove('show');
+        openMap();
+      });
+      dom.resFoot.appendChild(mapBtn);
+    }
+    dom.resultModal.classList.add('show');
+  }
+
+  function openMap() {
+    let totalStars = 0;
+    dom.mapNodes.innerHTML = '';
+    DATA.levels.forEach((lv, idx) => {
+      const st = progress.stars[lv.id] || 0;
+      const best = progress.bestScore[lv.id] || 0;
+      totalStars += st;
+      const card = document.createElement('div');
+      card.className = 'node-card' + (st > 0 ? ' cleared' : '');
+      card.innerHTML = `
+        <div class="node-top">
+          <span class="node-num">${lv.num} · ${lv.mode}</span>
+          <span class="node-stars">${[1, 2, 3].map(n => `<span class="${n <= st ? 'lit' : ''}">★</span>`).join('')}</span>
+        </div>
+        <div class="node-name">${lv.title}</div>
+        <div class="node-desc">${lv.desc}${best > 0 ? `（最高 ${best} 分）` : ''}</div>
+        <div class="node-cta">${st > 0 ? '再次挑战 ↺' : '开始闯关 ▶'}</div>
+      `;
+      card.addEventListener('click', () => {
+        dom.mapOverlay.classList.remove('show');
+        startLevel(idx);
+      });
+      dom.mapNodes.appendChild(card);
+    });
+    dom.mapStarsTotal.textContent = `★ ${totalStars}/${DATA.levels.length * 3}`;
+    dom.mapXp.textContent = String(progress.xp);
+    dom.mapOverlay.classList.add('show');
+  }
+
+  document.getElementById('btnMap').addEventListener('click', openMap);
+  document.getElementById('btnCloseMap').addEventListener('click', () => dom.mapOverlay.classList.remove('show'));
+  document.getElementById('btnReset').addEventListener('click', () => startLevel(lvIdx));
+  const reseed = () => {
+    currentSeed = (Date.now() & 0xFFFFF) ^ 0x5A5A5;
+    startLevel(lvIdx);
+  };
+  document.getElementById('btnNewSeed').addEventListener('click', reseed);
+  document.getElementById('btnShuffleSeed').addEventListener('click', reseed);
+  document.getElementById('btnClearBits').addEventListener('click', () => { calcByte = 0; renderBitCalc(); });
+  document.getElementById('btnResClose').addEventListener('click', () => dom.resultModal.classList.remove('show'));
+  document.getElementById('btnSound').addEventListener('click', function () {
+    soundOn = !soundOn;
+    this.textContent = soundOn ? '🔊 音效开' : '🔇 静音';
+  });
+
+  renderBitCalc();
+  openMap();
+  startLevel(0);
+})();
+</script>
+</body>
+</html>

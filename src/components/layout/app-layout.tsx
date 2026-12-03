@@ -25,6 +25,7 @@ import {
   Bot,
   BarChart4,
   Cpu,
+  Gamepad2,
   User,
   Settings,
   LogOut,
@@ -78,6 +79,7 @@ const sharedLearningItems = [
   { href: '/knowledge-graph', label: '知识图谱', icon: Share2 },
   // 讲解笔记：图谱定位之后、上仿真台之前的那一环，按单元逐条讲透（已覆盖单元 2–6、8）。
   { href: '/lesson-notes', label: '讲解笔记', icon: NotebookPen },
+  { href: '/games', label: '趣味闯关', icon: Gamepad2 },
   // WORKSHOP_PRIMARY 开启时主入口直达嵌入式数字孪生工坊；旧 /simulation 保留不删
   { href: WORKSHOP_PRIMARY ? '/workshop' : '/simulation', label: '实验仿真', icon: Cpu },
   { href: '/quiz', label: '在线测评', icon: ClipboardCheck },

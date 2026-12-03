@@ -58,7 +58,7 @@ import { cn } from '@/lib/utils';
 import { DragMatchPractice } from '@/components/practice/DragMatchPractice';
 import { ADDRESSING_MODE_BOARD, CPU_STRUCTURE_BOARD, EXTERNAL_BUS_BOARD, INSTRUCTION_TEAMS_BOARD, INTERRUPT_IE_ENABLE_BOARD, INTERRUPT_PRIORITY_BOARD, INTERRUPT_SOURCE_FLAG_BOARD, INTERRUPT_VECTOR_BOARD, MEMORY_REGION_BOARD, SERIAL_BAUD_TH1_BOARD, SERIAL_SCON_BITS_BOARD, TCON_CONTROL_BITS_BOARD, TIMER_TMOD_BOARD, type MatchBoard } from '@/lib/practice-match';
 
-type NoteKind = 'interactive' | 'video' | 'lab' | 'quiz' | 'cheatsheet';
+type NoteKind = 'interactive' | 'video' | 'lab' | 'quiz' | 'cheatsheet' | 'game';
 type CatalogFilter = 'all' | 'recommended' | NoteKind;
 
 const NOTE_KIND_META: Readonly<Record<NoteKind, { label: string; short: string; badgeClass: string }>> = {
@@ -87,11 +87,18 @@ const NOTE_KIND_META: Readonly<Record<NoteKind, { label: string; short: string; 
     short: '📄 速查资料',
     badgeClass: 'border-amber-300/35 bg-amber-300/14 text-amber-200',
   },
+  game: {
+    label: '趣味闯关',
+    short: '🎮 趣味闯关',
+    badgeClass: 'border-fuchsia-400/35 bg-fuchsia-400/15 text-fuchsia-200',
+  },
 };
 
 type LessonNote = {
   /** 静态文件名（不含扩展名），同时用作 tab key */
   file: string;
+  /** 跨章聚合专区（如趣味游戏馆）可指定各自真实目录 */
+  base?: string;
   title: string;
   /** 一句话点出这一篇要破的那个误解 */
   sub: string;
@@ -155,7 +162,6 @@ const U4_NOTES: readonly LessonNote[] = [
 ] as const;
 
 const U5_NOTES: readonly LessonNote[] = [
-  { file: 'u5-sfr-ignition-lab', title: '芯点火 · 80C51 寄存器拨码点火台（6关+PK）', sub: 'TMOD/TCON/IE/IP/SCON/PCON 实体拨码 · 实时示波器/抢占/多机演示 · 汇编实时生成 · 同桌6位挑战码PK', pointId: '5', pointName: '中断与定时核心死穴', kind: 'interactive', recommended: true },
   { file: 'u5-overview', title: '第 5 章交互总览', sub: '先选中断或定时，再进第 1–3 次课；⑭装值见课堂页 #hex-split', pointId: '5', pointName: '中断系统', kind: 'interactive', recommended: true },
   { file: 'u5-knowledge', title: '知识导览', sub: '三次课入口与媒资；#int-2 等深链仍回总览', pointId: '5', pointName: '中断系统', kind: 'cheatsheet' },
   { file: 'u5-lesson-3', title: '第 3 次课 · 定时与收口', sub: '⑭装值起；÷256 拆字节在 #hex-split', pointId: '6.3', pointName: '定时器应用', kind: 'interactive', recommended: true },
@@ -179,7 +185,6 @@ const U7_NOTES: readonly LessonNote[] = [
 ] as const;
 
 const U8_NOTES: readonly LessonNote[] = [
-  { file: 'u8-cd4051-wiring-game', title: 'CD4051 模拟通道闯关实验室（6关）', sub: '1变16/32/64 拖拽连线 · 门电路与74LS139/138双版本 · 实时示波器波形 · 随机抽查与故障排雷', pointId: '8', pointName: '多路开关与S/H', kind: 'interactive', recommended: true },
   { file: 'u8-da-ad-stepper', title: '5 段程序单步演示台', sub: 'DAC单/双缓冲 · 例8-1三角↔锯齿波 · ADC 8路查询 · 例8-2中断（含原课件Bug对比）', pointId: '8.3', pointName: 'D/A与A/D程序', kind: 'interactive', recommended: true },
   { file: 'u8-3d-workbench', title: '3D 交互演示与试教台', sub: 'CD4051 64路扩展 · LF198 定格 · DAC双曲线实时拖 · ADC 8步天平 · 图8-17联动', pointId: '8', pointName: 'A/D与D/A转换', kind: 'interactive', recommended: true },
   { file: 'u8-quiz-part1', title: '上节随堂测 10 题（多路开关）', sub: '10题 · A1 多路开关随堂测 · 互动判分+附纸质卷', pointId: '8', pointName: '多路开关与S/H', kind: 'quiz' },
@@ -205,6 +210,16 @@ const LABS_NOTES: readonly LessonNote[] = [
   { file: 'labs-exp3-guide', title: '实验三 · 定时器方波课堂指导', sub: 'B1E0H 定时初值核对、实物接线图与示波器测频要点', pointId: '6.2', pointName: '实验三定时器', kind: 'lab', recommended: true },
   { file: 'labs-exp8-motor', title: '实验八 · 电机控制仿真台', sub: 'Keil 风格四相八拍步进拍序与 PWM 调速教学仿真', pointId: '9', pointName: '实验八电机控制', kind: 'lab', track: '3084' },
   { file: 'labs-directory', title: '实验专区目录 · 全件索引', sub: '实验二仿真与接线指导/实验三定时器/实验八电机仿真——一页导览', pointId: '9', pointName: '实验专区', kind: 'cheatsheet' },
+] as const;
+
+const GAMES_NOTES: readonly LessonNote[] = [
+  { file: 'u8-cd4051-wiring-game', base: '/resources/course/courseware/u8', title: '芯连线 · CD4051 模拟通道闯关实验室（6关）', sub: '1变16/32/64 拖拽连线 · 门电路与74LS139/138双版本 · 实时示波器波形 · 随机抽查与故障排雷', pointId: '8', pointName: '多路开关与S/H', kind: 'game', recommended: true },
+  { file: 'u8-adc0809-wiring-game', base: '/resources/course/courseware/u8', title: '芯连线 · ADC0809×80C51 接口闯关实验室（4关）', sub: 'P0/ABC/ALE/START/EOC/OE 真实引脚拖拽连线 · 查询与中断双模式 · 8路三步巡检示波', pointId: '8.3', pointName: 'DAC0832与ADC0809', kind: 'game', recommended: true },
+  { file: 'u7-bus-decoder-game', base: '/resources/course/courseware/u7', title: '芯总线 · 74LS138 地址译码与三总线连线实验室（4关）', sub: '74LS373锁存 · 74LS138译码 · 2764/6264/8255A扩展 · 实时64KB映射与冲突排雷', pointId: '2.6', pointName: '并行扩展与三总线', kind: 'game', recommended: true },
+  { file: 'u2-chip-memory-lab', base: '/resources/course/courseware/u2', title: '芯封装 · 80C51 DIP-40 引脚与片内存储装配台（4关）', sub: '最小系统晶振复位接线 · P3第二功能贴装 · 00H-FFH存储大厦与重号总线调度', pointId: '2.2', pointName: '存储器与引脚结构', kind: 'game', recommended: true },
+  { file: 'u5-timer-minesweeper', base: '/resources/course/courseware/u5', title: '芯排雷 · 定时器内部电路探针排障实验室（3场景）', sub: 'SVG定时器内部框图探针(TP1-TP12) · 信号断流脉冲与CRT示波 · TR0/EA/重装/GATE排障', pointId: '6.2', pointName: '定时器工作方式', kind: 'game', recommended: true },
+  { file: 'u5-sfr-ignition-lab', base: '/resources/course/courseware/u5', title: '芯点火 · 80C51 寄存器拨码点火台（6关+PK）', sub: 'TMOD/TCON/IE/IP/SCON/PCON 实体拨码 · 实时示波器/抢占/多机演示 · 汇编实时生成 · 同桌6位挑战码PK', pointId: '5', pointName: '中断与定时核心死穴', kind: 'game', recommended: true },
+  { file: 'u1-radix-match-game', base: '/resources/course/courseware/u1', title: '芯译码 · 数制与编码速配实验室（3模式）', sub: '二/十/十六进制连线 + 16宫格BCD/补码消除 + 翻牌记忆 · 参数化防抄种子 · 8-Bit位权验算器', pointId: '1.1', pointName: '单片机概述与数制', kind: 'game', recommended: true },
 ] as const;
 
 const LESSON_UNITS: readonly LessonUnit[] = [
@@ -339,6 +354,21 @@ const LESSON_UNITS: readonly LessonUnit[] = [
     ),
     intro: '将散落在备课文件夹里的实验交互网页统一收拢到此专区：课前可用 LSD1 仿真器与电机仿真台预演程序效果，上机时对照带高清实物图的课堂指导书核对跳线与波形。',
     figures: 'EM3 / 普中-6 实物接线图 · JP10/JP11 跳线 · B1E0H 定时初值 · 步进拍序',
+  },
+  {
+    id: 12,
+    name: '芯闯关 · 趣味游戏馆',
+    chipLabel: '🎮 趣味闯关 · 芯游戏馆',
+    textbookLabel: '全课程「芯系列」互动游戏馆 · 电路连线 · 排障扫雷 · 拨码点火 · 数制译码',
+    base: '/resources/course/courseware/u8',
+    notes: GAMES_NOTES,
+    bannerMid: (
+      <>
+        玩中学透硬核考点：<b className="font-semibold text-amber-100">芯连线电路补全 · 芯排雷故障反推 · 芯点火寄存器 · 芯译码速配</b>
+      </>
+    ),
+    intro: '统一深色实验室视觉与机理同构玩法，把数制编码、寄存器配置、定时器排障与 AD/多路开关硬件接线做成多关卡闯关挑战，玩过就能上手实操与应试。',
+    figures: 'CD4051 / ADC0809 原理图连线 · 定时器示波排障 · SFR 拨码表 · 8-Bit 位权LED',
   },
 ] as const;
 
@@ -703,7 +733,7 @@ export default function LessonNotesPage(): React.JSX.Element {
         loadedHere = Boolean(win && win.location.pathname.endsWith(`/${file}.html`));
         // A hub may navigate its existing frame to another courseware file.
         if (win && !loadedHere && win.location.pathname.startsWith('/resources/course/courseware/')) {
-          win.location.replace(`${hit.unit.base}/${file}.html`);
+          win.location.replace(`${hit.note.base ?? hit.unit.base}/${file}.html`);
         }
         if (loadedHere && win?.location.hash) {
           const here = `${win.location.pathname}${win.location.search}`;
@@ -742,7 +772,7 @@ export default function LessonNotesPage(): React.JSX.Element {
           // As with an entry without a hash, a hub frame may currently be on
           // a different courseware document despite retaining its old src.
           if (!loadedHere && win.location.pathname.startsWith('/resources/course/courseware/')) {
-            win.location.replace(`${hit.unit.base}/${file}.html${hash}`);
+            win.location.replace(`${hit.note.base ?? hit.unit.base}/${file}.html${hash}`);
             return;
           }
         } catch {
@@ -973,7 +1003,11 @@ export default function LessonNotesPage(): React.JSX.Element {
   // 知识图谱要登录才能进。访客直接给登录入口并带上 from，按平台既有写法
   // （见 HyperCoursesPage 的 SampleLessonPanel）——否则点进去会被中间件
   // 静默弹回登录页，访客也不知道为什么。
-  const graphHref = `/knowledge-graph?chapter=${activeUnit.id}&node=${encodeURIComponent(active.pointId)}`;
+  const graphChapterId =
+    activeUnit.id === 12
+      ? Number.parseInt(active.pointId.split('.')[0] ?? '8', 10) || 8
+      : activeUnit.id;
+  const graphHref = `/knowledge-graph?chapter=${graphChapterId}&node=${encodeURIComponent(active.pointId)}`;
   const graphLinkHref = isPublicShell
     ? `/login?role=student&from=${encodeURIComponent(graphHref)}`
     : graphHref;
@@ -983,6 +1017,7 @@ export default function LessonNotesPage(): React.JSX.Element {
       all: 0,
       recommended: 0,
       interactive: 0,
+      game: 0,
       video: 0,
       lab: 0,
       quiz: 0,
@@ -1053,12 +1088,16 @@ export default function LessonNotesPage(): React.JSX.Element {
               全课工作台
             </span>
             <p className="min-w-0 text-xs leading-5 text-slate-300 line-clamp-2 sm:line-clamp-none">
-              {activeUnit.id === 11 ? `实验专区「${activeUnit.name}」` : `单元 ${activeUnit.id}「${activeUnit.name}」`}{' '}
+              {activeUnit.id === 11
+                ? `实验专区「${activeUnit.name}」`
+                : activeUnit.id === 12
+                  ? `趣味专区「${activeUnit.name}」`
+                  : `单元 ${activeUnit.id}「${activeUnit.name}」`}{' '}
               <b className="font-semibold text-amber-100">{activeUnit.notes.length} 篇</b>
               <span className="mx-[var(--space-2)] text-slate-600">·</span>
               {activeUnit.bannerMid}
               <span className="mx-[var(--space-2)] text-slate-600">·</span>
-              全课程已统一收拢 9 章 + 实验专区共 {TOTAL_NOTES_COUNT} 项交互课件与视频
+              全课程已统一收拢 9 章 + 实验/游戏专区共 {TOTAL_NOTES_COUNT} 项交互课件与视频
             </p>
           </div>
         </div>
@@ -1070,7 +1109,9 @@ export default function LessonNotesPage(): React.JSX.Element {
                 <NotebookPen aria-hidden="true" className="h-3.5 w-3.5" />
                 {activeUnit.id === 11
                   ? `LABS · 实验专区 · ${activeUnit.name}`
-                  : `LESSON NOTES · 单元 ${activeUnit.id} · ${activeUnit.name}`}
+                  : activeUnit.id === 12
+                    ? `GAMES · 趣味闯关 · ${activeUnit.name}`
+                    : `LESSON NOTES · 单元 ${activeUnit.id} · ${activeUnit.name}`}
               </SurfaceKicker>
               <h1 className="heading-gradient text-2xl font-semibold tracking-tight md:text-3xl">讲解笔记与交互课件中心</h1>
               <p className="hidden max-w-3xl text-sm leading-6 text-slate-400 sm:block">
@@ -1137,6 +1178,7 @@ export default function LessonNotesPage(): React.JSX.Element {
                       ['all', `全部 (${catalogCounts.all})`],
                       ['recommended', `⭐ 上课主推 (${catalogCounts.recommended})`],
                       ['interactive', `⚡ 交互演示 (${catalogCounts.interactive})`],
+                      ['game', `🎮 趣味闯关 (${catalogCounts.game})`],
                       ['video', `🎬 讲解视频 (${catalogCounts.video})`],
                       ['lab', `🔬 实验仿真 (${catalogCounts.lab})`],
                       ['quiz', `📝 随堂测验 (${catalogCounts.quiz})`],
@@ -1171,7 +1213,11 @@ export default function LessonNotesPage(): React.JSX.Element {
                     <div key={unit.id} className="flex flex-col gap-[var(--space-2)]">
                       <div className="flex items-center justify-between border-b border-white/[0.06] pb-1">
                         <h3 className="text-xs font-semibold tracking-wide text-amber-200">
-                          {unit.id === 11 ? `实验专区 · ${unit.name}` : `第 ${unit.id} 章 · ${unit.name}`}
+                          {unit.id === 11
+                            ? `实验专区 · ${unit.name}`
+                            : unit.id === 12
+                              ? `趣味闯关 · ${unit.name}`
+                              : `第 ${unit.id} 章 · ${unit.name}`}
                         </h3>
                         <span className="font-mono text-[11px] text-slate-500">{notes.length} 项</span>
                       </div>
@@ -1355,7 +1401,7 @@ export default function LessonNotesPage(): React.JSX.Element {
                         if (el) frames.current.set(note.file, el);
                         else frames.current.delete(note.file);
                       }}
-                      src={`${unit.base}/${note.file}.html${initialHash[note.file] ?? ''}`}
+                      src={`${note.base ?? unit.base}/${note.file}.html${initialHash[note.file] ?? ''}`}
                       title={`${note.title} · 讲解笔记`}
                       loading={note.file === activeFile ? 'eager' : 'lazy'}
                       tabIndex={frameReady[note.file] ? 0 : -1}
@@ -1390,7 +1436,7 @@ export default function LessonNotesPage(): React.JSX.Element {
               {isPublicShell && <span className="text-slate-400">（需登录）</span>}
             </Link>
             <a
-              href={standaloneCoursewareHref(activeUnit.base, active.file, sectionId)}
+              href={standaloneCoursewareHref(active.base ?? activeUnit.base, active.file, sectionId)}
               target="_blank"
               rel="noreferrer"
               className="inline-flex min-h-11 items-center gap-[var(--space-2)] rounded px-[var(--space-1)] text-cyan-200 hover:text-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/60"

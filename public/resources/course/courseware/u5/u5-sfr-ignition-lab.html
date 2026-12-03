@@ -1047,6 +1047,15 @@ function verifyIgnition(){
   if(lv.num >= progress.unlocked && lv.num < LEVELS.length) progress.unlocked = lv.num + 1;
   progress.xp += 120 + stars * 40;
   saveProg(); renderAll();
+  if(window.EduGameBridge){
+    const sc100 = window.EduGameBridge.calcScore({ accuracy: 1, elapsedSec: elapsed, parSec: lv.parSec, mistakes: mistakes });
+    window.EduGameBridge.reportAttempt({
+      slug: 'u5-sfr-ignition-lab', version: 'v1', score: sc100, stars: stars,
+      level: lv.num, totalLevels: LEVELS.length, correctCount: res.details.length, totalCount: res.details.length,
+      durationSec: elapsed, minPlausibleSec: 4,
+      detail: { levelId: lv.id, mistakes: mistakes, hints: hints, clearedCount: Object.keys(progress.stars).length }
+    });
+  }
 
   document.getElementById('rmTitle').textContent = `🏆 STAGE CLEAR！获得 ${lv.badge}`;
   document.getElementById('rmStars').innerHTML = [1,2,3].map(n=>`<span class="${n<=stars?'lit':''}">★</span>`).join(' ');
@@ -1183,6 +1192,10 @@ setInterval(()=>{
 
 renderMap();
 renderAll();
+</script>
+<script src="../lib/game-bridge.js" onerror="void 0"></script>
+<script>
+if(!window.EduGameBridge){(function(g){var ls={};function cl(v,a,b){var n=Number(v);return Number.isFinite(n)?Math.min(b,Math.max(a,n)):a;}function cs(s){s=Number(s)||0;return s>=90?3:s>=75?2:s>=60?1:0;}g.EduGameBridge={calcScore:function(o){o=o||{};var ac=cl(o.accuracy==null?1:o.accuracy,0,1),el=Math.max(0,Number(o.elapsedSec)||0),ps=Math.max(10,Number(o.parSec)||90),sb=ac>=0.5?(el<=ps?20:Math.max(0,Math.round(20*(1-(el-ps)/(ps*1.5))))):0,bn=Math.max(0,20-Math.max(0,Number(o.mistakes)||0)*5);return Math.min(100,Math.round(60*ac+sb+bn));},calcStars:cs,reportAttempt:function(o){o=o||{};var sl=String(o.slug||'').trim();if(!sl||!/^https?:$/.test(location.protocol))return Promise.resolve({ok:false});var nw=Date.now();if(ls[sl]&&nw-ls[sl]<2000)return Promise.resolve({ok:false});ls[sl]=nw;var sc=Math.round(cl(o.score,0,100)),st=o.stars==null?cs(sc):Math.round(cl(o.stars,0,3)),du=Math.max(0,Math.round(Number(o.durationSec)||0)),to=Math.max(1,Math.round(Number(o.totalCount)||1)),co=Math.round(cl(o.correctCount==null?to:o.correctCount,0,to)),dt=Object.assign({},o.detail||{},{stars:st,level:o.level||1,totalLevels:o.totalLevels||1,flaggedFast:sc>=95&&du<(o.minPlausibleSec||3)});return fetch('/api/quiz/static-attempt',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({quizId:'game:'+sl,quizVersion:o.version||'v1',score:sc,totalQuestions:to,correctAnswers:co,timeSpentSec:du,duration:du,payload:dt,detail:dt})}).then(function(r){return{ok:!!(r&&r.ok)};}).catch(function(){return{ok:false};});}};})(window);}
 </script>
 </body>
 </html>

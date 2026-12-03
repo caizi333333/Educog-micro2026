@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>芯排雷 v2 · 80C51 定时器电路框图探针排障实验室</title>
+<style>
+:root{
+  --bg:#09111f;
+  --panel:#0f1b30;
+  --panel2:#162540;
+  --sheet:#0c1829;
+  --border:#233554;
+  --text:#e2e8f0;
+  --muted:#94a3b8;
+  --cyan:#0ea5e9;
+  --green:#22c55e;
+  --amber:#f59e0b;
+  --red:#ef4444;
+  --gold:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;}
+html,body{
+  height:100%;overflow:hidden;
+  font-family:"PingFang SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--bg);color:var(--text);
+}
+.app{display:grid;grid-template-rows:50px 1fr 50px;height:100vh;width:100vw;}
+
+.hud{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;
+  background:linear-gradient(180deg,#122038,#0b1426);border-bottom:1px solid var(--border);
+  box-shadow:0 4px 16px rgba(0,0,0,.35);z-index:25;
+}
+.hud-left,.hud-center,.hud-right{display:flex;align-items:center;gap:8px;min-width:0;}
+.map-btn{
+  min-height:40px;padding:5px 12px;border-radius:8px;border:1px solid rgba(56,189,248,.45);
+  background:linear-gradient(135deg,#0369a1,#1d4ed8);color:#fff;
+  font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:5px;white-space:nowrap;
+}
+.lvl-title-pill{
+  display:flex;align-items:center;gap:7px;padding:5px 10px;border-radius:8px;
+  background:rgba(15,23,42,.82);border:1px solid var(--border);font-size:12.5px;font-weight:800;color:#f8fafc;
+}
+.lvl-badge{padding:2px 7px;border-radius:4px;font-size:10.5px;font-weight:900;background:#0284c7;color:#fff;}
+.tele-bar{
+  display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:10px;
+  background:rgba(7,12,24,.75);border:1px solid var(--border);
+}
+.tele-chip{display:flex;align-items:center;gap:4px;padding:3px 7px;border-radius:6px;font-size:12px;font-weight:800;font-family:ui-monospace,monospace;white-space:nowrap;}
+.tele-chip.timer{color:#7dd3fc;}
+.tele-chip.stars{color:#fbbf24;letter-spacing:1px;font-size:13px;}
+.tele-chip.stars .dim{color:#475569;}
+.tele-chip.combo{color:#38bdf8;}
+.tele-chip.combo.hot{background:rgba(245,158,11,.22);color:#fde047;}
+.tele-chip.hearts{color:#fb7185;letter-spacing:1px;}
+.tele-chip.hearts .lost{color:#334155;}
+.tele-chip.xp{color:#fcd34d;}
+.hud-btn{
+  min-height:40px;padding:5px 11px;border-radius:8px;border:1px solid var(--border);
+  background:var(--panel2);color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+}
+.hud-btn:hover{border-color:#38bdf8;color:#fff;background:#1e3254;}
+.hud-btn.active-probe{background:rgba(14,165,233,.25);border-color:#38bdf8;color:#e0f2fe;box-shadow:0 0 12px rgba(14,165,233,.25);}
+.hud-btn.active-flag{background:rgba(245,158,11,.25);border-color:#f59e0b;color:#fef3c7;box-shadow:0 0 12px rgba(245,158,11,.25);}
+
+.main{display:grid;grid-template-columns:1fr 294px;min-height:0;overflow:hidden;}
+.stage-wrap{position:relative;overflow:hidden;background:#070e1a;padding:8px;display:flex;align-items:center;justify-content:center;}
+.sheet-frame{
+  position:relative;width:100%;height:100%;border-radius:12px;overflow:hidden;
+  border:1.5px solid #1e3a5f;background:#0c1829;box-shadow:0 12px 34px rgba(0,0,0,.5);
+}
+.sheet-frame.alarm{animation:boardShake .3s ease;box-shadow:0 0 0 2px #ef4444,0 0 28px rgba(239,68,68,.55);}
+svg#board{width:100%;height:100%;display:block;}
+canvas#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8;}
+
+.mission-strip{
+  position:absolute;top:8px;left:10px;z-index:6;max-width:calc(100% - 175px);
+  padding:6px 12px;border-radius:8px;background:rgba(15,23,42,.9);backdrop-filter:blur(6px);
+  border:1px solid rgba(56,189,248,.35);color:#f1f5f9;font-size:12px;font-weight:600;pointer-events:none;
+}
+.mission-strip b{color:#fde68a;}
+.prog-chip{
+  position:absolute;top:8px;right:10px;z-index:6;
+  padding:6px 11px;border-radius:8px;background:rgba(15,23,42,.92);
+  border:1px solid rgba(56,189,248,.45);color:#7dd3fc;
+  font-family:ui-monospace,monospace;font-size:12px;font-weight:800;
+}
+.alarm-banner{
+  position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:12;
+  display:none;align-items:center;gap:8px;padding:8px 14px;border-radius:9px;
+  background:rgba(153,27,27,.96);border:1.5px solid #fca5a5;color:#fff;font-size:12px;font-weight:700;
+}
+.alarm-banner.show{display:flex;animation:popIn .18s ease;}
+
+.rack{
+  background:linear-gradient(180deg,#0f1c31,#0a1322);border-left:1px solid var(--border);
+  padding:9px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;
+}
+.scope-box{
+  background:#050b12;border:1.5px solid #263f63;border-radius:10px;padding:8px;
+  box-shadow:inset 0 0 18px rgba(0,0,0,.85);
+}
+.scope-hdr{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;font-weight:800;color:#7dd3fc;margin-bottom:5px;font-family:ui-monospace,monospace;}
+.scope-led{padding:2px 6px;border-radius:99px;font-size:9.5px;font-weight:800;background:rgba(34,197,94,.16);color:#4ade80;}
+.scope-led.warn{background:rgba(245,158,11,.2);color:#fde68a;}
+.scope-led.err{background:rgba(239,68,68,.22);color:#fca5a5;}
+canvas#scope{width:100%;height:110px;display:block;border-radius:6px;background:#020b09;border:1px solid #163b36;}
+.scope-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:10.5px;font-family:ui-monospace,monospace;}
+.scope-sig{color:#e2e8f0;font-weight:700;}
+.scope-val{color:#4ade80;font-weight:900;}
+.scope-val.warn{color:#fde68a;}
+.scope-val.err{color:#fca5a5;}
+
+.mod{background:rgba(20,33,56,.78);border:1px solid var(--border);border-radius:9px;padding:8px;}
+.mod-h{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:800;color:#f1f5f9;margin-bottom:6px;}
+.mod-tag{font-size:10px;font-family:ui-monospace,monospace;color:#7dd3fc;padding:2px 6px;border-radius:4px;background:rgba(56,189,248,.14);}
+.reg-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.reg-pill{padding:5px 7px;border-radius:6px;background:#08101d;border:1px solid #1e293b;display:flex;justify-content:space-between;font-family:ui-monospace,monospace;font-size:11px;}
+.reg-pill .rk{color:#94a3b8;font-weight:700;}
+.reg-pill .rv{color:#7dd3fc;font-weight:900;}
+.reg-pill.warn{border-color:rgba(245,158,11,.55);background:rgba(245,158,11,.1);}
+.reg-pill.warn .rv{color:#fde68a;}
+.inspect-box{font-size:12px;line-height:1.55;color:#cbd5e1;background:#08101d;border:1px solid #1e3150;border-radius:7px;padding:8px;}
+.inspect-box b{color:#7dd3fc;}
+.log-list{display:flex;flex-direction:column;gap:5px;max-height:130px;overflow-y:auto;}
+.log-item{padding:5px 7px;border-radius:6px;font-size:11px;line-height:1.4;background:#08101d;border-left:3px solid #38bdf8;color:#cbd5e1;}
+.log-item.warn{border-left-color:#f59e0b;color:#fde68a;}
+.log-item.ok{border-left-color:#22c55e;color:#bbf7d0;}
+.log-item.err{border-left-color:#ef4444;color:#fecaca;}
+
+.dock{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;
+  background:linear-gradient(180deg,#0e192d,#08101e);border-top:1px solid var(--border);z-index:25;
+}
+.dock-group{display:flex;align-items:center;gap:7px;}
+.act-btn{
+  min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--border);
+  background:#15233d;color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+}
+.act-btn:hover{border-color:#38bdf8;background:#1e3356;color:#fff;}
+.act-btn.hint{background:rgba(245,158,11,.16);border-color:#f59e0b;color:#fde68a;}
+.act-btn.primary{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#7dd3fc;color:#fff;}
+
+.map-overlay{
+  position:fixed;inset:0;z-index:60;
+  background:radial-gradient(circle at 50% 25%, #16294a 0%, #091224 62%, #050a14 100%);
+  display:none;flex-direction:column;align-items:center;justify-content:center;padding:22px;overflow-y:auto;
+}
+.map-overlay.show{display:flex;}
+.map-shell{width:min(1040px,96vw);display:flex;flex-direction:column;gap:18px;}
+.map-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;border-bottom:1px solid rgba(56,189,248,.22);padding-bottom:14px;flex-wrap:wrap;}
+.map-logo{font-size:25px;font-weight:900;color:#fff;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.map-logo .tag{font-size:11px;padding:3px 8px;border-radius:6px;background:rgba(14,165,233,.2);border:1px solid rgba(56,189,248,.45);color:#7dd3fc;font-weight:800;}
+.map-nodes{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+.node-card{
+  border-radius:14px;padding:15px 14px;background:linear-gradient(180deg,#152542,#0e192d);
+  border:1.5px solid #294168;display:flex;flex-direction:column;gap:9px;cursor:pointer;transition:.2s;
+}
+.node-card:hover{transform:translateY(-3px);border-color:#38bdf8;box-shadow:0 12px 30px rgba(14,165,233,.26);}
+.node-card.cleared{border-color:rgba(74,222,128,.6);background:linear-gradient(180deg,#122d36,#0c1b26);}
+.node-top{display:flex;align-items:center;justify-content:space-between;}
+.node-num{padding:3px 9px;border-radius:7px;font-size:11.5px;font-weight:900;background:#1e3a5f;color:#7dd3fc;}
+.node-card.cleared .node-num{background:#16a34a;color:#fff;}
+.node-stars{font-size:15px;letter-spacing:1px;color:#475569;}
+.node-stars .lit{color:#fbbf24;}
+.node-name{font-size:15px;font-weight:900;color:#fff;}
+.node-desc{font-size:12px;color:#cbd5e1;line-height:1.5;flex:1;}
+.node-cta{min-height:40px;display:grid;place-items:center;border-radius:8px;font-size:12.5px;font-weight:800;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;border:1px solid #7dd3fc;}
+
+.modal-bg{position:fixed;inset:0;z-index:70;background:rgba(4,9,18,.8);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:16px;}
+.modal-bg.show{display:flex;}
+.modal{width:min(560px,95vw);background:linear-gradient(180deg,#15233d,#0d1729);border:1.5px solid #33507d;border-radius:16px;overflow:hidden;}
+.modal-top{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:rgba(8,15,28,.65);}
+.modal-title{font-size:16px;font-weight:900;color:#fff;}
+.modal-close{min-width:40px;min-height:40px;border-radius:8px;border:1px solid var(--border);background:#1e293b;color:#e2e8f0;cursor:pointer;font-size:15px;font-weight:800;}
+.modal-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px;}
+.modal-foot{padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;}
+.m-btn{min-height:40px;padding:8px 16px;border-radius:9px;border:1px solid var(--border);background:#1e293b;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;}
+.m-btn.primary{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#7dd3fc;color:#fff;}
+.m-btn.next{background:linear-gradient(135deg,#16a34a,#059669);border-color:#86efac;color:#fff;}
+.diag-opt{width:100%;min-height:44px;padding:10px 12px;border-radius:9px;border:1.5px solid #2b446d;background:#0b1526;color:#f1f5f9;font-size:13px;font-weight:700;text-align:left;cursor:pointer;}
+.diag-opt:hover{border-color:#38bdf8;background:#142847;}
+.diag-opt.wrong{border-color:#ef4444;background:rgba(127,29,29,.35);color:#fecaca;}
+.stars-big{text-align:center;font-size:34px;letter-spacing:8px;color:#475569;}
+.stars-big .lit{color:#fbbf24;}
+.score-banner{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-radius:10px;background:rgba(15,23,42,.85);border:1px solid var(--border);}
+.score-num{font-size:28px;font-weight:900;font-family:ui-monospace,monospace;color:#4ade80;}
+.code-fix{background:#060c17;border:1px solid #263f63;border-radius:9px;padding:10px 12px;font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.55;color:#7dd3fc;white-space:pre-wrap;}
+
+@keyframes dashFlow{to{stroke-dashoffset:-28;}}
+.wire-pulse{stroke-dasharray:8 6;animation:dashFlow .85s linear infinite;}
+@keyframes popIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+@keyframes boardShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@media (max-width:960px){.main{grid-template-columns:1fr;grid-template-rows:1fr 220px;}.map-nodes{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hud">
+    <div class="hud-left">
+      <button class="map-btn" id="btnMap" type="button">🗺️ 排障任务单</button>
+      <div class="lvl-title-pill">
+        <span class="lvl-badge" id="lvlBadge">场景 1/3</span>
+        <span id="lvlTitle">P1.0 无 1ms 方波输出</span>
+      </div>
+    </div>
+    <div class="hud-center">
+      <div class="tele-bar">
+        <div class="tele-chip timer">⏱ <span id="timerVal">00:00</span></div>
+        <div class="tele-chip stars" id="liveStars">★★★</div>
+        <div class="tele-chip combo" id="comboChip">连击 x0</div>
+        <div class="tele-chip hearts" id="heartsChip">♥♥♥</div>
+        <div class="tele-chip xp">⚡ <span id="xpVal">0</span></div>
+      </div>
+    </div>
+    <div class="hud-right">
+      <button class="hud-btn active-probe" id="btnModeProbe" type="button">🔍 示波器探针</button>
+      <button class="hud-btn" id="btnModeFlag" type="button">🚩 锁定故障</button>
+      <button class="hud-btn" id="btnSound" type="button">🔊 音效开</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="stage-wrap">
+      <div class="sheet-frame" id="sheetFrame">
+        <div class="mission-strip" id="missionStrip">加载中...</div>
+        <div class="prog-chip">已定位故障：<b id="foundCount">0</b>/<b id="totalFaults">1</b></div>
+        <svg id="board" viewBox="0 0 1040 620" preserveAspectRatio="xMidYMid meet"></svg>
+        <canvas id="fx"></canvas>
+        <div class="alarm-banner" id="alarmBanner"></div>
+      </div>
+    </section>
+
+    <aside class="rack">
+      <div class="scope-box">
+        <div class="scope-hdr">
+          <span>CRT 实时示波器</span>
+          <span class="scope-led warn" id="scopeLed">WAIT · 待测</span>
+        </div>
+        <canvas id="scope" width="260" height="110"></canvas>
+        <div class="scope-meta">
+          <span class="scope-sig" id="scopeSig">点击原理图上的测试点探针</span>
+          <span class="scope-val warn" id="scopeVal">--</span>
+        </div>
+      </div>
+
+      <div class="mod">
+        <div class="mod-h">
+          <span>SFR 关键寄存器监视</span>
+          <span class="mod-tag">12.00 MHz</span>
+        </div>
+        <div class="reg-grid" id="regGrid"></div>
+      </div>
+
+      <div class="mod">
+        <div class="mod-h">
+          <span>当前测点诊断解读</span>
+          <span class="mod-tag" id="inspectCoord">--</span>
+        </div>
+        <div class="inspect-box" id="inspectBox">
+          用 <b>🔍 示波器探针</b> 点触电路图上的圆形测试点（TP1–TP12），观察信号在哪一级“断流”或“失准”；锁定根因后切换 <b>🚩 锁定故障</b>（或右键）拆雷！
+        </div>
+      </div>
+
+      <div class="mod" style="flex:1;min-height:110px;display:flex;flex-direction:column;">
+        <div class="mod-h">
+          <span>示波排障日志</span>
+          <span class="mod-tag" id="logCount">0 条</span>
+        </div>
+        <div class="log-list" id="logList"></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="dock">
+    <div class="dock-group">
+      <button class="act-btn" id="btnReset" type="button">↺ 重置本关</button>
+      <button class="act-btn hint" id="btnHint" type="button">💡 排查提示</button>
+      <button class="act-btn primary" id="btnHelp" type="button">📖 探针规则</button>
+    </div>
+    <div style="font-size:11.5px;color:#cbd5e1;">
+      🟢 青绿流动=信号正常 · 🟠 琥珀告警=下游受影响异常 · 🔴 根因故障请用🚩锁定
+    </div>
+  </footer>
+</div>
+
+<div class="map-overlay show" id="mapOverlay">
+  <div class="map-shell">
+    <div class="map-hero">
+      <div>
+        <div class="map-logo">
+          <span>💣 芯排雷 · 80C51 定时器内部电路探针排障实验室</span>
+          <span class="tag">第5章 · 原理图信号断流推理</span>
+        </div>
+        <div style="font-size:13px;color:#cbd5e1;margin-top:5px;">
+          这不是普通扫雷！把示波器探针直接搭在 80C51 定时器内部逻辑框图上，顺着时钟→门控→计数→中断链条找出隐藏故障！
+        </div>
+      </div>
+      <div class="tele-bar">
+        <div class="tele-chip stars" id="mapStarsTotal">★ 0/9</div>
+        <div class="tele-chip xp">⚡ <span id="mapXp">0</span> XP</div>
+      </div>
+    </div>
+    <div class="map-nodes" id="mapNodes"></div>
+    <div style="display:flex;justify-content:flex-end;">
+      <button class="map-btn" id="btnCloseMap" type="button">进入当前场景 ▶</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="diagModal">
+  <div class="modal">
+    <div class="modal-top">
+      <div class="modal-title" id="diagModalTitle">🚩 确认故障根因</div>
+      <button class="modal-close" id="btnDiagCancel" type="button">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:13px;color:#e2e8f0;line-height:1.5;" id="diagPrompt"></div>
+      <div id="diagOptions" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="resultModal">
+  <div class="modal">
+    <div class="modal-top">
+      <div class="modal-title" id="resTitle">排障完成</div>
+      <button class="modal-close" id="btnResClose" type="button">✕</button>
+    </div>
+    <div class="modal-body" id="resBody"></div>
+    <div class="modal-foot" id="resFoot"></div>
+  </div>
+</div>
+
+<!-- DATA-DRIVEN SCHEMATIC PROBE SCENARIOS (§5.4 minegame-data.json) -->
+<script type="application/json" id="minegame-data">
+{
+  "title": "80C51 定时器电路框图排障扫雷",
+  "slug": "u5-timer-minesweeper",
+  "version": "v2",
+  "nodes": [
+    { "id": "xtal",   "tp": "TP1", "label": "XTAL 晶振 & ÷12", "x": 46,  "y": 146, "w": 152, "h": 92,  "wireTo": "ct" },
+    { "id": "ct",     "tp": "TP2", "label": "C/T 模式开关",     "x": 244, "y": 146, "w": 134, "h": 92,  "wireTo": "gate_and" },
+    { "id": "gate",   "tp": "TP3", "label": "GATE 门控 / INTx", "x": 114, "y": 334, "w": 168, "h": 88,  "wireTo": "gate_and" },
+    { "id": "trx",    "tp": "TP4", "label": "TRx 运行控制位",   "x": 114, "y": 466, "w": 168, "h": 82,  "wireTo": "gate_and" },
+    { "id": "gate_and","tp":"TP5", "label": "计数门控与门",     "x": 424, "y": 236, "w": 132, "h": 112, "wireTo": "counter" },
+    { "id": "mode",   "tp": "TP6", "label": "TMOD[M1M0] 方式",  "x": 424, "y": 442, "w": 154, "h": 84,  "wireTo": "counter" },
+    { "id": "reload", "tp": "TP7", "label": "THx / TLx 初值源", "x": 606, "y": 442, "w": 164, "h": 84,  "wireTo": "counter" },
+    { "id": "counter","tp": "TP8", "label": "16/8位 计数器",    "x": 606, "y": 198, "w": 164, "h": 148, "wireTo": "tfx" },
+    { "id": "tfx",    "tp": "TP9", "label": "TFx 溢出标志",     "x": 824, "y": 136, "w": 164, "h": 76,  "wireTo": "etx" },
+    { "id": "etx",    "tp": "TP10","label": "ETx 局部允许位",   "x": 824, "y": 248, "w": 164, "h": 76,  "wireTo": "ea" },
+    { "id": "ea",     "tp": "TP11","label": "EA 全局总中断",    "x": 824, "y": 360, "w": 164, "h": 76,  "wireTo": "p1" },
+    { "id": "p1",     "tp": "TP12","label": "ISR & P1 输出波形", "x": 824, "y": 476, "w": 164, "h": 84,  "wireTo": null }
+  ],
+  "scenarios": [
+    {
+      "id": "sc1",
+      "num": "场景 01",
+      "badge": "入门 · 1 故障",
+      "title": "P1.0 无 1ms 方波输出",
+      "summary": "12MHz 下配置 T0 方式 1 产生 1ms 方波，但 P1.0 示波器只见 5V 直线。用探针找出断流位置！",
+      "brief": "任务目标：T0 方式 1 @12MHz 定时 1ms 翻转 P1.0，当前 P1.0 恒高无方波！点测原理图探点找出 1 个故障源。",
+      "parSec": 65,
+      "minPlausibleSec": 5,
+      "registers": [
+        { "k": "TMOD", "v": "01H", "warn": false },
+        { "k": "TCON", "v": "00H", "warn": true },
+        { "k": "TH0/TL0", "v": "FC18H", "warn": false },
+        { "k": "IE", "v": "82H", "warn": false }
+      ],
+      "fixedWave": { "type": "square", "label": "已修复：P1.0 500Hz 标准方波 (T=2ms)", "reading": "500 Hz · 5Vpp" },
+      "fixCode": "MOV TMOD, #01H   ; T0 方式1\nMOV TH0,  #0FCH  ; 1ms 初值 FC18H\nMOV TL0,  #18H\nMOV IE,   #82H   ; EA=1, ET0=1\nSETB TR0         ; ← 修复：启动定时器 T0！",
+      "baseReadings": {
+        "xtal":     { "reading": "12.00MHz / Tcy=1μs ✓", "wave": "sine", "note": "晶振与 12 分频器正常工作，1MHz 脉冲到达 C/T 开关。" },
+        "ct":       { "reading": "C/T0=0 (内部定时) ✓", "wave": "pulse", "note": "已选择内部机器周期脉冲送往门控与门。" },
+        "gate":     { "reading": "GATE0=0 (独立控制) ✓", "wave": "pulse", "note": "非门控模式，与门不受 INT0 引脚拉低影响。" },
+        "trx":      { "reading": "TR0 = 1 ✓", "wave": "pulse", "note": "启动控制位状态。" },
+        "gate_and": { "reading": "门控输出 = 1 ✓", "wave": "pulse", "note": "门控与门放行。" },
+        "mode":     { "reading": "M1M0=01 (方式1) ✓", "wave": "pulse", "note": "16 位全量程定时模式配置无误。" },
+        "reload":   { "reading": "FC18H (64536) ✓", "wave": "pulse", "note": "初值计算精确：65536 - 1000 = FC18H。" },
+        "counter":  { "reading": "TL0/TH0 递增中 ✓", "wave": "saw", "note": "计数器锯齿波递增。" },
+        "tfx":      { "reading": "TF0 周期置 1 ✓", "wave": "pulse", "note": "溢出标志按期触发。" },
+        "etx":      { "reading": "ET0 = 1 (局部放行) ✓", "wave": "pulse", "note": "IE.1 已置位允许 T0 中断。" },
+        "ea":       { "reading": "EA = 1 (总中断开) ✓", "wave": "pulse", "note": "IE.7 已置位允许 CPU 响应。" },
+        "p1":       { "reading": "P1.0 500Hz 方波 ✓", "wave": "square", "note": "每 1ms 翻转输出。" }
+      },
+      "faults": [
+        {
+          "node": "trx",
+          "type": "TCON.4 (TR0=0) 未执行 SETB TR0",
+          "reading": "TR0 = 0 (停机!) ⚠",
+          "wave": "flat-low",
+          "note": "TCON=00H，TR0 为 0 导致计数门控死死关断。",
+          "confirmQuestion": "测得晶振 12MHz、TMOD=01H、FC18H、IE=82H 全通，但门控与门后信号断流且 TCON=00H，根因是？",
+          "options": [
+            "程序漏写 SETB TR0（TCON.4=0），定时器未启动",
+            "IE=82H 没有打开外部中断 EX0",
+            "FC18H 初值算错导致溢出时间为 0"
+          ],
+          "correctIndex": 0,
+          "affects": {
+            "gate_and": { "reading": "与门输出 = 0 (断流!) ⚠", "wave": "flat-low", "note": "虽然时钟到达，但 TR0=0 把计数门关断。" },
+            "counter":  { "reading": "停在 FC18H 不计数 ⚠", "wave": "flat-low", "note": "计数器无脉冲输入，数值恒定静止。" },
+            "tfx":      { "reading": "TF0 = 0 (从未溢出) ⚠", "wave": "flat-low", "note": "计数器未运行，溢出触发器保持 0。" },
+            "p1":       { "reading": "P1.0 恒定 5.0V (0Hz) ⚠", "wave": "flat-high", "note": "ISR 从未进入，P1.0 呈一条 5V 直流直线。" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc2",
+      "num": "场景 02",
+      "badge": "标准 · 2 故障",
+      "title": "TF0 已溢出却不进中断且周期漂移",
+      "summary": "TCON=30H 说明 TF0 已经溢出，但 ISR 一次没进；强行观测发现二次溢出间隔变成 65.54ms！",
+      "brief": "双故障排查：TF0=1 已置位却未进 ISR，且溢出周期漂移至 65.54ms！探针追踪断流点并锁定全部 2 处故障。",
+      "parSec": 90,
+      "minPlausibleSec": 7,
+      "registers": [
+        { "k": "TMOD", "v": "01H", "warn": false },
+        { "k": "TCON", "v": "30H", "warn": false },
+        { "k": "IE", "v": "02H", "warn": true },
+        { "k": "溢出周期", "v": "65.54ms", "warn": true }
+      ],
+      "fixedWave": { "type": "square", "label": "已修复：EA=1 + ISR 重装 FC18H → 稳定 1ms 定时", "reading": "500 Hz · 1ms" },
+      "fixCode": "MOV IE, #82H      ; ← 修复1：补开总中断 EA=1 (原02H)\nT0_ISR:\n  MOV TH0, #0FCH  ; ← 修复2：方式1无自动重装，ISR必须手动重装！\n  MOV TL0, #18H\n  CPL P1.0\n  RETI",
+      "baseReadings": {
+        "xtal":     { "reading": "12.00MHz / Tcy=1μs ✓", "wave": "sine", "note": "主频精准。" },
+        "ct":       { "reading": "C/T0=0 (定时模式) ✓", "wave": "pulse", "note": "内部脉冲连通。" },
+        "gate":     { "reading": "GATE0=0 ✓", "wave": "pulse", "note": "无外部锁死。" },
+        "trx":      { "reading": "TR0 = 1 (运行中) ✓", "wave": "pulse", "note": "TCON.4 已置位启动。" },
+        "gate_and": { "reading": "1MHz 脉冲放行 ✓", "wave": "pulse", "note": "计数通路畅通。" },
+        "mode":     { "reading": "M1M0=01 (方式1) ✓", "wave": "pulse", "note": "16位非自动重装模式。" },
+        "reload":   { "reading": "ISR 初值重装 ✓", "wave": "pulse", "note": "方式 1 溢出后必须在 ISR 内重装 FC18H。" },
+        "counter":  { "reading": "FC18H→FFFFH 正常 ✓", "wave": "saw", "note": "首次溢出耗时 1.00ms。" },
+        "tfx":      { "reading": "TF0 = 1 (已溢出!) ✓", "wave": "pulse", "note": "硬件已发出溢出请求，证明前端计数没问题。" },
+        "etx":      { "reading": "ET0 = 1 (局部已开) ✓", "wave": "pulse", "note": "IE.1 为 1，T0 分闸门已开。" },
+        "ea":       { "reading": "EA = 1 ✓", "wave": "pulse", "note": "CPU 总中断允许。" },
+        "p1":       { "reading": "P1.0 500Hz 方波 ✓", "wave": "square", "note": "预期输出波形。" }
+      },
+      "faults": [
+        {
+          "node": "ea",
+          "type": "IE.7 (EA=0) 全局总中断未打开",
+          "reading": "EA = 0 (IE=02H!) ⚠",
+          "wave": "flat-low",
+          "note": "只开了局部 ET0=1 忘了 SETB EA，TF0=1 请求被拦在 CPU 门外。",
+          "confirmQuestion": "TF0=1 且 ET0=1，但信号在总中断开关处彻底断流，IE 监视显示 02H，根因是？",
+          "options": [
+            "总中断开关 EA=0（IE 误写为 02H，应为 82H 打开 bit7）",
+            "TF0 必须手动软件清零才能进中断",
+            "方式 1 不允许触发中断"
+          ],
+          "correctIndex": 0,
+          "affects": {
+            "p1": { "reading": "ISR=0次 · P1.0 0Hz ⚠", "wave": "flat-high", "note": "中断门关断导致 ISR 从未执行。" }
+          }
+        },
+        {
+          "node": "reload",
+          "type": "方式1 ISR 漏写 TH0/TL0 初值重装",
+          "reading": "溢出后从 0000H 起计! ⚠",
+          "wave": "saw-slow",
+          "note": "方式 1 没有硬件自动重装，ISR 漏写重装导致周期变成 65536μs = 65.54ms！",
+          "confirmQuestion": "首次溢出为 1ms，第二次却变成 65.54ms（计数器从 0000H 起计），原因在于？",
+          "options": [
+            "方式 1 溢出归零后需软件重装，ISR 中漏写了 MOV TH0/#0FCH 与 MOV TL0/#18H",
+            "晶振自动降频 65 倍",
+            "TR0 溢出后自动清零"
+          ],
+          "correctIndex": 0,
+          "affects": {
+            "counter": { "reading": "周期漂移 65.54ms! ⚠", "wave": "saw-slow", "note": "计数器从 0000H 满程数到 FFFFH。" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc3",
+      "num": "场景 03",
+      "badge": "挑战 · 3 故障",
+      "title": "T1 方式 2 自动重装波发生器失灵",
+      "summary": "要求 T1 方式 2 每 200μs 溢出翻转 P1.1（初值 38H），当前 T1 彻底不动且多处配置出错！",
+      "brief": "终极排障：T1 方式 2 自动重装 200μs 定时（P1.1 输出 2.5kHz）全线失灵！找出隐藏的 3 个故障。",
+      "parSec": 115,
+      "minPlausibleSec": 9,
+      "registers": [
+        { "k": "TMOD", "v": "90H", "warn": true },
+        { "k": "TCON", "v": "40H", "warn": false },
+        { "k": "TH1/TL1", "v": "00H/38H", "warn": true },
+        { "k": "IE", "v": "88H", "warn": false }
+      ],
+      "fixedWave": { "type": "square", "label": "已修复：GATE1=0 · 方式2 · TH1=38H → 2.5kHz 方波", "reading": "2.50 kHz 方波" },
+      "fixCode": "MOV TMOD, #20H   ; ← 修复1&2：GATE1=0 且 M1M0=10 (方式2)\nMOV TH1,  #38H   ; ← 修复3：重装值 256-200 = 38H\nMOV TL1,  #38H\nMOV IE,   #88H   ; EA=1, ET1=1\nSETB TR1",
+      "baseReadings": {
+        "xtal":     { "reading": "12.00MHz / Tcy=1μs ✓", "wave": "sine", "note": "晶振正常。" },
+        "ct":       { "reading": "C/T1=0 (内部定时) ✓", "wave": "pulse", "note": "TMOD.6=0 选择内部定时脉冲。" },
+        "gate":     { "reading": "GATE1=0 ✓", "wave": "pulse", "note": "不受外部 INT1 制约。" },
+        "trx":      { "reading": "TR1 = 1 (已置位) ✓", "wave": "pulse", "note": "TCON=40H，TR1 已启动。" },
+        "gate_and": { "reading": "门控与门放行 ✓", "wave": "pulse", "note": "脉冲应送达 T1。" },
+        "mode":     { "reading": "M1M0=10 (方式2) ✓", "wave": "pulse", "note": "8位自动重装模式。" },
+        "reload":   { "reading": "TH1=TL1=38H ✓", "wave": "pulse", "note": "256-200 = 56 = 38H。" },
+        "counter":  { "reading": "TL1 38H→FFH 递增 ✓", "wave": "saw", "note": "每 200μs 溢出一次。" },
+        "tfx":      { "reading": "TF1 5000次/秒 ✓", "wave": "pulse", "note": "高速溢出请求。" },
+        "etx":      { "reading": "ET1 = 1 (IE.3) ✓", "wave": "pulse", "note": "T1 中断已允许。" },
+        "ea":       { "reading": "EA = 1 (IE.7) ✓", "wave": "pulse", "note": "全局总中断已开。" },
+        "p1":       { "reading": "P1.1 2.5kHz 方波 ✓", "wave": "square", "note": "稳定输出方波。" }
+      },
+      "faults": [
+        {
+          "node": "gate",
+          "type": "GATE1=1 且 P3.3(INT1)=0V 锁死门控",
+          "reading": "GATE1=1, INT1=0V ⚠",
+          "wave": "flat-low",
+          "note": "TMOD 高4位 bit7=1 打开了硬件门控，而外部 INT1 引脚为低电平锁死了计数与门。",
+          "confirmQuestion": "TR1=1 已置位，但门控与门输出依然为 0，且 TMOD=90H、P3.3(INT1)=0V，原因在于？",
+          "options": [
+            "GATE1=1 启用了外部硬件门控，而 INT1 引脚为 0V 锁死了 T1",
+            "T1 不能使用内部 12MHz 时钟",
+            "TR1 必须和 TR0 同时置 1"
+          ],
+          "correctIndex": 0,
+          "affects": {
+            "gate_and": { "reading": "门控被 INT1 锁死=0 ⚠", "wave": "flat-low", "note": "或门输出0导致与门被阻断。" },
+            "p1":       { "reading": "P1.1 无波形 (0Hz) ⚠", "wave": "flat-high", "note": "定时器无法输出脉冲。" }
+          }
+        },
+        {
+          "node": "mode",
+          "type": "TMOD[5:4] 误配为 01（方式1而非方式2）",
+          "reading": "M1M0=01 (方式1!) ⚠",
+          "wave": "saw-slow",
+          "note": "TMOD=90H 高4位 1001B，bit5:4=01 是方式 1！方式 2 自动重装应设为 10 (20H)。",
+          "confirmQuestion": "TMOD 高 4 位为 9H (1001B)，其中 M1M0=01，导致失去 8 位自动重装，应改为？",
+          "options": [
+            "M1M0 改为 10（即 TMOD=#20H，启用方式 2 自动重装）",
+            "M1M0 改为 00（方式 0）",
+            "M1M0 改为 11（方式 3）"
+          ],
+          "correctIndex": 0,
+          "affects": {
+            "counter": { "reading": "无自动重装通路! ⚠", "wave": "saw-slow", "note": "当前按 16 位方式 1 串联，不会自动从 TH1 重装。" }
+          }
+        },
+        {
+          "node": "reload",
+          "type": "TH1 重装值错填为 00H（应为 38H）",
+          "reading": "TH1=00H (非38H!) ⚠",
+          "wave": "saw-slow",
+          "note": "方式 2 溢出后硬件把 TH1 装回 TL1，TH1=00H 会导致定时周期漂移成 256μs。",
+          "confirmQuestion": "方式 2 下 TL1=38H 但 TH1=00H，溢出自动重装后会发生什么？",
+          "options": [
+            "第 2 次起 TL1 被重装成 00H，周期变成 256μs 而非 200μs（TH1 必须同设 38H）",
+            "方式 2 只读 TL1，TH1 必须填 00H",
+            "TH1=00H 会触发看门狗复位"
+          ],
+          "correctIndex": 0,
+          "affects": {}
+        }
+      ]
+    }
+  ]
+}
+</script>
+
+<script>
+/* ===== INLINE OFFLINE-SAFE GAME BRIDGE (§5.3 & §5.5) ===== */
+(function (global) {
+  'use strict';
+  var lastSentAt = Object.create(null);
+  function clamp(v, lo, hi) { var n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo; }
+  function calcScore(opts) {
+    var o = opts || {}, ac = clamp(o.accuracy == null ? 1 : o.accuracy, 0, 1), el = Math.max(0, Number(o.elapsedSec) || 0), ps = Math.max(10, Number(o.parSec) || 90);
+    var sb = ac >= 0.5 ? (el <= ps ? 20 : Math.max(0, Math.round(20 * (1 - (el - ps) / (ps * 1.5))))) : 0;
+    var bn = Math.max(0, 20 - Math.max(0, Number(o.mistakes) || 0) * 5);
+    return Math.min(100, Math.round(60 * ac + sb + bn));
+  }
+  function calcStars(score) { var s = Number(score) || 0; return s >= 90 ? 3 : s >= 75 ? 2 : s >= 60 ? 1 : 0; }
+  function showToast(text) {
+    var old = document.getElementById('edu-game-bridge-toast');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var el = document.createElement('div');
+    el.id = 'edu-game-bridge-toast'; el.textContent = text;
+    el.style.cssText = 'position:fixed;right:16px;bottom:60px;z-index:9999;padding:8px 14px;border-radius:10px;background:rgba(15,27,48,.96);border:1px solid rgba(56,189,248,.5);color:#e2e8f0;font-size:12px;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,.45);pointer-events:none;';
+    document.body.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3200);
+  }
+  function reportAttempt(opts) {
+    var o = opts || {}, slug = String(o.slug || '').trim();
+    if (!slug || !/^https?:$/.test(location.protocol)) return Promise.resolve({ ok: false });
+    var now = Date.now(); var dkey = slug + ':' + (o.level || 1); if (lastSentAt[dkey] && now - lastSentAt[dkey] < 2000) return Promise.resolve({ ok: false });
+    lastSentAt[dkey] = now;
+    var sc = Math.round(clamp(o.score, 0, 100)), st = o.stars == null ? calcStars(sc) : Math.round(clamp(o.stars, 0, 3));
+    var du = Math.max(0, Math.round(Number(o.durationSec) || 0)), to = Math.max(1, Math.round(Number(o.totalCount) || 1));
+    var co = Math.round(clamp(o.correctCount == null ? to : o.correctCount, 0, to));
+    var dt = Object.assign({}, o.detail || {}, { stars: st, level: o.level || 1, totalLevels: o.totalLevels || 1, flaggedFast: sc >= 95 && du < (o.minPlausibleSec || 3) });
+    return fetch('/api/quiz/static-attempt', {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quizId: 'game:' + slug, quizVersion: o.version || 'v2', score: sc, totalQuestions: to, correctAnswers: co, timeSpentSec: du, duration: du, payload: dt, detail: dt })
+    }).then(function (r) { if (r && r.ok) showToast('✓ 已同步平台成绩 · ' + sc + ' 分 ' + '★'.repeat(st)); return { ok: !!(r && r.ok) }; }).catch(function () { return { ok: false }; });
+  }
+  global.EduGameBridge = { calcScore: calcScore, calcStars: calcStars, reportAttempt: reportAttempt };
+})(window);
+
+(function () {
+  'use strict';
+  const DATA = JSON.parse(document.getElementById('minegame-data').textContent);
+  const STORAGE_KEY = 'educog_u5_timer_minesweeper_v2';
+  let progress = { stars: {}, bestScore: {}, xp: 0 };
+  try {
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (s) progress = { stars: s.stars || {}, bestScore: s.bestScore || {}, xp: s.xp || 0 };
+  } catch (e) {}
+  function saveProgress() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) {} }
+
+  let soundOn = true, audioCtx = null;
+  function tone(freq, dur, type, slideTo) {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  const fxCanvas = document.getElementById('fx'), fxCtx = fxCanvas.getContext('2d');
+  let particles = [];
+  function resizeFx() {
+    const r = document.getElementById('sheetFrame').getBoundingClientRect();
+    fxCanvas.width = Math.max(1, r.width); fxCanvas.height = Math.max(1, r.height);
+  }
+  window.addEventListener('resize', resizeFx);
+  function spawnBurst(sx, sy, color, count) {
+    const r = document.getElementById('board').getBoundingClientRect();
+    const px = (sx / 1040) * r.width, py = (sy / 620) * r.height;
+    for (let i = 0; i < (count || 16); i++) {
+      const a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 4;
+      particles.push({ x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, color: color || '#38bdf8', sz: 2.5 + Math.random() * 2.5 });
+    }
+  }
+  function spawnConfetti() {
+    const cols = ['#38bdf8', '#22c55e', '#fbbf24', '#c084fc'];
+    for (let i = 0; i < 65; i++) particles.push({ x: Math.random() * fxCanvas.width, y: -10, vx: (Math.random() - 0.5) * 4, vy: 2.5 + Math.random() * 4.5, life: 1.8, color: cols[i % cols.length], sz: 4 + Math.random() * 4 });
+  }
+
+  let scIdx = 0, mode = 'probe', nodeStates = {}, nodeModels = {}, selectedNode = null;
+  let lives = 3, combo = 0, mistakes = 0, clearedFaults = 0, elapsedSec = 0, timerHandle = null, finished = false;
+  let logs = [], currentWave = 'flat-high', scopePhase = 0;
+
+  const dom = {
+    board: document.getElementById('board'),
+    sheetFrame: document.getElementById('sheetFrame'),
+    missionStrip: document.getElementById('missionStrip'),
+    foundCount: document.getElementById('foundCount'),
+    totalFaults: document.getElementById('totalFaults'),
+    alarmBanner: document.getElementById('alarmBanner'),
+    lvlBadge: document.getElementById('lvlBadge'),
+    lvlTitle: document.getElementById('lvlTitle'),
+    timerVal: document.getElementById('timerVal'),
+    liveStars: document.getElementById('liveStars'),
+    comboChip: document.getElementById('comboChip'),
+    heartsChip: document.getElementById('heartsChip'),
+    xpVal: document.getElementById('xpVal'),
+    btnModeProbe: document.getElementById('btnModeProbe'),
+    btnModeFlag: document.getElementById('btnModeFlag'),
+    scope: document.getElementById('scope'),
+    scopeLed: document.getElementById('scopeLed'),
+    scopeSig: document.getElementById('scopeSig'),
+    scopeVal: document.getElementById('scopeVal'),
+    regGrid: document.getElementById('regGrid'),
+    inspectCoord: document.getElementById('inspectCoord'),
+    inspectBox: document.getElementById('inspectBox'),
+    logList: document.getElementById('logList'),
+    logCount: document.getElementById('logCount'),
+    mapOverlay: document.getElementById('mapOverlay'),
+    mapNodes: document.getElementById('mapNodes'),
+    mapStarsTotal: document.getElementById('mapStarsTotal'),
+    mapXp: document.getElementById('mapXp'),
+    diagModal: document.getElementById('diagModal'),
+    diagModalTitle: document.getElementById('diagModalTitle'),
+    diagPrompt: document.getElementById('diagPrompt'),
+    diagOptions: document.getElementById('diagOptions'),
+    resultModal: document.getElementById('resultModal'),
+    resTitle: document.getElementById('resTitle'),
+    resBody: document.getElementById('resBody'),
+    resFoot: document.getElementById('resFoot')
+  };
+
+  function fmtTime(s) { return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+  function setMode(m) {
+    mode = m;
+    dom.btnModeProbe.classList.toggle('active-probe', mode === 'probe');
+    dom.btnModeFlag.classList.toggle('active-flag', mode === 'flag');
+  }
+  function addLog(text, kind) {
+    logs.unshift({ text, kind: kind || 'info', t: fmtTime(elapsedSec) });
+    if (logs.length > 25) logs.pop();
+    dom.logCount.textContent = logs.length + ' 条';
+    dom.logList.innerHTML = logs.map(l => `<div class="log-item ${l.kind}"><b>[${l.t}]</b> ${l.text}</div>`).join('');
+  }
+  function triggerAlarm(msg) {
+    dom.sheetFrame.classList.remove('alarm'); void dom.sheetFrame.offsetWidth; dom.sheetFrame.classList.add('alarm');
+    dom.alarmBanner.textContent = '⚠ ' + msg; dom.alarmBanner.classList.add('show');
+    clearTimeout(triggerAlarm._t); triggerAlarm._t = setTimeout(() => dom.alarmBanner.classList.remove('show'), 2800);
+  }
+
+  function buildScenarioModel(sc) {
+    const out = {};
+    DATA.nodes.forEach(n => {
+      const b = sc.baseReadings[n.id];
+      out[n.id] = { ...n, reading: b.reading, wave: b.wave, note: b.note, status: 'normal', faultObj: null };
+    });
+    sc.faults.forEach(f => {
+      const target = out[f.node];
+      target.status = 'fault';
+      target.reading = f.reading;
+      target.wave = f.wave;
+      target.note = f.note;
+      target.faultObj = f;
+      if (f.affects) {
+        Object.keys(f.affects).forEach(nid => {
+          if (out[nid] && out[nid].status !== 'fault') {
+            const ov = f.affects[nid];
+            out[nid].status = 'anomaly';
+            out[nid].reading = ov.reading;
+            if (ov.wave) out[nid].wave = ov.wave;
+            if (ov.note) out[nid].note = ov.note;
+          }
+        });
+      }
+    });
+    return out;
+  }
+
+  function renderSchematic() {
+    const sc = DATA.scenarios[scIdx];
+    const allCleared = clearedFaults >= sc.faults.length;
+
+    let svg = `
+      <defs>
+        <pattern id="bpGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+          <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(56,189,248,0.08)" stroke-width="1"/>
+        </pattern>
+      </defs>
+      <rect width="1040" height="620" fill="url(#bpGrid)"/>
+      <text x="520" y="96" text-anchor="middle" fill="#38bdf8" font-size="13" font-weight="900" opacity="0.75">80C51 定时器内部信号链路原理图（点击圆形探点 TP1–TP12 测量波形与寄存器线索）</text>
+    `;
+
+    // Signal wires between schematic blocks
+    const links = [
+      ['xtal', 'ct'], ['ct', 'gate_and'], ['gate', 'gate_and'], ['trx', 'gate_and'],
+      ['gate_and', 'counter'], ['mode', 'counter'], ['reload', 'counter'],
+      ['counter', 'tfx'], ['tfx', 'etx'], ['etx', 'ea'], ['ea', 'p1']
+    ];
+    links.forEach(([fromId, toId]) => {
+      const a = nodeModels[fromId], b = nodeModels[toId];
+      const ax = a.x + a.w / 2, ay = a.y + a.h / 2;
+      const bx = b.x + b.w / 2, by = b.y + b.h / 2;
+      const mx = (ax + bx) / 2;
+      const d = `M ${ax} ${ay} L ${mx} ${ay} L ${mx} ${by} L ${bx} ${by}`;
+      const stA = nodeStates[fromId];
+      let col = '#274066', cls = '', w = 2.5;
+      if (allCleared) { col = '#22c55e'; cls = 'wire-pulse'; w = 3.5; }
+      else if (stA === 'probed' || stA === 'cleared' || stA === 'mishit') {
+        const isWarn = a.status === 'anomaly' || stA === 'mishit';
+        col = isWarn ? '#f59e0b' : '#22c55e';
+        cls = isWarn ? '' : 'wire-pulse';
+        w = 3;
+      }
+      svg += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" class="${cls}" opacity="0.88"/>`;
+    });
+
+    // Schematic blocks + TP probe circles
+    DATA.nodes.forEach(n => {
+      const m = nodeModels[n.id];
+      const st = nodeStates[n.id]; // hidden | probed | cleared | mishit
+      let bg = '#112039', border = '#2f4b78', badgeCol = '#7dd3fc', statusTxt = '未测量 · 点击探针';
+      if (allCleared || st === 'cleared') {
+        bg = '#112f28'; border = '#22c55e'; badgeCol = '#4ade80';
+        statusTxt = st === 'cleared' ? '✓ 故障已合闸修复' : m.reading;
+      } else if (st === 'mishit') {
+        bg = '#38131a'; border = '#ef4444'; badgeCol = '#fca5a5';
+        statusTxt = '💥 ' + m.reading;
+      } else if (st === 'probed') {
+        if (m.status === 'anomaly') {
+          bg = '#2d1f0d'; border = '#f59e0b'; badgeCol = '#fde68a';
+          statusTxt = m.reading;
+        } else {
+          bg = '#0f2828'; border = '#22c55e'; badgeCol = '#86efac';
+          statusTxt = m.reading;
+        }
+      }
+      const isSel = selectedNode === n.id;
+      const tpX = n.x + n.w - 18, tpY = n.y + 18;
+      svg += `
+        <g class="sch-node" data-nid="${n.id}" style="cursor:pointer;">
+          <rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="10" fill="${bg}" stroke="${isSel ? '#7dd3fc' : border}" stroke-width="${isSel ? 2.8 : 1.8}"/>
+          <text x="${n.x + 11}" y="${n.y + 23}" fill="#f8fafc" font-size="12.5" font-weight="900">${n.label}</text>
+          <text x="${n.x + 11}" y="${n.y + 42}" fill="#64748b" font-size="10" font-weight="800" font-family="ui-monospace,monospace">${n.tp} 探点</text>
+          <text x="${n.x + 11}" y="${n.y + n.h - 14}" fill="${badgeCol}" font-size="11" font-weight="800" font-family="ui-monospace,monospace">${statusTxt}</text>
+          <circle cx="${tpX}" cy="${tpY}" r="9" fill="${st === 'hidden' ? '#09111f' : badgeCol}" stroke="#7dd3fc" stroke-width="2"/>
+          <text x="${tpX}" y="${tpY + 3.5}" text-anchor="middle" fill="${st === 'hidden' ? '#7dd3fc' : '#09111f'}" font-size="9" font-weight="900">${st === 'cleared' ? '✓' : (st === 'mishit' ? '!' : '⚡')}</text>
+        </g>
+      `;
+    });
+
+    // Output physical LED indicator next to P1 block
+    svg += `
+      <g>
+        <circle cx="1012" cy="518" r="14" fill="${allCleared ? '#22c55e' : '#1e293b'}" stroke="${allCleared ? '#86efac' : '#475569'}" stroke-width="2"/>
+        <text x="1012" y="548" text-anchor="middle" fill="${allCleared ? '#86efac' : '#94a3b8'}" font-size="10" font-weight="800">${allCleared ? '输出方波' : '无波形'}</text>
+      </g>
+    `;
+
+    dom.board.innerHTML = svg;
+    dom.board.querySelectorAll('.sch-node').forEach(el => {
+      const nid = el.dataset.nid;
+      el.addEventListener('click', () => { if (mode === 'flag') handleFlag(nid); else handleProbe(nid); });
+      el.addEventListener('contextmenu', e => { e.preventDefault(); handleFlag(nid); });
+    });
+  }
+
+  function inspectNode(nid) {
+    const m = nodeModels[nid];
+    const st = nodeStates[nid];
+    selectedNode = nid;
+    dom.inspectCoord.textContent = m.tp;
+    if (st === 'hidden') {
+      dom.inspectBox.innerHTML = `<b>${m.tp} · ${m.label}</b>：尚未测量，左键探针读取测量值。`;
+      return;
+    }
+    currentWave = st === 'cleared' ? DATA.scenarios[scIdx].fixedWave.type : m.wave;
+    dom.scopeSig.textContent = `${m.tp} ${m.label}`;
+    dom.scopeVal.textContent = m.reading;
+    if (st === 'cleared') {
+      dom.scopeLed.className = 'scope-led'; dom.scopeLed.textContent = 'FIXED · 已修复'; dom.scopeVal.className = 'scope-val';
+      dom.inspectBox.innerHTML = `<b style="color:#4ade80;">✓ 已修复故障：</b>${m.faultObj.type}<br>${m.note}`;
+    } else if (st === 'mishit') {
+      dom.scopeLed.className = 'scope-led err'; dom.scopeLed.textContent = 'FAULT · 故障源'; dom.scopeVal.className = 'scope-val err';
+      dom.inspectBox.innerHTML = `<b style="color:#fca5a5;">💥 故障根因点：</b>${m.reading}<br>${m.note}`;
+    } else if (m.status === 'anomaly') {
+      dom.scopeLed.className = 'scope-led warn'; dom.scopeLed.textContent = 'WARN · 异常线索'; dom.scopeVal.className = 'scope-val warn';
+      dom.inspectBox.innerHTML = `<b style="color:#fde68a;">⚠ 异常测量值：</b>${m.reading}<br>${m.note}`;
+    } else {
+      dom.scopeLed.className = 'scope-led'; dom.scopeLed.textContent = 'OK · 信号正常'; dom.scopeVal.className = 'scope-val';
+      dom.inspectBox.innerHTML = `<b style="color:#86efac;">✓ 测量正常：</b>${m.reading}<br>${m.note}`;
+    }
+  }
+
+  function handleProbe(nid) {
+    if (finished) return;
+    const st = nodeStates[nid];
+    if (st !== 'hidden') { inspectNode(nid); renderSchematic(); return; }
+    const m = nodeModels[nid];
+    if (m.status === 'fault') {
+      lives = Math.max(0, lives - 1); mistakes++; combo = 0;
+      nodeStates[nid] = 'mishit';
+      tone(190, 0.25, 'sawtooth', 95);
+      triggerAlarm(`探针直接撞上故障点「${m.label}」，生命 -1！请切换 🚩 确认成因拆雷。`);
+      addLog(`误触故障 [${m.tp} ${m.label}]：${m.reading}`, 'err');
+      inspectNode(nid); renderSchematic(); updateTelemetry();
+      if (lives <= 0) endScenario(false);
+      return;
+    }
+    nodeStates[nid] = 'probed'; combo++; progress.xp += 8; saveProgress();
+    spawnBurst(m.x + m.w / 2, m.y + m.h / 2, m.status === 'anomaly' ? '#f59e0b' : '#22c55e', 12);
+    if (m.status === 'anomaly') {
+      tone(500, 0.11, 'triangle', 420);
+      addLog(`测得异常线索 [${m.tp}]：${m.reading}`, 'warn');
+    } else {
+      tone(660, 0.08, 'sine', 780);
+      addLog(`测得正常信号 [${m.tp}]：${m.reading}`, 'info');
+    }
+    inspectNode(nid); renderSchematic(); updateTelemetry();
+  }
+
+  function handleFlag(nid) {
+    if (finished) return;
+    const st = nodeStates[nid];
+    if (st === 'cleared' || st === 'probed') { inspectNode(nid); renderSchematic(); return; }
+    const m = nodeModels[nid];
+    if (m.status !== 'fault') {
+      lives = Math.max(0, lives - 1); mistakes++; combo = 0;
+      nodeStates[nid] = 'probed';
+      tone(220, 0.2, 'sawtooth', 120);
+      triggerAlarm(`误判！「${m.label}」只是测量点（${m.reading}），不是根因，生命 -1。`);
+      addLog(`误标故障 [${m.tp}]，实为测量点：${m.reading}`, 'err');
+      inspectNode(nid); renderSchematic(); updateTelemetry();
+      if (lives <= 0) endScenario(false);
+      return;
+    }
+
+    dom.diagModalTitle.textContent = `🚩 锁定故障：${m.tp} ${m.label}`;
+    dom.diagPrompt.textContent = m.faultObj.confirmQuestion;
+    const opts = m.faultObj.options.map((txt, i) => ({ txt, ok: i === m.faultObj.correctIndex }));
+    for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+    dom.diagOptions.innerHTML = '';
+    opts.forEach(opt => {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'diag-opt'; btn.textContent = opt.txt;
+      btn.addEventListener('click', () => {
+        if (opt.ok) {
+          dom.diagModal.classList.remove('show');
+          nodeStates[nid] = 'cleared'; clearedFaults++; combo += 2; progress.xp += 45; saveProgress();
+          spawnBurst(m.x + m.w / 2, m.y + m.h / 2, '#22c55e', 20);
+          tone(587, 0.12, 'sine', 880);
+          addLog(`✓ 成功拆雷并修复：${m.faultObj.type}`, 'ok');
+          inspectNode(nid); renderSchematic(); updateTelemetry();
+          if (clearedFaults >= DATA.scenarios[scIdx].faults.length) endScenario(true);
+        } else {
+          btn.classList.add('wrong'); lives = Math.max(0, lives - 1); mistakes++; combo = 0;
+          tone(180, 0.2, 'sawtooth', 100); addLog(`成因判断有误，生命剩余 ${lives}`, 'err');
+          updateTelemetry();
+          if (lives <= 0) { dom.diagModal.classList.remove('show'); endScenario(false); }
+        }
+      });
+      dom.diagOptions.appendChild(btn);
+    });
+    dom.diagModal.classList.add('show');
+  }
+
+  function updateTelemetry() {
+    const sc = DATA.scenarios[scIdx];
+    dom.timerVal.textContent = fmtTime(elapsedSec);
+    dom.foundCount.textContent = String(clearedFaults);
+    dom.xpVal.textContent = String(progress.xp);
+    const est = window.EduGameBridge.calcScore({ accuracy: Math.max(0.45, 1 - mistakes * 0.18), elapsedSec, parSec: sc.parSec, mistakes });
+    const stars = lives <= 0 ? 0 : window.EduGameBridge.calcStars(est);
+    dom.liveStars.innerHTML = [1, 2, 3].map(n => `<span class="${n <= stars ? '' : 'dim'}">★</span>`).join('');
+    dom.comboChip.textContent = `连击 x${combo}`;
+    dom.comboChip.classList.toggle('hot', combo >= 3);
+    dom.heartsChip.innerHTML = [1, 2, 3].map(n => `<span class="${n <= lives ? '' : 'lost'}">${n <= lives ? '♥' : '♡'}</span>`).join('');
+  }
+
+  function startScenario(idx) {
+    scIdx = idx;
+    const sc = DATA.scenarios[scIdx];
+    clearInterval(timerHandle);
+    elapsedSec = 0; lives = 3; combo = 0; mistakes = 0; clearedFaults = 0; finished = false;
+    selectedNode = null; logs = []; currentWave = 'flat-high';
+    nodeModels = buildScenarioModel(sc);
+    nodeStates = {}; DATA.nodes.forEach(n => { nodeStates[n.id] = 'hidden'; });
+
+    dom.lvlBadge.textContent = `场景 ${scIdx + 1}/${DATA.scenarios.length}`;
+    dom.lvlTitle.textContent = sc.title;
+    dom.missionStrip.innerHTML = `<b>${sc.badge}：</b>${sc.brief}`;
+    dom.totalFaults.textContent = String(sc.faults.length);
+    dom.foundCount.textContent = '0';
+    dom.regGrid.innerHTML = sc.registers.map(rg => `<div class="reg-pill ${rg.warn ? 'warn' : ''}"><span class="rk">${rg.k}</span><span class="rv">${rg.v}</span></div>`).join('');
+    dom.alarmBanner.classList.remove('show');
+    dom.diagModal.classList.remove('show');
+    dom.resultModal.classList.remove('show');
+    setMode('probe');
+    renderSchematic(); updateTelemetry();
+    addLog(`已载入「${sc.title}」，共有 ${sc.faults.length} 处电路故障。`, 'info');
+    timerHandle = setInterval(() => { if (!finished) { elapsedSec++; updateTelemetry(); } }, 1000);
+  }
+
+  function endScenario(won) {
+    finished = true; clearInterval(timerHandle);
+    const sc = DATA.scenarios[scIdx], totalF = sc.faults.length;
+    const acc = won ? Math.max(0.55, 1 - mistakes * 0.14) : (clearedFaults / Math.max(1, totalF)) * 0.5;
+    const score = won ? window.EduGameBridge.calcScore({ accuracy: acc, elapsedSec, parSec: sc.parSec, mistakes }) : Math.min(55, Math.round(acc * 60));
+    const stars = won ? Math.max(1, window.EduGameBridge.calcStars(score)) : 0;
+
+    if (won) {
+      currentWave = sc.fixedWave.type;
+      dom.scopeLed.className = 'scope-led'; dom.scopeLed.textContent = 'PASS · 波形恢复';
+      dom.scopeSig.textContent = sc.fixedWave.label; dom.scopeVal.className = 'scope-val'; dom.scopeVal.textContent = sc.fixedWave.reading;
+      progress.stars[sc.id] = Math.max(progress.stars[sc.id] || 0, stars);
+      progress.bestScore[sc.id] = Math.max(progress.bestScore[sc.id] || 0, score);
+      progress.xp += 130 + stars * 40; saveProgress();
+      spawnConfetti(); tone(523, 0.14, 'sine', 1046);
+    } else {
+      tone(150, 0.35, 'sawtooth', 75);
+    }
+
+    const avgBest = DATA.scenarios.reduce((a, s) => a + (progress.bestScore[s.id] || 0), 0) / DATA.scenarios.length;
+    const reportScore = won ? Math.max(score, Math.round(avgBest)) : score;
+    window.EduGameBridge.reportAttempt({
+      slug: DATA.slug, version: DATA.version, score: reportScore, stars: window.EduGameBridge.calcStars(reportScore),
+      level: scIdx + 1, totalLevels: DATA.scenarios.length, correctCount: clearedFaults, totalCount: totalF,
+      durationSec: elapsedSec, minPlausibleSec: sc.minPlausibleSec, detail: { scenarioId: sc.id, mistakes, scenarioScore: score }
+    });
+
+    dom.resTitle.textContent = won ? `🎉 全链路修复 · ${sc.title}` : `💥 探针损坏 · 排障中断`;
+    dom.resBody.innerHTML = `
+      <div class="stars-big">${[1, 2, 3].map(n => `<span class="${n <= stars ? 'lit' : ''}">★</span>`).join(' ')}</div>
+      <div class="score-banner">
+        <div>
+          <div style="font-size:12px;color:#94a3b8;">本关评分（§5.5 标准公式）</div>
+          <div style="font-size:12px;color:#cbd5e1;margin-top:3px;">用时 ${fmtTime(elapsedSec)} · 失误 ${mistakes} 次 · 定位 ${clearedFaults}/${totalF}</div>
+        </div>
+        <div class="score-num" style="color:${won ? '#4ade80' : '#f87171'}">${score}</div>
+      </div>
+      <div style="font-size:12.5px;color:#e2e8f0;font-weight:700;">✅ 修复后的标准初始化汇编：</div>
+      <pre class="code-fix">${sc.fixCode}</pre>
+    `;
+    dom.resFoot.innerHTML = '';
+    const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'm-btn'; retry.textContent = '再练一次';
+    retry.addEventListener('click', () => startScenario(scIdx));
+    dom.resFoot.appendChild(retry);
+    if (scIdx + 1 < DATA.scenarios.length) {
+      const nxt = document.createElement('button'); nxt.type = 'button'; nxt.className = 'm-btn next'; nxt.textContent = '下一场景 ▶';
+      nxt.addEventListener('click', () => startScenario(scIdx + 1));
+      dom.resFoot.appendChild(nxt);
+    } else {
+      const mp = document.createElement('button'); mp.type = 'button'; mp.className = 'm-btn primary'; mp.textContent = '返回任务单';
+      mp.addEventListener('click', () => { dom.resultModal.classList.remove('show'); openMap(); });
+      dom.resFoot.appendChild(mp);
+    }
+    dom.resultModal.classList.add('show');
+  }
+
+  function openMap() {
+    let totalStars = 0; dom.mapNodes.innerHTML = '';
+    DATA.scenarios.forEach((sc, idx) => {
+      const st = progress.stars[sc.id] || 0; totalStars += st;
+      const card = document.createElement('div'); card.className = 'node-card' + (st > 0 ? ' cleared' : '');
+      card.innerHTML = `
+        <div class="node-top">
+          <span class="node-num">${sc.num} · ${sc.badge}</span>
+          <span class="node-stars">${[1, 2, 3].map(n => `<span class="${n <= st ? 'lit' : ''}">★</span>`).join('')}</span>
+        </div>
+        <div class="node-name">${sc.title}</div>
+        <div class="node-desc">${sc.summary}</div>
+        <div class="node-cta">${st > 0 ? '再次挑战 ↺' : '开始排障 ▶'}</div>
+      `;
+      card.addEventListener('click', () => { dom.mapOverlay.classList.remove('show'); startScenario(idx); });
+      dom.mapNodes.appendChild(card);
+    });
+    dom.mapStarsTotal.textContent = `★ ${totalStars}/${DATA.scenarios.length * 3}`;
+    dom.mapXp.textContent = String(progress.xp);
+    dom.mapOverlay.classList.add('show');
+  }
+
+  function animLoop() {
+    const ctx = dom.scope.getContext('2d'), w = dom.scope.width, h = dom.scope.height;
+    ctx.fillStyle = '#020b09'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(20,83,65,0.45)'; ctx.lineWidth = 1;
+    for (let x = 26; x < w; x += 26) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    for (let y = 27; y < h; y += 27) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    ctx.lineWidth = 2.2; ctx.beginPath();
+    if (currentWave === 'flat-high') { ctx.strokeStyle = '#f59e0b'; ctx.moveTo(0, 26); ctx.lineTo(w, 26); }
+    else if (currentWave === 'flat-low') { ctx.strokeStyle = '#ef4444'; ctx.moveTo(0, h - 22); ctx.lineTo(w, h - 22); }
+    else if (currentWave === 'sine') {
+      ctx.strokeStyle = '#38bdf8';
+      for (let x = 0; x <= w; x += 2) { const y = h / 2 + Math.sin((x + scopePhase) * 0.12) * 32; if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    } else if (currentWave === 'saw' || currentWave === 'saw-slow') {
+      ctx.strokeStyle = currentWave === 'saw-slow' ? '#f59e0b' : '#22c55e';
+      const period = currentWave === 'saw-slow' ? 110 : 48;
+      for (let x = 0; x <= w; x += 2) { const p = ((x + scopePhase * 0.6) % period) / period; const y = (h - 18) - p * (h - 36); if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    } else if (currentWave === 'square') {
+      ctx.strokeStyle = '#22c55e';
+      for (let x = 0; x <= w; x += 2) { const hi = Math.floor((x + scopePhase * 0.8) / 36) % 2 === 0; const y = hi ? 24 : h - 24; if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    } else {
+      ctx.strokeStyle = '#38bdf8';
+      for (let x = 0; x <= w; x += 2) { const hi = ((x + scopePhase) % 28) < 10; const y = hi ? 26 : h - 26; if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    }
+    ctx.stroke(); scopePhase += 1.8;
+
+    fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i]; p.x += p.vx; p.y += p.vy; p.life -= 0.03;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      fxCtx.globalAlpha = Math.min(1, p.life); fxCtx.fillStyle = p.color; fxCtx.fillRect(p.x, p.y, p.sz, p.sz);
+    }
+    fxCtx.globalAlpha = 1;
+    requestAnimationFrame(animLoop);
+  }
+
+  dom.btnModeProbe.addEventListener('click', () => setMode('probe'));
+  dom.btnModeFlag.addEventListener('click', () => setMode('flag'));
+  document.getElementById('btnSound').addEventListener('click', function () { soundOn = !soundOn; this.textContent = soundOn ? '🔊 音效开' : '🔇 静音'; });
+  document.getElementById('btnMap').addEventListener('click', openMap);
+  document.getElementById('btnCloseMap').addEventListener('click', () => dom.mapOverlay.classList.remove('show'));
+  document.getElementById('btnReset').addEventListener('click', () => startScenario(scIdx));
+  document.getElementById('btnDiagCancel').addEventListener('click', () => dom.diagModal.classList.remove('show'));
+  document.getElementById('btnResClose').addEventListener('click', () => dom.resultModal.classList.remove('show'));
+  document.getElementById('btnHelp').addEventListener('click', () => {
+    dom.resTitle.textContent = '📖 芯排雷 v2 · 原理图探针排障规则';
+    dom.resBody.innerHTML = `<div class="inspect-box" style="font-size:13px;line-height:1.65;">
+      1. <b>示波探点（TP1–TP12）</b>：焊在 80C51 定时器内部逻辑电路的真实走线上，点击即可采集该处寄存器/波形数据。<br>
+      2. <b>断流反推</b>：上游青绿流动、下游突然变暗或呈琥珀告警，故障就在分界开关或寄存器上！<br>
+      3. <b>精准拆雷</b>：锁定根因后点右上角 <b>🚩 锁定故障</b>（或直接右键电路块），答对 3 选 1 诊断即可合闸修复。
+    </div>`;
+    dom.resFoot.innerHTML = `<button class="m-btn primary" type="button" id="hOk">明白了</button>`;
+    dom.resultModal.classList.add('show');
+    document.getElementById('hOk').addEventListener('click', () => dom.resultModal.classList.remove('show'));
+  });
+  document.getElementById('btnHint').addEventListener('click', () => {
+    const remAnom = DATA.nodes.find(n => nodeStates[n.id] === 'hidden' && nodeModels[n.id].status === 'anomaly');
+    if (remAnom) { handleProbe(remAnom.id); return; }
+    const remF = DATA.scenarios[scIdx].faults.find(f => nodeStates[f.node] !== 'cleared');
+    if (remF) {
+      const m = nodeModels[remF.node];
+      triggerAlarm(`排查方向提示：重点检查「${m.tp} ${m.label}」！`);
+    }
+  });
+
+  resizeFx();
+  openMap();
+  startScenario(0);
+  animLoop();
+})();
+</script>
+</body>
+</html>

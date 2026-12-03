@@ -96,7 +96,9 @@ describe('chapter 3 phone reading', () => {
     expect(theme).toContain('.kp-read .k');
     expect(theme).toContain('font-size:13px');
     expect(theme).toContain('.kp-eyebrow,.kp-chip');
-    const pages = readdirSync(join(COURSEWARE, 'u2')).filter((name) => name.endsWith('.html'));
+    const pages = readdirSync(join(COURSEWARE, 'u2')).filter(
+      (name) => name.endsWith('.html') && !name.endsWith('-lab.html') && !name.endsWith('-game.html'),
+    );
     expect(pages.length).toBeGreaterThan(0);
     for (const name of pages) {
       expectPhoneType(read(join(COURSEWARE, 'u2', name)));

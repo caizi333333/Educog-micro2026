@@ -76,11 +76,41 @@ describe('POST /api/quiz/static-attempt', () => {
     expect(mockCreate.mock.calls[0][0].data.userId).toBe('stu-2');
   });
 
-  it('quizId 缺 static: 前缀 → 400 拒写', async () => {
+  it('quizId 缺 static: 或 game: 前缀 → 400 拒写', async () => {
     setupAuthMock(mockVerifyToken, { userId: 'stu-1' } as never);
     const res = await post({ authorization: 'Bearer tk' }, { ...BODY, quizId: 'native-quiz-1' });
     expect(res.status).toBe(400);
     expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('game: 前缀 + duration/detail 别名 → 200 落库', async () => {
+    setupAuthMock(mockVerifyToken, { userId: 'stu-3' } as never);
+    const res = await post(
+      { authorization: 'Bearer tk' },
+      {
+        quizId: 'game:u5-timer-minesweeper',
+        quizVersion: 'v1',
+        score: 94,
+        totalQuestions: 3,
+        correctAnswers: 3,
+        duration: 48,
+        detail: { stars: 3, level: 1, totalLevels: 3 },
+      }
+    );
+    expect(res.status).toBe(200);
+    expect(mockCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        userId: 'stu-3',
+        quizId: 'game:u5-timer-minesweeper#v1',
+        score: 94,
+        totalQuestions: 3,
+        correctAnswers: 3,
+        timeSpent: 48,
+      }),
+      select: { id: true },
+    });
+    const savedAnswers = JSON.parse(mockCreate.mock.calls[0][0].data.answers);
+    expect(savedAnswers.stars).toBe(3);
   });
 
   it('字段越界钳制 + 非法 startedAt 回退 → 仍落库', async () => {

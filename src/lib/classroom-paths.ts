@@ -4,7 +4,10 @@
  */
 
 export function isClassroomPagePath(pathname: string): boolean {
-  return pathname === '/lesson-notes' || pathname.startsWith('/lesson-notes/');
+  return pathname === '/lesson-notes'
+    || pathname.startsWith('/lesson-notes/')
+    || pathname === '/games'
+    || pathname.startsWith('/games/');
 }
 
 export function isClassroomFilePath(pathname: string): boolean {

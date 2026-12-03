@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>芯封装 · 80C51 DIP-40 引脚与片内存储装配台</title>
+<style>
+:root{
+  --bg:#09111f;
+  --panel:#0f1b30;
+  --panel2:#162540;
+  --sheet:#0c1829;
+  --border:#233554;
+  --text:#e2e8f0;
+  --muted:#94a3b8;
+  --cyan:#0ea5e9;
+  --green:#22c55e;
+  --amber:#f59e0b;
+  --red:#ef4444;
+  --gold:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;}
+html,body{
+  height:100%;overflow:hidden;
+  font-family:"PingFang SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--bg);color:var(--text);
+}
+.app{display:grid;grid-template-rows:50px 1fr 50px;height:100vh;width:100vw;}
+
+/* HUD */
+.hud{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;
+  background:linear-gradient(180deg,#122038,#0b1426);border-bottom:1px solid var(--border);
+  box-shadow:0 4px 16px rgba(0,0,0,.35);z-index:25;
+}
+.hud-left,.hud-center,.hud-right{display:flex;align-items:center;gap:8px;min-width:0;}
+.map-btn{
+  min-height:40px;padding:5px 12px;border-radius:8px;border:1px solid rgba(56,189,248,.45);
+  background:linear-gradient(135deg,#0369a1,#1d4ed8);color:#fff;
+  font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:5px;
+  box-shadow:0 0 12px rgba(14,165,233,.32);white-space:nowrap;
+}
+.map-btn:hover{filter:brightness(1.12);}
+.lvl-title-pill{
+  display:flex;align-items:center;gap:7px;padding:5px 10px;border-radius:8px;
+  background:rgba(15,23,42,.82);border:1px solid var(--border);font-size:12.5px;font-weight:800;color:#f8fafc;
+}
+.lvl-badge{padding:2px 7px;border-radius:4px;font-size:10.5px;font-weight:900;background:#0284c7;color:#fff;}
+.tele-bar{
+  display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:10px;
+  background:rgba(7,12,24,.75);border:1px solid var(--border);
+}
+.tele-chip{
+  display:flex;align-items:center;gap:4px;padding:3px 7px;border-radius:6px;
+  font-size:12px;font-weight:800;font-family:ui-monospace,monospace;white-space:nowrap;
+}
+.tele-chip.timer{color:#7dd3fc;}
+.tele-chip.stars{color:#fbbf24;letter-spacing:1px;font-size:13px;}
+.tele-chip.stars .dim{color:#475569;}
+.tele-chip.combo{color:#38bdf8;transition:.18s;}
+.tele-chip.combo.hot{background:rgba(245,158,11,.22);color:#fde047;transform:scale(1.06);}
+.tele-chip.xp{color:#fcd34d;}
+.hud-btn{
+  min-height:40px;padding:5px 11px;border-radius:8px;border:1px solid var(--border);
+  background:var(--panel2);color:#e2e8f0;font-size:12px;font-weight:700;
+  cursor:pointer;display:flex;align-items:center;gap:4px;white-space:nowrap;
+}
+.hud-btn:hover{border-color:#38bdf8;color:#fff;background:#1e3254;}
+
+/* MAIN */
+.main{display:grid;grid-template-columns:1fr 278px;min-height:0;overflow:hidden;}
+.stage-wrap{
+  position:relative;overflow:hidden;background:#070e1a;padding:8px;
+  display:flex;align-items:center;justify-content:center;
+}
+.sheet-frame{
+  position:relative;width:100%;height:100%;border-radius:12px;overflow:hidden;
+  border:1.5px solid #1e3a5f;background:#0c1829;
+  box-shadow:0 12px 34px rgba(0,0,0,.5);
+}
+.sheet-frame.alarm{animation:boardShake .28s ease;box-shadow:0 0 0 2px #ef4444,0 0 28px rgba(239,68,68,.55);}
+svg#board{width:100%;height:100%;display:block;}
+canvas#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8;}
+
+.mission-strip{
+  position:absolute;top:8px;left:10px;z-index:6;max-width:calc(100% - 170px);
+  display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:8px;
+  background:rgba(15,23,42,.88);backdrop-filter:blur(6px);
+  border:1px solid rgba(56,189,248,.35);color:#f1f5f9;font-size:12px;font-weight:600;
+}
+.mission-strip b{color:#7dd3fc;}
+.prog-chip{
+  position:absolute;top:8px;right:10px;z-index:6;
+  padding:5px 11px;border-radius:8px;background:rgba(15,23,42,.9);
+  border:1px solid rgba(74,222,128,.4);color:#86efac;
+  font-family:ui-monospace,monospace;font-size:12px;font-weight:800;
+}
+.pin-tip{
+  position:absolute;z-index:14;pointer-events:none;display:none;
+  padding:5px 9px;border-radius:7px;background:rgba(15,23,42,.96);color:#f8fafc;
+  border:1px solid #38bdf8;font-size:11.5px;font-weight:700;
+  box-shadow:0 8px 20px rgba(0,0,0,.5);transform:translate(-50%,-125%);white-space:nowrap;
+}
+.alarm-banner{
+  position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:12;
+  display:none;align-items:center;gap:8px;padding:7px 14px;border-radius:9px;
+  background:rgba(153,27,27,.95);border:1.5px solid #fca5a5;color:#fff;
+  font-size:12px;font-weight:700;box-shadow:0 8px 24px rgba(220,38,38,.45);
+}
+.alarm-banner.show{display:flex;animation:popIn .18s ease;}
+
+/* Interactive Tray Overlay for Lv2 / Lv3 / Lv4 */
+.tray-panel{
+  position:absolute;left:12px;top:48px;bottom:12px;width:270px;z-index:7;
+  background:rgba(10,19,35,.9);backdrop-filter:blur(6px);
+  border:1px solid #264066;border-radius:11px;padding:10px;
+  display:none;flex-direction:column;gap:7px;overflow-y:auto;
+}
+.tray-panel.show{display:flex;}
+.tray-hdr{font-size:12px;font-weight:800;color:#7dd3fc;padding-bottom:5px;border-bottom:1px solid #233554;}
+.tray-item{
+  min-height:42px;padding:7px 10px;border-radius:8px;border:1.5px solid #2b446e;
+  background:linear-gradient(180deg,#152643,#0e1b31);color:#f8fafc;
+  font-size:12px;font-weight:800;cursor:pointer;text-align:left;
+  display:flex;align-items:center;justify-content:space-between;gap:6px;transition:.14s;
+}
+.tray-item:hover:not(.placed){border-color:#38bdf8;background:#1a3154;}
+.tray-item.active{border-color:#38bdf8;background:#17345e;box-shadow:0 0 14px rgba(14,165,233,.45);}
+.tray-item.placed{border-color:rgba(34,197,94,.55);background:rgba(20,83,45,.35);color:#86efac;opacity:.7;cursor:default;}
+.tray-item.wrong{border-color:#ef4444;background:rgba(127,29,29,.45);}
+.tray-badge{
+  font-size:10px;font-family:ui-monospace,monospace;padding:2px 6px;border-radius:4px;
+  background:rgba(56,189,248,.16);color:#7dd3fc;flex-shrink:0;
+}
+
+/* RACK */
+.rack{
+  background:linear-gradient(180deg,#0f1c31,#0a1322);border-left:1px solid var(--border);
+  padding:9px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;
+}
+.scope-box{
+  background:#050b12;border:1.5px solid #263f63;border-radius:10px;padding:7px;
+  box-shadow:inset 0 0 18px rgba(0,0,0,.85);
+}
+.scope-hdr{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:10.5px;font-weight:800;color:#7dd3fc;margin-bottom:5px;font-family:ui-monospace,monospace;
+}
+.scope-led{
+  padding:2px 6px;border-radius:99px;font-size:9.5px;font-weight:800;
+  background:rgba(245,158,11,.18);color:#fde68a;
+}
+.scope-led.ok{background:rgba(34,197,94,.18);color:#4ade80;}
+canvas#scope{width:100%;height:106px;display:block;border-radius:6px;background:#020b09;border:1px solid #163b36;}
+.scope-meta{display:flex;justify-content:space-between;margin-top:5px;font-size:10.5px;font-family:ui-monospace,monospace;}
+.mod{background:rgba(20,33,56,.78);border:1px solid var(--border);border-radius:9px;padding:8px;}
+.mod-h{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:800;color:#f1f5f9;margin-bottom:6px;}
+.mod-tag{font-size:10px;font-family:ui-monospace,monospace;color:#7dd3fc;padding:2px 6px;border-radius:4px;background:rgba(56,189,248,.14);}
+.info-box{
+  font-size:12px;line-height:1.55;color:#cbd5e1;background:#08101d;border:1px solid #1e3150;
+  border-radius:7px;padding:8px;
+}
+.info-box b{color:#7dd3fc;}
+.bit-calc-row{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px;}
+.bit-chip{
+  min-height:36px;border-radius:6px;border:1px solid #264066;background:#08101d;color:#cbd5e1;
+  font-family:ui-monospace,monospace;font-size:11px;font-weight:800;cursor:pointer;
+}
+.bit-chip.on{background:rgba(14,165,233,.25);border-color:#38bdf8;color:#fff;}
+
+/* DOCK */
+.dock{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;
+  background:linear-gradient(180deg,#0e192d,#08101e);border-top:1px solid var(--border);z-index:25;
+}
+.dock-group{display:flex;align-items:center;gap:7px;}
+.act-btn{
+  min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--border);
+  background:#15233d;color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer;
+  display:flex;align-items:center;gap:5px;white-space:nowrap;
+}
+.act-btn:hover{border-color:#38bdf8;background:#1e3356;color:#fff;}
+.act-btn.hint{background:rgba(245,158,11,.16);border-color:#f59e0b;color:#fde68a;}
+.act-btn.verify{
+  background:linear-gradient(135deg,#16a34a,#059669);border-color:#86efac;color:#fff;
+  box-shadow:0 0 14px rgba(34,197,94,.4);font-weight:800;
+}
+
+/* OVERLAYS & MODALS */
+.map-overlay{
+  position:fixed;inset:0;z-index:60;
+  background:radial-gradient(circle at 50% 25%, #16294a 0%, #091224 62%, #050a14 100%);
+  display:none;flex-direction:column;align-items:center;justify-content:center;padding:22px;overflow-y:auto;
+}
+.map-overlay.show{display:flex;}
+.map-shell{width:min(1080px,96vw);display:flex;flex-direction:column;gap:18px;}
+.map-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;border-bottom:1px solid rgba(56,189,248,.22);padding-bottom:14px;flex-wrap:wrap;}
+.map-logo{font-size:25px;font-weight:900;color:#fff;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.map-logo .tag{font-size:11px;padding:3px 8px;border-radius:6px;background:rgba(14,165,233,.2);border:1px solid rgba(56,189,248,.45);color:#7dd3fc;font-weight:800;}
+.map-nodes{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;}
+.node-card{
+  border-radius:14px;padding:15px 14px;background:linear-gradient(180deg,#152542,#0e192d);
+  border:1.5px solid #294168;display:flex;flex-direction:column;gap:8px;cursor:pointer;transition:.2s;
+}
+.node-card:hover{transform:translateY(-3px);border-color:#38bdf8;box-shadow:0 12px 30px rgba(14,165,233,.26);}
+.node-card.cleared{border-color:rgba(74,222,128,.6);background:linear-gradient(180deg,#122d36,#0c1b26);}
+.node-top{display:flex;align-items:center;justify-content:space-between;}
+.node-num{padding:3px 9px;border-radius:7px;font-size:11.5px;font-weight:900;background:#1e3a5f;color:#7dd3fc;}
+.node-card.cleared .node-num{background:#16a34a;color:#fff;}
+.node-stars{font-size:15px;letter-spacing:1px;color:#475569;}
+.node-stars .lit{color:#fbbf24;}
+.node-name{font-size:15px;font-weight:900;color:#fff;}
+.node-desc{font-size:12px;color:#cbd5e1;line-height:1.5;flex:1;}
+.node-cta{min-height:40px;display:grid;place-items:center;border-radius:8px;font-size:12.5px;font-weight:800;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;border:1px solid #7dd3fc;}
+
+.modal-bg{position:fixed;inset:0;z-index:70;background:rgba(4,9,18,.8);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:16px;}
+.modal-bg.show{display:flex;}
+.modal{width:min(540px,95vw);background:linear-gradient(180deg,#15233d,#0d1729);border:1.5px solid #33507d;border-radius:16px;overflow:hidden;}
+.modal-top{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:rgba(8,15,28,.65);}
+.modal-title{font-size:16px;font-weight:900;color:#fff;}
+.modal-close{min-width:40px;min-height:40px;border-radius:8px;border:1px solid var(--border);background:#1e293b;color:#e2e8f0;cursor:pointer;font-size:15px;font-weight:800;}
+.modal-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px;}
+.modal-foot{padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;}
+.m-btn{min-height:40px;padding:8px 16px;border-radius:9px;border:1px solid var(--border);background:#1e293b;color:#e2e8f0;font-size:13px;font-weight:800;cursor:pointer;}
+.m-btn.primary{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#7dd3fc;color:#fff;}
+.m-btn.next{background:linear-gradient(135deg,#16a34a,#059669);border-color:#86efac;color:#fff;}
+.stars-big{text-align:center;font-size:34px;letter-spacing:8px;color:#475569;}
+.stars-big .lit{color:#fbbf24;}
+.score-banner{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-radius:10px;background:rgba(15,23,42,.85);border:1px solid var(--border);}
+.score-num{font-size:28px;font-weight:900;font-family:ui-monospace,monospace;color:#4ade80;}
+
+/* SVG animation */
+@keyframes dashFlow{to{stroke-dashoffset:-28;}}
+.wire-pulse{stroke-dasharray:8 6;animation:dashFlow .85s linear infinite;}
+@keyframes popIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+@keyframes boardShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@media (max-width:960px){
+  .main{grid-template-columns:1fr;grid-template-rows:1fr 220px;}
+  .map-nodes{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hud">
+    <div class="hud-left">
+      <button class="map-btn" id="btnMap" type="button">🗺️ 关卡地图</button>
+      <div class="lvl-title-pill">
+        <span class="lvl-badge" id="lvlBadge">第1/4关</span>
+        <span id="lvlTitle">最小系统命脉接线</span>
+      </div>
+    </div>
+    <div class="hud-center">
+      <div class="tele-bar">
+        <div class="tele-chip timer">⏱ <span id="timerVal">00:00</span></div>
+        <div class="tele-chip stars" id="liveStars">★★★</div>
+        <div class="tele-chip combo" id="comboChip">连击 x0</div>
+        <div class="tele-chip xp">⚡ <span id="xpVal">0</span></div>
+      </div>
+    </div>
+    <div class="hud-right">
+      <button class="hud-btn" id="btnSound" type="button">🔊 音效开</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="stage-wrap">
+      <div class="sheet-frame" id="sheetFrame">
+        <div class="mission-strip" id="missionStrip">加载中...</div>
+        <div class="prog-chip" id="progChip">0/6</div>
+        <div class="tray-panel" id="trayPanel"></div>
+        <svg id="board" viewBox="0 0 1120 640" preserveAspectRatio="xMidYMid meet"></svg>
+        <canvas id="fx"></canvas>
+        <div class="pin-tip" id="pinTip"></div>
+        <div class="alarm-banner" id="alarmBanner"></div>
+      </div>
+    </section>
+
+    <aside class="rack">
+      <div class="scope-box">
+        <div class="scope-hdr">
+          <span>XTAL / ALE 硬件示波器</span>
+          <span class="scope-led" id="scopeLed">STBY · 待机</span>
+        </div>
+        <canvas id="scope" width="256" height="106"></canvas>
+        <div class="scope-meta">
+          <span style="color:#cbd5e1;font-weight:700;" id="scopeSig">等待最小系统供电起振</span>
+          <span style="color:#fde68a;font-weight:900;" id="scopeVal">0 Hz</span>
+        </div>
+      </div>
+
+      <div class="mod">
+        <div class="mod-h">
+          <span>硬件透视与口诀手册</span>
+          <span class="mod-tag" id="manualTag">DIP-40</span>
+        </div>
+        <div class="info-box" id="manualBox">
+          悬停或点击芯片引脚、存储区，查看物理定义与高频考点口诀。
+        </div>
+      </div>
+
+      <div class="mod" id="bitToolMod">
+        <div class="mod-h">
+          <span>位寻址快速换算仪 (20H-2FH)</span>
+          <span class="mod-tag" id="bitAddrTag">20H.0 = 00H</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <button class="act-btn" id="btnBytePrev" type="button" style="min-height:34px;padding:4px 10px;">◀</button>
+          <span style="font-family:ui-monospace,monospace;font-size:13px;font-weight:900;color:#7dd3fc;" id="byteLabel">字节 20H</span>
+          <button class="act-btn" id="btnByteNext" type="button" style="min-height:34px;padding:4px 10px;">▶</button>
+        </div>
+        <div class="bit-calc-row" id="bitCalcRow"></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="dock">
+    <div class="dock-group">
+      <button class="act-btn" id="btnUndo" type="button">↩ 撤销导线</button>
+      <button class="act-btn" id="btnReset" type="button">↺ 重置本关</button>
+      <button class="act-btn hint" id="btnHint" type="button">💡 下一步提示</button>
+    </div>
+    <div class="dock-group">
+      <span style="font-size:11.5px;color:#94a3b8;" id="dockHint">支持鼠标拖拽接线或点击双端配对</span>
+      <button class="act-btn verify" id="btnVerify" type="button">⚡ 通电验机</button>
+    </div>
+  </footer>
+</div>
+
+<div class="map-overlay show" id="mapOverlay">
+  <div class="map-shell">
+    <div class="map-hero">
+      <div>
+        <div class="map-logo">
+          <span>🧩 芯封装 · 80C51 DIP-40 引脚与片内存储装配台</span>
+          <span class="tag">第2章 · 真实芯片封装与存储架构</span>
+        </div>
+        <div style="font-size:13px;color:#cbd5e1;margin-top:5px;">
+          从接通最小系统晶振复位，到贴装 P3 第二功能、拼装 00H-FFH 存储大厦，再到总线调度指令打靶！
+        </div>
+      </div>
+      <div class="tele-bar">
+        <div class="tele-chip stars" id="mapStars">★ 0/12</div>
+        <div class="tele-chip xp">⚡ <span id="mapXp">0</span> XP</div>
+      </div>
+    </div>
+    <div class="map-nodes" id="mapNodes"></div>
+    <div style="display:flex;justify-content:flex-end;">
+      <button class="map-btn" id="btnCloseMap" type="button">进入当前关卡 ▶</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="resultModal">
+  <div class="modal">
+    <div class="modal-top">
+      <div class="modal-title" id="resTitle">关卡通过</div>
+      <button class="modal-close" id="btnResClose" type="button">✕</button>
+    </div>
+    <div class="modal-body" id="resBody"></div>
+    <div class="modal-foot" id="resFoot"></div>
+  </div>
+</div>
+
+<script>
+/* ===== INLINE OFFLINE-SAFE GAME BRIDGE (§5.3 & §5.5) ===== */
+(function (global) {
+  'use strict';
+  var lastSentAt = Object.create(null);
+  function clamp(v, lo, hi) { var n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo; }
+  function calcScore(opts) {
+    var o = opts || {}, ac = clamp(o.accuracy == null ? 1 : o.accuracy, 0, 1), el = Math.max(0, Number(o.elapsedSec) || 0), ps = Math.max(10, Number(o.parSec) || 90);
+    var sb = ac >= 0.5 ? (el <= ps ? 20 : Math.max(0, Math.round(20 * (1 - (el - ps) / (ps * 1.5))))) : 0;
+    var bn = Math.max(0, 20 - Math.max(0, Number(o.mistakes) || 0) * 4);
+    return Math.min(100, Math.round(60 * ac + sb + bn));
+  }
+  function calcStars(score) { var s = Number(score) || 0; return s >= 90 ? 3 : s >= 75 ? 2 : s >= 60 ? 1 : 0; }
+  function showToast(text) {
+    var old = document.getElementById('edu-game-bridge-toast');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var el = document.createElement('div');
+    el.id = 'edu-game-bridge-toast'; el.textContent = text;
+    el.style.cssText = 'position:fixed;right:16px;bottom:60px;z-index:9999;padding:8px 14px;border-radius:10px;background:rgba(15,27,48,.96);border:1px solid rgba(56,189,248,.5);color:#e2e8f0;font-size:12px;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,.45);pointer-events:none;';
+    document.body.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3200);
+  }
+  function reportAttempt(opts) {
+    var o = opts || {}, slug = String(o.slug || '').trim();
+    if (!slug || !/^https?:$/.test(location.protocol)) return Promise.resolve({ ok: false });
+    var now = Date.now(); var dkey = slug + ':' + (o.level || 1); if (lastSentAt[dkey] && now - lastSentAt[dkey] < 2000) return Promise.resolve({ ok: false });
+    lastSentAt[dkey] = now;
+    var sc = Math.round(clamp(o.score, 0, 100)), st = o.stars == null ? calcStars(sc) : Math.round(clamp(o.stars, 0, 3));
+    var du = Math.max(0, Math.round(Number(o.durationSec) || 0)), to = Math.max(1, Math.round(Number(o.totalCount) || 1));
+    var co = Math.round(clamp(o.correctCount == null ? to : o.correctCount, 0, to));
+    var dt = Object.assign({}, o.detail || {}, { stars: st, level: o.level || 1, totalLevels: o.totalLevels || 1, flaggedFast: sc >= 95 && du < (o.minPlausibleSec || 3) });
+    return fetch('/api/quiz/static-attempt', {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quizId: 'game:' + slug, quizVersion: o.version || 'v1', score: sc, totalQuestions: to, correctAnswers: co, timeSpentSec: du, duration: du, payload: dt, detail: dt })
+    }).then(function (r) { if (r && r.ok) showToast('✓ 已同步平台成绩 · ' + sc + ' 分 ' + '★'.repeat(st)); return { ok: !!(r && r.ok) }; }).catch(function () { return { ok: false }; });
+  }
+  global.EduGameBridge = { calcScore: calcScore, calcStars: calcStars, reportAttempt: reportAttempt };
+})(window);
+
+(function () {
+  'use strict';
+  const SLUG = 'u2-chip-memory-lab';
+  const STORAGE_KEY = 'educog_u2_chip_memory_v1';
+  let progress = { stars: {}, bestScore: {}, xp: 0 };
+  try {
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (s) progress = { stars: s.stars || {}, bestScore: s.bestScore || {}, xp: s.xp || 0 };
+  } catch (e) {}
+  function saveProgress() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) {} }
+
+  let soundOn = true, audioCtx = null;
+  function tone(freq, dur, type, slideTo) {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  // FX Particle System
+  const fxCanvas = document.getElementById('fx');
+  const fxCtx = fxCanvas.getContext('2d');
+  let particles = [];
+  function resizeFx() {
+    const r = document.getElementById('sheetFrame').getBoundingClientRect();
+    fxCanvas.width = Math.max(1, r.width); fxCanvas.height = Math.max(1, r.height);
+  }
+  window.addEventListener('resize', resizeFx);
+  function spawnBurst(svgX, svgY, color, count) {
+    const svg = document.getElementById('board');
+    const r = svg.getBoundingClientRect();
+    const px = (svgX / 1120) * r.width, py = (svgY / 640) * r.height;
+    for (let i = 0; i < (count || 16); i++) {
+      const ang = Math.random() * Math.PI * 2, spd = 1.5 + Math.random() * 4.5;
+      particles.push({ x: px, y: py, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1, color: color || '#38bdf8', sz: 2 + Math.random() * 3 });
+    }
+  }
+  function spawnConfetti() {
+    const colors = ['#38bdf8', '#22c55e', '#fbbf24', '#c084fc', '#f472b6'];
+    for (let i = 0; i < 65; i++) {
+      particles.push({
+        x: Math.random() * fxCanvas.width, y: -10,
+        vx: (Math.random() - 0.5) * 4, vy: 2.5 + Math.random() * 4.5,
+        life: 1.8, color: colors[i % colors.length], sz: 4 + Math.random() * 4
+      });
+    }
+  }
+
+  // DIP-40 Pin Definitions (Left 1-20 top-down, Right 21-40 bottom-up)
+  const DIP40_LABELS = {
+    1: 'P1.0', 2: 'P1.1', 3: 'P1.2', 4: 'P1.3', 5: 'P1.4', 6: 'P1.5', 7: 'P1.6', 8: 'P1.7',
+    9: 'RST', 10: 'P3.0/RXD', 11: 'P3.1/TXD', 12: 'P3.2/INT0', 13: 'P3.3/INT1', 14: 'P3.4/T0',
+    15: 'P3.5/T1', 16: 'P3.6/WR', 17: 'P3.7/RD', 18: 'XTAL2', 19: 'XTAL1', 20: 'GND',
+    21: 'P2.0', 22: 'P2.1', 23: 'P2.2', 24: 'P2.3', 25: 'P2.4', 26: 'P2.5', 27: 'P2.6', 28: 'P2.7',
+    29: '/PSEN', 30: 'ALE', 31: '/EA', 32: 'P0.7', 33: 'P0.6', 34: 'P0.5', 35: 'P0.4',
+    36: 'P0.3', 37: 'P0.2', 38: 'P0.1', 39: 'P0.0', 40: 'VCC'
+  };
+
+  const LEVELS = [
+    {
+      id: 'lv1', num: '第 1 关', badge: '最小系统接线', title: 'DIP-40 最小系统命脉接线',
+      parSec: 75,
+      desc: '把 +5V VCC、GND、RC 复位电路、12MHz 晶振与 /EA=VCC 连接到 80C51 对应引脚，让单片机起振开机！',
+      takeaway: '最小系统四要素：供电(40/20脚)、晶振(18/19脚)、高电平复位(9脚)、/EA接高(31脚选用片内ROM)。'
+    },
+    {
+      id: 'lv2', num: '第 2 关', badge: '引脚封装定位', title: 'P3 第二功能与控制总线贴装',
+      parSec: 95,
+      desc: '选中左侧功能模块，点击 DIP-40 芯片上对应的物理引脚号完成装配（重点攻克 P3.0–P3.7 与 ALE/PSEN）。',
+      takeaway: 'P3口口诀：0收1发(RXD/TXD)、2/3外部中断、4/5定时计数(T0/T1)、6写7读(/WR /RD)；29/PSEN、30ALE。'
+    },
+    {
+      id: 'lv3', num: '第 3 关', badge: '存储空间拼装', title: '片内 256B 存储器大厦拼装',
+      parSec: 90,
+      desc: '把 4 组工作寄存器、位寻址区、用户RAM 与关键 SFR 归位到 00H–FFH 正确地址段！',
+      takeaway: '00H-1FH 工作寄存器(4组×8B)、20H-2FH 128位寻址区、30H-7FH 用户RAM、80H-FFH 特殊功能寄存器 SFR。'
+    },
+    {
+      id: 'lv4', num: '第 4 关', badge: '重号总线调度', title: '三空间重号地址总线调度实战',
+      parSec: 85,
+      desc: '地址 0030H / 30H 会同时出现在多个存储体！按任务选择正确指令，驱动数据脉冲走通对应硬件总线。',
+      takeaway: '地址重号靠指令区分：MOV 读片内 RAM/SFR，MOVX 触发 /RD/WR 读片外 RAM，MOVC 触发 /PSEN 查 ROM 表格！'
+    }
+  ];
+
+  // Level 1 definitions
+  const LV1_PERIPHERALS = [
+    { id: 'VCC_SRC', label: '+5V 稳压电源', sub: 'VCC 供电', x: 74, y: 88, w: 148, h: 64, pinLabel: '+5V', target: 'PIN_40', color: '#ef4444', hint: 'VCC 必须接芯片第 40 脚（右上角）' },
+    { id: 'GND_SRC', label: '系统参考地', sub: '0V GND', x: 74, y: 186, w: 148, h: 64, pinLabel: 'GND', target: 'PIN_20', color: '#94a3b8', hint: 'GND 必须接芯片第 20 脚（左下角）' },
+    { id: 'RST_CIR', label: 'RC 上电复位电路', sub: '10μF+10kΩ 高有效', x: 74, y: 298, w: 148, h: 74, pinLabel: 'RST+', target: 'PIN_9', color: '#f59e0b', hint: '80C51 复位为高电平有效（持续 ≥2 个机器周期），接第 9 脚' },
+    { id: 'XTAL_1', label: '12MHz 石英晶振', sub: '谐振脚 X1 (配30pF)', x: 74, y: 424, w: 148, h: 58, pinLabel: 'X1', target: 'PIN_19', color: '#38bdf8', hint: '晶振接第 19 脚 XTAL1 与第 18 脚 XTAL2' },
+    { id: 'XTAL_2', label: '12MHz 石英晶振', sub: '谐振脚 X2 (配30pF)', x: 74, y: 498, w: 148, h: 58, pinLabel: 'X2', target: 'PIN_18', color: '#38bdf8', hint: '晶振另一端接第 18 脚 XTAL2' },
+    { id: 'EA_SRC', label: '片内 ROM 使能跳线', sub: '接 +5V 启用内部4KB', x: 874, y: 344, w: 170, h: 70, pinLabel: '+5V', target: 'PIN_31', color: '#22c55e', hint: '/EA 接高电平（第 31 脚）表示优先执行片内 4KB 程序存储器' }
+  ];
+
+  // Level 2 definitions
+  const LV2_ITEMS = [
+    { id: 'rx', label: 'RXD 串行接收', pin: 10, badge: 'P3.0', desc: '串口数据输入端，位于第 10 脚 (P3.0)' },
+    { id: 'tx', label: 'TXD 串行发送', pin: 11, badge: 'P3.1', desc: '串口数据输出端，位于第 11 脚 (P3.1)' },
+    { id: 'i0', label: '/INT0 外部中断0', pin: 12, badge: 'P3.2', desc: '外部中断0请求，位于第 12 脚 (P3.2)' },
+    { id: 'i1', label: '/INT1 外部中断1', pin: 13, badge: 'P3.3', desc: '外部中断1请求，位于第 13 脚 (P3.3)' },
+    { id: 't0', label: 'T0 定时器0外部输入', pin: 14, badge: 'P3.4', desc: 'T0 计数脉冲输入，位于第 14 脚 (P3.4)' },
+    { id: 't1', label: 'T1 定时器1外部输入', pin: 15, badge: 'P3.5', desc: 'T1 计数脉冲输入，位于第 15 脚 (P3.5)' },
+    { id: 'wr', label: '/WR 外部RAM写选通', pin: 16, badge: 'P3.6', desc: '片外数据存储器写脉冲，位于第 16 脚 (P3.6)' },
+    { id: 'rd', label: '/RD 外部RAM读选通', pin: 17, badge: 'P3.7', desc: '片外数据存储器读脉冲，位于第 17 脚 (P3.7)' },
+    { id: 'psen', label: '/PSEN 程序读选通', pin: 29, badge: '控制', desc: '读取片外 ROM / MOVC 查表选通，位于第 29 脚' },
+    { id: 'ale', label: 'ALE 地址锁存允许', pin: 30, badge: '控制', desc: '锁存 P0 低8位地址 (2MHz 脉冲)，位于第 30 脚' }
+  ];
+
+  // Level 3 memory blocks
+  const LV3_SLOTS = [
+    { id: 's_sfr', addr: '80H–FFH', name: 'SFR 特殊功能寄存器区', hint: '离散分布 21 个控制寄存器（字节地址能被8整除者可位寻址）', y: 84, h: 108 },
+    { id: 's_usr', addr: '30H–7FH', name: '用户数据 RAM & 堆栈区', hint: '共 80 字节自由读写空间，常用作变量和堆栈', y: 204, h: 108 },
+    { id: 's_bit', addr: '20H–2FH', name: '位寻址区 (128位: 00H–7FH)', hint: '既可按字节读写，也可按位地址 00H–7FH 单独置1/清0', y: 324, h: 100 },
+    { id: 's_reg', addr: '00H–1FH', name: '4 组工作寄存器 (R0–R7)', hint: '由 PSW 中的 RS1/RS0 切换当前组，复位默认第 0 组', y: 436, h: 104 }
+  ];
+  const LV3_SFRS = [
+    { id: 'sfr_acc', label: 'ACC 累加器', addr: 'E0H', hint: '最繁忙的算术寄存器，地址 E0H（可位寻址）' },
+    { id: 'sfr_psw', label: 'PSW 程序状态字', addr: 'D0H', hint: '存 CY/AC/OV/RS1/RS0/P 标志位，地址 D0H' },
+    { id: 'sfr_sp', label: 'SP 堆栈指针', addr: '81H', hint: '上电复位初值为 07H，先加1后压栈，地址 81H' },
+    { id: 'sfr_ie', label: 'IE 中断允许', addr: 'A8H', hint: '控制 EA 总中断及各中断源开关，地址 A8H' }
+  ];
+
+  // Level 4 bus routing missions
+  const LV4_MISSIONS = [
+    {
+      prompt: '任务 1/6：读取「片内 RAM 30H 单元」的值送入累加器 A',
+      targetBank: 'ram_in', bus: 'internal',
+      options: ['MOV A, 30H', 'MOVX A, @DPTR', 'MOVC A, @A+DPTR', 'MOV A, #30H'],
+      correct: 0, explain: '直接寻址 MOV A, 30H 访问片内低 128B RAM 的 30H 单元。'
+    },
+    {
+      prompt: '任务 2/6：读取「片外 RAM 2000H 单元」的传感器数据送入 A',
+      targetBank: 'ram_ext', bus: 'rd',
+      options: ['MOV A, 2000H', 'MOVX A, @DPTR', 'MOVC A, @A+DPTR', 'MOV 2000H, A'],
+      correct: 1, explain: '访问片外扩展 RAM 必须用 MOVX，CPU 自动拉低 P3.7(/RD) 引脚。'
+    },
+    {
+      prompt: '任务 3/6：从「片内/片外程序存储器 ROM 表格」查取七段码送入 A',
+      targetBank: 'rom', bus: 'psen',
+      options: ['MOVX A, @DPTR', 'MOV A, @R0', 'MOVC A, @A+DPTR', 'SETB C'],
+      correct: 2, explain: 'ROM 查表专用指令 MOVC，访问外部 ROM 时触发第 29 脚 /PSEN 选通。'
+    },
+    {
+      prompt: '任务 4/6：读取「特殊功能寄存器 SFR（如 P1=90H）」状态到 A',
+      targetBank: 'sfr', bus: 'internal',
+      options: ['MOV A, 90H', 'MOVX A, @R0', 'MOVC A, @A+PC', 'MOV A, #90H'],
+      correct: 0, explain: '80H–FFH 直接寻址专门指向 SFR 特殊功能寄存器区！'
+    },
+    {
+      prompt: '任务 5/6：把「片内 RAM 位寻址区 24H.0（位地址 20H）」置 1',
+      targetBank: 'ram_in', bus: 'internal',
+      options: ['SETB 20H', 'MOV 20H, #01H', 'MOVX @DPTR, A', 'CPL P1.0'],
+      correct: 0, explain: 'SETB 20H 操作的是位地址 20H（即字节 24H 的第 0 位），而非字节 20H！'
+    },
+    {
+      prompt: '任务 6/6：把累加器 A 的结果写入「片外扩展 RAM 0100H」',
+      targetBank: 'ram_ext', bus: 'wr',
+      options: ['MOV 0100H, A', 'MOVX @DPTR, A', 'MOVC A, @A+DPTR', 'PUSH ACC'],
+      correct: 1, explain: '写片外 RAM 使用 MOVX @DPTR, A，触发第 16 脚 /WR 负脉冲锁存数据。'
+    }
+  ];
+
+  // State
+  let curIdx = 0;
+  let elapsedSec = 0, timerHandle = null, combo = 0, mistakes = 0, finished = false;
+  let wires = []; // lv1: { from, to, color }
+  let selPin = null, dragFrom = null, dragPos = null, dragStartClient = null;
+  let lv2Placed = new Set(), lv2Selected = null;
+  let lv3Placed = new Set(), lv3Selected = null;
+  let lv4Step = 0, lv4Pulse = null;
+  let bitByte = 0x20, selectedBit = 0;
+  let scopeState = 'idle', scopePhase = 0;
+
+  const dom = {
+    board: document.getElementById('board'),
+    sheetFrame: document.getElementById('sheetFrame'),
+    missionStrip: document.getElementById('missionStrip'),
+    progChip: document.getElementById('progChip'),
+    trayPanel: document.getElementById('trayPanel'),
+    pinTip: document.getElementById('pinTip'),
+    alarmBanner: document.getElementById('alarmBanner'),
+    lvlBadge: document.getElementById('lvlBadge'),
+    lvlTitle: document.getElementById('lvlTitle'),
+    timerVal: document.getElementById('timerVal'),
+    liveStars: document.getElementById('liveStars'),
+    comboChip: document.getElementById('comboChip'),
+    xpVal: document.getElementById('xpVal'),
+    scope: document.getElementById('scope'),
+    scopeLed: document.getElementById('scopeLed'),
+    scopeSig: document.getElementById('scopeSig'),
+    scopeVal: document.getElementById('scopeVal'),
+    manualTag: document.getElementById('manualTag'),
+    manualBox: document.getElementById('manualBox'),
+    mapOverlay: document.getElementById('mapOverlay'),
+    mapNodes: document.getElementById('mapNodes'),
+    mapStars: document.getElementById('mapStars'),
+    mapXp: document.getElementById('mapXp'),
+    resultModal: document.getElementById('resultModal'),
+    resTitle: document.getElementById('resTitle'),
+    resBody: document.getElementById('resBody'),
+    resFoot: document.getElementById('resFoot')
+  };
+
+  function fmtTime(s) { return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+
+  function alarm(msg) {
+    mistakes++; combo = 0; tone(190, 0.22, 'sawtooth', 100);
+    dom.sheetFrame.classList.remove('alarm'); void dom.sheetFrame.offsetWidth; dom.sheetFrame.classList.add('alarm');
+    dom.alarmBanner.textContent = '⚠ ' + msg; dom.alarmBanner.classList.add('show');
+    clearTimeout(alarm._t); alarm._t = setTimeout(() => dom.alarmBanner.classList.remove('show'), 2800);
+    updateTelemetry();
+  }
+
+  function updateTelemetry() {
+    const lv = LEVELS[curIdx];
+    dom.timerVal.textContent = fmtTime(elapsedSec);
+    dom.xpVal.textContent = String(progress.xp);
+    dom.comboChip.textContent = `连击 x${combo}`;
+    dom.comboChip.classList.toggle('hot', combo >= 3);
+    const est = window.EduGameBridge.calcScore({ accuracy: Math.max(0.5, 1 - mistakes * 0.1), elapsedSec, parSec: lv.parSec, mistakes });
+    const stars = window.EduGameBridge.calcStars(est);
+    dom.liveStars.innerHTML = [1, 2, 3].map(n => `<span class="${n <= stars ? '' : 'dim'}">★</span>`).join('');
+  }
+
+  function pinCoord(pinNum) {
+    if (pinNum <= 20) {
+      return { x: 404, y: 74 + (pinNum - 1) * 25.5, side: 'left' };
+    }
+    const row = 40 - pinNum;
+    return { x: 676, y: 74 + row * 25.5, side: 'right' };
+  }
+
+  function renderBitCalc() {
+    const hexB = bitByte.toString(16).toUpperCase().padStart(2, '0') + 'H';
+    const bitAddr = ((bitByte - 0x20) * 8 + selectedBit).toString(16).toUpperCase().padStart(2, '0') + 'H';
+    document.getElementById('byteLabel').textContent = `字节 ${hexB}`;
+    document.getElementById('bitAddrTag').textContent = `${hexB}.${selectedBit} = ${bitAddr}`;
+    const row = document.getElementById('bitCalcRow');
+    row.innerHTML = '';
+    for (let b = 7; b >= 0; b--) {
+      const addr = ((bitByte - 0x20) * 8 + b).toString(16).toUpperCase().padStart(2, '0') + 'H';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bit-chip' + (b === selectedBit ? ' on' : '');
+      btn.innerHTML = `D${b}<br><span style="font-size:9.5px;color:${b === selectedBit ? '#fde047' : '#7dd3fc'}">${addr}</span>`;
+      btn.addEventListener('click', () => { selectedBit = b; renderBitCalc(); });
+      row.appendChild(btn);
+    }
+  }
+
+  function svgGridBg() {
+    return `
+      <defs>
+        <pattern id="bpGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+          <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(56,189,248,0.08)" stroke-width="1"/>
+        </pattern>
+        <linearGradient id="chipBody" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#1d2b44"/><stop offset="100%" stop-color="#0a1322"/>
+        </linearGradient>
+      </defs>
+      <rect width="1120" height="640" fill="url(#bpGrid)"/>
+    `;
+  }
+
+  function drawDip40Chip(highlightPins, placedMap) {
+    let s = `
+      <g>
+        <rect x="404" y="54" width="272" height="534" rx="14" fill="url(#chipBody)" stroke="#38bdf8" stroke-width="2" opacity="0.96"/>
+        <path d="M 516 54 A 24 24 0 0 0 564 54" fill="#09111f" stroke="#38bdf8" stroke-width="1.6"/>
+        <circle cx="432" cy="82" r="6" fill="#09111f" stroke="#64748b" stroke-width="1.5"/>
+        <text x="540" y="168" text-anchor="middle" fill="#f8fafc" font-size="24" font-weight="900" font-family="ui-monospace,monospace" letter-spacing="2">80C51</text>
+        <text x="540" y="196" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="700">DIP-40 双列直插封装</text>
+        <text x="540" y="218" text-anchor="middle" fill="#94a3b8" font-size="11">12MHz · 4KB ROM · 128B RAM</text>
+      </g>
+    `;
+    for (let p = 1; p <= 40; p++) {
+      const c = pinCoord(p);
+      const isLeft = c.side === 'left';
+      const legX = isLeft ? c.x - 24 : c.x;
+      const hit = highlightPins && highlightPins.includes(p);
+      const done = placedMap && placedMap[p];
+      const fill = done ? '#22c55e' : (hit ? '#0ea5e9' : '#1e293b');
+      const stroke = done ? '#86efac' : (hit ? '#7dd3fc' : '#475569');
+      const lbl = DIP40_LABELS[p];
+      const showLbl = curIdx === 0 || !hit || done ? lbl : '??? 待贴装';
+      s += `
+        <g class="dip-pin-g" data-pin="${p}" style="cursor:${hit ? 'pointer' : 'default'};">
+          <rect x="${legX}" y="${c.y - 8}" width="24" height="16" rx="3" fill="#64748b" opacity="0.65"/>
+          <circle cx="${isLeft ? legX : c.x + 24}" cy="${c.y}" r="${hit ? 10 : 6.5}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+          <text x="${isLeft ? c.x + 10 : c.x - 10}" y="${c.y + 4}" text-anchor="${isLeft ? 'start' : 'end'}" fill="${done ? '#86efac' : (hit ? '#fde047' : '#cbd5e1')}" font-size="11" font-weight="800" font-family="ui-monospace,monospace">${p} ${showLbl}</text>
+          ${hit ? `<rect x="${isLeft ? c.x - 42 : c.x - 100}" y="${c.y - 13}" width="142" height="26" fill="transparent"/>` : ''}
+        </g>
+      `;
+    }
+    return s;
+  }
+
+  function orthoPath(x1, y1, x2, y2) {
+    // Route wires from left side to right-side chip pins (like VCC->40) cleanly above the chip body
+    if (x1 < 400 && x2 > 680) {
+      return `M ${x1} ${y1} L 310 ${y1} L 310 34 L 748 34 L 748 ${y2} L ${x2} ${y2}`;
+    }
+    const mx = (x1 + x2) / 2;
+    return `M ${x1} ${y1} L ${mx} ${y1} L ${mx} ${y2} L ${x2} ${y2}`;
+  }
+
+  function renderLv1() {
+    dom.trayPanel.classList.remove('show');
+    document.getElementById('btnUndo').style.display = '';
+    document.getElementById('btnVerify').style.display = '';
+    const highlightPins = [9, 18, 19, 20, 31, 40];
+    const placedMap = {};
+    wires.forEach(w => { placedMap[Number(w.to.replace('PIN_', ''))] = true; });
+    dom.progChip.textContent = `${wires.length}/6 条命脉线`;
+
+    // Check scope state
+    const hasPower = placedMap[40] && placedMap[20];
+    const hasXtal = placedMap[18] && placedMap[19];
+    if (hasPower && hasXtal) {
+      scopeState = 'xtal';
+      dom.scopeLed.className = 'scope-led ok'; dom.scopeLed.textContent = 'OSC · 起振';
+      dom.scopeSig.textContent = 'XTAL 12.00MHz 起振波形'; dom.scopeVal.textContent = '12.00 MHz';
+    } else if (hasPower) {
+      scopeState = 'dc';
+      dom.scopeLed.className = 'scope-led'; dom.scopeLed.textContent = 'PWR · 已供电';
+      dom.scopeSig.textContent = '电源就绪，等待晶振起振'; dom.scopeVal.textContent = '+5.00 V';
+    } else {
+      scopeState = 'idle';
+      dom.scopeLed.className = 'scope-led'; dom.scopeLed.textContent = 'STBY · 待机';
+      dom.scopeSig.textContent = '等待接通 40(VCC)/20(GND)'; dom.scopeVal.textContent = '0 Hz';
+    }
+
+    let svg = svgGridBg() + drawDip40Chip(highlightPins, placedMap);
+
+    // Draw peripherals
+    LV1_PERIPHERALS.forEach(pr => {
+      const isRight = pr.x > 700;
+      const px = isRight ? pr.x : pr.x + pr.w;
+      const py = pr.y + pr.h / 2;
+      const connected = wires.some(w => w.from === pr.id);
+      const selected = selPin === pr.id;
+      svg += `
+        <g class="src-node" data-src="${pr.id}" style="cursor:pointer;">
+          <rect x="${pr.x}" y="${pr.y}" width="${pr.w}" height="${pr.h}" rx="10" fill="${connected ? '#112c38' : '#13223b'}" stroke="${selected ? '#fde047' : (connected ? '#22c55e' : pr.color)}" stroke-width="${selected ? 2.8 : 1.8}"/>
+          <text x="${pr.x + 12}" y="${pr.y + 26}" fill="#f8fafc" font-size="13" font-weight="800">${pr.label}</text>
+          <text x="${pr.x + 12}" y="${pr.y + 46}" fill="#94a3b8" font-size="11" font-weight="700">${pr.sub}</text>
+          <circle cx="${px}" cy="${py}" r="9" fill="${connected ? '#22c55e' : pr.color}" stroke="#f8fafc" stroke-width="2"/>
+          <circle cx="${px}" cy="${py}" r="20" fill="transparent"/>
+        </g>
+      `;
+    });
+
+    // Draw connected wires
+    wires.forEach(w => {
+      const pr = LV1_PERIPHERALS.find(p => p.id === w.from);
+      const isRight = pr.x > 700;
+      const x1 = isRight ? pr.x : pr.x + pr.w;
+      const y1 = pr.y + pr.h / 2;
+      const pnum = Number(w.to.replace('PIN_', ''));
+      const pc = pinCoord(pnum);
+      const x2 = pc.side === 'left' ? pc.x - 24 : pc.x + 24;
+      const y2 = pc.y;
+      const d = orthoPath(x1, y1, x2, y2);
+      svg += `<path d="${d}" fill="none" stroke="${w.color}" stroke-width="4" stroke-linecap="round" opacity="0.35"/>`;
+      svg += `<path d="${d}" fill="none" stroke="${w.color}" stroke-width="2.5" stroke-linecap="round" class="wire-pulse"/>`;
+    });
+
+    if (dragFrom && dragPos) {
+      const pr = LV1_PERIPHERALS.find(p => p.id === dragFrom);
+      const isRight = pr.x > 700;
+      const x1 = isRight ? pr.x : pr.x + pr.w, y1 = pr.y + pr.h / 2;
+      svg += `<path d="${orthoPath(x1, y1, dragPos.x, dragPos.y)}" fill="none" stroke="#fde047" stroke-width="3" stroke-dasharray="6 4"/>`;
+    }
+
+    dom.board.innerHTML = svg;
+
+    // Bind pointer/click for Lv1
+    dom.board.querySelectorAll('.src-node').forEach(el => {
+      const sid = el.dataset.src;
+      el.addEventListener('pointerdown', e => {
+        if (wires.some(w => w.from === sid)) return;
+        selPin = sid; dragFrom = sid; dragStartClient = { x: e.clientX, y: e.clientY };
+        const pt = svgPoint(e); dragPos = pt;
+        const pr = LV1_PERIPHERALS.find(p => p.id === sid);
+        dom.manualBox.innerHTML = `<b>${pr.label}</b><br>${pr.hint}`;
+        renderLevelStage();
+      });
+    });
+    dom.board.querySelectorAll('.dip-pin-g').forEach(el => {
+      const pnum = Number(el.dataset.pin);
+      if (!highlightPins.includes(pnum)) return;
+      el.addEventListener('click', () => {
+        if (!selPin) {
+          dom.manualBox.innerHTML = `<b>第 ${pnum} 脚 (${DIP40_LABELS[pnum]})</b>：请先点击左侧外围模块端子的发光圆点，再接到此脚。`;
+          return;
+        }
+        tryConnectLv1(selPin, 'PIN_' + pnum);
+      });
+    });
+  }
+
+  function tryConnectLv1(srcId, targetId) {
+    const pr = LV1_PERIPHERALS.find(p => p.id === srcId);
+    selPin = null; dragFrom = null; dragPos = null;
+    if (!pr) return;
+    if (wires.some(w => w.from === srcId || w.to === targetId)) return;
+    if (pr.target === targetId) {
+      wires.push({ from: srcId, to: targetId, color: pr.color });
+      combo++; progress.xp += 20; saveProgress();
+      const pc = pinCoord(Number(targetId.replace('PIN_', '')));
+      spawnBurst(pc.side === 'left' ? pc.x - 24 : pc.x + 24, pc.y, pr.color, 18);
+      tone(580 + combo * 45, 0.11, 'sine', 860);
+      dom.manualBox.innerHTML = `<b style="color:#4ade80;">✓ 接通成功：</b>${pr.label} → ${DIP40_LABELS[Number(targetId.replace('PIN_', ''))]}`;
+    } else {
+      alarm(`接线错误！${pr.hint}`);
+    }
+    updateTelemetry();
+    renderLevelStage();
+  }
+
+  function renderLv2() {
+    document.getElementById('btnUndo').style.display = 'none';
+    document.getElementById('btnVerify').style.display = 'none';
+    dom.trayPanel.classList.add('show');
+    dom.progChip.textContent = `${lv2Placed.size}/${LV2_ITEMS.length} 个引脚`;
+
+    dom.trayPanel.innerHTML = `<div class="tray-hdr">📌 选中下方功能模块 → 点击芯片引脚</div>` +
+      LV2_ITEMS.map(it => {
+        const placed = lv2Placed.has(it.id);
+        const active = lv2Selected === it.id;
+        return `<button type="button" class="tray-item ${placed ? 'placed' : ''} ${active ? 'active' : ''}" data-lv2="${it.id}">
+          <span>${placed ? '✓ ' : ''}${it.label}</span>
+          <span class="tray-badge">${it.badge}</span>
+        </button>`;
+      }).join('');
+
+    dom.trayPanel.querySelectorAll('.tray-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.lv2;
+        if (lv2Placed.has(id)) return;
+        lv2Selected = id;
+        const it = LV2_ITEMS.find(x => x.id === id);
+        dom.manualBox.innerHTML = `<b>${it.label}</b>：请在右侧 DIP-40 芯片上点击它对应的物理引脚号！`;
+        tone(520, 0.05, 'sine');
+        renderLv2();
+      });
+    });
+
+    const targetPins = LV2_ITEMS.map(x => x.pin);
+    const placedMap = {};
+    LV2_ITEMS.forEach(it => { if (lv2Placed.has(it.id)) placedMap[it.pin] = true; });
+    dom.board.innerHTML = svgGridBg() + drawDip40Chip(targetPins, placedMap).replace('x="404"', 'x="504"').replace('x="540" y="295"', 'x="640" y="295"').replace('x="540" y="324"', 'x="640" y="324"').replace('x="540" y="348"', 'x="640" y="348"');
+    // Re-render properly shifted for tray on left by adjusting viewBox transform
+    dom.board.innerHTML = svgGridBg() + `<g transform="translate(115,0)">${drawDip40Chip(targetPins, placedMap)}</g>`;
+
+    dom.board.querySelectorAll('.dip-pin-g').forEach(el => {
+      const pnum = Number(el.dataset.pin);
+      if (!targetPins.includes(pnum)) return;
+      el.addEventListener('click', () => {
+        if (!lv2Selected) { alarm('请先在左侧托盘选中一个引脚功能模块！'); return; }
+        const item = LV2_ITEMS.find(x => x.id === lv2Selected);
+        if (item.pin === pnum) {
+          lv2Placed.add(item.id); lv2Selected = null;
+          combo++; progress.xp += 18; saveProgress();
+          const pc = pinCoord(pnum);
+          spawnBurst(pc.x + 115, pc.y, '#22c55e', 16);
+          tone(600 + combo * 40, 0.1, 'sine', 900);
+          dom.manualBox.innerHTML = `<b style="color:#4ade80;">✓ 贴装正确：</b>${item.desc}`;
+          updateTelemetry();
+          renderLv2();
+          if (lv2Placed.size === LV2_ITEMS.length) finishLevel();
+        } else {
+          alarm(`引脚不对！第 ${pnum} 脚不是「${item.label}」。口诀：P3.0~P3.7 对应 10~17 脚（收发/中断/定时/读写）`);
+        }
+      });
+    });
+  }
+
+  function renderLv3() {
+    document.getElementById('btnUndo').style.display = 'none';
+    document.getElementById('btnVerify').style.display = 'none';
+    dom.trayPanel.classList.add('show');
+    const total = LV3_SLOTS.length + LV3_SFRS.length;
+    dom.progChip.textContent = `${lv3Placed.size}/${total} 个区域`;
+
+    const allItems = [
+      ...LV3_SLOTS.map(s => ({ id: s.id, label: s.name, badge: '区域', hint: s.hint })),
+      ...LV3_SFRS.map(s => ({ id: s.id, label: s.label, badge: 'SFR', hint: s.hint }))
+    ];
+    dom.trayPanel.innerHTML = `<div class="tray-hdr">🏛️ 选中模块 → 点击右侧存储器楼层</div>` +
+      allItems.map(it => {
+        const placed = lv3Placed.has(it.id);
+        const active = lv3Selected === it.id;
+        return `<button type="button" class="tray-item ${placed ? 'placed' : ''} ${active ? 'active' : ''}" data-lv3="${it.id}">
+          <span>${placed ? '✓ ' : ''}${it.label}</span>
+          <span class="tray-badge">${it.badge}</span>
+        </button>`;
+      }).join('');
+
+    dom.trayPanel.querySelectorAll('.tray-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.lv3;
+        if (lv3Placed.has(id)) return;
+        lv3Selected = id;
+        const it = allItems.find(x => x.id === id);
+        dom.manualBox.innerHTML = `<b>${it.label}</b><br>${it.hint}`;
+        tone(520, 0.05, 'sine');
+        renderLv3();
+      });
+    });
+
+    let svg = svgGridBg() + `<g transform="translate(160,0)">`;
+    svg += `<rect x="260" y="56" width="600" height="510" rx="14" fill="#0f1b30" stroke="#38bdf8" stroke-width="2"/>`;
+    svg += `<text x="560" y="75" text-anchor="middle" fill="#7dd3fc" font-size="13" font-weight="900">80C51 片内存储空间剖面 (00H – FFH)</text>`;
+    LV3_SLOTS.forEach(sl => {
+      const done = lv3Placed.has(sl.id);
+      svg += `
+        <g class="mem-slot" data-slot="${sl.id}" style="cursor:pointer;">
+          <rect x="284" y="${sl.y}" width="320" height="${sl.h}" rx="10" fill="${done ? 'rgba(22,163,74,0.2)' : '#142542'}" stroke="${done ? '#22c55e' : '#3b5984'}" stroke-width="2" stroke-dasharray="${done ? 'none' : '6 4'}"/>
+          <text x="302" y="${sl.y + 30}" fill="#fde047" font-size="15" font-weight="900" font-family="ui-monospace,monospace">${sl.addr}</text>
+          <text x="302" y="${sl.y + 62}" fill="${done ? '#86efac' : '#94a3b8'}" font-size="14" font-weight="800">${done ? '✓ ' + sl.name : '点击填入对应存储区'}</text>
+        </g>
+      `;
+    });
+    // SFR sub-slots on right side of building
+    LV3_SFRS.forEach((sf, idx) => {
+      const sy = 92 + idx * 112;
+      const done = lv3Placed.has(sf.id);
+      svg += `
+        <g class="mem-slot" data-slot="${sf.id}" style="cursor:pointer;">
+          <rect x="632" y="${sy}" width="204" height="92" rx="10" fill="${done ? 'rgba(22,163,74,0.22)' : '#13223b'}" stroke="${done ? '#22c55e' : '#f59e0b'}" stroke-width="1.8"/>
+          <text x="650" y="${sy + 32}" fill="#fde68a" font-size="15" font-weight="900" font-family="ui-monospace,monospace">SFR 地址 ${sf.addr}</text>
+          <text x="650" y="${sy + 62}" fill="${done ? '#86efac' : '#cbd5e1'}" font-size="13.5" font-weight="800">${done ? '✓ ' + sf.label : '点击安置核心 SFR'}</text>
+        </g>
+      `;
+    });
+    svg += `</g>`;
+    dom.board.innerHTML = svg;
+
+    dom.board.querySelectorAll('.mem-slot').forEach(el => {
+      const sid = el.dataset.slot;
+      el.addEventListener('click', () => {
+        if (lv3Placed.has(sid)) return;
+        if (!lv3Selected) { alarm('请先在左侧托盘选中一个存储区或 SFR 块！'); return; }
+        if (lv3Selected === sid) {
+          lv3Placed.add(sid); lv3Selected = null;
+          combo++; progress.xp += 22; saveProgress();
+          spawnBurst(620, 320, '#22c55e', 16);
+          tone(640 + combo * 35, 0.1, 'sine', 920);
+          updateTelemetry();
+          renderLv3();
+          if (lv3Placed.size === total) finishLevel();
+        } else {
+          alarm('地址区间不匹配！提示：00-1FH 工作寄存器、20-2FH 位寻址、30-7FH 用户 RAM、80-FFH SFR（SP=81H/IE=A8H/PSW=D0H/ACC=E0H）。');
+        }
+      });
+    });
+  }
+
+  function renderLv4() {
+    document.getElementById('btnUndo').style.display = 'none';
+    document.getElementById('btnVerify').style.display = 'none';
+    dom.trayPanel.classList.add('show');
+    const ms = LV4_MISSIONS[lv4Step];
+    dom.progChip.textContent = `任务 ${lv4Step + 1}/${LV4_MISSIONS.length}`;
+
+    dom.trayPanel.innerHTML = `
+      <div class="tray-hdr">🚀 指令调度控制台</div>
+      <div style="padding:10px;border-radius:9px;background:#0a1528;border:1px solid #38bdf8;font-size:12.5px;line-height:1.55;color:#f8fafc;font-weight:700;">
+        ${ms.prompt}
+      </div>
+      <div style="font-size:11.5px;color:#94a3b8;margin-top:4px;">选择能打通正确硬件总线的汇编指令：</div>
+      ${ms.options.map((op, i) => `
+        <button type="button" class="tray-item" data-op="${i}">
+          <span style="font-family:ui-monospace,monospace;">${op}</span>
+          <span class="tray-badge">执行 ▶</span>
+        </button>
+      `).join('')}
+    `;
+
+    dom.trayPanel.querySelectorAll('.tray-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.op);
+        if (idx === ms.correct) {
+          lv4Pulse = { target: ms.targetBank, bus: ms.bus };
+          combo++; progress.xp += 25; saveProgress();
+          tone(660, 0.12, 'sine', 990);
+          dom.manualBox.innerHTML = `<b style="color:#4ade80;">✓ 总线脉冲导通：</b>${ms.explain}`;
+          renderLv4();
+          spawnBurst(820, ms.targetBank === 'rom' ? 140 : ms.targetBank === 'ram_in' ? 290 : ms.targetBank === 'sfr' ? 430 : 550, '#22c55e', 20);
+          setTimeout(() => {
+            lv4Pulse = null;
+            if (lv4Step + 1 < LV4_MISSIONS.length) {
+              lv4Step++;
+              updateTelemetry();
+              renderLv4();
+            } else {
+              finishLevel();
+            }
+          }, 850);
+        } else {
+          btn.classList.add('wrong');
+          alarm(`指令访问了错误的物理存储空间！${ms.explain}`);
+        }
+      });
+    });
+
+    const banks = [
+      { id: 'rom', title: '片内/外 ROM 程序区', sub: '0000H–FFFFH · /PSEN 选通', y: 92, color: '#38bdf8' },
+      { id: 'ram_in', title: '片内 RAM (低 128B)', sub: '00H–7FH · 内部总线直连', y: 222, color: '#22c55e' },
+      { id: 'sfr', title: 'SFR 特殊功能寄存器', sub: '80H–FFH · 直接寻址独占', y: 352, color: '#f59e0b' },
+      { id: 'ram_ext', title: '片外扩展 RAM 区', sub: '0000H–FFFFH · /RD & /WR 选通', y: 482, color: '#c084fc' }
+    ];
+    let svg = svgGridBg() + `<g transform="translate(160,0)">`;
+    // CPU Box
+    svg += `
+      <rect x="180" y="210" width="210" height="220" rx="14" fill="url(#chipBody)" stroke="#38bdf8" stroke-width="2.2"/>
+      <text x="285" y="265" text-anchor="middle" fill="#fff" font-size="22" font-weight="900">80C51 CPU</text>
+      <rect x="210" y="290" width="150" height="36" rx="7" fill="#091324" stroke="#264066"/>
+      <text x="285" y="313" text-anchor="middle" fill="#7dd3fc" font-size="13" font-weight="800" font-family="ui-monospace,monospace">ACC · DPTR · PC</text>
+      <text x="285" y="365" text-anchor="middle" fill="#94a3b8" font-size="12">控制总线发射器</text>
+      <text x="285" y="392" text-anchor="middle" fill="#fde68a" font-size="11.5" font-weight="700">内部总线 / /PSEN / /RD / /WR</text>
+    `;
+    banks.forEach(bk => {
+      const lit = lv4Pulse && lv4Pulse.target === bk.id;
+      const d = orthoPath(390, 320, 610, bk.y + 48);
+      svg += `<path d="${d}" fill="none" stroke="${lit ? bk.color : '#263f63'}" stroke-width="${lit ? 5 : 2.5}" class="${lit ? 'wire-pulse' : ''}"/>`;
+      svg += `
+        <rect x="610" y="${bk.y}" width="290" height="96" rx="12" fill="${lit ? 'rgba(34,197,94,0.2)' : '#12223d'}" stroke="${lit ? '#4ade80' : bk.color}" stroke-width="${lit ? 2.8 : 1.8}"/>
+        <text x="632" y="${bk.y + 38}" fill="#f8fafc" font-size="15" font-weight="900">${bk.title}</text>
+        <text x="632" y="${bk.y + 66}" fill="${lit ? '#86efac' : '#94a3b8'}" font-size="12" font-weight="700">${bk.sub}</text>
+      `;
+    });
+    svg += `</g>`;
+    dom.board.innerHTML = svg;
+  }
+
+  function renderLevelStage() {
+    const lv = LEVELS[curIdx];
+    dom.lvlBadge.textContent = `第 ${curIdx + 1}/${LEVELS.length} 关`;
+    dom.lvlTitle.textContent = lv.title;
+    dom.missionStrip.innerHTML = `<b>${lv.badge}：</b>${lv.desc}`;
+    if (curIdx === 0) renderLv1();
+    else if (curIdx === 1) renderLv2();
+    else if (curIdx === 2) renderLv3();
+    else renderLv4();
+  }
+
+  function startLevel(idx) {
+    curIdx = idx;
+    clearInterval(timerHandle);
+    elapsedSec = 0; combo = 0; mistakes = 0; finished = false;
+    wires = []; selPin = null; dragFrom = null; dragPos = null;
+    lv2Placed = new Set(); lv2Selected = null;
+    lv3Placed = new Set(); lv3Selected = null;
+    lv4Step = 0; lv4Pulse = null;
+    dom.resultModal.classList.remove('show');
+    dom.alarmBanner.classList.remove('show');
+    renderLevelStage();
+    updateTelemetry();
+    timerHandle = setInterval(() => { if (!finished) { elapsedSec++; updateTelemetry(); } }, 1000);
+  }
+
+  function finishLevel() {
+    if (finished) return;
+    finished = true; clearInterval(timerHandle);
+    const lv = LEVELS[curIdx];
+    const score = window.EduGameBridge.calcScore({ accuracy: Math.max(0.55, 1 - mistakes * 0.08), elapsedSec, parSec: lv.parSec, mistakes });
+    const stars = Math.max(1, window.EduGameBridge.calcStars(score));
+    progress.stars[lv.id] = Math.max(progress.stars[lv.id] || 0, stars);
+    progress.bestScore[lv.id] = Math.max(progress.bestScore[lv.id] || 0, score);
+    progress.xp += 140 + stars * 40;
+    saveProgress();
+    spawnConfetti();
+    tone(523, 0.14, 'sine', 1046);
+
+    const avgBest = LEVELS.reduce((s, l) => s + (progress.bestScore[l.id] || 0), 0) / LEVELS.length;
+    const reportScore = Math.max(score, Math.round(avgBest));
+    window.EduGameBridge.reportAttempt({
+      slug: SLUG, version: 'v1', score: reportScore, stars: window.EduGameBridge.calcStars(reportScore),
+      level: curIdx + 1, totalLevels: LEVELS.length, correctCount: 1, totalCount: 1,
+      durationSec: elapsedSec, minPlausibleSec: 5, detail: { levelId: lv.id, mistakes, levelScore: score }
+    });
+
+    dom.resTitle.textContent = `🏆 通关 · ${lv.title}`;
+    dom.resBody.innerHTML = `
+      <div class="stars-big">${[1, 2, 3].map(n => `<span class="${n <= stars ? 'lit' : ''}">★</span>`).join(' ')}</div>
+      <div class="score-banner">
+        <div>
+          <div style="font-size:12px;color:#94a3b8;">本关评分（§5.5 标准）</div>
+          <div style="font-size:12px;color:#cbd5e1;margin-top:3px;">用时 ${fmtTime(elapsedSec)} · 失误 ${mistakes} 次</div>
+        </div>
+        <div class="score-num">${score}</div>
+      </div>
+      <div class="info-box"><b style="color:#4ade80;">📝 核心考点总结：</b>${lv.takeaway}</div>
+    `;
+    dom.resFoot.innerHTML = '';
+    const replay = document.createElement('button'); replay.type = 'button'; replay.className = 'm-btn'; replay.textContent = '再练一次';
+    replay.addEventListener('click', () => startLevel(curIdx));
+    dom.resFoot.appendChild(replay);
+    if (curIdx + 1 < LEVELS.length) {
+      const nxt = document.createElement('button'); nxt.type = 'button'; nxt.className = 'm-btn next'; nxt.textContent = `下一关：${LEVELS[curIdx + 1].badge} ▶`;
+      nxt.addEventListener('click', () => startLevel(curIdx + 1));
+      dom.resFoot.appendChild(nxt);
+    } else {
+      const mp = document.createElement('button'); mp.type = 'button'; mp.className = 'm-btn primary'; mp.textContent = '返回关卡地图';
+      mp.addEventListener('click', () => { dom.resultModal.classList.remove('show'); openMap(); });
+      dom.resFoot.appendChild(mp);
+    }
+    dom.resultModal.classList.add('show');
+  }
+
+  function svgPoint(e) {
+    const pt = dom.board.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    const ctm = dom.board.getScreenCTM();
+    return ctm ? pt.matrixTransform(ctm.inverse()) : { x: 0, y: 0 };
+  }
+
+  dom.board.addEventListener('pointermove', e => {
+    if (curIdx === 0 && dragFrom && dragStartClient && Math.hypot(e.clientX - dragStartClient.x, e.clientY - dragStartClient.y) >= 6) {
+      dragPos = svgPoint(e);
+      renderLv1();
+    }
+  });
+  dom.board.addEventListener('pointerup', e => {
+    if (curIdx === 0 && dragFrom) {
+      const moved = dragStartClient ? Math.hypot(e.clientX - dragStartClient.x, e.clientY - dragStartClient.y) : 0;
+      if (moved >= 10) {
+        const pt = svgPoint(e);
+        const hitPin = [9, 18, 19, 20, 31, 40].find(p => {
+          const c = pinCoord(p);
+          const px = c.side === 'left' ? c.x - 24 : c.x + 24;
+          return Math.hypot(pt.x - px, pt.y - c.y) < 30;
+        });
+        if (hitPin) { tryConnectLv1(dragFrom, 'PIN_' + hitPin); return; }
+      }
+      dragFrom = null; dragPos = null; dragStartClient = null; renderLv1();
+    }
+  });
+
+  function openMap() {
+    let totalStars = 0;
+    dom.mapNodes.innerHTML = '';
+    LEVELS.forEach((lv, idx) => {
+      const st = progress.stars[lv.id] || 0; totalStars += st;
+      const card = document.createElement('div');
+      card.className = 'node-card' + (st > 0 ? ' cleared' : '');
+      card.innerHTML = `
+        <div class="node-top">
+          <span class="node-num">${lv.num} · ${lv.badge}</span>
+          <span class="node-stars">${[1, 2, 3].map(n => `<span class="${n <= st ? 'lit' : ''}">★</span>`).join('')}</span>
+        </div>
+        <div class="node-name">${lv.title}</div>
+        <div class="node-desc">${lv.desc}</div>
+        <div class="node-cta">${st > 0 ? '再次挑战 ↺' : '开始闯关 ▶'}</div>
+      `;
+      card.addEventListener('click', () => { dom.mapOverlay.classList.remove('show'); startLevel(idx); });
+      dom.mapNodes.appendChild(card);
+    });
+    dom.mapStars.textContent = `★ ${totalStars}/${LEVELS.length * 3}`;
+    dom.mapXp.textContent = String(progress.xp);
+    dom.mapOverlay.classList.add('show');
+  }
+
+  function animLoop() {
+    // Draw scope
+    const ctx = dom.scope.getContext('2d'), w = dom.scope.width, h = dom.scope.height;
+    ctx.fillStyle = '#020b09'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(20,83,65,0.45)'; ctx.lineWidth = 1;
+    for (let x = 24; x < w; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    for (let y = 26; y < h; y += 26) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    ctx.lineWidth = 2.2; ctx.beginPath();
+    if (scopeState === 'xtal') {
+      ctx.strokeStyle = '#38bdf8';
+      for (let x = 0; x <= w; x += 2) {
+        const y = h / 2 + Math.sin((x + scopePhase) * 0.16) * 32;
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+    } else if (scopeState === 'dc') {
+      ctx.strokeStyle = '#22c55e'; ctx.moveTo(0, 24); ctx.lineTo(w, 24);
+    } else {
+      ctx.strokeStyle = '#f59e0b'; ctx.moveTo(0, h - 22); ctx.lineTo(w, h - 22);
+    }
+    ctx.stroke(); scopePhase += 2.2;
+
+    // Draw FX particles
+    fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy; p.life -= 0.03;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      fxCtx.globalAlpha = Math.min(1, p.life);
+      fxCtx.fillStyle = p.color;
+      fxCtx.fillRect(p.x, p.y, p.sz, p.sz);
+    }
+    fxCtx.globalAlpha = 1;
+    requestAnimationFrame(animLoop);
+  }
+
+  document.getElementById('btnMap').addEventListener('click', openMap);
+  document.getElementById('btnCloseMap').addEventListener('click', () => dom.mapOverlay.classList.remove('show'));
+  document.getElementById('btnReset').addEventListener('click', () => startLevel(curIdx));
+  document.getElementById('btnUndo').addEventListener('click', () => { if (wires.length) { wires.pop(); renderLevelStage(); } });
+  document.getElementById('btnVerify').addEventListener('click', () => {
+    if (curIdx !== 0) return;
+    if (wires.length < 6) { alarm(`还差 ${6 - wires.length} 条最小系统命脉线未接通！`); return; }
+    finishLevel();
+  });
+  document.getElementById('btnHint').addEventListener('click', () => {
+    if (curIdx === 0) {
+      const rem = LV1_PERIPHERALS.find(p => !wires.some(w => w.from === p.id));
+      if (rem) dom.manualBox.innerHTML = `<b style="color:#fde68a;">💡 提示：</b>${rem.label} → ${rem.hint}`;
+    } else if (curIdx === 1) {
+      const rem = LV2_ITEMS.find(x => !lv2Placed.has(x.id));
+      if (rem) dom.manualBox.innerHTML = `<b style="color:#fde68a;">💡 提示：</b>${rem.desc}`;
+    } else if (curIdx === 2) {
+      dom.manualBox.innerHTML = `<b style="color:#fde68a;">💡 提示：</b>从低到高记忆：00-1FH(R0-R7)、20-2FH(位寻址)、30-7FH(用户RAM)、80-FFH(SFR: SP=81H, IE=A8H, PSW=D0H, ACC=E0H)。`;
+    } else {
+      dom.manualBox.innerHTML = `<b style="color:#fde68a;">💡 提示：</b>${LV4_MISSIONS[lv4Step].explain}`;
+    }
+  });
+  document.getElementById('btnBytePrev').addEventListener('click', () => { bitByte = Math.max(0x20, bitByte - 1); renderBitCalc(); });
+  document.getElementById('btnByteNext').addEventListener('click', () => { bitByte = Math.min(0x2F, bitByte + 1); renderBitCalc(); });
+  document.getElementById('btnResClose').addEventListener('click', () => dom.resultModal.classList.remove('show'));
+  document.getElementById('btnSound').addEventListener('click', function () { soundOn = !soundOn; this.textContent = soundOn ? '🔊 音效开' : '🔇 静音'; });
+
+  resizeFx();
+  renderBitCalc();
+  openMap();
+  startLevel(0);
+  animLoop();
+})();
+</script>
+</body>
+</html>

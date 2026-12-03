@@ -175,27 +175,43 @@ describe('middleware', () => {
 
     it('keeps courseware and lecture notes closed until a class member signs in', async () => {
       const guestPage = await middleware(createRequest('/lesson-notes'));
+      const guestGamesPage = await middleware(createRequest('/games'));
       const guestFile = await middleware(createRequest('/resources/course/courseware/u3/u3-overview.html'));
       const researchFile = await middleware(createRequest('/resources/research/course-reform-project-application.pdf'));
       const enrolled = await middleware(createRequest('/lesson-notes', {
         headers: { authorization: `Bearer ${makeJwt('STUDENT', { cls: 1 })}` },
       }));
+      const enrolledGames = await middleware(createRequest('/games', {
+        headers: { authorization: `Bearer ${makeJwt('STUDENT', { cls: 1 })}` },
+      }));
       const outsider = await middleware(createRequest('/resources/course/course-slides.pdf', {
+        headers: { authorization: `Bearer ${makeJwt('STUDENT')}` },
+      }));
+      const outsiderGames = await middleware(createRequest('/games', {
         headers: { authorization: `Bearer ${makeJwt('STUDENT')}` },
       }));
       const teacher = await middleware(createRequest('/videos/ch1.mp4', {
         headers: { authorization: `Bearer ${makeJwt('TEACHER')}` },
       }));
+      const teacherGames = await middleware(createRequest('/games', {
+        headers: { authorization: `Bearer ${makeJwt('TEACHER')}` },
+      }));
 
       expect(guestPage.status).toBe(307);
       expect(guestPage.headers.get('location')).toContain('/login?from=%2Flesson-notes');
+      expect(guestGamesPage.status).toBe(307);
+      expect(guestGamesPage.headers.get('location')).toContain('/login?from=%2Fgames');
       expect(guestFile.status).toBe(307);
       expect(guestFile.headers.get('location')).toContain('/login?from=%2Fresources%2Fcourse%2Fcourseware%2Fu3%2Fu3-overview.html');
       expect(researchFile.status).not.toBe(307);
       expect(enrolled.status).not.toBe(307);
+      expect(enrolledGames.status).not.toBe(307);
       expect(outsider.status).toBe(307);
       expect(outsider.headers.get('location')).toBe('http://localhost:3000/classroom-locked');
+      expect(outsiderGames.status).toBe(307);
+      expect(outsiderGames.headers.get('location')).toBe('http://localhost:3000/classroom-locked');
       expect(teacher.status).not.toBe(307);
+      expect(teacherGames.status).not.toBe(307);
     });
 
     it('should not treat a public-path prefix as a public route', async () => {

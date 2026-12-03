@@ -44,8 +44,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     totalQuestions?: number;
     correctAnswers?: number;
     timeSpentSec?: number;
+    duration?: number;
     startedAt?: string;
     payload?: unknown;
+    detail?: unknown;
   };
   try {
     body = await request.json();
@@ -54,8 +56,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const quizId = typeof body.quizId === 'string' ? body.quizId.trim() : '';
-  if (!quizId.startsWith('static:') || quizId.length > 200) {
-    return NextResponse.json({ error: 'quizId 必须以 static: 前缀命名' }, { status: 400 });
+  if ((!quizId.startsWith('static:') && !quizId.startsWith('game:')) || quizId.length > 200) {
+    return NextResponse.json({ error: 'quizId 必须以 static: 或 game: 前缀命名' }, { status: 400 });
   }
   const fullQuizId = body.quizVersion
     ? `${quizId}#${String(body.quizVersion).slice(0, 80)}`
@@ -67,14 +69,14 @@ export async function POST(request: Request): Promise<NextResponse> {
   const score = clamp(body.score, 0, 10000);
   const totalQuestions = Math.round(clamp(body.totalQuestions, 0, 5000));
   const correctAnswers = Math.round(clamp(body.correctAnswers, 0, totalQuestions));
-  const timeSpent = Math.round(clamp(body.timeSpentSec, 0, 86400));
+  const timeSpent = Math.round(clamp(body.timeSpentSec ?? body.duration, 0, 86400));
   const started = body.startedAt && !Number.isNaN(Date.parse(body.startedAt))
     ? new Date(body.startedAt)
     : new Date(Date.now() - timeSpent * 1000);
 
   let answersJson = '{}';
   try {
-    answersJson = JSON.stringify(body.payload ?? {}).slice(0, MAX_PAYLOAD_CHARS);
+    answersJson = JSON.stringify(body.payload ?? body.detail ?? {}).slice(0, MAX_PAYLOAD_CHARS);
   } catch { /* 忽略不可序列化 */ }
 
   const attempt = await prisma.quizAttempt.create({

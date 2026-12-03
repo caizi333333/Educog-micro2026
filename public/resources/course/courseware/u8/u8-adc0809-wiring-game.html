@@ -1,0 +1,2074 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>芯连线 · ADC0809×80C51 接口闯关实验室</title>
+<style>
+:root{
+  --bg:#09111f;
+  --panel:#0f1b30;
+  --panel2:#162540;
+  --sheet:#f8fafc;
+  --border:#233554;
+  --text:#e2e8f0;
+  --muted:#94a3b8;
+  --cyan:#0ea5e9;
+  --green:#22c55e;
+  --amber:#f59e0b;
+  --red:#ef4444;
+  --gold:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;}
+html,body{
+  height:100%;overflow:hidden;
+  font-family:"PingFang SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--bg);color:var(--text);
+}
+.app{
+  display:grid;
+  grid-template-rows:50px 1fr 48px;
+  height:100vh;width:100vw;
+}
+
+/* ===== COMPACT GAME HUD ===== */
+.hud{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:0 12px;
+  background:linear-gradient(180deg,#122038,#0b1426);
+  border-bottom:1px solid var(--border);
+  box-shadow:0 4px 16px rgba(0,0,0,.35);
+  z-index:25;
+}
+.hud-left,.hud-center,.hud-right{display:flex;align-items:center;gap:8px;}
+.map-btn{
+  padding:5px 11px;border-radius:8px;border:1px solid rgba(56,189,248,.45);
+  background:linear-gradient(135deg,#0369a1,#1d4ed8);color:#fff;
+  font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:5px;
+  box-shadow:0 0 12px rgba(14,165,233,.32);transition:.15s;
+}
+.map-btn:hover{filter:brightness(1.12);transform:translateY(-1px);}
+.lvl-title-pill{
+  display:flex;align-items:center;gap:7px;
+  padding:4px 10px;border-radius:8px;
+  background:rgba(15,23,42,.75);border:1px solid var(--border);
+  font-size:12.5px;font-weight:800;color:#f8fafc;
+}
+.lvl-badge{
+  padding:1px 6px;border-radius:4px;font-size:10px;font-weight:900;
+  background:#0284c7;color:#fff;
+}
+
+/* Center Game Telemetry: Timer + Live Stars + Combo + XP */
+.tele-bar{
+  display:flex;align-items:center;gap:6px;
+  padding:3px 8px;border-radius:10px;
+  background:rgba(7,12,24,.7);border:1px solid var(--border);
+}
+.tele-chip{
+  display:flex;align-items:center;gap:4px;padding:3px 7px;border-radius:6px;
+  font-size:11.5px;font-weight:800;font-family:ui-monospace,monospace;
+}
+.tele-chip.timer{color:#7dd3fc;}
+.tele-chip.stars{color:#fbbf24;letter-spacing:1px;font-size:13px;}
+.tele-chip.stars .dim{color:#334155;}
+.tele-chip.combo{color:#38bdf8;transition:.18s;}
+.tele-chip.combo.hot{background:rgba(245,158,11,.22);color:#fde047;transform:scale(1.06);}
+.tele-chip.xp{color:#fcd34d;}
+
+.hud-btn{
+  padding:5px 9px;border-radius:8px;border:1px solid var(--border);
+  background:var(--panel2);color:#cbd5e1;font-size:11.5px;font-weight:700;
+  cursor:pointer;transition:.15s;display:flex;align-items:center;gap:4px;white-space:nowrap;
+}
+.hud-btn:hover{border-color:#38bdf8;color:#fff;background:#1e3254;}
+.hud-btn.on{background:rgba(245,158,11,.2);border-color:#f59e0b;color:#fde68a;}
+
+/* Teacher / Tools Popover Menu */
+.menu-wrap{position:relative;}
+.popover{
+  position:absolute;top:38px;right:0;width:226px;z-index:45;
+  background:#111d33;border:1.5px solid #33507d;border-radius:12px;
+  box-shadow:0 16px 40px rgba(0,0,0,.6);padding:8px;
+  display:none;flex-direction:column;gap:5px;
+}
+.popover.show{display:flex;animation:popIn .15s ease;}
+.pop-sec{font-size:10px;font-weight:800;color:#64748b;padding:3px 6px;letter-spacing:.5px;}
+.pop-btn{
+  width:100%;text-align:left;padding:7px 9px;border-radius:7px;border:1px solid transparent;
+  background:rgba(15,23,42,.55);color:#e2e8f0;font-size:11.5px;font-weight:700;
+  cursor:pointer;display:flex;align-items:center;justify-content:space-between;
+}
+.pop-btn:hover{background:#1d3154;border-color:#38bdf8;color:#fff;}
+.pop-btn.danger{color:#fca5a5;}
+.pop-btn.danger:hover{background:rgba(220,38,38,.2);border-color:#ef4444;}
+
+/* ===== MAIN WORKSPACE (ENLARGED CANVAS + SLIM 252px INSTRUMENT RACK) ===== */
+.main{
+  display:grid;
+  grid-template-columns:1fr 254px;
+  min-height:0;overflow:hidden;
+}
+
+.stage-wrap{
+  position:relative;overflow:hidden;
+  background:#070e1a;padding:7px;
+  display:flex;align-items:center;justify-content:center;
+}
+.sheet-frame{
+  position:relative;width:100%;height:100%;
+  border-radius:11px;overflow:hidden;
+  border:1.5px solid #263c61;
+  box-shadow:0 10px 32px rgba(0,0,0,.45);
+  background:var(--sheet);
+  transition:background .25s;
+}
+.sheet-frame.dark-bp{background:#0c1829;border-color:#1e3a5f;}
+.sheet-frame.alarm{
+  animation:boardShake .3s ease;
+  box-shadow:0 0 0 2px #ef4444, 0 0 30px rgba(239,68,68,.55);
+}
+svg#board{width:100%;height:100%;display:block;cursor:crosshair;}
+canvas#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8;}
+
+/* Compact floating chips on canvas */
+.mission-strip{
+  position:absolute;top:7px;left:9px;z-index:6;
+  display:flex;align-items:center;gap:7px;
+  padding:4px 10px;border-radius:7px;
+  background:rgba(15,23,42,.86);backdrop-filter:blur(6px);
+  border:1px solid rgba(56,189,248,.32);
+  color:#e2e8f0;font-size:11px;pointer-events:none;
+}
+.mission-strip b{color:#7dd3fc;}
+.dir-pill{
+  position:absolute;top:7px;right:9px;z-index:7;
+  padding:4px 9px;border-radius:7px;
+  background:rgba(15,23,42,.86);border:1px solid rgba(148,163,184,.32);
+  color:#e2e8f0;font-size:11px;font-weight:700;cursor:pointer;
+}
+.dir-pill:hover{border-color:#38bdf8;color:#fff;}
+
+/* Random Sampling Order Banner (when Exam Quiz mode is active!) */
+.quiz-banner{
+  position:absolute;top:40px;left:50%;transform:translateX(-50%);z-index:10;
+  display:none;align-items:center;gap:10px;
+  padding:7px 14px;border-radius:10px;
+  background:linear-gradient(135deg,rgba(14,116,144,.96),rgba(29,78,216,.96));
+  border:1.5px solid #7dd3fc;color:#fff;
+  box-shadow:0 10px 28px rgba(14,165,233,.45);
+  font-size:12.5px;font-weight:800;white-space:nowrap;
+}
+.quiz-banner.show{display:flex;animation:popIn .2s ease;}
+.quiz-target{
+  padding:2px 8px;border-radius:6px;background:#fde047;color:#0f172a;
+  font-family:ui-monospace,monospace;font-weight:900;font-size:13px;
+}
+.quiz-exit{
+  padding:2px 7px;border-radius:5px;border:1px solid rgba(255,255,255,.4);
+  background:rgba(0,0,0,.22);color:#fff;font-size:11px;cursor:pointer;
+}
+
+.pin-tip{
+  position:absolute;z-index:13;pointer-events:none;
+  padding:4px 8px;border-radius:6px;
+  background:rgba(15,23,42,.95);color:#f8fafc;
+  border:1px solid #38bdf8;font-size:11px;font-weight:600;
+  box-shadow:0 6px 16px rgba(0,0,0,.4);
+  transform:translate(-50%,-125%);display:none;white-space:nowrap;
+}
+.pin-tip .sub{color:#94a3b8;font-weight:500;margin-left:5px;}
+
+.float-score{
+  position:absolute;z-index:14;pointer-events:none;
+  font-size:14px;font-weight:900;color:#22c55e;
+  text-shadow:0 2px 8px rgba(0,0,0,.55);
+  animation:floatUp .88s ease-out forwards;
+}
+.float-score.warn{color:#ef4444;}
+
+.alarm-banner{
+  position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:11;
+  display:none;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:9px;
+  background:rgba(153,27,27,.95);border:1.5px solid #fca5a5;
+  color:#fff;font-size:11.5px;font-weight:700;
+  box-shadow:0 8px 24px rgba(220,38,38,.45);
+}
+.alarm-banner.show{display:flex;animation:popIn .18s ease;}
+
+.sweep-bar{
+  position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:12;
+  display:none;align-items:center;gap:10px;min-width:340px;
+  padding:7px 14px;border-radius:10px;
+  background:rgba(15,23,42,.95);border:1.5px solid #38bdf8;
+  color:#f8fafc;font-size:12px;font-weight:700;
+}
+.sweep-bar.show{display:flex;}
+.sweep-track{flex:1;height:8px;border-radius:99px;background:#1e293b;overflow:hidden;}
+.sweep-fill{height:100%;width:0%;background:linear-gradient(90deg,#0ea5e9,#22c55e);}
+
+/* ===== SLIM HARDWARE INSTRUMENT RACK (254px) ===== */
+.rack{
+  background:linear-gradient(180deg,#0f1c31,#0a1322);
+  border-left:1px solid var(--border);
+  padding:9px;display:flex;flex-direction:column;gap:8px;
+  overflow:hidden;min-height:0;
+}
+
+/* Live CRT Oscilloscope Module */
+.scope-box{
+  background:#050b12;border:1.5px solid #263f63;border-radius:10px;
+  padding:7px;box-shadow:inset 0 0 18px rgba(0,0,0,.85);
+}
+.scope-hdr{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:10.5px;font-weight:800;color:#7dd3fc;margin-bottom:5px;
+  font-family:ui-monospace,monospace;
+}
+.scope-led{
+  display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:99px;
+  font-size:9.5px;font-weight:800;background:rgba(34,197,94,.16);color:#4ade80;
+}
+.scope-led.err{background:rgba(239,68,68,.22);color:#f87171;}
+.scope-led.open{background:rgba(245,158,11,.18);color:#fcd34d;}
+canvas#scope{
+  width:100%;height:112px;display:block;border-radius:6px;
+  background:#020b09;border:1px solid #163b36;
+}
+.scope-meta{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-top:5px;font-size:10.5px;font-family:ui-monospace,monospace;
+}
+.scope-sig{color:#cbd5e1;font-weight:700;}
+.scope-volt{color:#4ade80;font-weight:900;font-size:12px;}
+.scope-volt.err{color:#f87171;}
+.scope-volt.open{color:#94a3b8;}
+
+/* Compact Instrument Module */
+.mod{
+  background:rgba(20,33,56,.72);border:1px solid var(--border);
+  border-radius:9px;padding:8px;
+}
+.mod-h{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:11px;font-weight:800;color:#cbd5e1;margin-bottom:6px;
+}
+.mod-tag{
+  font-size:10px;font-family:ui-monospace,monospace;color:#7dd3fc;
+  padding:1px 5px;border-radius:4px;background:rgba(56,189,248,.14);
+}
+
+/* Tactile DIP Switches */
+.dip-grid{display:flex;gap:4px;margin-bottom:6px;}
+.dip{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:4px 2px;border-radius:7px;cursor:pointer;
+  background:#08101d;border:1px solid #263a5c;transition:.12s;
+}
+.dip:hover{border-color:#38bdf8;}
+.dip.hi{background:rgba(14,165,233,.22);border-color:#38bdf8;}
+.dip.high-bit{border-top:2px solid #f59e0b;}
+.dip.low-bit{border-top:2px solid #38bdf8;}
+.dip-name{font-size:10px;font-weight:800;color:#cbd5e1;font-family:ui-monospace,monospace;}
+.dip-val{
+  width:22px;height:18px;border-radius:4px;display:grid;place-items:center;
+  font-family:ui-monospace,monospace;font-size:11.5px;font-weight:900;
+  background:#1e293b;color:#94a3b8;
+}
+.dip.hi .dip-val{background:#0284c7;color:#fff;box-shadow:0 0 8px rgba(56,189,248,.5);}
+
+.mini-btns{display:flex;gap:4px;}
+.mbtn{
+  flex:1;padding:5px 4px;border-radius:6px;border:1px solid var(--border);
+  background:#0c172a;color:#cbd5e1;font-size:10.5px;font-weight:700;cursor:pointer;
+}
+.mbtn:hover{border-color:#38bdf8;color:#fff;background:#1a2e4f;}
+.mbtn.active{background:#0284c7;color:#fff;border-color:#7dd3fc;}
+
+/* Compact LED Matrix */
+.led-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2.5px;}
+.led{
+  height:16px;border-radius:3.5px;display:grid;place-items:center;
+  font-size:8.5px;font-weight:800;font-family:ui-monospace,monospace;
+  background:#08101d;color:#475569;border:1px solid #1e293b;cursor:pointer;
+}
+.led:hover{border-color:#38bdf8;color:#e2e8f0;}
+.led.on{background:#16a34a;color:#fff;border-color:#86efac;box-shadow:0 0 6px rgba(74,222,128,.6);}
+.led.conflict{background:#dc2626;color:#fff;border-color:#fca5a5;animation:pulseRed .55s infinite;}
+.led.target{outline:1.5px solid #38bdf8;}
+.led.quiz-goal{outline:2px solid #fde047;color:#fde047;}
+
+/* Compact Wire Progress Bar */
+.prog-row{display:flex;gap:4px;}
+.prog-pill{
+  flex:1;padding:4px 5px;border-radius:6px;text-align:center;
+  font-size:10px;font-weight:800;background:#08101d;border:1px solid #1e293b;color:#94a3b8;
+}
+.prog-pill.ok{background:rgba(22,163,74,.16);border-color:rgba(74,222,128,.5);color:#86efac;}
+.prog-pill.bad{background:rgba(220,38,38,.2);border-color:#f87171;color:#fecaca;}
+
+/* ===== BOTTOM ACTION DOCK ===== */
+.dock{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:0 12px;
+  background:linear-gradient(180deg,#0e192d,#08101e);
+  border-top:1px solid var(--border);z-index:25;
+}
+.dock-group{display:flex;align-items:center;gap:6px;}
+.act-btn{
+  padding:6px 11px;border-radius:8px;border:1px solid var(--border);
+  background:#15233d;color:#e2e8f0;font-size:11.5px;font-weight:700;
+  cursor:pointer;transition:.15s;display:flex;align-items:center;gap:4px;white-space:nowrap;
+}
+.act-btn:hover{border-color:#38bdf8;background:#1e3356;color:#fff;}
+.act-btn.skill{background:linear-gradient(135deg,#0f766e,#0d9488);border-color:#5eead4;color:#fff;}
+.act-btn.hint{background:rgba(245,158,11,.15);border-color:#f59e0b;color:#fde68a;}
+.act-btn.quiz{background:linear-gradient(135deg,#4f46e5,#2563eb);border-color:#93c5fd;color:#fff;}
+.act-btn.verify{
+  padding:7px 16px;border-radius:9px;font-size:12.5px;font-weight:800;
+  background:linear-gradient(135deg,#16a34a,#059669);border:1px solid #86efac;color:#fff;
+  box-shadow:0 0 16px rgba(34,197,94,.4);
+}
+.act-btn.verify:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(34,197,94,.6);}
+.wire-legend{display:flex;align-items:center;gap:9px;font-size:10.5px;color:#94a3b8;}
+.lg-item{display:flex;align-items:center;gap:4px;}
+.lg-dot{width:9px;height:3px;border-radius:2px;}
+
+/* ===== CAMPAIGN MAP OVERLAY (FULL-SCREEN GAME START & LEVEL SELECT) ===== */
+.map-overlay{
+  position:fixed;inset:0;z-index:60;
+  background:radial-gradient(circle at 50% 25%, #16294a 0%, #091224 62%, #050a14 100%);
+  display:none;flex-direction:column;align-items:center;justify-content:center;
+  padding:22px;overflow-y:auto;
+}
+.map-overlay.show{display:flex;}
+.map-shell{
+  width:min(1120px,96vw);display:flex;flex-direction:column;gap:18px;
+}
+.map-hero{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:14px;
+  border-bottom:1px solid rgba(56,189,248,.22);padding-bottom:14px;
+}
+.map-logo{font-size:26px;font-weight:900;letter-spacing:.6px;color:#fff;display:flex;align-items:center;gap:10px;}
+.map-logo span.tag{
+  font-size:11px;padding:3px 8px;border-radius:6px;
+  background:rgba(14,165,233,.2);border:1px solid rgba(56,189,248,.45);color:#7dd3fc;font-weight:800;
+}
+.map-sub{font-size:13px;color:#94a3b8;margin-top:4px;}
+.map-stats{display:flex;align-items:center;gap:8px;}
+
+/* 6-Node Campaign Track (clean 3x2 grid) */
+.map-nodes{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:12px;position:relative;
+}
+.node-card{
+  position:relative;border-radius:14px;padding:14px 13px;
+  background:linear-gradient(180deg,#152542,#0e192d);
+  border:1.5px solid #294168;
+  display:flex;flex-direction:column;gap:8px;
+  cursor:pointer;transition:.2s;
+}
+.node-card:hover:not(.locked){
+  transform:translateY(-4px);border-color:#38bdf8;
+  box-shadow:0 12px 30px rgba(14,165,233,.28);
+}
+.node-card.cleared{border-color:rgba(74,222,128,.55);background:linear-gradient(180deg,#122d36,#0c1b26);}
+.node-card.next-up{border-color:#38bdf8;box-shadow:0 0 22px rgba(14,165,233,.32);}
+.node-card.locked{opacity:.48;cursor:not-allowed;filter:grayscale(.45);}
+.node-card.shake{animation:shake .35s ease;}
+.node-top{display:flex;align-items:center;justify-content:space-between;}
+.node-num{
+  width:28px;height:28px;border-radius:8px;display:grid;place-items:center;
+  font-size:13px;font-weight:900;background:#1e3a5f;color:#7dd3fc;
+}
+.node-card.cleared .node-num{background:#16a34a;color:#fff;}
+.node-stars{font-size:14px;letter-spacing:1px;color:#334155;}
+.node-stars .lit{color:#fbbf24;text-shadow:0 0 10px rgba(251,191,36,.6);}
+.node-name{font-size:14px;font-weight:900;color:#fff;line-height:1.25;}
+.node-desc{font-size:11.5px;color:#94a3b8;line-height:1.45;flex:1;}
+.node-meta{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:10.5px;color:#7dd3fc;font-family:ui-monospace,monospace;
+  padding-top:6px;border-top:1px solid rgba(148,163,184,.14);
+}
+.node-cta{
+  padding:6px;border-radius:8px;text-align:center;font-size:12px;font-weight:800;
+  background:rgba(14,165,233,.18);color:#7dd3fc;border:1px solid rgba(56,189,248,.35);
+}
+.node-card.next-up .node-cta{background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;border-color:#7dd3fc;}
+.node-card.cleared .node-cta{background:rgba(22,163,74,.2);color:#86efac;border-color:rgba(74,222,128,.45);}
+.node-card.locked .node-cta{background:rgba(15,23,42,.5);color:#64748b;border-color:#1e293b;}
+
+/* Trophy Shelf */
+.trophy-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 16px;border-radius:13px;
+  background:rgba(15,25,44,.82);border:1px solid var(--border);
+}
+.trophies{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.trophy{
+  display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;
+  background:#0a1324;border:1px solid #1e293b;color:#475569;font-size:11.5px;font-weight:800;
+}
+.trophy.got{
+  background:rgba(245,158,11,.15);border-color:rgba(251,191,36,.55);color:#fde68a;
+  box-shadow:0 0 14px rgba(245,158,11,.2);
+}
+
+/* ===== MODALS ===== */
+.modal-bg{
+  position:fixed;inset:0;z-index:70;
+  background:rgba(4,9,18,.76);backdrop-filter:blur(5px);
+  display:none;align-items:center;justify-content:center;padding:16px;
+}
+.modal-bg.show{display:flex;animation:fadeIn .18s ease;}
+.modal{
+  width:min(540px,94vw);
+  background:linear-gradient(180deg,#15233d,#0d1729);
+  border:1.5px solid #33507d;border-radius:16px;
+  box-shadow:0 24px 64px rgba(0,0,0,.65);overflow:hidden;animation:popIn .2s ease;
+}
+.modal-top{
+  padding:14px 18px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;background:rgba(8,15,28,.55);
+}
+.modal-title{font-size:16px;font-weight:900;color:#fff;}
+.modal-close{
+  width:28px;height:28px;border-radius:7px;border:1px solid var(--border);
+  background:#1e293b;color:#cbd5e1;cursor:pointer;font-size:14px;font-weight:800;
+}
+.modal-body{padding:15px 18px;display:flex;flex-direction:column;gap:11px;}
+.stars-big{text-align:center;font-size:34px;letter-spacing:8px;color:#334155;}
+.stars-big .lit{color:#fbbf24;text-shadow:0 0 18px rgba(251,191,36,.75);}
+.score-banner{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 14px;border-radius:10px;background:rgba(15,23,42,.82);border:1px solid var(--border);
+}
+.score-num{font-size:26px;font-weight:900;font-family:ui-monospace,monospace;}
+.score-num.pass{color:#4ade80;}
+.score-num.fail{color:#f87171;}
+.rubric{display:flex;flex-direction:column;gap:6px;}
+.rub-row{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:10px;
+  padding:7px 10px;border-radius:8px;font-size:12px;
+  background:rgba(15,23,42,.65);border-left:3px solid #64748b;
+}
+.rub-row.ok{border-left-color:#22c55e;}
+.rub-row.bad{border-left-color:#ef4444;background:rgba(127,29,29,.25);}
+.rub-pts{font-family:ui-monospace,monospace;font-weight:800;white-space:nowrap;}
+.modal-foot{
+  padding:12px 18px;border-top:1px solid var(--border);
+  display:flex;justify-content:flex-end;gap:8px;background:rgba(8,15,28,.45);
+}
+.m-btn{
+  padding:8px 15px;border-radius:9px;border:1px solid var(--border);
+  background:#1e293b;color:#e2e8f0;font-size:12.5px;font-weight:800;cursor:pointer;
+}
+.m-btn:hover{border-color:#38bdf8;color:#fff;}
+.m-btn.primary{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#7dd3fc;color:#fff;}
+.m-btn.next{background:linear-gradient(135deg,#16a34a,#059669);border-color:#86efac;color:#fff;box-shadow:0 0 16px rgba(34,197,94,.45);}
+.brief-box{
+  padding:10px 12px;border-radius:9px;
+  background:rgba(2,132,199,.12);border:1px solid rgba(56,189,248,.35);
+  font-size:12.5px;line-height:1.6;color:#e2e8f0;
+}
+.brief-list{margin-left:16px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:#cbd5e1;line-height:1.5;}
+.brief-list b{color:#7dd3fc;}
+
+/* ===== SVG INTERACTION ===== */
+.wire-hit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer;}
+.wire-base{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;transition:stroke-width .15s;}
+.wire-hit:hover + .wire-base{stroke-width:4.4!important;filter:drop-shadow(0 0 4px rgba(239,68,68,.85));}
+.wire-flow{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;stroke-dasharray:6 12;animation:flowDash .62s linear infinite;}
+.pin-hit{fill:transparent;cursor:pointer;}
+.pin-ring{fill:none;stroke:#0ea5e9;stroke-width:2;opacity:0;pointer-events:none;transition:.12s;}
+.pin-g:hover .pin-ring,.pin-g.sel .pin-ring,.pin-g.hint-glow .pin-ring{opacity:1;}
+.pin-g.hint-glow .pin-ring{stroke:#f59e0b;stroke-width:2.8;animation:pulseRing .9s infinite;}
+
+@keyframes flowDash{to{stroke-dashoffset:-18;}}
+@keyframes pulseRed{0%,100%{opacity:1;}50%{opacity:.5;}}
+@keyframes pulseRing{0%,100%{r:8;opacity:1;}50%{r:12;opacity:.35;}}
+@keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-4px);}75%{transform:translateX(4px);}}
+@keyframes boardShake{0%,100%{transform:translate(0,0);}20%{transform:translate(-5px,2px);}40%{transform:translate(5px,-2px);}60%{transform:translate(-4px,1px);}80%{transform:translate(3px,-1px);}}
+@keyframes floatUp{0%{opacity:1;transform:translate(-50%,0) scale(.92);}100%{opacity:0;transform:translate(-50%,-34px) scale(1.1);}}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+@keyframes popIn{from{opacity:0;transform:scale(.94);}to{opacity:1;transform:scale(1);}}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ===== COMPACT GAME HUD ===== -->
+  <header class="hud">
+    <div class="hud-left">
+      <button class="map-btn" onclick="openMap()">🗺 关卡地图</button>
+      <div class="lvl-title-pill">
+        <span class="lvl-badge" id="hudNum">第1关</span>
+        <span id="hudTitle">数据通路（图8-15骨架）</span>
+      </div>
+    </div>
+
+    <div class="hud-center">
+      <div class="tele-bar">
+        <div class="tele-chip timer" title="本关用时">⏱ <span id="timerVal">00:00</span></div>
+        <div class="tele-chip stars" id="liveStars" title="实时星级预估（零误连+限时可获3星）">★★★</div>
+        <div class="tele-chip combo" id="comboChip" title="连续正确连击">🔥 <span id="comboVal">×0</span></div>
+        <div class="tele-chip xp" title="累计工程积分">⚡ <span id="xpVal">0</span></div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <button class="hud-btn" id="themeBtn" onclick="toggleTheme()">📐 白纸图纸</button>
+      <button class="hud-btn" id="sfxBtn" onclick="toggleSfx()">🔊 音效</button>
+      <div class="menu-wrap">
+        <button class="hud-btn" id="toolsBtn" onclick="toggleMenu(event)">🎓 教具 ▾</button>
+        <div class="popover" id="toolsMenu">
+          <div class="pop-sec">课堂模式</div>
+          <button class="pop-btn" onclick="closeMenu();toggleTeacher()"><span id="tmMenuLbl">🔑 教师模式登录（需口令）</span></button>
+          <button class="pop-btn" onclick="closeMenu();showBriefing()"><span>📌 查看本关任务简报</span></button>
+          <div id="teacherOnlyTools" style="display:none;flex-direction:column;gap:5px;">
+            <div class="pop-sec">教师专属 · 课堂演示</div>
+            <button class="pop-btn" onclick="closeMenu();runDemoStep()"><span>📖 3步标准连线示范</span><span style="color:#7dd3fc;">1-2-3</span></button>
+            <button class="pop-btn danger" onclick="closeMenu();loadFault('inv')"><span>💣 错例：误用与门/EOC直连</span></button>
+            <button class="pop-btn danger" onclick="closeMenu();loadFault('swap')"><span>💣 错例：A/C地址接反</span></button>
+            <button class="pop-btn danger" onclick="closeMenu();loadFault('miss')"><span>💣 错例：漏接EOC回读</span></button>
+          </div>
+          <div class="pop-sec">进度管理</div>
+          <button class="pop-btn" onclick="closeMenu();resetAllProgress()"><span>↺ 重置学生闯关进度</span></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== MAIN WORKSPACE ===== -->
+  <main class="main">
+    <section class="stage-wrap">
+      <div class="sheet-frame" id="sheetFrame">
+        <div class="mission-strip" id="missionStrip">
+          <span id="mDesc">接通 ADC0809 数据通路：P0→D0~D7，A0~A2→A/B/C，时钟源→CLK</span>
+        </div>
+        <button class="dir-pill" id="dirBtn" onclick="toggleDir()">⚡ 查询式读数</button>
+
+        <div class="quiz-banner" id="quizBanner">
+          <span id="quizStepLbl">📡 抽查 1/3</span>
+          <span>请拨动程序地址采样</span>
+          <span class="quiz-target" id="quizTargetLbl">IN5</span>
+          <button class="quiz-exit" onclick="stopQuiz()">退出抽查</button>
+        </div>
+
+        <svg id="board" viewBox="0 0 1160 660" preserveAspectRatio="xMidYMid meet"></svg>
+        <canvas id="fx"></canvas>
+        <div class="pin-tip" id="pinTip"></div>
+        <div class="alarm-banner" id="alarmBanner"></div>
+        <div class="sweep-bar" id="sweepBar">
+          <span id="sweepLabel">⚡ 三步程序巡检中...</span>
+          <div class="sweep-track"><div class="sweep-fill" id="sweepFill"></div></div>
+          <span id="sweepPct" style="font-family:ui-monospace,monospace;">0%</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== SLIM 254px HARDWARE INSTRUMENT RACK ===== -->
+    <aside class="rack">
+      <!-- 1. LIVE CRT OSCILLOSCOPE -->
+      <div class="scope-box">
+        <div class="scope-hdr">
+          <span>📺 模拟输入示波器</span>
+          <span class="scope-led open" id="scopeLed">OPEN</span>
+        </div>
+        <canvas id="scope" width="440" height="224"></canvas>
+        <div class="scope-meta">
+          <span class="scope-sig" id="scopeSig">等待信号接入...</span>
+          <span class="scope-volt open" id="scopeVolt">0.00 V</span>
+        </div>
+      </div>
+
+      <!-- 2. COMPACT PROGRESS PILLS -->
+      <div class="prog-row" id="progRow"></div>
+
+      <!-- 2b. 数码管读数 + 三步程序状态 -->
+      <div class="mod">
+        <div class="mod-h">
+          <span>🔢 数据总线读数</span>
+          <span class="mod-tag" id="readHex" style="font-family:ui-monospace,monospace;letter-spacing:2px;">-- H</span>
+        </div>
+        <div style="display:flex;gap:5px;">
+          <div class="prog-pill" id="stStart">① 启动</div>
+          <div class="prog-pill" id="stEoc">② 等EOC</div>
+          <div class="prog-pill" id="stRead">③ 读数</div>
+        </div>
+        <div class="scope-sig" id="readStat" style="margin-top:6px;font-size:11px;line-height:1.5;">等待通电...</div>
+      </div>
+
+      <!-- 3. TACTILE ADDRESS DIP SWITCHES -->
+      <div class="mod">
+        <div class="mod-h">
+          <span>🎛️ 程序通道地址</span>
+          <span class="mod-tag" id="addrHexBadge">000B · IN0</span>
+        </div>
+        <div class="dip-grid" id="dipGrid"></div>
+        <div class="mini-btns">
+          <button class="mbtn" id="scanBtn" onclick="toggleAutoScan()">▶ 巡检</button>
+          <button class="mbtn" onclick="stepAddr(-1)">◀ 上路</button>
+          <button class="mbtn" onclick="stepAddr(1)">下路 ▶</button>
+        </div>
+      </div>
+
+      <!-- 4. COMPACT CHANNEL LED BANK -->
+      <div class="mod" style="flex:1;min-height:95px;display:flex;flex-direction:column;">
+        <div class="mod-h">
+          <span>💡 8路验收灯阵</span>
+          <span class="mod-tag" id="chTotalBadge">8 路</span>
+        </div>
+        <div class="led-grid" id="ledGrid"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ===== BOTTOM ACTION DOCK ===== -->
+  <footer class="dock">
+    <div class="dock-group">
+      <button class="act-btn skill" id="btnAutoLow" onclick="autoBusLow()" title="一键接通本关主任务线（数据线或控制回路）">⚡ 并接数据线</button>
+      <button class="act-btn skill" id="btnAutoCom" style="background:linear-gradient(135deg,#15803d,#16a34a);border-color:#86efac;" onclick="autoBusCom()" title="一键接 A0~A2→A/B/C 与时钟 CLK">⚡ 接地址时钟</button>
+      <button class="act-btn hint" onclick="hintOne()" title="高亮下一步应连引脚（使用提示会降低3星评定）">💡 提示</button>
+      <button class="act-btn" onclick="undoWire()" title="撤销上一步 (Ctrl/Cmd+Z)">↩ 撤销</button>
+      <button class="act-btn" onclick="clearWires()">🗑 清空</button>
+    </div>
+
+    <div class="wire-legend" id="dockLegend">
+      <span class="lg-item"><i class="lg-dot" style="background:#2563eb;"></i>数据线</span>
+      <span class="lg-item"><i class="lg-dot" style="background:#0d9488;"></i>地址</span>
+      <span class="lg-item"><i class="lg-dot" style="background:#d97706;"></i>控制/时钟</span>
+      <span class="lg-item"><i class="lg-dot" style="background:#c026d3;"></i>EOC</span>
+      <span class="lg-item"><i class="lg-dot" style="background:#94a3b8;"></i>预接</span>
+      <span id="dockHint" style="color:#64748b;">| 拖拽或点选连线 · 点线即剪 · Ctrl+Z撤销</span>
+    </div>
+
+    <div class="dock-group">
+      <button class="act-btn quiz" id="quizBtn" onclick="startQuiz()" title="系统随机指定3个采样通道，由你拨动程序地址完成采集！">🎯 随机抽采</button>
+      <button class="act-btn verify" id="verifyBtn" onclick="startVerification()">🚀 通电验收闯关</button>
+    </div>
+  </footer>
+</div>
+
+<!-- ===== FULL-SCREEN CAMPAIGN MAP & TROPHY WALL ===== -->
+<div class="map-overlay show" id="mapOverlay">
+  <div class="map-shell">
+    <div class="map-hero">
+      <div>
+        <div class="map-logo">
+          <span>⚡ 芯连线 · ADC0809×80C51 接口实验室</span>
+          <span class="tag">图8-15/8-17规范 · 4关闯关</span>
+        </div>
+        <div class="map-sub">数据通路最小系统 → 查询式或非门控制回路 → 中断式 EOC 反相入 INT1 → 压轴接口故障排雷</div>
+      </div>
+      <div class="map-stats">
+        <div class="tele-chip xp" style="background:#111d33;border:1px solid #2b4066;padding:6px 11px;">⚡ <span id="mapXp">0</span> XP</div>
+        <div class="tele-chip" style="background:#111d33;border:1px solid #2b4066;padding:6px 11px;color:#fcd34d;" id="mapRank">见习接线员</div>
+        <button class="hud-btn" id="mapTeacherBtn" onclick="toggleTeacher()">🔑 教师模式</button>
+      </div>
+    </div>
+
+    <div class="map-nodes" id="mapNodes"></div>
+
+    <div class="trophy-bar">
+      <div style="font-size:12px;font-weight:900;color:#cbd5e1;white-space:nowrap;">🏆 勋章墙</div>
+      <div class="trophies" id="trophyShelf"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== TEACHER PIN MODAL ===== -->
+<div class="modal-bg" id="pinModal">
+  <div class="modal" style="width:min(360px,92vw);">
+    <div class="modal-top">
+      <div class="modal-title">🔑 教师模式口令验证</div>
+      <button class="modal-close" onclick="closeModal('pinModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:12px;color:#94a3b8;line-height:1.5;">解锁教师模式后可自由切换全部 4 关，并在「教具」菜单中使用 3 步标准示范与典型错例演示。</div>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="12" placeholder="请输入教师口令..."
+        style="width:100%;padding:10px 12px;border-radius:9px;border:1.5px solid #33507d;background:#08101e;color:#fff;font-size:15px;font-weight:800;letter-spacing:3px;outline:none;font-family:ui-monospace,monospace;"
+        onkeydown="if(event.key==='Enter')submitTeacherPin()"/>
+      <div id="pinErr" style="font-size:11.5px;color:#f87171;min-height:16px;font-weight:700;"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="m-btn" onclick="closeModal('pinModal')">取消</button>
+      <button class="m-btn primary" onclick="submitTeacherPin()">🔓 验证解锁</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== BRIEFING MODAL ===== -->
+<div class="modal-bg" id="briefModal">
+  <div class="modal">
+    <div class="modal-top">
+      <div class="modal-title" id="bmTitle">🎯 任务简报</div>
+      <button class="modal-close" onclick="closeModal('briefModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="brief-box" id="bmLead"></div>
+      <ul class="brief-list" id="bmPoints"></ul>
+    </div>
+    <div class="modal-foot">
+      <button class="m-btn" onclick="closeModal('briefModal');openMap()">返回地图</button>
+      <button class="m-btn primary" onclick="closeModal('briefModal')">⚡ 开始接线挑战</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== RESULT / STAGE CLEAR MODAL ===== -->
+<div class="modal-bg" id="resModal">
+  <div class="modal">
+    <div class="modal-top">
+      <div class="modal-title" id="rmTitle">🏆 验收报告</div>
+      <button class="modal-close" onclick="closeModal('resModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="stars-big" id="rmStars">★ ★ ★</div>
+      <div class="score-banner">
+        <div>
+          <div style="font-size:11px;color:#94a3b8;" id="rmMeta">大题评分（满分 10 分）</div>
+          <div id="rmVerdict" style="font-size:13px;font-weight:800;margin-top:2px;"></div>
+        </div>
+        <div class="score-num" id="rmScore">10 / 10</div>
+      </div>
+      <div class="rubric" id="rmRubric"></div>
+    </div>
+    <div class="modal-foot" id="rmFoot"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   芯连线 · ADC0809×80C51 接口闯关实验室 (v1.0 Game-Grade Edition)
+   引擎沿用 CD4051 闯关实验室：HUD/地图/勋章/示波器/音效/拖拽连线/教师模式。
+   领域层重写：80C51 + ADC0809 + 或非门控制回路 + EOC 查询/中断 + 故障排雷。
+   ========================================================================= */
+
+const STORAGE_KEY = 'adc0809_game_v1';
+
+const LEVELS = [
+  {
+    id: 'data', num: 1, short: '数据通路', title: '数据通路（图8-15骨架）',
+    badge: '🏅 总线新兵', parSec: 120, mode: 'data',
+    cardDesc: '最小通路：P0 数据总线 + A0~A2 通道地址 + CLK 时钟，控制回路实验箱已焊好。',
+    mission: '接通 ADC0809 数据通路：P0.0~P0.7→D0~D7，A0/A1/A2→A/B/C，时钟源→CLK',
+    briefLead: 'ADC0809 要读数，先要有「路」和「表」。本关只考<b>数据通路</b>：启动/读数控制回路实验箱已按<b>图8-15</b>焊好（虚线示意），你把数据总线、通道地址、时钟三根命脉接通！',
+    briefPoints: [
+      '<b>数据总线 P0.0~P0.7</b>：一对一接到 ADC 的 D0~D7，<b>位序不能错</b>（D3 接到 P0.5 读数就错位）。',
+      '<b>通道地址 A0~A2</b>：接 ADC 的 A、B、C（权重 2^0/2^1/2^2），决定采 IN0~IN7 哪一路。',
+      '<b>时钟 CLK</b>：逐次逼近的「心跳」，没它 EOC 永远不来。',
+      '<b>三星条件</b>：12 根线零误连 + 120 秒内通关，解锁查询式控制！'
+    ]
+  },
+  {
+    id: 'query', num: 2, short: '查询式控制', title: '查询式接口（或非门回路）',
+    badge: '🏅 时序工匠', parSec: 150, mode: 'query',
+    cardDesc: '亲手搭启动/读使能：/WR、/RD、P2.7 进两个或非门，EOC 送 P1.7 查询。',
+    mission: '按图8-15：P2.7+/WR→或非门1→START·ALE，P2.7+/RD→或非门2→OE，EOC→P1.7',
+    briefLead: '本关上电全接口！数据通路已预接（灰虚线），你负责<b>控制回路</b>。口诀：<b>「片选 P2.7 与读写脉冲同进或非门，两 0 出 1 正脉冲」</b>。左下角的与门是陷阱——/WR 是低有效，用与门逻辑整个反掉！',
+    briefPoints: [
+      '<b>或非门1（≥1○）</b>：P2.7、/WR 各进一个输入（两脚不分上下），输出并接 <b>START 与 ALE</b>——上升沿锁通道号、下降沿启动转换。',
+      '<b>或非门2（≥1○）</b>：P2.7、/RD 进输入，输出接 <b>OE</b>——/RD 读脉冲来时放行三态总线。',
+      '<b>EOC→P1.7</b>：转换结束标志送查询脚，程序 JB 死等它变高。',
+      '<b>避坑</b>：把 P2.7、/WR 接进<b>与门</b>会得到「空闲时启动、读写时停摆」的反逻辑！'
+    ]
+  },
+  {
+    id: 'int', num: 3, short: '中断式接口', title: '中断式（EOC 反相→/INT1）',
+    badge: '🏅 中断大师', parSec: 160, mode: 'int',
+    cardDesc: '图8-17 口径：EOC 经非门反相送 /INT1(P3.3)。直连=转换没完就中断，必挂！',
+    mission: '控制回路同图8-15；EOC 改走 非门→/INT1(P3.3)，实现中断读数',
+    briefLead: '考试高频图 <b>8-17</b>：查询太浪费 CPU，改中断！但 <b>EOC 转换中为低、完成变高</b>，而 80C51 中断是<b>低有效</b>——直接相连，CPU 一启动就被「中断」，读出一手烂数据。所以必须加一个<b>非门</b>！',
+    briefPoints: [
+      '<b>控制回路照旧</b>：P2.7+/WR→或非门1→START·ALE，P2.7+/RD→或非门2→OE。',
+      '<b>EOC 反相路径</b>：EOC → 非门入（1○），非门出 → /INT1（P3.3 脚）。转换中 EOC=0 → 非门出 1 → 不中断；完成 EOC=1 → 出 0 → 触发！',
+      '<b>致命陷阱</b>：EOC 直连 /INT1 等于「低电平期间全程中断」，验收会看到你<b>提前读出半成品码</b>。',
+      '<b>P1.7 本关悬空</b>：查询脚不用接，接了也不算错但考试会扣分——分清两种读数方式。'
+    ]
+  },
+  {
+    id: 'fix', num: 4, short: '压轴·故障排雷', title: '接口板故障排雷',
+    badge: '🏅 接口排雷王', parSec: 150, mode: 'fix', isFix: true,
+    cardDesc: '验收症状拉满：总采到 IN0、通道号反转、总线 ZZ、程序死等。剪错线、补漏线！',
+    mission: '成品查询式接口板验收失败！定位 2 根错线并剪断、3 根漏线补齐',
+    briefLead: '压轴排雷！同学焊的查询式接口板上电就崩：示波器通道号对不上、数码管显示 <b>ZZ</b>、程序卡在等 EOC 死等。<b>先看症状再动剪</b>——每种症状对应唯一的故障点。',
+    briefPoints: [
+      '<b>症状A：采谁都采到 IN0</b> → START 有了但 <b>ALE 漏接</b>，通道号没锁存。',
+      '<b>症状B：通道号位反转</b>（要 IN3 来 IN6）→ <b>A↔C 接反</b>，剪断重接。',
+      '<b>症状C：读数 ZZ / 高阻</b> → <b>OE 漏接</b>，三态门没放行。',
+      '<b>症状D：程序死等</b> → <b>EOC→P1.7 漏接</b>，查询永远等不到变高。',
+      '<b>排雷纪律</b>：2 根错线点线剪断、3 根漏线补齐，全 8 路实测通过即大满贯！'
+    ]
+  }
+];
+
+/* ===== 8 路传感器（固定接入 IN0~IN7） ===== */
+const SENSORS = [
+  { name: '温度', wave: 'sine',  freq: 1.1, amp: 0.9, dc: 2.6 },
+  { name: '压力', wave: 'tri',   freq: 1.5, amp: 1.1, dc: 3.0 },
+  { name: '转速', wave: 'pulse', freq: 2.2, amp: 1.4, dc: 1.9 },
+  { name: '位移', wave: 'saw',   freq: 0.9, amp: 1.2, dc: 2.3 },
+  { name: '湿度', wave: 'sine',  freq: 1.8, amp: 0.7, dc: 3.5 },
+  { name: '光照', wave: 'tri',   freq: 2.6, amp: 1.0, dc: 1.3 },
+  { name: '电流', wave: 'pulse', freq: 3.0, amp: 0.8, dc: 4.0 },
+  { name: '流量', wave: 'saw',   freq: 1.3, amp: 1.3, dc: 1.0 }
+];
+function getChannelSignal(ch){ const s = SENSORS[ch]; return { ch, name: `IN${ch}·${s.name}`, wave: s.wave, freq: s.freq, amp: s.amp, dc: s.dc }; }
+function quantize(v){ return Math.max(0, Math.min(255, Math.round(v / 5 * 255))); }
+
+/* ===== PERSISTENT PROGRESS ===== */
+let progress = loadProgress();
+function loadProgress(){
+  try{
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    return { unlocked: Math.max(1, raw.unlocked || 1), stars: raw.stars || {}, bestTime: raw.bestTime || {}, xp: raw.xp || 0 };
+  }catch{ return { unlocked: 1, stars: {}, bestTime: {}, xp: 0 }; }
+}
+function saveProgress(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); }catch{} }
+
+/* ===== RUNTIME STATE ===== */
+let curIdx = 0;
+let teacherMode = false;
+let darkBlueprint = false;
+let sfxOn = true;
+let wires = [];            // student wires [{a,b}]
+let fixedWires = [];       // level prewired (dashed, immutable)
+let undoStack = [];
+let selPin = null, dragFrom = null, dragPos = null;
+let layout = null;
+let curAddr = 0;           // 程序要采的通道号 0-7
+let combo = 0, mistakesThisRun = 0, hintsUsed = 0, demoStep = 0;
+let hintPair = null, lastSim = null;
+let levelStartTs = Date.now();
+let autoTimer = null, isSweeping = false;
+let quiz = { active: false, targets: [], idx: 0 };
+
+/* ===== WEB AUDIO SYNTHESIZER ===== */
+let actx = null;
+function ensureAudio(){ if(!actx){ try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch{} } }
+function playTone(freq, dur=0.09, type='triangle', vol=0.12, slideTo=null){
+  if(!sfxOn || !actx) return;
+  try{
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
+  }catch{}
+}
+function sfxConnect(good, comboN){
+  if(good){ playTone(540 + Math.min(comboN,8)*40, 0.07, 'triangle', 0.12, 720 + comboN*30); }
+  else playTone(220, 0.16, 'sawtooth', 0.1, 130);
+}
+function sfxCut(){ playTone(310, 0.06, 'square', 0.08, 170); }
+function sfxLock(){ playTone(165, 0.12, 'sawtooth', 0.09, 120); }
+function sfxAlarm(){ playTone(880, 0.1, 'square', 0.1, 660); setTimeout(()=>playTone(880,0.1,'square',0.1,520), 130); }
+function sfxHit(){ playTone(700, 0.08, 'triangle', 0.12, 1050); setTimeout(()=>playTone(1050,0.1,'triangle',0.1,1400), 90); }
+function sfxWin(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>playTone(f,0.14,'triangle',0.12), i*110)); }
+
+/* ===== PARTICLE FX CANVAS ===== */
+const fxCanvas = document.getElementById('fx'), fxCtx = fxCanvas.getContext('2d');
+let particles = [];
+function resizeFx(){ const r = fxCanvas.parentElement.getBoundingClientRect(); fxCanvas.width = r.width; fxCanvas.height = r.height; }
+window.addEventListener('resize', resizeFx);
+function svgToClient(sx, sy){
+  const svg = document.getElementById('board'), r = svg.getBoundingClientRect();
+  return { x: r.left + sx * r.width / 1160, y: r.top + sy * r.height / 660 };
+}
+function spawnParticles(svgX, svgY, color, count=14, speed=3.5){
+  const p = svgToClient(svgX, svgY), fr = fxCanvas.getBoundingClientRect();
+  for(let i=0;i<count;i++){
+    const a = Math.random()*Math.PI*2, v = speed*(0.4+Math.random());
+    particles.push({ x: p.x - fr.left, y: p.y - fr.top, vx: Math.cos(a)*v, vy: Math.sin(a)*v - 1.2, life: 1, color });
+  }
+}
+function spawnConfetti(){
+  const cols = ['#f59e0b','#22c55e','#0ea5e9','#ec4899','#fbbf24'];
+  for(let i=0;i<90;i++){
+    particles.push({ x: Math.random()*fxCanvas.width, y: -12, vx: (Math.random()-0.5)*2.4, vy: 2+Math.random()*3.4, life: 1.6+Math.random(), color: cols[i%5], confetti: true });
+  }
+}
+function spawnFloatText(svgX, svgY, text, isWarn=false){
+  const p = svgToClient(svgX, svgY), fr = fxCanvas.getBoundingClientRect();
+  particles.push({ x: p.x - fr.left, y: p.y - fr.top, vx: 0, vy: -0.7, life: 1.4, text, isWarn });
+}
+
+/* ===== 60FPS OSCILLOSCOPE + PARTICLE LOOP ===== */
+const scopeC = document.getElementById('scope'), sctx = scopeC.getContext('2d');
+function evalWave(sig, t){
+  const ph = t * sig.freq * Math.PI * 2;
+  switch(sig.wave){
+    case 'sine':  return sig.dc + sig.amp * Math.sin(ph);
+    case 'tri':   return sig.dc + sig.amp * (2/Math.PI) * Math.asin(Math.sin(ph));
+    case 'saw':   return sig.dc + sig.amp * (2*((ph/(2*Math.PI))%1) - 1);
+    case 'pulse': return sig.dc + sig.amp * (Math.sin(ph) > 0.2 ? 0.9 : -0.9);
+    default:      return sig.dc;
+  }
+}
+function drawOscilloscope(){
+  const W = scopeC.width, H = scopeC.height;
+  sctx.fillStyle = '#050b14'; sctx.fillRect(0,0,W,H);
+  sctx.strokeStyle = 'rgba(56,189,248,.12)'; sctx.lineWidth = 1;
+  for(let x=0;x<W;x+=40){ sctx.beginPath(); sctx.moveTo(x,0); sctx.lineTo(x,H); sctx.stroke(); }
+  for(let y=0;y<H;y+=32){ sctx.beginPath(); sctx.moveTo(0,y); sctx.lineTo(W,y); sctx.stroke(); }
+  const t = performance.now()/1000;
+  const sim = lastSim, res = sim && sim.chanRes ? sim.chanRes[curAddr] : null;
+  const status = res ? res.status : 'open';
+
+  if(status === 'conflict'){
+    sctx.strokeStyle = '#ef4444'; sctx.lineWidth = 2.2; sctx.beginPath();
+    for(let x=0;x<W;x+=3){ const y = H/2 + (Math.random()-0.5)*H*0.9; x===0?sctx.moveTo(x,y):sctx.lineTo(x,y); }
+    sctx.stroke();
+  } else if(res && (status==='ok' || status==='wrongch' || status==='falseint')){
+    const sig = getChannelSignal(res.actualCh);
+    const col = status==='ok' ? '#4ade80' : (status==='wrongch' ? '#f59e0b' : '#f87171');
+    sctx.strokeStyle = col; sctx.lineWidth = 2.4; sctx.beginPath();
+    for(let x=0;x<W;x++){
+      const v = evalWave(sig, t - (W-x)/140);
+      const y = H - 14 - (v/5.2)*(H-30);
+      x===0?sctx.moveTo(x,y):sctx.lineTo(x,y);
+    }
+    sctx.stroke();
+    // 采样保持阶梯线（读数电平）
+    if(res.code !== null && res.code !== undefined && status !== 'falseint'){
+      const sv = res.code/255*5;
+      const sy = H - 14 - (sv/5.2)*(H-30);
+      sctx.strokeStyle = 'rgba(251,191,36,.9)'; sctx.lineWidth = 1.8; sctx.setLineDash([7,5]);
+      sctx.beginPath(); sctx.moveTo(W*0.45, sy); sctx.lineTo(W-8, sy); sctx.stroke(); sctx.setLineDash([]);
+      sctx.fillStyle = '#fbbf24'; sctx.font = 'bold 11px ui-monospace,monospace';
+      sctx.fillText('采样电平 ' + sv.toFixed(2) + 'V', W*0.45+4, sy-6);
+    }
+    // 采样时刻游标
+    sctx.strokeStyle = 'rgba(226,232,240,.45)'; sctx.lineWidth = 1; sctx.setLineDash([3,4]);
+    sctx.beginPath(); sctx.moveTo(W*0.45,8); sctx.lineTo(W*0.45,H-8); sctx.stroke(); sctx.setLineDash([]);
+  } else if(status === 'zz'){
+    sctx.strokeStyle = '#94a3b8'; sctx.lineWidth = 1.6; sctx.setLineDash([8,6]); sctx.beginPath();
+    for(let x=0;x<W;x+=8){ const y = H/2 + (Math.random()-0.5)*10; sctx.moveTo(x,y); sctx.lineTo(x+4,y); }
+    sctx.stroke(); sctx.setLineDash([]);
+    sctx.fillStyle = '#94a3b8'; sctx.font = 'bold 12px ui-monospace,monospace';
+    sctx.fillText('高阻态 Z·Z·Z', W/2-44, H/2-14);
+  } else {
+    sctx.strokeStyle = status==='open' ? '#334155' : '#f87171'; sctx.lineWidth = 2;
+    sctx.beginPath(); sctx.moveTo(0,H/2); sctx.lineTo(W,H/2); sctx.stroke();
+    if(status !== 'open'){
+      sctx.fillStyle = '#f87171'; sctx.font = 'bold 12px ui-monospace,monospace';
+      sctx.fillText(res ? res.shortMsg : '', 14, H/2-12);
+    }
+  }
+
+  // particles
+  for(let i=particles.length-1;i>=0;i--){
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy; if(!p.text) p.vy += 0.08;
+    p.life -= p.confetti ? 0.008 : 0.02;
+    if(p.life <= 0){ particles.splice(i,1); continue; }
+    const ctx = fxCtx;
+    if(p.text){
+      ctx.save(); ctx.globalAlpha = Math.min(1, p.life);
+      ctx.font = '800 13px "PingFang SC",sans-serif';
+      ctx.fillStyle = p.isWarn ? '#f87171' : '#4ade80';
+      ctx.fillText(p.text, p.x, p.y); ctx.restore();
+    } else {
+      ctx.save(); ctx.globalAlpha = Math.min(1, p.life);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.confetti?5:3.4, p.confetti?7:3.4); ctx.restore();
+    }
+  }
+}
+function animLoop(){
+  fxCtx.clearRect(0,0,fxCanvas.width,fxCanvas.height);
+  drawOscilloscope();
+  requestAnimationFrame(animLoop);
+}
+function calcProjectedStars(sec){
+  const lvl = LEVELS[curIdx];
+  if(mistakesThisRun > 0 || hintsUsed > 1) return 1;
+  if(sec <= lvl.parSec && hintsUsed === 0) return 3;
+  return 2;
+}
+function updateLiveStars(sec){
+  const n = wires.length ? calcProjectedStars(sec) : 3;
+  document.getElementById('liveStars').innerHTML = [1,2,3].map(i=>`<span class="${i<=n?'':'dim'}">★</span>`).join('');
+}
+setInterval(()=>{
+  if(document.getElementById('mapOverlay').classList.contains('show')) return;
+  const sec = Math.floor((Date.now()-levelStartTs)/1000);
+  updateLiveStars(sec);
+  const tv = document.getElementById('timerVal');
+  if(tv) tv.textContent = `${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;
+}, 1000);
+
+/* =========================================================================
+   SCHEMATIC GEOMETRY (1160 x 660) —— 80C51 + ADC0809 + 门电路 + 传感器阵
+   ========================================================================= */
+function buildLayout(lvl){
+  const pins = {};
+  const addPin = (id, x, y, role, label, tip, dir='right') => { pins[id] = { id, x, y, role, label, tip, dir }; };
+
+  /* ---- 80C51（左侧） ---- */
+  const mcu = { x: 70, y: 110, w: 190, h: 430 };
+  for(let i=0;i<8;i++)
+    addPin(`P0_${i}`, mcu.x + mcu.w, 140 + i*27, 'data', `P0.${i}`, `80C51 P0.${i}（${39-i}脚）· 数据总线 → ADC D${i}`, 'right');
+  addPin('A0', mcu.x+mcu.w, 365, 'addr', 'A0', '地址总线低 3 位 A0（P0.0 经锁存）→ ADC 的 A（通道权重 2^0）', 'right');
+  addPin('A1', mcu.x+mcu.w, 392, 'addr', 'A1', '地址总线低 3 位 A1 → ADC 的 B（权重 2^1）', 'right');
+  addPin('A2', mcu.x+mcu.w, 419, 'addr', 'A2', '地址总线低 3 位 A2 → ADC 的 C（权重 2^2）', 'right');
+  if(lvl.mode !== 'data'){
+    addPin('P27', mcu.x+mcu.w, 452, 'ctrl', 'P2.7', '80C51 P2.7（28脚）· 线选片选，=0 选中 ADC（地址 7FF8H~7FFFH）', 'right');
+    addPin('NWR', mcu.x+mcu.w, 479, 'ctrl', '/WR', '80C51 /WR（P3.6，16脚）· 外部写脉冲，低有效', 'right');
+    addPin('NRD', mcu.x+mcu.w, 506, 'ctrl', '/RD', '80C51 /RD（P3.7，17脚）· 外部读脉冲，低有效', 'right');
+  }
+  if(lvl.mode === 'query' || lvl.mode === 'fix')
+    addPin('P17', mcu.x + 60, mcu.y + mcu.h, 'eoc', 'P1.7', '80C51 P1.7（8脚）· 查询脚：JB P1.7 死等 EOC 变高', 'down');
+  if(lvl.mode === 'int'){
+    addPin('P17', mcu.x + 40, mcu.y + mcu.h, 'eocX', 'P1.7', 'P1.7 查询脚——本关走中断，悬空不接！', 'down');
+    addPin('INT1', mcu.x + 140, mcu.y + mcu.h, 'eoc', '/INT1', '80C51 /INT1（P3.3，13脚）· 中断输入，低有效', 'down');
+  }
+
+  /* ---- ADC0809（右侧） ---- */
+  const adc = { x: 850, y: 90, w: 190, h: 450 };
+  const D_PINS = [17,14,15,8,18,19,20,21]; // 0809 D0~D7 真实脚位
+  for(let i=0;i<8;i++)
+    addPin(`AD_D${i}`, adc.x, 120 + i*27, 'data', `D${i}`, `ADC0809 D${i}（${D_PINS[i]}脚）· 三态数据输出 → P0.${i}`, 'left');
+  if(lvl.mode === 'data'){
+    // 控制脚本关由实验箱接好——不开放连线（画成虚线短桩）
+  } else {
+    addPin('AD_ALE',   adc.x, 345, 'ctrl', 'ALE',   'ADC0809 ALE（22脚）· 地址锁存允许，正脉冲锁存 A/B/C', 'left');
+    addPin('AD_START', adc.x, 372, 'ctrl', 'START', 'ADC0809 START（6脚）· 启动转换，正脉冲有效', 'left');
+    addPin('AD_EOC',   adc.x, 399, 'eoc',  'EOC',   'ADC0809 EOC（7脚）· 转换结束标志：转换中=0，完成=1', 'left');
+    addPin('AD_OE',    adc.x, 426, 'ctrl', 'OE',    'ADC0809 OE（9脚）· 输出允许，=1 时 D0~D7 放行', 'left');
+  }
+  addPin('AD_A',   adc.x + 40,  adc.y + adc.h, 'addr', 'A', 'ADC0809 A（25脚）· 通道地址低位', 'down');
+  addPin('AD_B',   adc.x + 95,  adc.y + adc.h, 'addr', 'B', 'ADC0809 B（24脚）· 通道地址中位', 'down');
+  addPin('AD_C',   adc.x + 150, adc.y + adc.h, 'addr', 'C', 'ADC0809 C（23脚）· 通道地址高位', 'down');
+  addPin('AD_CLK', adc.x + 178, adc.y + adc.h, 'clk',  'CLK', 'ADC0809 CLOCK（10脚）· 转换时钟 ~500kHz', 'down');
+  addPin('CLK_SRC', 1025, 606, 'clk', '时钟源', '外部时钟源 ~500kHz（实验箱 CLK 插孔）', 'up');
+
+  /* ---- 门电路 ---- */
+  const gates = [];
+  if(lvl.mode !== 'data'){
+    gates.push({ id:'NOR1', sym:'≥1', sub:'或非门1', x:430, y:330, w:60, h:46, ins:2, bubble:true });
+    addPin('NOR1_I1', 430, 344, 'gateIn',  'N1入1', '或非门1 输入（全 0 出 1）：接 P2.7 或 /WR', 'left');
+    addPin('NOR1_I2', 430, 362, 'gateIn',  'N1入2', '或非门1 输入（全 0 出 1）：接 P2.7 或 /WR', 'left');
+    addPin('NOR1_OUT', 499, 353, 'gateOut', 'N1出', '或非门1 输出 → 并接 START 与 ALE', 'right');
+    gates.push({ id:'NOR2', sym:'≥1', sub:'或非门2', x:430, y:430, w:60, h:46, ins:2, bubble:true });
+    addPin('NOR2_I1', 430, 444, 'gateIn',  'N2入1', '或非门2 输入：接 P2.7 或 /RD', 'left');
+    addPin('NOR2_I2', 430, 462, 'gateIn',  'N2入2', '或非门2 输入：接 P2.7 或 /RD', 'left');
+    addPin('NOR2_OUT', 499, 453, 'gateOut', 'N2出', '或非门2 输出 → OE', 'right');
+  }
+  if(lvl.mode === 'query'){
+    gates.push({ id:'AND1', sym:'&', sub:'与门·陷阱', x:560, y:470, w:52, h:44, ins:2, bubble:false, trap:true });
+    addPin('AND1_I1', 560, 483, 'gateIn',  '与入1', '⚠ 干扰与门（&）输入——低有效脉冲用它就反了！', 'left');
+    addPin('AND1_I2', 560, 501, 'gateIn',  '与入2', '⚠ 干扰与门（&）输入——低有效脉冲用它就反了！', 'left');
+    addPin('AND1_OUT', 621, 492, 'gateOut', '与出', '⚠ 干扰与门输出——P2.7·/WR 与逻辑是反的！', 'right');
+  }
+  if(lvl.mode === 'int'){
+    gates.push({ id:'NOT', sym:'1', sub:'非门·必用', x:600, y:500, w:44, h:38, ins:1, bubble:true });
+    addPin('NOT_IN',  600, 519, 'gateIn',  '非门入', '非门（1○）输入：接 EOC', 'left');
+    addPin('NOT_OUT', 653, 519, 'gateOut', '非门出', '非门输出：反相后的 EOC → /INT1', 'right');
+  }
+
+  return { pins, mcu, adc, gates };
+}
+
+/* =========================================================================
+   WIRE ROUTING + COLOR CODING
+   ========================================================================= */
+function wireCategory(a, b){
+  const s = a + '|' + b;
+  if(/AD_EOC|P17|INT1|NOT_/.test(s)) return 'eoc';
+  if(/AD_[ABC]$|\bA[012]\b/.test(s)) return 'addr';
+  if(/AD_CLK|CLK_SRC/.test(s)) return 'clk';
+  if(/AD_D\d|P0_\d/.test(s)) return 'data';
+  return 'ctrl';
+}
+function wireColor(cat, isBad=false){
+  if(isBad) return '#ef4444';
+  switch(cat){
+    case 'data': return darkBlueprint ? '#38bdf8' : '#2563eb';
+    case 'addr': return darkBlueprint ? '#2dd4bf' : '#0d9488';
+    case 'clk':  return darkBlueprint ? '#a5b4fc' : '#6366f1';
+    case 'eoc':  return darkBlueprint ? '#e879f9' : '#c026d3';
+    case 'ctrl': return darkBlueprint ? '#fbbf24' : '#d97706';
+    default:     return darkBlueprint ? '#fbbf24' : '#d97706';
+  }
+}
+function routeWire(aId, bId){
+  const pa = layout.pins[aId], pb = layout.pins[bId];
+  if(!pa || !pb) return [];
+  // 让“源侧”在 p1：ADC 控制脚/门输出/CPU 引脚优先
+  const score = id => /_OUT$|CLK_SRC|AD_EOC|^P0_|^A[012]$|^P27$|^NWR$|^NRD$|^INT1$|^P17$/.test(id) ? 1 : 0;
+  const [p1, p2] = score(aId) >= score(bId) ? [pa, pb] : [pb, pa];
+
+  // P0→D 数据总线：走中间竖直通道
+  if(/^P0_\d$/.test(p1.id) && /^AD_D\d$/.test(p2.id)){
+    const i = Number(p1.id.slice(3));
+    const midX = 400 + (i%4)*46;
+    return [[p1.x,p1.y],[midX,p1.y],[midX,p2.y],[p2.x,p2.y]];
+  }
+  // 地址线 A0-2 → ADC 底部 A/B/C：先下到走廊再横走
+  if(/^A[012]$/.test(p1.id) && /^AD_[ABC]$/.test(p2.id)){
+    const laneY = { AD_A: 576, AD_B: 590, AD_C: 604 }[p2.id];
+    return [[p1.x,p1.y],[p1.x+30,p1.y],[p1.x+30,laneY],[p2.x,laneY],[p2.x,p2.y]];
+  }
+  // CLK
+  if(p1.id === 'CLK_SRC') return [[p1.x,p1.y],[p1.x,p1.y-34],[p2.x,p1.y-34],[p2.x,p2.y]];
+  if(p2.id === 'CLK_SRC') return [[p2.x,p2.y],[p2.x,p2.y-34],[p1.x,p2.y-34],[p1.x,p1.y]];
+  // 控制脚（P27/NWR/NRD → 门输入；门输出 → START/ALE/OE）
+  if(/^(P27|NWR|NRD)$/.test(p1.id) && /_I[12]$/.test(p2.id)){
+    const laneX = 300 + ({P27:0,NWR:14,NRD:28})[p1.id];
+    return [[p1.x,p1.y],[laneX,p1.y],[laneX,p2.y],[p2.x,p2.y]];
+  }
+  if(/_OUT$/.test(p1.id) && /^AD_(START|ALE|OE)$/.test(p2.id)){
+    const laneY = p2.y - (p2.id==='AD_START'?12:6);
+    return [[p1.x,p1.y],[p1.x+18,p1.y],[p1.x+18,laneY],[p2.x-40,laneY],[p2.x-40,p2.y],[p2.x,p2.y]];
+  }
+  // EOC 路径
+  if(p1.id === 'AD_EOC' || p2.id === 'AD_EOC'){
+    const other = p1.id === 'AD_EOC' ? p2 : p1;
+    const ey = p1.id === 'AD_EOC' ? p1.y : p2.y;
+    const laneY = 470;
+    return [[850,ey],[770,ey],[770,laneY],[other.x,laneY],[other.x,other.y]];
+  }
+  const midX = Math.round((p1.x + p2.x)/2);
+  if(Math.abs(p1.y - p2.y) < 4 || Math.abs(p1.x - p2.x) < 4) return [[p1.x,p1.y],[p2.x,p2.y]];
+  return [[p1.x,p1.y],[midX,p1.y],[midX,p2.y],[p2.x,p2.y]];
+}
+function ptsToPath(pts){ return pts.map((p,i)=>(i===0?`M${p[0]} ${p[1]}`:`L${p[0]} ${p[1]}`)).join(' '); }
+
+/* =========================================================================
+   NET-BASED SIMULATOR（网表连通 + 数字冲突 + 三步程序行为仿真）
+   ========================================================================= */
+function buildAdj(){
+  const adj = {};
+  for(const id in layout.pins) adj[id] = new Set();
+  for(const w of wires.concat(fixedWires)) if(adj[w.a] && adj[w.b]){ adj[w.a].add(w.b); adj[w.b].add(w.a); }
+  return adj;
+}
+function netMap(adj){
+  const nm = {}; let nid = 0;
+  for(const id in adj){
+    if(nm[id] !== undefined) continue;
+    const q = [id]; nm[id] = nid;
+    while(q.length){ const u = q.shift(); for(const v of adj[u]) if(nm[v] === undefined){ nm[v] = nid; q.push(v); } }
+    nid++;
+  }
+  return nm;
+}
+const SRC_GROUP = id => {
+  if(/^AD_D\d$/.test(id) || /^A[012]$/.test(id) || /^(P27|NWR|NRD|CLK_SRC|NOR1_OUT|NOR2_OUT|AND1_OUT|NOT_OUT|AD_EOC)$/.test(id)) return id;
+  return null;
+};
+function onNet(nm, x, y){ return layout.pins[x] && layout.pins[y] && nm[x] === nm[y]; }
+function netHasAny(nm, pin, ids){ return ids.some(s => layout.pins[s] && layout.pins[pin] && nm[s] === nm[pin]); }
+
+function computeSim(){
+  const lvl = LEVELS[curIdx];
+  const adj = buildAdj(), nm = netMap(adj);
+  // 数字冲突：同一 net 上出现 ≥2 个不同驱动源
+  const netSrcs = {};
+  for(const id in layout.pins){ const g = SRC_GROUP(id); if(g){ (netSrcs[nm[id]] = netSrcs[nm[id]] || new Set()).add(id); } }
+  const shorts = [];
+  Object.entries(netSrcs).forEach(([n, set]) => { if(set.size > 1) shorts.push([...set]); });
+  const conflict = shorts.length > 0;
+
+  const chanRes = [];
+  for(let ch=0; ch<8; ch++) chanRes.push(simChannel(ch, lvl, nm, conflict));
+  return { adj, nm, shorts, conflict, chanRes };
+}
+
+function simChannel(ch, lvl, nm, conflict){
+  const r = { req: ch, status: 'ok', actualCh: ch, code: null, shortMsg: '', detail: '' };
+  if(conflict){ r.status = 'conflict'; r.shortMsg = '总线短接'; return r; }
+  const mode = lvl.mode;
+
+  // 时钟
+  if(!onNet(nm, 'AD_CLK', 'CLK_SRC')){ r.status = 'noclk'; r.shortMsg = 'CLK 未接·EOC 永不就绪'; return r; }
+
+  // 通道地址（接错/悬空会真实反映成“读到的实际通道”）
+  const srcOf = pin => { for(let j=0;j<3;j++) if(onNet(nm, pin, `A${j}`)) return j; return -1; };
+  const aS = srcOf('AD_A'), bS = srcOf('AD_B'), cS = srcOf('AD_C');
+  if(aS<0 || bS<0 || cS<0){ r.status = 'addrfloat'; r.shortMsg = 'A/B/C 地址悬空'; return r; }
+  r.actualCh = ((ch>>cS)&1)<<2 | ((ch>>bS)&1)<<1 | ((ch>>aS)&1);
+
+  // 控制回路
+  if(mode !== 'data'){
+    const nor1ins = netHasAny(nm,'NOR1_I1',['P27','NWR']) && netHasAny(nm,'NOR1_I2',['P27','NWR'])
+      && !(onNet(nm,'NOR1_I1','NOR1_I2'));
+    const startDrv = netHasAny(nm,'AD_START',['NOR1_OUT']) ? 'NOR1_OUT' : (netHasAny(nm,'AD_START',['AND1_OUT']) ? 'AND1_OUT' : null);
+    if(startDrv === 'AND1_OUT'){ r.status = 'wronggate'; r.shortMsg = '用了与门·逻辑反了'; return r; }
+    if(!startDrv || !nor1ins){ r.status = 'nostart'; r.shortMsg = 'START 无脉冲·转换未启动'; return r; }
+    if(!netHasAny(nm,'AD_ALE',['NOR1_OUT'])) r.actualCh = 0; // ALE 未锁存 → 永远读到 IN0
+
+    // EOC 路径
+    if(mode === 'int'){
+      const direct = onNet(nm,'AD_EOC','INT1');
+      const viaNot = onNet(nm,'AD_EOC','NOT_IN') && onNet(nm,'NOT_OUT','INT1');
+      if(direct && !viaNot){ r.status = 'falseint'; r.shortMsg = 'EOC直连INT·误触发'; }
+      else if(!viaNot){ r.status = 'eocwait'; r.shortMsg = '中断路径未通·EOC到不了INT1'; return r; }
+    } else {
+      if(!onNet(nm,'AD_EOC','P17')){ r.status = 'eocwait'; r.shortMsg = 'EOC 未接 P1.7·程序死等'; return r; }
+    }
+
+    // OE 读使能
+    const nor2ins = netHasAny(nm,'NOR2_I1',['P27','NRD']) && netHasAny(nm,'NOR2_I2',['P27','NRD'])
+      && !(onNet(nm,'NOR2_I1','NOR2_I2'));
+    if(!(netHasAny(nm,'AD_OE',['NOR2_OUT']) && nor2ins)){ r.status = 'zz'; r.shortMsg = 'OE 未放行·三态高阻'; return r; }
+  }
+
+  // 数据总线 → 读出码值（含位序错接的真实影响）
+  const base = quantize(getChannelSignal(r.actualCh).dc);
+  let code = 0, anyFloat = false;
+  for(let i=0;i<8;i++){
+    let srcBit = -1;
+    for(let j=0;j<8;j++) if(onNet(nm, `AD_D${i}`, `P0_${j}`)) srcBit = j;
+    if(srcBit < 0){ code |= (1<<i); anyFloat = true; }
+    else code |= (((base >> srcBit) & 1) << i);
+  }
+  r.code = code; r.dataFloat = anyFloat;
+  if(r.actualCh !== ch && r.status === 'ok'){ r.status = 'wrongch'; r.shortMsg = `实际采到 IN${r.actualCh}`; }
+  return r;
+}
+
+/* ===== 标准接法 & 预接线 ===== */
+function getStandardWires(lvl){
+  const list = [];
+  const data = () => {
+    for(let i=0;i<8;i++) list.push({ a:`P0_${i}`, b:`AD_D${i}`, cat:'data' });
+    list.push({ a:'A0', b:'AD_A', cat:'addr' }, { a:'A1', b:'AD_B', cat:'addr' }, { a:'A2', b:'AD_C', cat:'addr' }, { a:'CLK_SRC', b:'AD_CLK', cat:'clk' });
+  };
+  const ctrl = () => {
+    list.push({ a:'P27', b:'NOR1_I1', cat:'ctrl' }, { a:'NWR', b:'NOR1_I2', cat:'ctrl' });
+    list.push({ a:'P27', b:'NOR2_I1', cat:'ctrl' }, { a:'NRD', b:'NOR2_I2', cat:'ctrl' });
+    list.push({ a:'NOR1_OUT', b:'AD_START', cat:'ctrl' }, { a:'NOR1_OUT', b:'AD_ALE', cat:'ctrl' }, { a:'NOR2_OUT', b:'AD_OE', cat:'ctrl' });
+  };
+  if(lvl.mode === 'data') data();
+  else {
+    ctrl();
+    if(lvl.mode === 'query' || lvl.mode === 'fix') list.push({ a:'AD_EOC', b:'P17', cat:'eoc' });
+    if(lvl.mode === 'int') list.push({ a:'AD_EOC', b:'NOT_IN', cat:'eoc' }, { a:'NOT_OUT', b:'INT1', cat:'eoc' });
+    if(lvl.mode === 'fix') data();
+  }
+  return list;
+}
+function getFixedWires(lvl){
+  if(lvl.mode === 'query' || lvl.mode === 'int'){
+    const list = [];
+    for(let i=0;i<8;i++) list.push({ a:`P0_${i}`, b:`AD_D${i}` });
+    list.push({ a:'A0', b:'AD_A' }, { a:'A1', b:'AD_B' }, { a:'A2', b:'AD_C' }, { a:'CLK_SRC', b:'AD_CLK' });
+    return list;
+  }
+  return [];
+}
+// 对称门输入判等：P27→NOR1_I2、NWR→NOR1_I1 也算对
+function isExpectedWire(a, b){
+  const std = getStandardWires(LEVELS[curIdx]);
+  if(std.some(w => (w.a===a && w.b===b) || (w.a===b && w.b===a))) return true;
+  const swap = [
+    ['P27','NOR1_I1','NOR1_I2'], ['NWR','NOR1_I2','NOR1_I1'],
+    ['P27','NOR2_I1','NOR2_I2'], ['NRD','NOR2_I2','NOR2_I1']
+  ];
+  return swap.some(([src, i1, i2]) => (a===src && b===i2) || (b===src && a===i2));
+}
+function hasWire(a, b){ return wires.some(w => (w.a===a && w.b===b) || (w.a===b && w.b===a)); }
+
+/* ===== 判分（按“大题评分”风格出 rubric） ===== */
+function evaluateFullCircuit(){
+  const lvl = LEVELS[curIdx];
+  const sim = lastSim || computeSim();
+  const nm = sim.nm;
+  const passCount = sim.chanRes.filter(r => r.status === 'ok' && !r.dataFloat).length;
+  const allOk = passCount === 8 && !sim.conflict;
+  const rubric = [];
+  let score = 0, passed = false;
+
+  if(lvl.mode === 'data'){
+    let dOk = 0; for(let i=0;i<8;i++) if(onNet(nm,`P0_${i}`,`AD_D${i}`)) dOk++;
+    const aOk = ['AD_A','AD_B','AD_C'].every((p,j)=>onNet(nm,p,`A${j}`));
+    const cOk = onNet(nm,'AD_CLK','CLK_SRC');
+    const pD = dOk===8?4:Math.round(dOk/8*3), pA = aOk?3:(srcOkCount(nm)/3*2|0), pC = cOk?2:0, pF = allOk?1:0;
+    score = Math.min(10, pD+pA+pC+pF); passed = allOk && dOk===8 && aOk && cOk;
+    rubric.push(
+      { ok:dOk===8, title:'① 数据总线 P0.0~0.7 → D0~D7', pts:`${pD} / 4 分`, detail:dOk===8?'8 根数据线一一对应，位序正确。':`只接对 ${dOk}/8 根——注意位序错位会让读数“基因重组”。` },
+      { ok:aOk, title:'② 通道地址 A0/A1/A2 → A/B/C', pts:`${pA} / 3 分`, detail:aOk?'地址权重 2^0/2^1/2^2 对号入座。':'A/B/C 接反或悬空会让“采 IN3 来 IN6”。' },
+      { ok:cOk, title:'③ 转换时钟 CLK', pts:`${pC} / 2 分`, detail:cOk?'时钟喂上，逐次逼近有“心跳”。':'CLK 悬空 → EOC 永远不来，程序必死等。' },
+      { ok:pF===1, title:'④ 全 8 路实测', pts:`${pF} / 1 分`, detail:allOk?'8/8 路码值精准锁定！':`实测通过 ${passCount}/8 路。` });
+  }
+  else if(lvl.mode === 'query'){
+    const n1in = netHasAny(nm,'NOR1_I1',['P27','NWR']) && netHasAny(nm,'NOR1_I2',['P27','NWR']) && !onNet(nm,'NOR1_I1','NOR1_I2');
+    const startOk = n1in && netHasAny(nm,'AD_START',['NOR1_OUT']) && netHasAny(nm,'AD_ALE',['NOR1_OUT']);
+    const n2in = netHasAny(nm,'NOR2_I1',['P27','NRD']) && netHasAny(nm,'NOR2_I2',['P27','NRD']) && !onNet(nm,'NOR2_I1','NOR2_I2');
+    const oeOk = n2in && netHasAny(nm,'AD_OE',['NOR2_OUT']);
+    const eocOk = onNet(nm,'AD_EOC','P17');
+    const andTrap = wires.some(w => w.a.startsWith('AND1_') || w.b.startsWith('AND1_'));
+    const pS = startOk?4:(n1in||netHasAny(nm,'AD_START',['NOR1_OUT'])?2:0), pO = oeOk?3:(n2in?1:0), pE = eocOk?2:0, pF = allOk?1:0;
+    score = Math.min(10, pS+pO+pE+pF); passed = allOk && startOk && oeOk && eocOk && !andTrap;
+    rubric.push(
+      { ok:startOk, title:'① 启动回路：P2.7+/WR→或非门1→START·ALE', pts:`${pS} / 4 分`,
+        detail: andTrap ? '踩坑！把低有效脉冲接进与门——/WR 低有效，与逻辑正好相反。' :
+          startOk ? 'START 与 ALE 同源并接：上升沿锁通道、下降沿启 SAR。' :
+          '检查：或非门1 两个输入是否分别进 P2.7、/WR；输出是否并到 START 和 ALE 两只脚。' },
+      { ok:oeOk, title:'② 读使能：P2.7+/RD→或非门2→OE', pts:`${pO} / 3 分`, detail:oeOk?'读脉冲一来，三态门放行数据。':'OE 不通 → 数码管永远 ZZ 高阻。' },
+      { ok:eocOk, title:'③ EOC → P1.7 查询线', pts:`${pE} / 2 分`, detail:eocOk?'JB P1.7 死等有了着落。':'查询式没有 EOC 回读 = 程序无限等待。' },
+      { ok:pF===1, title:'④ 三步程序全 8 路实测', pts:`${pF} / 1 分`, detail:allOk?'启动→等EOC→读数，8/8 路满分！':`实测通过 ${passCount}/8 路（${firstFailText(sim)}）。` });
+  }
+  else if(lvl.mode === 'int'){
+    const n1in = netHasAny(nm,'NOR1_I1',['P27','NWR']) && netHasAny(nm,'NOR1_I2',['P27','NWR']) && !onNet(nm,'NOR1_I1','NOR1_I2');
+    const startOk = n1in && netHasAny(nm,'AD_START',['NOR1_OUT']) && netHasAny(nm,'AD_ALE',['NOR1_OUT']);
+    const n2in = netHasAny(nm,'NOR2_I1',['P27','NRD']) && netHasAny(nm,'NOR2_I2',['P27','NRD']) && !onNet(nm,'NOR2_I1','NOR2_I2');
+    const oeOk = n2in && netHasAny(nm,'AD_OE',['NOR2_OUT']);
+    const eocIn = onNet(nm,'AD_EOC','NOT_IN'), notOut = onNet(nm,'NOT_OUT','INT1');
+    const directBad = onNet(nm,'AD_EOC','INT1') && !(eocIn && notOut);
+    const pS = startOk?3:0, pO = oeOk?2:0, pE = (eocIn&&notOut)?4:(eocIn||notOut?2:0), pF = allOk?1:0;
+    score = Math.min(10, pS+pO+pE+pF); passed = allOk && startOk && oeOk && eocIn && notOut && !directBad;
+    rubric.push(
+      { ok:startOk, title:'① 启动回路（同图8-15）', pts:`${pS} / 3 分`, detail:startOk?'START·ALE 同源锁启。':'或非门1 回路未通。' },
+      { ok:oeOk, title:'② 读使能 OE', pts:`${pO} / 2 分`, detail:oeOk?'/RD 放行三态总线。':'OE 不通 → 中断来了也读不到数。' },
+      { ok:eocIn&&notOut&&!directBad, title:'③ EOC 反相 → /INT1（图8-17）', pts:`${pE} / 4 分`,
+        detail: directBad ? '致命：EOC 直连 /INT1！转换中 EOC=0 正好触发低有效中断——每次启动都被“秒中断”，读到半成品。' :
+          (eocIn&&notOut) ? 'EOC=1 经非门变 0 触发中断，时机刚刚好。' : '路径：EOC→非门入，非门出→/INT1。' },
+      { ok:pF===1, title:'④ 中断式全 8 路实测', pts:`${pF} / 1 分`, detail:allOk?'8/8 路中断读数成功！':`实测通过 ${passCount}/8 路。` });
+  }
+  else { // fix
+    const badLeft = wires.filter(w => (w.a==='A0'&&w.b==='AD_C') || (w.b==='A0'&&w.a==='AD_C') || (w.a==='A2'&&w.b==='AD_A') || (w.b==='A2'&&w.a==='AD_A')).length;
+    const cutOk = badLeft === 0 && onNet(nm,'A0','AD_A') && onNet(nm,'A2','AD_C');
+    const oeOk = netHasAny(nm,'AD_OE',['NOR2_OUT']);
+    const aleOk = netHasAny(nm,'AD_ALE',['NOR1_OUT']);
+    const eocOk = onNet(nm,'AD_EOC','P17');
+    const pC = cutOk?3:(badLeft<2?1:0), pO = oeOk?2:0, pA = aleOk?2:0, pE = eocOk?2:0, pF = allOk?1:0;
+    score = Math.min(10, pC+pO+pA+pE+pF);
+    passed = allOk && cutOk && oeOk && aleOk && eocOk;
+    rubric.push(
+      { ok:cutOk, title:'① 剪断 A↔C 错线并重接（症状：通道反转）', pts:`${pC} / 3 分`, detail:cutOk?'A0→A、A2→C 归位。':'还有错线没剪或没重接——认准 A 配 A0、C 配 A2。' },
+      { ok:aleOk, title:'② 补 ALE（症状：总采到 IN0）', pts:`${pA} / 2 分`, detail:aleOk?'通道号重新能锁存。':'或非门1 输出要同时喂 START 和 ALE 两只脚！' },
+      { ok:oeOk, title:'③ 补 OE（症状：读数 ZZ）', pts:`${pO} / 2 分`, detail:oeOk?'三态门放行。':'NOR2 输出 → OE。' },
+      { ok:eocOk, title:'④ 补 EOC→P1.7（症状：死等）', pts:`${pE} / 2 分`, detail:eocOk?'查询有着落。':'EOC 旗标必须回 P1.7。' },
+      { ok:pF===1, title:'⑤ 全 8 路实测', pts:`${pF} / 1 分`, detail:allOk?'排雷完成，8/8 路全绿！':`实测通过 ${passCount}/8 路。` });
+  }
+  return { score, passed, passCount, total: 8, conflict: sim.conflict, firstBad: sim.chanRes.find(r=>r.status!=='ok'||r.dataFloat), rubric };
+}
+function srcOkCount(nm){ let n=0; ['AD_A','AD_B','AD_C'].forEach((p,j)=>{ if(onNet(nm,p,`A${j}`)) n++; }); return n; }
+function firstFailText(sim){
+  const r = sim.chanRes.find(x=>x.status!=='ok'||x.dataFloat);
+  if(!r) return '';
+  const m = { conflict:'总线短接', noclk:'CLK未接', addrfloat:'A/B/C悬空', wronggate:'误用与门', nostart:'START无脉冲', eocwait:'EOC未回读', falseint:'EOC直连误触发', zz:'OE未放行', wrongch:`IN${r.req}读成IN${r.actualCh}` };
+  return `IN${r.req}：${m[r.status]||r.status}`;
+}
+
+/* =========================================================================
+   RENDER SCHEMATIC SVG
+   ========================================================================= */
+function renderBoard(){
+  const svg = document.getElementById('board');
+  const lvl = LEVELS[curIdx];
+  const sim = computeSim();
+  lastSim = sim;
+
+  const ink = darkBlueprint ? '#e2e8f0' : '#0f172a';
+  const muted = darkBlueprint ? '#94a3b8' : '#475569';
+  const gridC = darkBlueprint ? 'rgba(56,189,248,.08)' : '#e2e8f0';
+  const icFill = darkBlueprint ? '#13233b' : '#ffffff';
+  const icStroke = darkBlueprint ? '#60a5fa' : '#1e293b';
+  const gateFill = darkBlueprint ? '#1f1c36' : '#fffbeb';
+  const gateStroke = darkBlueprint ? '#fbbf24' : '#b45309';
+
+  let out = `<defs><pattern id="g20" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M 20 0 L 0 0 0 20" fill="none" stroke="${gridC}" stroke-width="0.8"/></pattern></defs>
+    <rect width="1160" height="660" fill="url(#g20)"/>`;
+
+  // ---- 80C51 ----
+  const m = layout.mcu;
+  out += `<g>
+    <rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" rx="6" fill="${icFill}" stroke="${icStroke}" stroke-width="2.4"/>
+    <text x="${m.x+m.w/2}" y="${m.y+30}" text-anchor="middle" fill="${ink}" font-size="19" font-weight="900" font-family="ui-monospace,monospace">80C51</text>
+    <text x="${m.x+m.w/2}" y="${m.y+46}" text-anchor="middle" fill="${muted}" font-size="9.5">P0数据口 · A0~A2 · 控制</text>
+    <text x="${m.x+10}" y="${m.y+m.h-30}" fill="${muted}" font-size="9">XTAL1/2 · EA=1 · RST（已接）</text>`;
+  for(let i=0;i<8;i++){
+    const p = layout.pins[`P0_${i}`];
+    out += `<line x1="${p.x-14}" y1="${p.y}" x2="${p.x}" y2="${p.y}" stroke="${icStroke}" stroke-width="1.6"/>
+      <text x="${p.x-20}" y="${p.y+4}" text-anchor="end" fill="${ink}" font-size="10.5" font-weight="800" font-family="ui-monospace,monospace">P0.${i}</text>`;
+  }
+  ['A0','A1','A2'].forEach((n,j)=>{
+    const p = layout.pins[n];
+    out += `<line x1="${p.x-14}" y1="${p.y}" x2="${p.x}" y2="${p.y}" stroke="${icStroke}" stroke-width="1.6"/>
+      <text x="${p.x-20}" y="${p.y+4}" text-anchor="end" fill="#0d9488" font-size="10.5" font-weight="800" font-family="ui-monospace,monospace">${n}</text>`;
+  });
+  ['P27','NWR','NRD'].forEach(n=>{
+    const p = layout.pins[n]; if(!p) return;
+    out += `<line x1="${p.x-14}" y1="${p.y}" x2="${p.x}" y2="${p.y}" stroke="${icStroke}" stroke-width="1.6"/>
+      <text x="${p.x-20}" y="${p.y+4}" text-anchor="end" fill="#d97706" font-size="10.5" font-weight="800" font-family="ui-monospace,monospace">${p.label}</text>`;
+  });
+  ['P17','INT1'].forEach(n=>{
+    const p = layout.pins[n]; if(!p) return;
+    const lit = n==='P17' && sim.nm && layout.pins['AD_EOC'] && onNet(sim.nm,'AD_EOC','P17');
+    out += `<line x1="${p.x}" y1="${p.y-14}" x2="${p.x}" y2="${p.y}" stroke="${lit?'#c026d3':icStroke}" stroke-width="1.6"/>
+      <text x="${p.x+16}" y="${p.y-4}" fill="${lit?'#c026d3':ink}" font-size="10.5" font-weight="800" font-family="ui-monospace,monospace">${p.label}</text>`;
+  });
+  out += `</g>`;
+
+  // ---- ADC0809 ----
+  const a = layout.adc;
+  const chR = sim.chanRes[curAddr];
+  const adcStroke = chR && chR.status==='ok' ? '#16a34a' : icStroke;
+  out += `<g>
+    <rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" rx="6" fill="${icFill}" stroke="${adcStroke}" stroke-width="2.4"/>
+    <text x="${a.x+a.w/2}" y="${a.y+30}" text-anchor="middle" fill="${ink}" font-size="17" font-weight="900" font-family="ui-monospace,monospace">ADC0809</text>
+    <text x="${a.x+a.w/2}" y="${a.y+46}" text-anchor="middle" fill="${muted}" font-size="9">8路·逐次逼近·三态输出</text>
+    <text x="${a.x+a.w/2}" y="${a.y+62}" text-anchor="middle" fill="${muted}" font-size="8.5">Vref+=+5V · Vref−=GND（已接）</text>`;
+  // IN0~IN7 传感器柱
+  for(let i=0;i<8;i++){
+    const y = 120 + i*27, s = SENSORS[i];
+    const isSel = chR && chR.actualCh === i && chR.status !== 'conflict';
+    const lc = isSel ? (chR.status==='ok'?'#16a34a':'#f59e0b') : (darkBlueprint?'#475569':'#94a3b8');
+    out += `<line x1="${a.x+a.w}" y1="${y}" x2="${a.x+a.w+24}" y2="${y}" stroke="${lc}" stroke-width="${isSel?2.6:1.4}"/>
+      <text x="${a.x+a.w+30}" y="${y+4}" fill="${isSel?lc:muted}" font-size="10" font-weight="${isSel?900:600}">IN${i} ${s.name}</text>`;
+  }
+  // 左侧引脚标签
+  for(let i=0;i<8;i++){
+    const p = layout.pins[`AD_D${i}`];
+    out += `<line x1="${p.x}" y1="${p.y}" x2="${p.x+14}" y2="${p.y}" stroke="${icStroke}" stroke-width="1.6"/>
+      <text x="${p.x+20}" y="${p.y+4}" fill="${ink}" font-size="10.5" font-weight="800" font-family="ui-monospace,monospace">D${i}</text>`;
+  }
+  ['AD_ALE','AD_START','AD_EOC','AD_OE'].forEach(n=>{
+    const p = layout.pins[n];
+    if(p){
+      out += `<line x1="${p.x}" y1="${p.y}" x2="${p.x+14}" y2="${p.y}" stroke="${icStroke}" stroke-width="1.6"/>
+        <text x="${p.x+20}" y="${p.y+4}" fill="${ink}" font-size="10.5" font-weight="800" font-family="ui-monospace,monospace">${p.label}</text>`;
+    } else {
+      // 第1关：控制脚画成“已接”虚线桩
+      const yMap = { AD_ALE:345, AD_START:372, AD_EOC:399, AD_OE:426 };
+      out += `<line x1="${a.x}" y1="${yMap[n]}" x2="${a.x-46}" y2="${yMap[n]}" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5 4"/>
+        <text x="${a.x+20}" y="${yMap[n]+4}" fill="${muted}" font-size="10.5" font-weight="800" font-family="ui-monospace,monospace">${n.slice(3)}</text>
+        <text x="${a.x-52}" y="${yMap[n]+4}" text-anchor="end" fill="${muted}" font-size="8.5">已接</text>`;
+    }
+  });
+  ['AD_A','AD_B','AD_C','AD_CLK'].forEach(n=>{
+    const p = layout.pins[n];
+    out += `<line x1="${p.x}" y1="${p.y-14}" x2="${p.x}" y2="${p.y}" stroke="${icStroke}" stroke-width="1.6"/>
+      <text x="${p.x+10}" y="${p.y-6}" fill="${n==='AD_CLK'?'#6366f1':'#0d9488'}" font-size="10.5" font-weight="800" font-family="ui-monospace,monospace">${p.label}</text>`;
+  });
+  out += `</g>`;
+
+  // ---- 时钟源 ----
+  out += `<g>
+    <rect x="980" y="606" width="90" height="40" rx="6" fill="${darkBlueprint?'#1a1533':'#eef2ff'}" stroke="#6366f1" stroke-width="1.8"/>
+    <text x="1025" y="624" text-anchor="middle" fill="#6366f1" font-size="11" font-weight="900">时钟源</text>
+    <text x="1025" y="639" text-anchor="middle" fill="${muted}" font-size="9">~500kHz</text></g>`;
+
+  // ---- 门电路 ----
+  layout.gates.forEach(g => {
+    const trap = g.trap;
+    const sC = trap ? '#ef4444' : gateStroke, fC = trap ? (darkBlueprint?'rgba(127,29,29,.22)':'#fef2f2') : gateFill;
+    out += `<g><rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="4" fill="${fC}" stroke="${sC}" stroke-width="2" ${trap?'stroke-dasharray="5 3"':''}/>
+      <text x="${g.x+g.w/2}" y="${g.y+g.h/2+5}" text-anchor="middle" fill="${sC}" font-size="16" font-weight="900" font-family="ui-monospace,monospace">${g.sym}</text>
+      <text x="${g.x+g.w/2}" y="${g.y+g.h+14}" text-anchor="middle" fill="${trap?'#ef4444':muted}" font-size="9.5" font-weight="800">${g.sub}</text>`;
+    if(g.bubble) out += `<circle cx="${g.x+g.w+5}" cy="${g.y+g.h/2}" r="4.2" fill="${icFill}" stroke="${sC}" stroke-width="1.8"/>`;
+    out += `</g>`;
+  });
+  if(lvl.mode !== 'data')
+    out += `<text x="430" y="316" fill="${muted}" font-size="10.5" font-weight="800">逻辑区：或非门口诀「全 0 出 1」</text>`;
+
+  // ---- 关卡卡片 ----
+  out += `<g opacity="0.85">
+    <rect x="560" y="610" width="270" height="40" rx="4" fill="${darkBlueprint?'#0f1c30':'#f1f5f9'}" stroke="${darkBlueprint?'#2b4066':'#cbd5e1'}"/>
+    <text x="572" y="627" fill="${ink}" font-size="11" font-weight="800">第${lvl.num}关 · ${lvl.title}</text>
+    <text x="572" y="641" fill="${muted}" font-size="9.5">${lvl.mode==='data'?'图8-15骨架 · 控制回路实验箱已接':lvl.mode==='fix'?'排雷模式 · 看症状找故障':'图8-15/8-17规范 · 7FF8H~7FFFH'}</text>
+  </g>`;
+
+  // ---- 预接线（灰虚线） ----
+  fixedWires.forEach(w => {
+    const d = ptsToPath(routeWire(w.a, w.b));
+    out += `<path d="${d}" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="6 5" opacity="0.75"/>`;
+  });
+  if(fixedWires.length) out += `<text x="560" y="300" fill="${muted}" font-size="9.5">灰色虚线 = 已预接（数据通路）</text>`;
+
+  // ---- 学生导线 ----
+  const ptCount = {}, nodeDeg = {};
+  const recordPt = (x,y) => { const k = `${Math.round(x)},${Math.round(y)}`; ptCount[k] = (ptCount[k]||0) + 1; };
+  wires.forEach((w, i) => {
+    nodeDeg[w.a] = (nodeDeg[w.a]||0) + 1;
+    nodeDeg[w.b] = (nodeDeg[w.b]||0) + 1;
+    const pts = routeWire(w.a, w.b), d = ptsToPath(pts), cat = wireCategory(w.a, w.b);
+    const isBad = (w.a.startsWith('AND1_') || w.b.startsWith('AND1_')) || (sim.conflict);
+    const col = wireColor(cat, isBad && (w.a.startsWith('AND1_')||w.b.startsWith('AND1_')));
+    pts.forEach((pt, idx) => { if(idx>0 && idx<pts.length-1) recordPt(pt[0], pt[1]); });
+    out += `<g><path class="wire-hit" d="${d}" onclick="removeWire(${i})" onmouseenter="showWireTip(event,${i})" onmouseleave="hidePinTip()"/>
+      <path class="wire-base" d="${d}" stroke="${col}" stroke-width="2.2"/></g>`;
+  });
+  Object.entries(ptCount).forEach(([k, cnt]) => {
+    if(cnt >= 2){ const [x,y] = k.split(',').map(Number); out += `<circle cx="${x}" cy="${y}" r="3.4" fill="${ink}" pointer-events="none"/>`; }
+  });
+
+  if(dragFrom && dragPos && layout.pins[dragFrom]){
+    const p = layout.pins[dragFrom], mx = Math.round((p.x + dragPos.x)/2);
+    out += `<path d="M${p.x} ${p.y} L${mx} ${p.y} L${mx} ${dragPos.y} L${dragPos.x} ${dragPos.y}" fill="none" stroke="#0ea5e9" stroke-width="2.6" stroke-dasharray="6 4" pointer-events-none"/>`;
+  }
+
+  Object.values(layout.pins).forEach(p => {
+    const isSel = (selPin === p.id || dragFrom === p.id);
+    const isHint = hintPair && (hintPair[0] === p.id || hintPair[1] === p.id);
+    const deg = nodeDeg[p.id] || 0;
+    const ns = darkBlueprint ? '#94a3b8' : '#334155';
+    const fillDot = isSel ? '#0ea5e9' : (deg > 0 ? (darkBlueprint ? '#cbd5e1' : '#334155') : (darkBlueprint ? '#0f172a' : '#ffffff'));
+    out += `<g class="pin-g ${isSel?'sel':''} ${isHint?'hint-glow':''}" data-pin="${p.id}"
+      onmousedown="onPinDown(event,'${p.id}')" onmouseup="onPinUp(event,'${p.id}')"
+      onmouseenter="showPinTip(event,'${p.id}')" onmouseleave="hidePinTip()">
+      <circle class="pin-hit" cx="${p.x}" cy="${p.y}" r="12"/>
+      <circle class="pin-ring" cx="${p.x}" cy="${p.y}" r="9"/>
+      <circle cx="${p.x}" cy="${p.y}" r="${deg>0?4.2:3.8}" fill="${fillDot}" stroke="${isSel?'#0ea5e9':ns}" stroke-width="1.8" pointer-events="none"/>
+    </g>`;
+  });
+
+  svg.innerHTML = out;
+
+  // ---- 告警横幅 ----
+  const alarm = document.getElementById('alarmBanner');
+  const frame = document.getElementById('sheetFrame');
+  if(sim.conflict){
+    const flat = sim.shorts.map(s=>s.join('↔')).slice(0,3).join('；');
+    alarm.innerHTML = `⚡ <b>数字总线短接！</b>两路驱动源被连到一起（${flat}），点错线剪断！`;
+    alarm.classList.add('show'); frame.classList.add('alarm'); sfxThrottled();
+  } else {
+    const r = sim.chanRes[curAddr];
+    const warnMap = { wronggate:'⚠ 与门陷阱：/WR 低有效，用与门得到的是反逻辑！', nostart:'⚠ START 无启动脉冲', eocwait:'⚠ EOC 未回读：程序将死等', falseint:'⚠ EOC 直连 /INT1：转换没完就中断！', zz:'⚠ OE 未放行：总线高阻', addrfloat:'⚠ A/B/C 地址悬空', noclk:'⚠ CLK 未接：EOC 永不就绪', wrongch:`⚠ 通道错位：要 IN${curAddr} 实际采 IN${r.actualCh}` };
+    if(r.status !== 'ok' && r.status !== 'open' && warnMap[r.status]){
+      alarm.innerHTML = warnMap[r.status]; alarm.classList.add('show'); frame.classList.remove('alarm');
+    } else { alarm.classList.remove('show'); frame.classList.remove('alarm'); }
+  }
+
+  const dh = document.getElementById('dockHint');
+  if(dh){
+    if(selPin && layout.pins[selPin]){ dh.style.color = '#38bdf8'; dh.textContent = `| 已选起点：${layout.pins[selPin].label} · 点击目标引脚连线（Esc 取消）`; }
+    else { dh.style.color = '#64748b'; dh.textContent = '| 拖拽或点选连线 · 点线即剪 · Ctrl+Z撤销'; }
+  }
+}
+let lastAlarmTs = 0;
+function sfxThrottled(){ const n = Date.now(); if(n - lastAlarmTs > 1500){ lastAlarmTs = n; sfxAlarm(); } }
+
+/* =========================================================================
+   RENDER HUD / RACK / MAP
+   ========================================================================= */
+function getRankName(){
+  const n = Object.keys(progress.stars).length;
+  return ['见习接口员', '总线学徒', '时序工匠', '中断大师', '接口排雷王'][Math.min(n, 4)];
+}
+function renderHUD(){
+  const lvl = LEVELS[curIdx];
+  document.getElementById('hudNum').textContent = `第${lvl.num}关`;
+  document.getElementById('hudTitle').textContent = lvl.title;
+  document.getElementById('xpVal').textContent = progress.xp;
+  document.getElementById('comboVal').textContent = `×${combo}`;
+  document.getElementById('comboChip').classList.toggle('hot', combo >= 3);
+  document.getElementById('themeBtn').textContent = darkBlueprint ? '🌙 蓝图' : '📐 白纸';
+  document.getElementById('sfxBtn').textContent = sfxOn ? '🔊 音效' : '🔇 静音';
+  document.getElementById('tmMenuLbl').textContent = teacherMode ? '🔓 退出教师模式（恢复学生锁关）' : '🔑 教师模式登录（需口令）';
+  const tot = document.getElementById('teacherOnlyTools');
+  if(tot) tot.style.display = teacherMode ? 'flex' : 'none';
+}
+function renderRack(){
+  const lvl = LEVELS[curIdx];
+  const sim = lastSim; if(!sim) return;
+  const nm = sim.nm;
+  const r = sim.chanRes[curAddr];
+
+  document.getElementById('mDesc').textContent = lvl.mission;
+  document.getElementById('dirBtn').textContent = lvl.mode==='int' ? '⚡ 中断式读数' : (lvl.mode==='data' ? '⚡ 控制已预接' : '⚡ 查询式读数');
+
+  // 快捷按钮按关卡换装
+  const b1 = document.getElementById('btnAutoLow'), b2 = document.getElementById('btnAutoCom');
+  if(b1){
+    if(lvl.mode === 'data'){ b1.style.display='flex'; b1.innerHTML='⚡ 并接数据线'; }
+    else if(lvl.mode === 'fix'){ b1.style.display='none'; }
+    else { b1.style.display='flex'; b1.innerHTML='⚡ 接控制回路'; }
+  }
+  if(b2){
+    if(lvl.mode === 'data'){ b2.style.display='flex'; b2.innerHTML='⚡ 接地址时钟'; }
+    else b2.style.display='none';
+  }
+
+  // 示波器状态
+  const led = document.getElementById('scopeLed'), sigEl = document.getElementById('scopeSig'), voltEl = document.getElementById('scopeVolt');
+  const sName = ch => getChannelSignal(ch).name;
+  if(r.status === 'ok' && !r.dataFloat){
+    led.className = 'scope-led'; led.textContent = `LOCK IN${r.actualCh}`;
+    sigEl.textContent = `${sName(r.actualCh)} · 码值 ${r.code.toString(16).toUpperCase().padStart(2,'0')}H`;
+    voltEl.className = 'scope-volt'; voltEl.textContent = `${(r.code/255*5).toFixed(2)} V`;
+  } else if(r.status === 'ok' && r.dataFloat){
+    led.className = 'scope-led open'; led.textContent = 'FLOAT';
+    sigEl.textContent = `有数据线悬空·悬空位按 1 计入`;
+    voltEl.className = 'scope-volt open'; voltEl.textContent = `${(r.code/255*5).toFixed(2)} V`;
+  } else if(r.status === 'wrongch'){
+    led.className = 'scope-led open'; led.textContent = `错通 IN${r.actualCh}`;
+    sigEl.textContent = `要 IN${r.req} 实际采 ${sName(r.actualCh)}`;
+    voltEl.className = 'scope-volt open'; voltEl.textContent = `${(r.code/255*5).toFixed(2)} V`;
+  } else if(r.status === 'conflict'){ led.className='scope-led err'; led.textContent='SHORT!'; sigEl.textContent='⚡ 驱动源短接'; voltEl.className='scope-volt err'; voltEl.textContent='ERR!'; }
+  else if(r.status === 'zz'){ led.className='scope-led open'; led.textContent='HI-Z'; sigEl.textContent='OE 未放行·总线高阻'; voltEl.className='scope-volt open'; voltEl.textContent='Z·Z'; }
+  else { led.className='scope-led err'; led.textContent='FAULT'; sigEl.textContent=r.shortMsg||'未接通'; voltEl.className='scope-volt err'; voltEl.textContent='--'; }
+
+  // 数码管读数 + 三步程序状态灯
+  const hexEl = document.getElementById('readHex');
+  hexEl.textContent = (r.status==='ok'||r.status==='wrongch'||r.status==='falseint') && r.code!==null
+    ? `${r.code.toString(16).toUpperCase().padStart(2,'0')} H` : (r.status==='zz' ? 'ZZ H' : '-- H');
+  const stepLight = (id, st) => { const el = document.getElementById(id); if(el){ el.className = 'prog-pill ' + st; } };
+  if(lvl.mode === 'data'){
+    stepLight('stStart','ok'); stepLight('stEoc','ok');
+    stepLight('stRead', r.status==='ok' ? 'ok' : '');
+  } else {
+    stepLight('stStart', (r.status==='nostart'||r.status==='wronggate'||r.status==='conflict'||r.status==='noclk'||r.status==='addrfloat') ? (r.status==='nostart'||r.status==='wronggate'?'bad':'') : 'ok');
+    stepLight('stEoc', r.status==='eocwait' ? 'bad' : (['nostart','wronggate','conflict','noclk','addrfloat'].includes(r.status)?'':'ok'));
+    stepLight('stRead', r.status==='ok' ? 'ok' : (r.status==='zz'||r.status==='wrongch'||r.status==='falseint' ? 'bad' : ''));
+  }
+  const statEl = document.getElementById('readStat');
+  const statusText = { ok: r.dataFloat ? `⚠ IN${r.req} 读到 ${r.code.toString(16).toUpperCase().padStart(2,'0')}H，但有数据线悬空（按1计）` : `✅ IN${r.req} 采样成功：${r.code!==null?r.code.toString(16).toUpperCase().padStart(2,'0')+'H':'--'}`, wrongch:`⚠ 要 IN${r.req} 实际采到 IN${r.actualCh}（查 A/B/C 与 ALE）`, falseint:'⚠ EOC 直连中断脚：一启动就误触发，读到半成品码', eocwait:'⏳ 程序卡在「等 EOC」：检查回读路径', nostart:'⛔ 转换未启动：检查 START/ALE 回路', wronggate:'⛔ 与门陷阱：/WR 低有效，与非/与门都不行，要或非门！', zz:'⛔ 三态门未放行：检查 OE 回路', noclk:'⛔ 无转换时钟', addrfloat:'⛔ A/B/C 通道地址悬空', conflict:'⚡ 两路驱动源短接！' };
+  statEl.textContent = statusText[r.status] || r.shortMsg || '等待通电...';
+  statEl.style.color = (r.status==='ok' && !r.dataFloat) ? '#4ade80' : '#fbbf24';
+
+  // 进度胶囊（按关卡）
+  let pills = '';
+  if(lvl.mode === 'data'){
+    let dOk=0; for(let i=0;i<8;i++) if(onNet(nm,`P0_${i}`,`AD_D${i}`)) dOk++;
+    const aOk = srcOkCount(nm), cOk = onNet(nm,'AD_CLK','CLK_SRC')?1:0;
+    pills = `<div class="prog-pill ${dOk===8?'ok':''}">数据 ${dOk}/8</div>
+      <div class="prog-pill ${aOk===3?'ok':''}">地址 ${aOk}/3</div>
+      <div class="prog-pill ${cOk?'ok':''}">时钟 ${cOk}/1</div>`;
+  } else if(lvl.mode === 'query' || lvl.mode === 'fix'){
+    const sOk = netHasAny(nm,'AD_START',['NOR1_OUT']) && netHasAny(nm,'AD_ALE',['NOR1_OUT']);
+    const oOk = netHasAny(nm,'AD_OE',['NOR2_OUT']);
+    const eOk = onNet(nm,'AD_EOC','P17');
+    const trap = wires.some(w=>w.a.startsWith('AND1_')||w.b.startsWith('AND1_'));
+    pills = `<div class="prog-pill ${sOk?'ok':''}">启动 ${sOk?'✓':'·'}</div>
+      <div class="prog-pill ${oOk?'ok':''}">读使能 ${oOk?'✓':'·'}</div>
+      <div class="prog-pill ${eOk?'ok':''}">EOC ${eOk?'✓':'·'}</div>
+      ${trap?'<div class="prog-pill bad">误用与门!</div>':''}`;
+    if(lvl.mode==='fix'){
+      const badLeft = wires.filter(w => (w.a==='A0'&&w.b==='AD_C')||(w.b==='A0'&&w.a==='AD_C')||(w.a==='A2'&&w.b==='AD_A')||(w.b==='A2'&&w.a==='AD_A')).length;
+      pills = `<div class="prog-pill ${badLeft===0?'ok':'bad'}">错线余 ${badLeft}</div>` + pills;
+    }
+  } else if(lvl.mode === 'int'){
+    const eIn = onNet(nm,'AD_EOC','NOT_IN'), nOut = onNet(nm,'NOT_OUT','INT1'), direct = onNet(nm,'AD_EOC','INT1');
+    const sOk = netHasAny(nm,'AD_START',['NOR1_OUT']) && netHasAny(nm,'AD_ALE',['NOR1_OUT']);
+    const oOk = netHasAny(nm,'AD_OE',['NOR2_OUT']);
+    pills = `<div class="prog-pill ${sOk?'ok':''}">启动 ${sOk?'✓':'·'}</div>
+      <div class="prog-pill ${oOk?'ok':''}">读使能 ${oOk?'✓':'·'}</div>
+      <div class="prog-pill ${eIn?'ok':''}">EOC→非门 ${eIn?'✓':'·'}</div>
+      <div class="prog-pill ${nOut?'ok':''}">非门→INT1 ${nOut?'✓':'·'}</div>
+      ${direct&&!eIn?'<div class="prog-pill bad">直连误触发!</div>':''}`;
+  }
+  document.getElementById('progRow').innerHTML = pills;
+
+  // DIP：程序通道地址（3 位）
+  document.getElementById('addrHexBadge').textContent = `${curAddr.toString(2).padStart(3,'0')}B · IN${curAddr}`;
+  let dipHtml = '';
+  for(let b=2;b>=0;b--){
+    const v = (curAddr >> b) & 1;
+    dipHtml += `<div class="dip ${v?'hi':''} low-bit" onclick="toggleBit(${b})"><div class="dip-name">A${b}</div><div class="dip-val">${v}</div></div>`;
+  }
+  document.getElementById('dipGrid').innerHTML = dipHtml;
+
+  // LED 灯阵：IN0~IN7 验收状态
+  const quizGoal = quiz.active ? quiz.targets[quiz.idx] : -1;
+  let ledHtml = '';
+  for(let i=0;i<8;i++){
+    const cr = sim.chanRes[i];
+    const ok = cr.status === 'ok' && !cr.dataFloat;
+    const cls = ['led', ok?'on':(cr.status==='ok'?'':'conflict'), i===curAddr?'target':'', i===quizGoal?'quiz-goal':''].filter(Boolean).join(' ');
+    ledHtml += `<div class="${cls}" onclick="setAddr(${i})" title="采 IN${i}·${SENSORS[i].name}">${i}</div>`;
+  }
+  document.getElementById('ledGrid').innerHTML = ledHtml;
+}
+
+function renderMap(){
+  document.getElementById('mapXp').textContent = progress.xp;
+  document.getElementById('mapRank').textContent = getRankName();
+  const mtb = document.getElementById('mapTeacherBtn');
+  mtb.classList.toggle('on', teacherMode);
+  mtb.textContent = teacherMode ? '🔓 教师全开' : '🔑 教师模式';
+  document.getElementById('mapNodes').innerHTML = LEVELS.map((lv, idx) => {
+    const unlocked = teacherMode || (lv.num <= progress.unlocked);
+    const st = progress.stars[lv.id] || 0;
+    const best = progress.bestTime[lv.id];
+    const isNext = unlocked && st === 0 && lv.num === progress.unlocked;
+    const cls = ['node-card', st>0?'cleared':'', isNext?'next-up':'', !unlocked?'locked':''].filter(Boolean).join(' ');
+    const starsHtml = [1,2,3].map(n => `<span class="${n<=st?'lit':''}">★</span>`).join('');
+    const bestStr = best ? `最佳 ${String(Math.floor(best/60)).padStart(2,'0')}:${String(best%60).padStart(2,'0')}` : `限时 ${lv.parSec}s`;
+    const cta = !unlocked ? `🔒 通关第${lv.num-1}关解锁` : (st > 0 ? '↻ 刷新纪录' : '▶ 开始挑战');
+    return `<div class="${cls}" id="mapNode_${idx}" onclick="enterLevelFromMap(${idx})">
+      <div class="node-top"><div class="node-num">${lv.num}</div><div class="node-stars">${starsHtml}</div></div>
+      <div class="node-name">${lv.short}</div>
+      <div class="node-desc">${lv.cardDesc}</div>
+      <div class="node-meta"><span>8通道</span><span>${bestStr}</span></div>
+      <div class="node-cta">${cta}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('trophyShelf').innerHTML = LEVELS.map(lv => {
+    const got = (progress.stars[lv.id] || 0) > 0;
+    return `<div class="trophy ${got?'got':''}">${lv.badge}</div>`;
+  }).join('');
+}
+function renderAll(){ renderHUD(); renderBoard(); renderRack(); }
+
+/* =========================================================================
+   随机抽采 QUIZ
+   ========================================================================= */
+function startQuiz(){
+  const ev = evaluateFullCircuit();
+  if(!ev.passed){ sfxAlarm(); spawnFloatText(580, 260, '⚠ 请先接通电路再随机抽采！', true); return; }
+  stopAutoScan();
+  const picks = [];
+  while(picks.length < 3){ const c = Math.floor(Math.random()*8); if(!picks.includes(c)) picks.push(c); }
+  quiz = { active: true, targets: picks, idx: 0 };
+  curAddr = (picks[0] + 1) % 8;
+  updateQuizBanner(); playTone(660, 0.08, 'triangle', 0.12, 880); renderAll();
+}
+function updateQuizBanner(){
+  const b = document.getElementById('quizBanner');
+  if(!quiz.active){ b.classList.remove('show'); return; }
+  const t = quiz.targets[quiz.idx];
+  document.getElementById('quizStepLbl').textContent = `📡 随机抽采 ${quiz.idx+1}/3`;
+  document.getElementById('quizTargetLbl').textContent = `IN${t}（${SENSORS[t].name}）`;
+  b.classList.add('show');
+}
+function checkQuizHit(){
+  if(!quiz.active) return;
+  const t = quiz.targets[quiz.idx];
+  const r = (lastSim || computeSim()).chanRes[curAddr];
+  if(curAddr === t && r.status === 'ok' && !r.dataFloat && r.actualCh === t){
+    sfxHit(); spawnParticles(900, 200, '#22c55e', 20, 4.4);
+    spawnFloatText(700, 240, `🎯 HIT! 采到 IN${t} = ${r.code.toString(16).toUpperCase().padStart(2,'0')}H (+60 XP)`);
+    progress.xp += 60; saveProgress(); quiz.idx++;
+    if(quiz.idx >= quiz.targets.length){
+      quiz.active = false; updateQuizBanner(); sfxWin(); spawnConfetti();
+      spawnFloatText(580, 220, '🏆 3 道随机抽采全部命中！+200 XP');
+      progress.xp += 200; saveProgress(); renderHUD();
+    } else { updateQuizBanner(); renderRack(); }
+  }
+}
+function stopQuiz(){ quiz.active = false; updateQuizBanner(); renderRack(); }
+
+/* =========================================================================
+   INTERACTIVE WIRING
+   ========================================================================= */
+function clientToSvg(evt){
+  const svg = document.getElementById('board'), pt = svg.createSVGPoint();
+  pt.x = evt.clientX; pt.y = evt.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+function onPinDown(evt, pinId){
+  evt.stopPropagation(); ensureAudio();
+  if(selPin && selPin !== pinId){ addWire(selPin, pinId); selPin = null; dragFrom = null; dragPos = null; renderAll(); return; }
+  selPin = pinId; dragFrom = pinId; dragPos = clientToSvg(evt); renderBoard();
+}
+function onPinUp(evt, pinId){
+  evt.stopPropagation();
+  if(dragFrom && dragFrom !== pinId){ addWire(dragFrom, pinId); selPin = null; dragFrom = null; dragPos = null; renderAll(); }
+  else { dragFrom = null; dragPos = null; renderBoard(); }
+}
+document.getElementById('board').addEventListener('mousemove', evt => { if(!dragFrom) return; dragPos = clientToSvg(evt); renderBoard(); });
+window.addEventListener('mouseup', () => { if(dragFrom){ dragFrom = null; dragPos = null; renderBoard(); } });
+document.getElementById('board').addEventListener('click', evt => { if(evt.target.id==='board'||evt.target.tagName==='rect'){ selPin=null; hintPair=null; renderBoard(); } });
+
+function showPinTip(evt, pinId){
+  const p = layout.pins[pinId]; if(!p) return;
+  const tip = document.getElementById('pinTip'), fr = document.getElementById('sheetFrame').getBoundingClientRect();
+  tip.innerHTML = `${p.label}<span class="sub">${p.tip}</span>`;
+  tip.style.left = Math.min(Math.max(evt.clientX - fr.left, 90), fr.width - 90) + 'px';
+  tip.style.top = (evt.clientY - fr.top) + 'px'; tip.style.display = 'block';
+}
+function showWireTip(evt, idx){
+  const w = wires[idx]; if(!w) return;
+  const pa = layout.pins[w.a], pb = layout.pins[w.b]; if(!pa||!pb) return;
+  const tip = document.getElementById('pinTip'), fr = document.getElementById('sheetFrame').getBoundingClientRect();
+  tip.innerHTML = `✂ ${pa.label} ── ${pb.label}<span class="sub">单击剪断</span>`;
+  tip.style.left = Math.min(Math.max(evt.clientX - fr.left, 90), fr.width - 90) + 'px';
+  tip.style.top = (evt.clientY - fr.top) + 'px'; tip.style.display = 'block';
+}
+function hidePinTip(){ document.getElementById('pinTip').style.display = 'none'; }
+
+function addWire(a, b){
+  if(a === b || hasWire(a, b)) return;
+  if(fixedWires.some(w => (w.a===a && w.b===b) || (w.a===b && w.b===a))){ spawnFloatText(layout.pins[b].x, layout.pins[b].y - 12, '此线已预接', true); return; }
+  undoStack.push(JSON.stringify(wires));
+  wires.push({ a, b }); hintPair = null;
+  const good = isExpectedWire(a, b);
+  const pb = layout.pins[b];
+  if(good){
+    combo++; progress.xp += 15 + Math.min(combo, 6)*5; saveProgress();
+    sfxConnect(true, combo);
+    spawnParticles(pb.x, pb.y, '#22c55e', 14, 3.2);
+    spawnFloatText(pb.x, pb.y - 12, combo >= 3 ? `COMBO ×${combo}!` : '+20 XP');
+  } else {
+    combo = 0; mistakesThisRun++;
+    sfxConnect(false, 0);
+    spawnParticles(pb.x, pb.y, '#ef4444', 10, 2.5);
+    if(computeSim().conflict){ document.getElementById('sheetFrame').classList.add('alarm'); sfxAlarm(); spawnFloatText(pb.x, pb.y - 12, '⚠ 短接冲突!', true); }
+  }
+}
+function removeWire(idx){
+  undoStack.push(JSON.stringify(wires));
+  const w = wires[idx]; wires.splice(idx, 1); sfxCut();
+  if(w && layout.pins[w.b]) spawnParticles(layout.pins[w.b].x, layout.pins[w.b].y, '#94a3b8', 8, 2.2);
+  renderAll();
+}
+function undoWire(){ if(!undoStack.length) return; wires = JSON.parse(undoStack.pop()); sfxCut(); renderAll(); }
+function clearWires(){ undoStack.push(JSON.stringify(wires)); wires = []; selPin=null; hintPair=null; combo=0; demoStep=0; stopQuiz(); sfxCut(); renderAll(); }
+
+function autoBusLow(){
+  const lvl = LEVELS[curIdx]; undoStack.push(JSON.stringify(wires));
+  let added = 0;
+  const std = getStandardWires(lvl);
+  if(lvl.mode === 'data') std.filter(w=>w.cat==='data').forEach(w=>{ if(!hasWire(w.a,w.b)){ wires.push({a:w.a,b:w.b}); added++; } });
+  else std.filter(w=>w.cat==='ctrl').forEach(w=>{ if(!hasWire(w.a,w.b)){ wires.push({a:w.a,b:w.b}); added++; } });
+  if(added>0){ sfxConnect(true,4); spawnParticles(560,400,'#38bdf8',22,4); spawnFloatText(560,380,`⚡ 已接 ${added} 根线`); }
+  renderAll();
+}
+function autoBusCom(){
+  const lvl = LEVELS[curIdx]; undoStack.push(JSON.stringify(wires));
+  let added = 0;
+  getStandardWires(lvl).filter(w=>w.cat==='addr'||w.cat==='clk').forEach(w=>{ if(!hasWire(w.a,w.b)){ wires.push({a:w.a,b:w.b}); added++; } });
+  if(added>0){ sfxConnect(true,5); spawnParticles(700,560,'#22c55e',24,4.2); spawnFloatText(660,540,`⚡ 已接 ${added} 根线`); }
+  renderAll();
+}
+function hintOne(){
+  const lvl = LEVELS[curIdx]; hintsUsed++;
+  if(lvl.mode === 'query'){
+    const badW = wires.find(w => w.a.startsWith('AND1_') || w.b.startsWith('AND1_'));
+    if(badW){ hintPair = [badW.a, badW.b]; spawnFloatText(layout.pins[badW.b].x, layout.pins[badW.b].y-12, '✂ 点线剪断干扰与门!', true); renderBoard(); return; }
+  }
+  if(lvl.mode === 'int'){
+    const badW = wires.find(w => (w.a==='AD_EOC'&&w.b==='INT1')||(w.b==='AD_EOC'&&w.a==='INT1'));
+    if(badW){ hintPair = [badW.a, badW.b]; spawnFloatText(layout.pins[badW.b].x, layout.pins[badW.b].y-12, '✂ EOC 要经非门再到 INT1!', true); renderBoard(); return; }
+  }
+  const miss = getStandardWires(lvl).find(w => !hasWire(w.a, w.b));
+  if(miss){
+    hintPair = [miss.a, miss.b]; playTone(620, 0.08, 'sine', 0.1, 780);
+    spawnFloatText(layout.pins[miss.a].x, layout.pins[miss.a].y-14, `💡 连 ${layout.pins[miss.a].label} → ${layout.pins[miss.b].label}`);
+    renderBoard();
+  } else spawnFloatText(580, 300, '✨ 已全部连好！点右下角验收闯关');
+}
+function runDemoStep(){
+  const lvl = LEVELS[curIdx], std = getStandardWires(lvl);
+  undoStack.push(JSON.stringify(wires));
+  demoStep = (demoStep % 3) + 1;
+  if(demoStep === 1) wires = std.filter(w=>w.cat==='data').map(w=>({a:w.a,b:w.b}));
+  else if(demoStep === 2) wires = std.filter(w=>w.cat==='data'||w.cat==='addr'||w.cat==='clk').map(w=>({a:w.a,b:w.b}));
+  else wires = std.map(w=>({a:w.a,b:w.b}));
+  sfxConnect(true, demoStep*2); renderAll();
+}
+function loadFault(kind){
+  const lvl = LEVELS[curIdx], std = getStandardWires(lvl);
+  undoStack.push(JSON.stringify(wires));
+  if(kind === 'swap'){
+    wires = std.map(w => ({ a: w.a==='A0'?'A2':(w.a==='A2'?'A0':w.a), b: w.b })); curAddr = 3; sfxConnect(false,0);
+  } else if(kind === 'miss'){
+    wires = std.filter(w => !(w.a==='AD_EOC')).map(w=>({a:w.a,b:w.b})); sfxConnect(false,0);
+  } else if(kind === 'inv'){
+    if(lvl.mode === 'int'){ wires = std.filter(w=>!(w.a==='NOT_OUT'||w.b==='NOT_IN')).map(w=>({a:w.a,b:w.b})); wires.push({a:'AD_EOC',b:'INT1'}); }
+    else { wires = std.filter(w=>!(w.a==='NOR1_OUT')).map(w=>({a:w.a,b:w.b})); wires.push({a:'P27',b:'AND1_I1'},{a:'NWR',b:'AND1_I2'},{a:'AND1_OUT',b:'AD_START'},{a:'AND1_OUT',b:'AD_ALE'}); }
+    sfxAlarm(); document.getElementById('sheetFrame').classList.add('alarm');
+  }
+  renderAll();
+}
+function loadFixPuzzle(){
+  // 成品板：完整查询式接法，注入 2 错线（A0→C、A2→A）+ 3 漏线（OE、ALE、EOC）
+  const std = getStandardWires(LEVELS.find(l=>l.isFix));
+  wires = std.filter(w =>
+    !(w.a==='NOR2_OUT'&&w.b==='AD_OE') && !(w.a==='NOR1_OUT'&&w.b==='AD_ALE') &&
+    !(w.a==='AD_EOC'&&w.b==='P17') && !(w.a==='A0'&&w.b==='AD_A') && !(w.a==='A2'&&w.b==='AD_C')
+  ).map(w=>({a:w.a,b:w.b}));
+  wires.push({ a:'A0', b:'AD_C' }, { a:'A2', b:'AD_A' });
+  curAddr = 3;
+}
+
+/* =========================================================================
+   VERIFICATION SWEEP & STAGE CLEAR
+   ========================================================================= */
+function startVerification(){
+  if(isSweeping) return;
+  stopAutoScan(); stopQuiz(); ensureAudio();
+  isSweeping = true;
+  const lvl = LEVELS[curIdx];
+  const bar = document.getElementById('sweepBar'), fill = document.getElementById('sweepFill');
+  const lbl = document.getElementById('sweepLabel'), pct = document.getElementById('sweepPct');
+  bar.classList.add('show');
+  let a = 0;
+  const timer = setInterval(() => {
+    curAddr = a;
+    const p = Math.round(((a+1)/8)*100);
+    fill.style.width = p + '%'; pct.textContent = p + '%';
+    const r = (lastSim || computeSim()).chanRes[a];
+    const stTxt = r.status==='ok' ? `=${r.code.toString(16).toUpperCase().padStart(2,'0')}H` : `✗${r.shortMsg}`;
+    lbl.textContent = `⚡ 三步程序巡检：IN${a} 启动→等EOC→读数 ${stTxt}`;
+    renderBoard(); renderRack();
+    playTone(400 + a*60, 0.035, 'sine', 0.05);
+    a++;
+    if(a >= 8){ clearInterval(timer); isSweeping = false; bar.classList.remove('show'); finishVerification(); }
+  }, 260);
+}
+function finishVerification(){
+  const lvl = LEVELS[curIdx], res = evaluateFullCircuit();
+  const elapsed = Math.max(1, Math.floor((Date.now() - levelStartTs) / 1000));
+  let stars = 0;
+  if(res.passed){
+    stars = calcProjectedStars(elapsed);
+    progress.stars[lvl.id] = Math.max(progress.stars[lvl.id] || 0, stars);
+    if(!progress.bestTime[lvl.id] || elapsed < progress.bestTime[lvl.id]) progress.bestTime[lvl.id] = elapsed;
+    if(lvl.num >= progress.unlocked && lvl.num < LEVELS.length) progress.unlocked = lvl.num + 1;
+    progress.xp += 150 + stars * 50;
+    saveProgress(); sfxWin(); spawnConfetti();
+    if(window.EduGameBridge){
+      const sc100 = Math.min(100, Math.round(res.score * 10));
+      window.EduGameBridge.reportAttempt({
+        slug: 'u8-adc0809-wiring-game', version: 'v1', score: sc100, stars: stars,
+        level: lvl.num, totalLevels: LEVELS.length, correctCount: res.passCount, totalCount: 8,
+        durationSec: elapsed, minPlausibleSec: 5,
+        detail: { levelId: lvl.id, mistakes: mistakesThisRun, clearedCount: Object.keys(progress.stars).length }
+      });
+    }
+  } else {
+    sfxAlarm(); if(res.firstBad) curAddr = res.firstBad.req;
+  }
+  renderAll();
+
+  document.getElementById('rmTitle').textContent = res.passed ? `🏆 STAGE CLEAR！获得 ${lvl.badge}` : `🔧 验收未通过 · 请修复电路`;
+  document.getElementById('rmStars').innerHTML = [1,2,3].map(n => `<span class="${n<=stars?'lit':''}">★</span>`).join(' ');
+  const sEl = document.getElementById('rmScore');
+  sEl.textContent = `${res.score} / 10`; sEl.className = 'score-num ' + (res.passed ? 'pass' : 'fail');
+  document.getElementById('rmMeta').textContent = `接口大题评分（满分 10 分）· 用时 ${elapsed}s · 误连 ${mistakesThisRun} 次`;
+  document.getElementById('rmVerdict').textContent = res.passed
+    ? (curIdx < LEVELS.length - 1 ? `8/8 路采样全部成功！已解锁第 ${lvl.num+1} 关` : `全部 4 关通关！荣升「接口排雷王」🏅`)
+    : `通过 ${res.passCount}/8 路，已定位至首错通道`;
+  const examTakeaways = {
+    data:  '📝 考场速记：0809 接口三命脉——P0 对 D、A0~A2 对 ABC、CLK 喂时钟。位序错=读数错位。',
+    query: '📝 考场速记：低有效脉冲配或非门（全0出1）；START·ALE 同源并接；EOC 回 P1.7 查询。',
+    int:   '📝 考场速记：EOC 高电平=完成，中断低有效——必须加非门！直连=启动瞬间误中断。',
+    fix:   '📝 考场速记：排雷口诀——总采IN0查ALE、读数ZZ查OE、死等查EOC回读、通道反查ABC！'
+  };
+  const takeawayHtml = res.passed && examTakeaways[lvl.id]
+    ? `<div style="padding:8px 11px;border-radius:8px;background:rgba(14,165,233,.14);border:1px solid rgba(56,189,248,.35);font-size:12px;font-weight:700;color:#bae6fd;">${examTakeaways[lvl.id]}</div>` : '';
+  document.getElementById('rmRubric').innerHTML = takeawayHtml + res.rubric.map(r => `
+    <div class="rub-row ${r.ok?'ok':'bad'}">
+      <div><div style="font-weight:800;color:#f8fafc;">${r.title}</div><div style="color:#cbd5e1;margin-top:2px;font-size:11.5px;">${r.detail}</div></div>
+      <div class="rub-pts" style="color:${r.ok?'#4ade80':'#f87171'};">${r.pts}</div>
+    </div>`).join('');
+
+  const foot = document.getElementById('rmFoot');
+  if(res.passed){
+    const nextBtn = curIdx < LEVELS.length - 1
+      ? `<button class="m-btn next" onclick="closeModal('resModal');selectLevel(${curIdx+1},true)">▶ 解锁第${lvl.num+1}关：${LEVELS[curIdx+1].short}</button>`
+      : `<button class="m-btn next" onclick="closeModal('resModal');openMap()">🏆 返回查看勋章墙</button>`;
+    foot.innerHTML = `<button class="m-btn" onclick="closeModal('resModal');startQuiz()">🎯 加试：随机抽采</button>${nextBtn}`;
+  } else {
+    foot.innerHTML = `<button class="m-btn primary" onclick="closeModal('resModal')">返回修改电路</button>`;
+  }
+  document.getElementById('resModal').classList.add('show');
+}
+
+/* =========================================================================
+   NAVIGATION & CONTROLS
+   ========================================================================= */
+function openMap(){ stopAutoScan(); stopQuiz(); renderMap(); document.getElementById('mapOverlay').classList.add('show'); }
+function closeMap(){ document.getElementById('mapOverlay').classList.remove('show'); }
+function enterLevelFromMap(idx){
+  const lv = LEVELS[idx], unlocked = teacherMode || (lv.num <= progress.unlocked);
+  if(!unlocked){
+    sfxLock();
+    const card = document.getElementById(`mapNode_${idx}`);
+    if(card){ card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
+    return;
+  }
+  closeMap(); selectLevel(idx, true);
+}
+function selectLevel(idx, showBrief=true){
+  stopAutoScan(); stopQuiz();
+  curIdx = idx;
+  layout = buildLayout(LEVELS[idx]);
+  fixedWires = getFixedWires(LEVELS[idx]);
+  wires = []; undoStack = []; selPin = null; dragFrom = null; hintPair = null;
+  curAddr = 0; demoStep = 0; combo = 0; mistakesThisRun = 0; hintsUsed = 0;
+  levelStartTs = Date.now();
+  if(LEVELS[idx].isFix) loadFixPuzzle();
+  renderAll(); updateLiveStars(0);
+  if(showBrief) showBriefing();
+}
+function showBriefing(){
+  const lv = LEVELS[curIdx];
+  document.getElementById('bmTitle').textContent = `🎯 第${lv.num}关 · ${lv.title}`;
+  document.getElementById('bmLead').innerHTML = lv.briefLead;
+  document.getElementById('bmPoints').innerHTML = lv.briefPoints.map(t=>`<li>${t}</li>`).join('');
+  document.getElementById('briefModal').classList.add('show');
+}
+function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+function toggleBit(b){ curAddr ^= (1 << b); playTone(520 + b*45, 0.04, 'sine', 0.07); renderAll(); checkQuizHit(); }
+function setAddr(a){ curAddr = a; playTone(480, 0.035, 'sine', 0.06); renderAll(); checkQuizHit(); }
+function stepAddr(d){ curAddr = (curAddr + d + 8) % 8; playTone(500, 0.035, 'sine', 0.06); renderAll(); checkQuizHit(); }
+function toggleAutoScan(){
+  if(autoTimer){ stopAutoScan(); return; }
+  document.getElementById('scanBtn').classList.add('active'); document.getElementById('scanBtn').textContent = '⏹ 停止';
+  autoTimer = setInterval(()=>stepAddr(1), 620);
+}
+function stopAutoScan(){
+  if(autoTimer){ clearInterval(autoTimer); autoTimer = null; }
+  const b = document.getElementById('scanBtn'); if(b){ b.classList.remove('active'); b.textContent = '▶ 巡检'; }
+}
+function toggleDir(){ renderAll(); }
+function toggleTheme(){ darkBlueprint = !darkBlueprint; document.getElementById('sheetFrame').classList.toggle('dark-bp', darkBlueprint); renderAll(); }
+function toggleSfx(){ sfxOn = !sfxOn; renderHUD(); }
+function checkTeacherPin(code){
+  let h = 5381;
+  for(let i=0;i<code.length;i++) h = ((h << 5) + h) ^ code.charCodeAt(i);
+  return (h >>> 0) === 2086133161;
+}
+function toggleTeacher(){
+  if(teacherMode){ teacherMode = false; renderHUD(); renderMap(); return; }
+  document.getElementById('pinInput').value = '';
+  document.getElementById('pinErr').textContent = '';
+  document.getElementById('pinModal').classList.add('show');
+  setTimeout(()=>document.getElementById('pinInput').focus(), 60);
+}
+function submitTeacherPin(){
+  const val = document.getElementById('pinInput').value.trim();
+  if(checkTeacherPin(val)){
+    teacherMode = true; closeModal('pinModal'); sfxHit(); renderHUD(); renderMap();
+    if(!document.getElementById('mapOverlay').classList.contains('show')) spawnFloatText(580, 120, '🔓 教师模式已解锁：全4关+示范工具可用');
+  } else {
+    sfxLock();
+    document.getElementById('pinErr').textContent = '❌ 口令错误，请重试（学生请逐关解锁挑战）';
+    document.getElementById('pinInput').select();
+  }
+}
+function toggleMenu(e){ e.stopPropagation(); document.getElementById('toolsMenu').classList.toggle('show'); }
+function closeMenu(){ document.getElementById('toolsMenu').classList.remove('show'); }
+document.addEventListener('click', closeMenu);
+document.addEventListener('keydown', e => {
+  if(e.target.tagName === 'INPUT') return;
+  if(e.key === 'Escape'){
+    selPin = null; dragFrom = null; hintPair = null;
+    closeModal('briefModal'); closeModal('resModal'); closeModal('pinModal');
+    renderBoard();
+  } else if((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z'){
+    e.preventDefault(); undoWire();
+  } else if(e.code === 'Space' && !document.getElementById('mapOverlay').classList.contains('show')){
+    e.preventDefault(); toggleAutoScan();
+  }
+});
+function resetAllProgress(){
+  progress = { unlocked: 1, stars: {}, bestTime: {}, xp: 0 };
+  saveProgress(); teacherMode = false; openMap();
+}
+
+/* ===== INIT ===== */
+resizeFx();
+layout = buildLayout(LEVELS[0]);
+fixedWires = getFixedWires(LEVELS[0]);
+renderAll();
+renderMap();
+animLoop();
+
+</script>
+<script src="../lib/game-bridge.js" onerror="void 0"></script>
+<script>
+if(!window.EduGameBridge){(function(g){var ls={};function cl(v,a,b){var n=Number(v);return Number.isFinite(n)?Math.min(b,Math.max(a,n)):a;}function cs(s){s=Number(s)||0;return s>=90?3:s>=75?2:s>=60?1:0;}g.EduGameBridge={calcScore:function(o){o=o||{};var ac=cl(o.accuracy==null?1:o.accuracy,0,1),el=Math.max(0,Number(o.elapsedSec)||0),ps=Math.max(10,Number(o.parSec)||90),sb=ac>=0.5?(el<=ps?20:Math.max(0,Math.round(20*(1-(el-ps)/(ps*1.5))))):0,bn=Math.max(0,20-Math.max(0,Number(o.mistakes)||0)*5);return Math.min(100,Math.round(60*ac+sb+bn));},calcStars:cs,reportAttempt:function(o){o=o||{};var sl=String(o.slug||'').trim();if(!sl||!/^https?:$/.test(location.protocol))return Promise.resolve({ok:false});var nw=Date.now();if(ls[sl]&&nw-ls[sl]<2000)return Promise.resolve({ok:false});ls[sl]=nw;var sc=Math.round(cl(o.score,0,100)),st=o.stars==null?cs(sc):Math.round(cl(o.stars,0,3)),du=Math.max(0,Math.round(Number(o.durationSec)||0)),to=Math.max(1,Math.round(Number(o.totalCount)||1)),co=Math.round(cl(o.correctCount==null?to:o.correctCount,0,to)),dt=Object.assign({},o.detail||{},{stars:st,level:o.level||1,totalLevels:o.totalLevels||1,flaggedFast:sc>=95&&du<(o.minPlausibleSec||3)});return fetch('/api/quiz/static-attempt',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({quizId:'game:'+sl,quizVersion:o.version||'v1',score:sc,totalQuestions:to,correctAnswers:co,timeSpentSec:du,duration:du,payload:dt,detail:dt})}).then(function(r){return{ok:!!(r&&r.ok)};}).catch(function(){return{ok:false};});}};})(window);}
+</script>
+</body>
+</html>
