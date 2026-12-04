@@ -11,6 +11,7 @@ import { summarizeStudyActivity } from '@/lib/study-activity';
 import { applyDailyLoginLedger, describeStudyPoints } from '@/lib/study-points';
 import { MATCH_CLEAR_EVENT } from '@/lib/practice-match';
 import { summarizePracticeClears } from '@/lib/practice-medals';
+import { summarizeGameAttempts } from '@/lib/game-medals';
 
 // In-memory rate limiter: userId → [timestamps]
 const rateLimiter = new Map<string, number[]>();
@@ -67,12 +68,12 @@ export async function GET(request: Request) {
     // 之前 12 条查询挤在一个 Promise.all 里很容易触发 P1001 连接失败。
     const [
       userAchievements, allActivities, allLearningProgress, allQuizAttempts, allExperiments, validFeedbackCount,
-      practiceClearRows,
+      practiceClearRows, assignmentsSubmittedCount,
     ] = await Promise.all([
       prisma.userAchievement.findMany({ where: { userId: payload.userId, unlockedAt: { lte: asOf } }, orderBy: { unlockedAt: 'desc' } }),
       prisma.userActivity.findMany({ where: { userId: payload.userId, createdAt: { lte: asOf } }, select: { action: true, createdAt: true }, orderBy: { createdAt: 'asc' } }),
       prisma.learningProgress.findMany({ where: { userId: payload.userId, lastAccessAt: { lte: asOf } }, select: { status: true, timeSpent: true, lastAccessAt: true } }),
-      prisma.quizAttempt.findMany({ where: { userId: payload.userId, completedAt: { lte: asOf } }, select: { score: true } }),
+      prisma.quizAttempt.findMany({ where: { userId: payload.userId, completedAt: { lte: asOf } }, select: { quizId: true, score: true, answers: true } }),
       prisma.userExperiment.findMany({
         where: {
           userId: payload.userId,
@@ -86,59 +87,27 @@ export async function GET(request: Request) {
         where: { userId: payload.userId, eventType: MATCH_CLEAR_EVENT, createdAt: { lte: asOf } },
         select: { targetId: true, createdAt: true },
       }),
+      prisma.assignmentSubmission
+        ? prisma.assignmentSubmission.count({ where: { userId: payload.userId, createdAt: { lte: asOf } } })
+        : Promise.resolve(0),
     ]);
 
     const currentAchievementIds = new Set(ACHIEVEMENTS_V2.map((achievement) => achievement.id));
     const matchedUserAchievements = userAchievements.filter((achievement) => currentAchievementIds.has(achievement.achievementId));
 
-    const countByAction = (action: string) => allActivities.filter(a => a.action === action).length;
-    const codeRuns = countByAction('RUN_CODE');
-    const debugSuccess = countByAction('DEBUG_SUCCESS');
-    const discussionsStarted = allActivities.filter(a => a.action.includes('DISCUSSION')).length;
-    const easterEggFound = countByAction('EASTER_EGG');
-    const bugsReported = countByAction('BUG_REPORT');
-
     const completedModules = allLearningProgress.filter(p => p.status === 'COMPLETED').length;
-    const speedCompletionCount = allLearningProgress.filter(p => p.status === 'COMPLETED' && (p.timeSpent ?? Infinity) < 300).length;
     const learningStats = {
       _sum: { timeSpent: allLearningProgress.reduce((sum, p) => sum + (p.timeSpent || 0), 0) }
     };
 
-    const perfectScores = allQuizAttempts.filter(q => q.score === 100).length;
+    const gameAttempts = allQuizAttempts.filter((q) => typeof q.quizId === 'string' && q.quizId.startsWith('game:'));
+    const regularQuizAttempts = allQuizAttempts.filter((q) => !(typeof q.quizId === 'string' && q.quizId.startsWith('game:')));
+
+    const perfectScores = regularQuizAttempts.filter(q => q.score === 100).length;
     const quizStats = {
-      _count: { _all: allQuizAttempts.length },
-      _avg: { score: allQuizAttempts.length > 0 ? allQuizAttempts.reduce((sum, q) => sum + q.score, 0) / allQuizAttempts.length : 0 }
+      _count: { _all: regularQuizAttempts.length },
+      _avg: { score: regularQuizAttempts.length > 0 ? regularQuizAttempts.reduce((sum, q) => sum + q.score, 0) / regularQuizAttempts.length : 0 }
     };
-
-    let nightStudy = 0;
-    let morningStudy = 0;
-    let continuousHours = 0;
-
-    if (allActivities.length > 0) {
-      for (const activity of allActivities) {
-        const date = new Date(activity.createdAt);
-        const hour = date.getHours();
-        if (hour >= 22 || hour < 6) nightStudy++;
-        if (hour >= 5 && hour < 9) morningStudy++;
-      }
-
-      const SESSION_GAP_MS = 30 * 60 * 1000;
-      let sessionStart = allActivities[0].createdAt.getTime();
-      let sessionEnd = sessionStart;
-      let maxSessionMs = 0;
-      for (let i = 1; i < allActivities.length; i++) {
-        const actTime = allActivities[i].createdAt.getTime();
-        if (actTime - sessionEnd <= SESSION_GAP_MS) {
-          sessionEnd = actTime;
-        } else {
-          if (sessionEnd - sessionStart > maxSessionMs) maxSessionMs = sessionEnd - sessionStart;
-          sessionStart = actTime;
-          sessionEnd = actTime;
-        }
-      }
-      if (sessionEnd - sessionStart > maxSessionMs) maxSessionMs = sessionEnd - sessionStart;
-      continuousHours = Math.floor(maxSessionMs / (1000 * 60 * 60));
-    }
 
     const dailyStreak = summarizeStudyActivity(
       allLearningProgress.map((row) => row.lastAccessAt),
@@ -152,28 +121,21 @@ export async function GET(request: Request) {
 
     const userStats = {
       modules_completed: completedModules,
-      code_runs: codeRuns,
-      debug_success: debugSuccess,
       experiments_completed: allExperiments.filter((experiment) => experiment.status === 'COMPLETED').length,
+      learning_streak: dailyStreak,
       daily_streak: dailyStreak,
       perfect_quiz: perfectScores,
-      speed_completion: speedCompletionCount,
-      night_study: nightStudy,
-      morning_study: morningStudy,
-      questions_answered: quizStats._count._all || 0,
-      discussions_started: discussionsStarted,
-      easter_egg_found: easterEggFound,
-      bugs_reported: bugsReported,
       valid_feedbacks: validFeedbackCount,
-      continuous_hours: continuousHours,
       learning_time: learningStats._sum.timeSpent || 0,
       quizzes_completed: quizStats._count._all || 0,
       perfect_scores: perfectScores,
       quiz_average: quizStats._avg.score || 0,
+      assignments_submitted: assignmentsSubmittedCount,
       experiment_time: allExperiments.reduce((sum, experiment) => sum + Math.max(0, experiment.timeSpent || 0), 0),
       total_points: user?.totalPoints || 0,
       achievements_unlocked: matchedUserAchievements.length,
       ...summarizePracticeClears(practiceClearRows, asOf),
+      ...summarizeGameAttempts(gameAttempts),
     };
 
     const achievementList: Array<{

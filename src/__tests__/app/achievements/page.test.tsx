@@ -158,7 +158,7 @@ describe('AchievementsPage student access boundary', () => {
       getFilteredAchievements: () => [quizAchievement],
       calculateStats: () => ({
         unlockedCount: 0,
-        totalCount: 58,
+        totalCount: 41,
         totalPoints: 0,
         byTier: { bronze: 0, silver: 0, gold: 0, platinum: 0 },
         completionPercentage: 0,
@@ -169,13 +169,34 @@ describe('AchievementsPage student access boundary', () => {
 
     expect(screen.getByRole('button', { name: '专项测评入门，当前进度 40%' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getAllByText('完成 1 次专项测评')).toHaveLength(2);
-    expect(screen.getByRole('link', { name: /进入专项测评/ })).toHaveAttribute('href', '/quiz');
+    expect(screen.getByRole('link', { name: /进入在线测评/ })).toHaveAttribute('href', '/quiz');
     expect(screen.getByRole('button', { name: /全部可见/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: /全部可见/ })).toHaveTextContent('0/58');
-    expect(screen.getByText('规则总数').parentElement).toHaveTextContent('58');
+    expect(screen.getByRole('button', { name: /全部可见/ })).toHaveTextContent('0/41');
+    expect(screen.getByText('勋章总数').parentElement).toHaveTextContent('41');
   });
 
-  it('makes 3/58 add up with the visible unearned count and the hidden remainder', () => {
+  it('routes games and experiment medals to /games and /workshop', () => {
+    const sample = [
+      { id: 'games_first_clear', title: '初试闯关', description: '通关任意 1 款趣味闯关实验室', icon: '🎮', category: 'games', criteria: { type: 'games_cleared', target: 1 }, points: 30, rarity: 'common' },
+      { id: 'first_experiment_special', title: '实验入门', description: '完成第 1 个仿真实验', icon: '🔬', category: 'experiment', criteria: { type: 'experiments_completed', target: 1 }, points: 40, rarity: 'common' },
+    ];
+    mockUseAchievements.mockReturnValue(achievementHookResult({
+      userProgress: [],
+      getFilteredAchievements: (category: string) => sample.filter((item) => category === 'all' || item.category === category),
+      calculateStats: () => ({
+        unlockedCount: 0,
+        totalCount: 41,
+        totalPoints: 0,
+        byTier: { bronze: 0, silver: 0, gold: 0, platinum: 0 },
+        completionPercentage: 0,
+      }),
+    }));
+
+    render(<AchievementsPage />);
+    expect(screen.getByRole('link', { name: /前往趣味闯关/ })).toHaveAttribute('href', '/games');
+  });
+
+  it('makes unlocked, visible unearned, and category counts consistent', () => {
     const visible = [
       { id: 'first-login', title: '初次登录', description: '第一次进入', icon: '🚪', category: 'progress', criteria: { type: 'daily_streak', target: 1 }, points: 10, rarity: 'common' },
       { id: 'quiz-bronze', title: '测验达人', description: '完成一次测评', icon: '📝', category: 'quiz', criteria: { type: 'quizzes_completed', target: 1 }, points: 20, rarity: 'common' },
@@ -188,22 +209,21 @@ describe('AchievementsPage student access boundary', () => {
       getFilteredAchievements: (category: string) => visible.filter((item) => category === 'all' || item.category === category),
       calculateStats: () => ({
         unlockedCount: 3,
-        totalCount: 58,
+        totalCount: 41,
         totalPoints: 60,
         byTier: { bronze: 3, silver: 0, gold: 0, platinum: 0 },
-        completionPercentage: 5,
+        completionPercentage: 7,
       }),
     }));
 
     render(<AchievementsPage />);
 
-    expect(screen.getByRole('button', { name: /全部可见/ })).toHaveTextContent('3/58');
+    expect(screen.getByRole('button', { name: /全部可见/ })).toHaveTextContent('3/41');
     expect(screen.getByRole('button', { name: /已获得/ })).toHaveTextContent('3');
     expect(screen.getByRole('button', { name: /未获得/ })).toHaveTextContent('1');
-    expect(screen.getByText('规则总数').parentElement).toHaveTextContent('58');
-    expect(screen.getByText(/已解锁 3、未获得 1、隐藏 54，合计规则总数 58/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /学习进度/ })).toHaveTextContent('2/2');
-    expect(screen.getByRole('button', { name: /实验实践/ })).toHaveTextContent('0/1');
-    expect(screen.getByRole('button', { name: /在线测评/ })).toHaveTextContent('1/1');
+    expect(screen.getByText('勋章总数').parentElement).toHaveTextContent('41');
+    expect(screen.getByRole('button', { name: /课程学习/ })).toHaveTextContent('2/2');
+    expect(screen.getByRole('button', { name: /实验工坊/ })).toHaveTextContent('0/1');
+    expect(screen.getByRole('button', { name: /测评与作业/ })).toHaveTextContent('1/1');
   });
 });

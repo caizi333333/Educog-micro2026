@@ -88,7 +88,7 @@ export interface KnowledgeMasteryData {
 }
 
 // 成就系统相关类型定义
-export type AchievementCategory = 'experiment' | 'quiz' | 'progress' | 'social' | 'learning' | 'practice' | 'special' | 'hidden' | 'milestone';
+export type AchievementCategory = 'experiment' | 'quiz' | 'progress' | 'social' | 'learning' | 'practice' | 'games' | 'special' | 'hidden' | 'milestone';
 export type AchievementRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 
 // 成就系统类型

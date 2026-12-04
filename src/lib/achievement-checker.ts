@@ -4,6 +4,7 @@ import { ALL_ACHIEVEMENTS, type Achievement } from '@/lib/achievements-v2';
 import { VALID_FEEDBACK_STAT } from '@/lib/feedback-medals';
 import { MATCH_CLEAR_EVENT } from '@/lib/practice-match';
 import { summarizePracticeClears } from '@/lib/practice-medals';
+import { summarizeGameAttempts } from '@/lib/game-medals';
 import { summarizeStudyActivity } from '@/lib/study-activity';
 
 export interface AchievementCheck {
@@ -31,24 +32,23 @@ export async function checkAndUpdateAchievements(
   try {
     const [
       learningStats,
-      quizStats,
+      allQuizAttempts,
       experimentStats,
       user,
       existingAchievements,
-      perfectScores,
       completedModules,
       validFeedbackCount,
       practiceClearRows,
+      assignmentsSubmittedCount,
     ] = await Promise.all([
       prisma.learningProgress.aggregate({
         where: { userId },
         _sum: { timeSpent: true },
         _count: { _all: true }
       }),
-      prisma.quizAttempt.aggregate({
+      prisma.quizAttempt.findMany({
         where: { userId },
-        _avg: { score: true },
-        _count: { _all: true }
+        select: { quizId: true, score: true, answers: true }
       }),
       prisma.userExperiment.aggregate({
         where: { userId, status: 'COMPLETED' },
@@ -63,9 +63,6 @@ export async function checkAndUpdateAchievements(
         where: { userId },
         select: { achievementId: true }
       }),
-      prisma.quizAttempt.count({
-        where: { userId, score: 100 }
-      }),
       prisma.learningProgress.count({
         where: { userId, status: 'COMPLETED' }
       }),
@@ -74,36 +71,36 @@ export async function checkAndUpdateAchievements(
         where: { userId, eventType: MATCH_CLEAR_EVENT },
         select: { targetId: true, createdAt: true },
       }),
+      prisma.assignmentSubmission
+        ? prisma.assignmentSubmission.count({ where: { userId } })
+        : Promise.resolve(0),
     ]);
 
     const learningStreak = await calculateLearningStreak(userId);
+    const gameAttempts = allQuizAttempts.filter((q) => typeof q.quizId === 'string' && q.quizId.startsWith('game:'));
+    const regularQuizAttempts = allQuizAttempts.filter((q) => !(typeof q.quizId === 'string' && q.quizId.startsWith('game:')));
+    const perfectScores = regularQuizAttempts.filter((q) => q.score === 100).length;
+    const quizAverage = regularQuizAttempts.length > 0
+      ? regularQuizAttempts.reduce((sum, q) => sum + q.score, 0) / regularQuizAttempts.length
+      : 0;
 
     const currentValues: Record<string, number> = {
       learning_time: learningStats._sum.timeSpent || 0,
       modules_completed: completedModules,
       learning_streak: learningStreak,
-      quizzes_completed: quizStats._count._all || 0,
+      quizzes_completed: regularQuizAttempts.length,
       perfect_scores: perfectScores,
-      quiz_average: quizStats._avg.score || 0,
+      quiz_average: quizAverage,
+      assignments_submitted: assignmentsSubmittedCount,
       experiments_completed: experimentStats._count._all || 0,
       experiment_time: experimentStats._sum.timeSpent || 0,
       total_points: user?.totalPoints || 0,
       achievements_unlocked: existingAchievements.length,
-      // V2 criteria types
-      code_runs: await prisma.userActivity.count({ where: { userId, action: 'RUN_CODE' } }),
-      debug_success: await prisma.userActivity.count({ where: { userId, action: 'DEBUG_SUCCESS' } }),
       daily_streak: learningStreak,
       perfect_quiz: perfectScores,
-      speed_completion: await prisma.learningProgress.count({ where: { userId, status: 'COMPLETED', timeSpent: { lt: 300 } } }),
-      night_study: 0,
-      morning_study: 0,
-      questions_answered: quizStats._count._all || 0,
-      discussions_started: await prisma.userActivity.count({ where: { userId, action: { contains: 'DISCUSSION' } } }),
-      easter_egg_found: await prisma.userActivity.count({ where: { userId, action: 'EASTER_EGG' } }),
-      bugs_reported: await prisma.userActivity.count({ where: { userId, action: 'BUG_REPORT' } }),
       [VALID_FEEDBACK_STAT]: validFeedbackCount,
-      continuous_hours: 0,
       ...summarizePracticeClears(practiceClearRows, new Date()),
+      ...summarizeGameAttempts(gameAttempts),
     };
 
     const existingSet = new Set(existingAchievements.map(a => a.achievementId));

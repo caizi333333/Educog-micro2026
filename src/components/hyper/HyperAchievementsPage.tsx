@@ -27,16 +27,18 @@ import { useAchievements } from '@/hooks/useAchievements';
 import { ACHIEVEMENTS_V2, type Achievement, type AchievementProgress } from '@/lib/achievements-v2';
 import { findMatchBoard } from '@/lib/practice-match';
 import { PRACTICE_DAILY_PARTICIPATION, PRACTICE_SAME_BOARD_CLEARS } from '@/lib/practice-medals';
+import { WORKSHOP_PRIMARY } from '@/lib/workshop-rollout';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { CAMPUS_TIME_LABEL, formatCampusDateTime } from '@/lib/campus-time';
 
 const categoryMeta: Record<string, { label: string; color: string }> = {
-  progress: { label: '学习进度', color: '#06b6d4' },
-  experiment: { label: '实验实践', color: '#10b981' },
-  quiz: { label: '在线测评', color: '#f59e0b' },
-  social: { label: '协作与习惯', color: '#8b5cf6' },
-  practice: { label: '代码实践', color: '#fb7185' },
+  progress: { label: '课程学习', color: '#06b6d4' },
+  practice: { label: '课内练一练', color: '#fb7185' },
+  games: { label: '趣味闯关', color: '#38bdf8' },
+  quiz: { label: '测评与作业', color: '#f59e0b' },
+  experiment: { label: '实验工坊', color: '#10b981' },
+  social: { label: '坚持与反馈', color: '#8b5cf6' },
 };
 
 const rarityGlow: Record<string, { border: string; bg: string; shadow: string }> = {
@@ -78,31 +80,52 @@ function nextActionFor(achievement: Achievement): { href: string; label: string;
       };
     }
   }
+  if (achievement.category === 'games') {
+    return {
+      href: '/games',
+      label: '前往趣味闯关',
+      note: '在趣味闯关中完成关卡或冲刺三星，成绩保存后即可点亮对应勋章。',
+    };
+  }
+  if (achievement.criteria?.type === 'assignments_submitted') {
+    return {
+      href: '/assignments',
+      label: '查看我的作业',
+      note: '按时提交课程作业后，进度将自动更新。',
+    };
+  }
   if (achievement.criteria?.type === 'valid_feedbacks') {
     return {
       href: '/feedback',
       label: '去提交反馈',
-      note: '提交一条有效反馈后，服务端会按累计条数核对反馈勋章。',
+      note: '提交一条有效反馈后，即可累计解锁反馈勋章。',
     };
   }
   if (achievement.category === 'quiz') {
     return {
       href: '/quiz',
-      label: '进入专项测评',
-      note: '完成并提交测评后，服务端会重新核对相关测评类规则。',
+      label: '进入在线测评',
+      note: '完成并提交测评后，进度会自动更新并点亮对应勋章。',
     };
   }
-  if (achievement.category === 'experiment' || achievement.category === 'practice') {
+  if (achievement.category === 'experiment') {
     return {
-      href: '/simulation',
-      label: '进入仿真实践',
-      note: '按实验完成条件运行并提交后，服务端会重新核对实践类规则。',
+      href: WORKSHOP_PRIMARY ? '/workshop' : '/simulation',
+      label: '进入实验工坊',
+      note: '完成课程实验后，将自动点亮对应实验勋章。',
+    };
+  }
+  if (achievement.category === 'practice') {
+    return {
+      href: '/lesson-notes',
+      label: '前往讲解笔记',
+      note: '在讲解笔记各章「练一练」中完成配对挑战即可解锁。',
     };
   }
   return {
     href: '/tasks',
     label: '继续学习任务',
-    note: '继续完成课程任务与学习步骤，相关记录落盘后会更新勋章进度。',
+    note: '继续完成课程任务与学习步骤，勋章进度会自动累计。',
   };
 }
 
@@ -122,6 +145,10 @@ function formatAchievementTarget(achievement: Achievement): string {
   if (criteriaType === 'code_history_viewed') return `${target}行`;
   if (criteriaType === 'achievements_unlocked') return `${target}枚`;
   if (criteriaType === 'valid_feedbacks') return `${target}条`;
+  if (criteriaType === 'games_cleared') return `${target}款游戏`;
+  if (criteriaType === 'games_three_star_count') return `${target}款满星`;
+  if (criteriaType === 'games_total_stars') return `${target}颗星`;
+  if (criteriaType === 'assignments_submitted') return `${target}次作业`;
   if (criteriaType === PRACTICE_SAME_BOARD_CLEARS) return `同一题 ${target} 次`;
   if (criteriaType === PRACTICE_DAILY_PARTICIPATION) return '当天 1 次';
   return `${target}次`;
@@ -223,7 +250,7 @@ function DetailPanel({ achievement, progress }: { achievement: Achievement | nul
         {criteriaMetWithoutRecord && (
           <div className="mt-4 inline-flex items-center gap-2 rounded-md border border-amber-300/25 bg-amber-300/[0.08] px-3 py-1 text-xs text-amber-100">
             <Target className="h-3.5 w-3.5" />
-            条件已达成 · 尚无解锁记录
+            即将点亮 · 点击刷新同步
           </div>
         )}
       </div>
@@ -234,7 +261,7 @@ function DetailPanel({ achievement, progress }: { achievement: Achievement | nul
           完成条件
         </div>
         <div className="text-sm font-medium leading-6 text-slate-200">{achievement.description}</div>
-        <p className="mt-1 text-xs leading-5 text-slate-500">勋章是否解锁以服务端学习、测评或实验记录核对结果为准。</p>
+        <p className="mt-1 text-xs leading-5 text-slate-500">完成对应学习或闯关任务后自动点亮。</p>
         {!unlocked && (
           <div className="mt-4">
             <div className="mb-2 flex justify-between font-mono text-[11px] text-slate-500">
@@ -267,7 +294,7 @@ function DetailPanel({ achievement, progress }: { achievement: Achievement | nul
         <div className="text-sm text-slate-300">
           {progress?.unlockedAt
             ? `${formatCampusDateTime(progress.unlockedAt)}（${CAMPUS_TIME_LABEL}）`
-            : criteriaMetWithoutRecord ? '尚未写入服务端解锁记录' : '暂无记录'}
+            : criteriaMetWithoutRecord ? '点右上角「刷新记录」即可同步' : '暂未获得'}
         </div>
       </div>
 
@@ -351,8 +378,6 @@ export function HyperAchievementsPage() {
   const visibleUnlockedCount = visibleAllAchievements.filter((item) => progressFor(userProgress, item.id)?.unlocked).length;
   const visibleLockedCount = Math.max(0, visibleAllCount - visibleUnlockedCount);
   const concealedCount = Math.max(0, stats.totalCount - visibleAllCount);
-  const wallRatioAddsUp = stats.unlockedCount === visibleUnlockedCount
-    && stats.unlockedCount + visibleLockedCount + concealedCount === stats.totalCount;
   const categoryCounts = useMemo(() => {
     const counts: Record<string, { total: number; earned: number }> = {};
     Object.keys(categoryMeta).forEach((category) => {
@@ -456,11 +481,11 @@ export function HyperAchievementsPage() {
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-md border border-amber-300/20 bg-amber-300/[0.08] px-3 py-1 text-xs text-amber-100">
               <Trophy className="h-3.5 w-3.5" />
-              Achievement Wall · 勋章墙
+              成长勋章墙
             </div>
             <h1 id="achievements-page-title" className="text-2xl font-semibold tracking-tight text-slate-50 md:text-3xl">成就徽章</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-              以勋章墙方式呈现学习、实验、测评和持续学习记录。解锁时间按{CAMPUS_TIME_LABEL}（Asia/Shanghai）显示。
+              记录你在课程学习、课内练一练、趣味闯关、测评作业与实验工坊中的每一次进步。
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -522,9 +547,7 @@ export function HyperAchievementsPage() {
 
           {concealedCount > 0 && (
             <p className="mt-3 px-2 text-[10px] leading-4 text-slate-500">
-              {wallRatioAddsUp
-                ? `已解锁 ${stats.unlockedCount}、未获得 ${visibleLockedCount}、隐藏 ${concealedCount}，合计规则总数 ${stats.totalCount}。隐藏成就不出现在「未获得」里。`
-                : `当前展示 ${visibleAllCount} 项；另有 ${concealedCount} 项隐藏成就在满足显示条件后出现。`}
+              另有 {concealedCount} 枚探索勋章待解锁
             </p>
           )}
 
@@ -553,9 +576,9 @@ export function HyperAchievementsPage() {
           <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
             {([
               ['已解锁', loading || (error && userProgress.length === 0) ? 'N/A' : stats.unlockedCount, Medal],
-              ['规则总数', loading ? 'N/A' : stats.totalCount, Award],
+              ['勋章总数', loading ? 'N/A' : stats.totalCount, Award],
               ['完成率', loading || (error && userProgress.length === 0) ? 'N/A' : `${stats.completionPercentage}%`, Target],
-              ['平台积分', loading || (error && userProgress.length === 0) ? 'N/A' : stats.totalPoints, Trophy],
+              ['累计积分', loading || (error && userProgress.length === 0) ? 'N/A' : stats.totalPoints, Trophy],
             ] satisfies StatItem[]).map(([label, value, Icon]) => (
               <div key={label} className="rounded-md border border-white/[0.08] bg-white/[0.035] p-4 gradient-border">
                 <Icon className="h-4 w-4 text-cyan-200" />

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { checkAndUpdateAchievements } from '@/lib/achievement-checker';
 
 // 静态测验页（/resources/course/courseware/uN/u*-quiz*.html）的提交回执：
 // 页面身份桥在检测到 localStorage 出现 submitted 存档时 POST 到这里，
@@ -93,6 +94,12 @@ export async function POST(request: Request): Promise<NextResponse> {
     },
     select: { id: true },
   });
+
+  if (quizId.startsWith('game:')) {
+    void Promise.resolve()
+      .then(() => checkAndUpdateAchievements(userId, 'quiz'))
+      .catch(() => {});
+  }
 
   return NextResponse.json({ success: true, attemptId: attempt.id });
 }

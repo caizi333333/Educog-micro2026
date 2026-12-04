@@ -17,11 +17,13 @@ describe('成就系统 V2', () => {
       expect(ACHIEVEMENTS_V2.length).toBeGreaterThan(0);
     });
 
-    it('keeps the student wall on 73 rules, with 3 feedback medals and 5 hidden until their display rule', () => {
-      expect(ACHIEVEMENTS_V2).toHaveLength(73);
-      expect(ACHIEVEMENTS_V2.filter((achievement) => achievement.hidden)).toHaveLength(5);
+    it('keeps 41 real, deduplicated, non-hidden rules including 5 games medals, 2 assignment medals, and 3 feedback medals', () => {
+      expect(ACHIEVEMENTS_V2).toHaveLength(41);
+      expect(ACHIEVEMENTS_V2.filter((achievement) => achievement.hidden)).toHaveLength(0);
+      expect(ACHIEVEMENTS_V2.filter((achievement) => achievement.category === 'games')).toHaveLength(5);
+      expect(ACHIEVEMENTS_V2.filter((achievement) => achievement.criteria.type === 'assignments_submitted')).toHaveLength(2);
       expect(ACHIEVEMENTS_V2.filter((achievement) => achievement.criteria.type === 'valid_feedbacks')).toHaveLength(3);
-      expect(new Set(ACHIEVEMENTS_V2.map((achievement) => achievement.id)).size).toBe(73);
+      expect(new Set(ACHIEVEMENTS_V2.map((achievement) => achievement.id)).size).toBe(41);
     });
 
     it('unlocks the interrupt-flag medal from that board’s clear count', () => {
@@ -239,7 +241,7 @@ describe('成就系统 V2', () => {
         expect(achievement).toHaveProperty('rarity');
         
         // 验证枚举值
-        expect(['progress', 'experiment', 'quiz', 'social', 'practice']).toContain(achievement.category);
+        expect(['progress', 'experiment', 'quiz', 'social', 'practice', 'games']).toContain(achievement.category);
         expect(['common', 'uncommon', 'rare', 'epic', 'legendary']).toContain(achievement.rarity);
         
         // 验证criteria结构
@@ -414,17 +416,15 @@ describe('成就系统 V2', () => {
     });
 
     it('应该为每个类别返回成就', () => {
-      const categories = ['progress', 'experiment', 'quiz', 'social'] as const;
+      const categories = ['progress', 'experiment', 'quiz', 'social', 'practice', 'games'] as const;
       
       categories.forEach(category => {
         const achievements = getAchievementsByCategory(category);
         expect(Array.isArray(achievements)).toBe(true);
-        // 至少应该有一些成就在每个类别中
-        if (achievements.length > 0) {
-          achievements.forEach(achievement => {
-            expect(achievement.category).toBe(category);
-          });
-        }
+        expect(achievements.length).toBeGreaterThan(0);
+        achievements.forEach(achievement => {
+          expect(achievement.category).toBe(category);
+        });
       });
     });
   });
