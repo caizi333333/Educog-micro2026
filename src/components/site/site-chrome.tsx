@@ -57,13 +57,28 @@ export function SiteVersionTrigger({
   );
 }
 
+const SITE_ICP_NUMBER = process.env.NEXT_PUBLIC_SITE_ICP_NUMBER ?? '黑ICP备2026016064号-1';
+
 function VersionFooterBar({ className, style }: { className?: string; style?: CSSProperties }): JSX.Element {
   return (
     <footer className={cn('z-30 border-t border-white/[0.06] bg-background/95 px-4 py-1 backdrop-blur', className)} style={style}>
-      <div className="flex min-h-11 items-center justify-center gap-2">
+      <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-2 gap-y-1">
         <SiteVersionTrigger className="min-h-11 rounded-md px-3 text-xs font-medium text-muted-foreground hover:text-foreground" />
         {SITE_BUILD_LABEL ? (
           <span className="text-[10px] text-muted-foreground">{SITE_BUILD_LABEL}</span>
+        ) : null}
+        {SITE_ICP_NUMBER ? (
+          <>
+            <span aria-hidden="true" className="text-xs text-muted-foreground/40">·</span>
+            <a
+              href="https://beian.miit.gov.cn/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center rounded-md px-2 text-xs text-muted-foreground transition-colors hover:text-foreground hover:underline"
+            >
+              {SITE_ICP_NUMBER}
+            </a>
+          </>
         ) : null}
       </div>
     </footer>
