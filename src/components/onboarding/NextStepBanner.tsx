@@ -17,6 +17,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchClientRequest } from '@/lib/client-fetch';
+import { WORKSHOP_PRIMARY } from '@/lib/workshop-rollout';
 import {
   COMPREHENSIVE_QUIZ_ID,
   diagnosticActivitiesQuery,
@@ -109,7 +110,7 @@ export function computeStep(snapshot: NextStepSnapshot | null, hasExperimentProg
       kind: 'no-experiment',
       title: '去实验工作台完成一次实践',
       body: '测评未发现薄弱点。现在进入仿真器，用实际指令执行验证已掌握的知识。',
-      cta: { label: '开始实验', href: '/simulation' },
+      cta: { label: '开始实验', href: WORKSHOP_PRIMARY ? '/workshop' : '/simulation' },
       Icon: FlaskConical,
       tone: 'cyan',
     };
@@ -364,7 +365,7 @@ export function WelcomeOnboarding({
   const steps = [
     { icon: BookOpen, title: '浏览课程', desc: '10章 8051 知识点，从基础到综合', href: '/', done: false },
     { icon: GraduationCap, title: '完成第一章测验', desc: '5 分钟检验你的掌握程度', href: '/quiz', done: false },
-    { icon: FlaskConical, title: '体验实验仿真', desc: '在线操作 LED、数码管、按键电路', href: '/simulation', done: false },
+    { icon: FlaskConical, title: '体验实验仿真', desc: '在线操作 LED、数码管、按键电路', href: WORKSHOP_PRIMARY ? '/workshop' : '/simulation', done: false },
   ];
 
   return (

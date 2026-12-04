@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAnalytics } from '@/hooks/useAnalytics';
 import { analyticsMasteryDetail } from '@/lib/analytics-mastery';
+import { WORKSHOP_PRIMARY } from '@/lib/workshop-rollout';
 import type { GraphMasteryBand } from '@/lib/graph-mastery';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -660,7 +661,7 @@ export function HyperAnalyticsPage() {
                 };
   const studentSecondaryAction = !hasQuizRecords
     ? { href: '/quiz', label: '进入自主测评' }
-    : { href: '/simulation', label: '进入仿真实践' };
+    : { href: WORKSHOP_PRIMARY ? '/workshop' : '/simulation', label: '进入实验仿真' };
   const retryOverview = (): void => {
     void fetchAnalyticsData(true);
   };

@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AppLayout } from '@/components/layout/app-layout';
 import { useAuth } from '@/contexts/AuthContext';
+import { WORKSHOP_PRIMARY } from '@/lib/workshop-rollout';
 
 let mockPathname = '/knowledge-graph';
 const mockReplace = jest.fn();
@@ -180,7 +181,7 @@ describe('AppLayout mobile navigation', () => {
     expect(opened.trigger).toHaveFocus();
 
     opened = await openMobileNavigation(user);
-    mockPathname = '/simulation';
+    mockPathname = WORKSHOP_PRIMARY ? '/workshop' : '/simulation';
     view.rerender(<AppLayout><div>页面内容</div></AppLayout>);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '主导航菜单' })).not.toBeInTheDocument());
 

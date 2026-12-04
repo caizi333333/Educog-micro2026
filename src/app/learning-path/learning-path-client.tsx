@@ -5,6 +5,7 @@ import { SHOW_DATA_PROVENANCE_NOTICE } from '@/lib/env';
 import { useEffect, useMemo, useState, type ComponentType, type JSX, type ReactNode } from 'react';
 import { z } from 'zod';
 import { getStoredAccessToken } from '@/lib/auth-storage';
+import { WORKSHOP_PRIMARY } from '@/lib/workshop-rollout';
 import {
   AlertCircle,
   ArrowRight,
@@ -1190,7 +1191,7 @@ export function LearningPathClient({
               </div>
               <div className="grid gap-2">
                 {[
-                  { href: '/simulation', title: '实验仿真', desc: '验证代码和硬件现象', Icon: Cpu },
+                  { href: WORKSHOP_PRIMARY ? '/workshop' : '/simulation', title: '实验仿真', desc: '验证代码和硬件现象', Icon: Cpu },
                   { href: '/knowledge-graph', title: '知识图谱', desc: '查看完整课程结构', Icon: GitBranch },
                   { href: '/achievements', title: '成就徽章', desc: '检查学习激励记录', Icon: Trophy },
                   { href: '/quiz', title: '在线测评', desc: '完成巩固复测', Icon: GraduationCap },

@@ -73,21 +73,24 @@ import { AppSiteVersionFooter, SiteVersionFooter, StudentFeedbackLauncher } from
 
 // Navigation groups. Personal learning records are student-only; teachers get
 // task review at the same visual position so the next action matches the role.
-const sharedLearningItems = [
+const sharedCourseItems = [
   { href: '/hyper', label: '总览工作台', icon: Sparkles },
-  { href: '/course-map', label: '核心导图', icon: BookOpen },
   { href: '/knowledge-graph', label: '知识图谱', icon: Share2 },
+  { href: '/course-map', label: '核心导图', icon: BookOpen },
   // 讲解笔记：图谱定位之后、上仿真台之前的那一环，按单元逐条讲透（已覆盖单元 2–6、8）。
   { href: '/lesson-notes', label: '讲解笔记', icon: NotebookPen },
+];
+
+const sharedPracticeItems = [
   { href: '/games', label: '趣味闯关', icon: Gamepad2 },
   // WORKSHOP_PRIMARY 开启时主入口直达嵌入式数字孪生工坊；旧 /simulation 保留不删
   { href: WORKSHOP_PRIMARY ? '/workshop' : '/simulation', label: '实验仿真', icon: Cpu },
-  { href: '/quiz', label: '在线测评', icon: ClipboardCheck },
   { href: '/assignments', label: '我的作业', icon: ClipboardList },
+  { href: '/quiz', label: '在线测评', icon: ClipboardCheck },
   { href: '/subjective', label: '大题特训', icon: FileText },
 ];
 
-const studentPersonalLearningItems = [
+const studentPersonalReviewItems = [
   { href: '/weak-nodes', label: '薄弱节点', icon: Target },
   { href: '/learning-path', label: '个性化学习', icon: GitBranch },
 ];
@@ -99,8 +102,8 @@ const sharedAnalysisItems = [
 
 const studentPersonalAnalysisItems = [
   { href: '/achievements', label: '成就徽章', icon: Trophy },
-  { href: '/feedback', label: '意见反馈', icon: MessageSquare },
   { href: '/obe', label: '毕业要求达成', icon: GraduationCap },
+  { href: '/feedback', label: '意见反馈', icon: MessageSquare },
 ];
 
 const adminItems = [
@@ -140,30 +143,40 @@ function SkipToContentLink(): React.JSX.Element {
   );
 }
 
-export const getVisibleLearningItems = (role?: string): NavigationItem[] => {
+export const getVisibleCourseItems = (role?: string): NavigationItem[] => {
   if (role === 'STUDENT') {
     return [
-      sharedLearningItems[0]!,
+      sharedCourseItems[0]!,
       { href: '/tasks', label: '我的任务', icon: ClipboardList },
-      ...sharedLearningItems.slice(1),
-      ...studentPersonalLearningItems,
+      ...sharedCourseItems.slice(1),
     ];
   }
 
   if (role === 'TEACHER' || role === 'ADMIN') {
     return [
-      sharedLearningItems[0]!,
+      sharedCourseItems[0]!,
       { href: '/teacher/pushed', label: '任务回查', icon: ClipboardList },
-      ...sharedLearningItems.slice(1),
+      ...sharedCourseItems.slice(1),
     ];
   }
 
-  return sharedLearningItems;
+  return sharedCourseItems;
 };
+
+export const getVisibleLearningItems = (role?: string): NavigationItem[] => [
+  ...getVisibleCourseItems(role),
+  ...sharedPracticeItems,
+];
 
 export const getVisibleAnalysisItems = (role?: string): NavigationItem[] => {
   if (role === 'STUDENT') {
-    return [sharedAnalysisItems[0]!, ...studentPersonalAnalysisItems, sharedAnalysisItems[1]!];
+    return [
+      ...studentPersonalReviewItems,
+      sharedAnalysisItems[0]!,
+      studentPersonalAnalysisItems[0]!,
+      sharedAnalysisItems[1]!,
+      ...studentPersonalAnalysisItems.slice(1),
+    ];
   }
   return sharedAnalysisItems;
 };
@@ -556,12 +569,14 @@ export function AppLayout({ children }: { children: React.ReactNode }): React.JS
   }
 
   const showAdmin = user.role === 'TEACHER' || user.role === 'ADMIN';
-  const visibleLearningItems = getVisibleLearningItems(user.role);
+  const visibleCourseItems = getVisibleCourseItems(user.role);
+  const visiblePracticeItems = sharedPracticeItems;
   const visibleAnalysisItems = getVisibleAnalysisItems(user.role);
   const visibleAdminItems = getVisibleAdminItems(user.role);
   const visibleNavigationItems = [
     { href: '/', label: '课程内容', icon: BookOpen },
-    ...visibleLearningItems,
+    ...visibleCourseItems,
+    ...visiblePracticeItems,
     ...visibleAnalysisItems,
     ...visibleAdminItems,
   ];
@@ -605,12 +620,12 @@ export function AppLayout({ children }: { children: React.ReactNode }): React.JS
 
           <Separator className="mx-3 w-auto" />
 
-          {/* Learning group */}
+          {/* Group 1: Course & Notes */}
           <SidebarGroup>
-            <SidebarGroupLabel>{showAdmin ? '教学资源' : '学习'}</SidebarGroupLabel>
+            <SidebarGroupLabel>{showAdmin ? '教学资源' : '课程学习'}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {visibleLearningItems.map((item) => (
+                {visibleCourseItems.map((item) => (
                   <NavItem key={item.href} item={item} activeHref={activeHref} />
                 ))}
               </SidebarMenu>
@@ -619,9 +634,23 @@ export function AppLayout({ children }: { children: React.ReactNode }): React.JS
 
           <Separator className="mx-3 w-auto" />
 
-          {/* Analysis group */}
+          {/* Group 2: Practice, Games & Assessment */}
           <SidebarGroup>
-            <SidebarGroupLabel>{showAdmin ? '教学分析' : '分析'}</SidebarGroupLabel>
+            <SidebarGroupLabel>实战与测评</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {visiblePracticeItems.map((item) => (
+                  <NavItem key={item.href} item={item} activeHref={activeHref} />
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+
+          <Separator className="mx-3 w-auto" />
+
+          {/* Group 3: Analysis & Growth */}
+          <SidebarGroup>
+            <SidebarGroupLabel>{showAdmin ? '教学分析' : '复盘与成长'}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {visibleAnalysisItems.map((item) => (

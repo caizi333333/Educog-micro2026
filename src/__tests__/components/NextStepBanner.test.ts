@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getStoredAccessToken } from '@/lib/auth-storage';
 import { fetchClientRequest } from '@/lib/client-fetch';
 import { computeStep, NextStepBanner, WelcomeOnboarding } from '@/components/onboarding/NextStepBanner';
+import { WORKSHOP_PRIMARY } from '@/lib/workshop-rollout';
 
 jest.mock('lucide-react', () => ({
   ArrowRight: 'svg',
@@ -70,7 +71,7 @@ describe('NextStepBanner teaching order', () => {
   it('sends a student with no weak points to practice when no experiment is complete', () => {
     expect(computeStep({ weakKAs: [], totalScore: 100 }, false)).toMatchObject({
       kind: 'no-experiment',
-      cta: { href: '/simulation' },
+      cta: { href: WORKSHOP_PRIMARY ? '/workshop' : '/simulation' },
     });
   });
 
