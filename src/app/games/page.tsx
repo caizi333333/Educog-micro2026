@@ -127,13 +127,13 @@ export default function GamesHubPage(): React.JSX.Element {
   };
 
   return (
-    <div className="min-h-screen bg-[#09111f] px-4 py-6 text-slate-100 sm:px-6 lg:px-8">
-      <div className="mx-auto flex max-w-7xl flex-col gap-6">
-        {/* Hero Header */}
-        <section className="rounded-2xl border border-[#233554] bg-gradient-to-br from-[#0f1b30] via-[#0c1628] to-[#09111f] p-5 shadow-xl sm:p-6">
+    <div className="-m-4 min-h-[calc(100vh-3.5rem)] overflow-auto bg-[#070a0d] text-slate-100 sm:-m-6">
+      {/* Unified Header */}
+      <section className="border-b border-white/[0.07] bg-[#0c1117]/95 px-4 py-5 backdrop-blur-xl md:px-6">
+        <div className="mx-auto flex max-w-7xl flex-col gap-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/35 bg-cyan-400/10 px-3 py-1 text-xs font-semibold text-cyan-200">
+              <div className="inline-flex items-center gap-2 rounded-md border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-xs font-semibold text-cyan-200">
                 <Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />
                 芯闯关 · 80C51 趣味游戏馆
               </div>
@@ -146,17 +146,17 @@ export default function GamesHubPage(): React.JSX.Element {
             </div>
 
             <div className="grid shrink-0 grid-cols-3 gap-2.5 sm:gap-3">
-              <div className="rounded-xl border border-[#233554] bg-[#0a1322] px-4 py-3 text-center">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.035] px-4 py-3 text-center">
                 <div className="font-mono text-xl font-bold text-cyan-300">{stats.totalGames}</div>
                 <div className="mt-0.5 text-xs text-slate-400">闯关项目</div>
               </div>
-              <div className="rounded-xl border border-[#233554] bg-[#0a1322] px-4 py-3 text-center">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.035] px-4 py-3 text-center">
                 <div className="font-mono text-xl font-bold text-emerald-300">
                   {stats.clearedGames}/{stats.totalGames}
                 </div>
                 <div className="mt-0.5 text-xs text-slate-400">已通关项目</div>
               </div>
-              <div className="rounded-xl border border-[#233554] bg-[#0a1322] px-4 py-3 text-center">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.035] px-4 py-3 text-center">
                 <div className="font-mono text-xl font-bold text-amber-300">
                   ★ {stats.totalStars}/{stats.maxStars}
                 </div>
@@ -166,7 +166,7 @@ export default function GamesHubPage(): React.JSX.Element {
           </div>
 
           {/* Category Filter Pills */}
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
             <div className="flex flex-wrap gap-2" role="group" aria-label="游戏分类筛选">
               {(['all', 'wiring', 'hardware', 'minesweeper', 'ignition', 'match'] as const).map((cat) => {
                 const active = filter === cat;
@@ -179,7 +179,7 @@ export default function GamesHubPage(): React.JSX.Element {
                       'min-h-10 rounded-full border px-4 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/60',
                       active
                         ? 'border-cyan-400/60 bg-cyan-400/18 text-cyan-100'
-                        : 'border-[#233554] bg-[#0d1729] text-slate-300 hover:border-cyan-400/35 hover:text-white',
+                        : 'border-white/[0.1] bg-white/[0.03] text-slate-300 hover:border-cyan-400/35 hover:text-white',
                     )}
                   >
                     {GAME_CATEGORY_META[cat].label}
@@ -189,15 +189,17 @@ export default function GamesHubPage(): React.JSX.Element {
             </div>
 
             <Link
-              href="/lesson-notes?unit=12"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#233554] bg-[#0f1b30] px-3.5 py-2 text-xs font-semibold text-cyan-200 transition hover:border-cyan-400/45 hover:text-cyan-100"
+              href="/lesson-notes"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-cyan-200 transition hover:border-cyan-400/45 hover:text-cyan-100"
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              在讲解笔记「趣味游戏馆」打开
+              前往讲解笔记
             </Link>
           </div>
-        </section>
+        </div>
+      </section>
 
+      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-5 md:px-6">
         {/* Game Cards Grid */}
         <section aria-label="趣味闯关项目列表" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filteredGames.map((game) => {

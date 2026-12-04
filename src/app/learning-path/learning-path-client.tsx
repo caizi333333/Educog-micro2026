@@ -759,7 +759,7 @@ export function LearningPathClient({
       if (resolvedRecoverySource === 'server') {
         toast({
           title: '已恢复测评数据',
-          description: resolvedSourceLabel ?? '已按薄弱点口径读取服务端测评结果。',
+          description: resolvedSourceLabel ?? '已根据你最近的测评记录整理出待巩固知识点。',
         });
       }
     }
@@ -967,7 +967,7 @@ export function LearningPathClient({
             </div>
             <h1 id="learning-path-page-title" className="text-2xl font-semibold tracking-tight text-slate-50 md:text-3xl">个性化学习</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-              把测评薄弱点、知识图谱、仿真实验和回测任务整理成一个可执行的学习闭环。
+              根据你的薄弱点，串联知识点复习、实验练习与巩固测验，生成清晰的复习路线。
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1193,7 +1193,7 @@ export function LearningPathClient({
                   { href: '/simulation', title: '实验仿真', desc: '验证代码和硬件现象', Icon: Cpu },
                   { href: '/knowledge-graph', title: '知识图谱', desc: '查看完整课程结构', Icon: GitBranch },
                   { href: '/achievements', title: '成就徽章', desc: '检查学习激励记录', Icon: Trophy },
-                  { href: '/quiz', title: '在线测评', desc: '完成回测闭环', Icon: GraduationCap },
+                  { href: '/quiz', title: '在线测评', desc: '完成巩固复测', Icon: GraduationCap },
                 ].map((item) => (
                   <Link key={item.title} href={item.href} className="group rounded-md border border-white/[0.08] bg-black/20 p-3 transition hover:border-cyan-300/30 hover:bg-cyan-300/[0.05]">
                     <div className="flex items-start justify-between gap-3">

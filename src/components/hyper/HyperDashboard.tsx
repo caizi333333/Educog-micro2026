@@ -590,7 +590,7 @@ function EducatorHyperDashboard({
     { href: '/teacher/subjective', icon: Target, title: '大题薄弱看板', desc: '定位全班待巩固大题（含第6章串口双机排错与编程）' },
     { href: '/teacher/classes', icon: GraduationCap, title: '班级管理', desc: '管理班级范围、邀请码和学生名单' },
     { href: '/obe/teacher', icon: Trophy, title: '达成度看板', desc: '按班级与学期复核当前版本结果' },
-    { href: '/analytics', icon: BarChart3, title: '学情分析', desc: '查看过程指标、数据身份和证据边界' },
+    { href: '/analytics', icon: BarChart3, title: '学情分析', desc: '查看学习进度、测验走势与薄弱分布' },
     { href: '/knowledge-graph', icon: GitBranch, title: '知识图谱', desc: '核对课程节点、问题诊断和育人主题' },
     { href: '/teacher/pushed', icon: Route, title: '任务回查', desc: '核对任务批次、学生步骤和实验结果' },
   ];
@@ -703,7 +703,7 @@ export function HyperDashboard() {
         nextState.sources[applicableSource] = {
           status: 'error',
           hasResolved: true,
-          message: '未检测到登录令牌',
+          message: '登录状态已过期，请重新登录',
         };
       }
       nextState.accessErrorStatus = 401;
@@ -1030,7 +1030,7 @@ export function HyperDashboard() {
 
         <div className="mt-4 grid gap-4 lg:grid-cols-3 stagger-children">
           {[
-            { href: '/tasks', icon: Route, title: '我的任务', desc: '按教师布置顺序完成学习闭环' },
+            { href: '/tasks', icon: Route, title: '我的任务', desc: '按老师布置的顺序逐步完成学习任务' },
             { href: '/learning-path', icon: Route, title: '个性化学习', desc: '学习路径、推荐模块、进度保存' },
             { href: '/analytics', icon: BarChart3, title: '学情分析', desc: '测验、实验和学习行为概览' },
             { href: '/knowledge-graph', icon: GitBranch, title: '知识图谱', desc: '节点、依赖关系和掌握度' },

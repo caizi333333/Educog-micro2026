@@ -960,7 +960,7 @@ export function HyperAnalyticsPage() {
               </div>
               <div className="p-5">
                 <div className="rounded-md border border-white/[0.08] bg-black/20 px-3 py-3 text-xs leading-5 text-slate-400">
-                  本页只解释已落盘记录，不会直接改变测验得分、任务进度或实验完成状态；最终结果以各步骤提交后的服务端回执为准。
+                  本页汇总你已提交的测验、作业与实验记录，帮助你发现薄弱环节并安排下一步复习。
                 </div>
                 <div className="mt-4 flex flex-col gap-2 sm:flex-row xl:flex-col 2xl:flex-row">
                   <Link

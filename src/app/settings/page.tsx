@@ -253,7 +253,7 @@ export default function SettingsPage() {
       <Card>
         <CardHeader className="p-5 sm:p-6">
           <CardTitle>平台版本</CardTitle>
-          <CardDescription>当前站点版本 v{SITE_VERSION}。近期更新只展示面向同学的要点。</CardDescription>
+          <CardDescription>当前站点版本 v{SITE_VERSION}，可查看近期功能更新。</CardDescription>
         </CardHeader>
         <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6">
           <SiteVersionTrigger className="inline-flex min-h-11 items-center rounded-md border border-cyan-300/20 bg-cyan-300/10 px-3 text-sm text-cyan-50">
@@ -266,14 +266,14 @@ export default function SettingsPage() {
         <Card>
           <CardHeader className="p-5 sm:p-6">
             <CardTitle className="flex items-center gap-2 text-base"><Palette className="h-4 w-4 text-cyan-300" />界面主题</CardTitle>
-            <CardDescription>平台当前统一使用深色教学界面。</CardDescription>
+            <CardDescription>平台默认采用护眼深色界面。</CardDescription>
           </CardHeader>
-          <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6"><span className="inline-flex min-h-8 items-center rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 text-xs text-cyan-100">深色主题 · 已生效</span></CardContent>
+          <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6"><span className="inline-flex min-h-8 items-center rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 text-xs text-cyan-100">护眼深色</span></CardContent>
         </Card>
         <Card>
           <CardHeader className="p-5 sm:p-6">
             <CardTitle className="flex items-center gap-2 text-base"><BellOff className="h-4 w-4 text-amber-300" />邮件通知</CardTitle>
-            <CardDescription>当前未接入外部邮件发送服务，避免显示无效开关。</CardDescription>
+            <CardDescription>学习提醒与公告统一在站内展示，暂不发送邮件。</CardDescription>
           </CardHeader>
           <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6"><span className="inline-flex min-h-8 items-center rounded-full border border-amber-300/20 bg-amber-300/10 px-3 text-xs text-amber-100">未启用</span></CardContent>
         </Card>

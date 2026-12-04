@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, BookOpen, CircuitBoard, Home } from 'lucide-react';
+import { WORKSHOP_PRIMARY } from '@/lib/workshop-rollout';
 
 export default function NotFound(): JSX.Element {
   return (
@@ -29,7 +30,7 @@ export default function NotFound(): JSX.Element {
               </span>
               <div>
                 <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">EduCog · 404</p>
-                <p className="mt-1 text-xs text-slate-400">路由自检已完成</p>
+                <p className="mt-1 text-xs text-slate-400">页面未找到</p>
               </div>
             </div>
           </div>
@@ -59,7 +60,7 @@ export default function NotFound(): JSX.Element {
                 返回我的任务
               </Link>
               <Link
-                href="/simulation"
+                href={WORKSHOP_PRIMARY ? '/workshop' : '/simulation'}
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-white/[0.14] bg-transparent px-5 py-3 text-sm font-semibold text-slate-200 transition-colors hover:border-cyan-300/30 hover:bg-cyan-300/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />

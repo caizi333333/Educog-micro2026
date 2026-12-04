@@ -9,10 +9,12 @@ export const metadata = {
 
 export default function CourseMapPage() {
   return (
-    <main className="mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-5 sm:py-5">
-      <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">正在加载全课程核心知识导图...</div>}>
-        <CoreCourseMindmapView />
-      </Suspense>
-    </main>
+    <div className="-m-4 min-h-[calc(100vh-3.5rem)] overflow-auto bg-[#070a0d] px-4 py-5 text-slate-100 sm:-m-6 md:px-6">
+      <div className="mx-auto w-full max-w-[1600px]">
+        <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">正在加载全课程核心知识导图...</div>}>
+          <CoreCourseMindmapView />
+        </Suspense>
+      </div>
+    </div>
   );
 }
