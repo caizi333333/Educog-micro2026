@@ -1766,10 +1766,18 @@ export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {})
               <p className="font-medium text-slate-200">芯智育才 · 微控制器课程教学平台</p>
               <p className="mt-1">公开页展示课程结构与样板流程；个人学习记录需登录后查看。</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <Link href="/welcome" className="inline-flex min-h-11 items-center rounded px-1 hover:text-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/70">平台介绍</Link>
               <Link href="/privacy" className="inline-flex min-h-11 items-center rounded px-1 hover:text-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/70">隐私政策</Link>
               <Link href="/terms" className="inline-flex min-h-11 items-center rounded px-1 hover:text-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/70">使用条款</Link>
+              <a
+                href="https://beian.miit.gov.cn/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center rounded px-1 hover:text-cyan-100 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/70"
+              >
+                黑ICP备2026016064号-1
+              </a>
             </div>
           </div>
         </footer>
