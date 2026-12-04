@@ -269,7 +269,7 @@ canvas#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z
           <span class="tag">第7章 · 硬件原理图连线闯关</span>
         </div>
         <div style="font-size:13px;color:#cbd5e1;margin-top:5px;">
-          延续 CD4051 标杆玩法：拖拽连接 74LS373 锁存器、74LS138 译码器、6264 RAM、2764 EPROM 与 8255A，实时观测 64KB 片选映射！
+          拖拽连接 74LS373 锁存器、74LS138 译码器、6264 RAM、2764 EPROM 与 8255A，实时观测 64KB 地址片选映射与总线冲突！
         </div>
       </div>
       <div class="tele-bar">
@@ -329,7 +329,17 @@ canvas#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z
     return fetch('/api/quiz/static-attempt', {
       method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ quizId: 'game:' + slug, quizVersion: o.version || 'v1', score: sc, totalQuestions: to, correctAnswers: co, timeSpentSec: du, duration: du, payload: dt, detail: dt })
-    }).then(function (r) { if (r && r.ok) showToast('✓ 已同步平台成绩 · ' + sc + ' 分 ' + '★'.repeat(st)); return { ok: !!(r && r.ok) }; }).catch(function () { return { ok: false }; });
+    }).then(function (r) {
+      if (r && r.ok) {
+        showToast('✓ 成绩已保存 · ' + sc + ' 分' + (st > 0 ? ' ' + '★'.repeat(st) : ''));
+        try {
+          if (global.parent && global.parent !== global && location.origin && location.origin !== 'null') {
+            global.parent.postMessage({ type: 'edu-game:attempt', slug: slug, score: sc, stars: st }, location.origin);
+          }
+        } catch (e) {}
+      }
+      return { ok: !!(r && r.ok) };
+    }).catch(function () { return { ok: false }; });
   }
   global.EduGameBridge = { calcScore: calcScore, calcStars: calcStars, reportAttempt: reportAttempt };
 })(window);
@@ -832,7 +842,7 @@ canvas#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z
       <div class="stars-big">${[1, 2, 3].map(n => `<span class="${n <= stars ? 'lit' : ''}">★</span>`).join(' ')}</div>
       <div class="score-banner">
         <div>
-          <div style="font-size:12px;color:#94a3b8;">本关评分（§5.5 标准）</div>
+          <div style="font-size:12px;color:#94a3b8;">本关得分</div>
           <div style="font-size:12px;color:#cbd5e1;margin-top:3px;">用时 ${fmtTime(elapsedSec)} · 误连 ${mistakes} 次</div>
         </div>
         <div class="score-num">${score}</div>

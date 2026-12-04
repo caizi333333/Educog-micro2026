@@ -137,7 +137,7 @@
       .then(function (r) {
         if (r && r.ok) {
           var starTxt = stars > 0 ? (' ' + '★'.repeat(stars)) : '';
-          showToast('✓ 已同步平台成绩 · ' + score + ' 分' + starTxt);
+          showToast('✓ 成绩已保存 · ' + score + ' 分' + starTxt);
           try {
             if (global.parent && global.parent !== global && location.origin && location.origin !== 'null') {
               global.parent.postMessage(

@@ -217,9 +217,9 @@ const GAMES_NOTES: readonly LessonNote[] = [
   { file: 'u8-adc0809-wiring-game', base: '/resources/course/courseware/u8', title: '芯连线 · ADC0809×80C51 接口闯关实验室（4关）', sub: 'P0/ABC/ALE/START/EOC/OE 真实引脚拖拽连线 · 查询与中断双模式 · 8路三步巡检示波', pointId: '8.3', pointName: 'DAC0832与ADC0809', kind: 'game', recommended: true },
   { file: 'u7-bus-decoder-game', base: '/resources/course/courseware/u7', title: '芯总线 · 74LS138 地址译码与三总线连线实验室（4关）', sub: '74LS373锁存 · 74LS138译码 · 2764/6264/8255A扩展 · 实时64KB映射与冲突排雷', pointId: '2.6', pointName: '并行扩展与三总线', kind: 'game', recommended: true },
   { file: 'u2-chip-memory-lab', base: '/resources/course/courseware/u2', title: '芯封装 · 80C51 DIP-40 引脚与片内存储装配台（4关）', sub: '最小系统晶振复位接线 · P3第二功能贴装 · 00H-FFH存储大厦与重号总线调度', pointId: '2.2', pointName: '存储器与引脚结构', kind: 'game', recommended: true },
-  { file: 'u5-timer-minesweeper', base: '/resources/course/courseware/u5', title: '芯排雷 · 定时器内部电路探针排障实验室（3场景）', sub: 'SVG定时器内部框图探针(TP1-TP12) · 信号断流脉冲与CRT示波 · TR0/EA/重装/GATE排障', pointId: '6.2', pointName: '定时器工作方式', kind: 'game', recommended: true },
+  { file: 'u5-timer-minesweeper', base: '/resources/course/courseware/u5', title: '芯排雷 · 定时器内部电路探针排障实验室（3场景）', sub: '定时器内部逻辑框图探针（TP1-TP12）· 示波器断流追踪 · TR0/EA/重装/GATE 故障排查', pointId: '6.2', pointName: '定时器工作方式', kind: 'game', recommended: true },
   { file: 'u5-sfr-ignition-lab', base: '/resources/course/courseware/u5', title: '芯点火 · 80C51 寄存器拨码点火台（6关+PK）', sub: 'TMOD/TCON/IE/IP/SCON/PCON 实体拨码 · 实时示波器/抢占/多机演示 · 汇编实时生成 · 同桌6位挑战码PK', pointId: '5', pointName: '中断与定时核心死穴', kind: 'game', recommended: true },
-  { file: 'u1-radix-match-game', base: '/resources/course/courseware/u1', title: '芯译码 · 数制与编码速配实验室（3模式）', sub: '二/十/十六进制连线 + 16宫格BCD/补码消除 + 翻牌记忆 · 参数化防抄种子 · 8-Bit位权验算器', pointId: '1.1', pointName: '单片机概述与数制', kind: 'game', recommended: true },
+  { file: 'u1-radix-match-game', base: '/resources/course/courseware/u1', title: '芯译码 · 数制与编码速配实验室（3模式）', sub: '二/十/十六进制连线 + 16宫格BCD/补码消除 + 翻牌记忆 · 随机出题 · 8-Bit位权验算器', pointId: '1.1', pointName: '单片机概述与数制', kind: 'game', recommended: true },
 ] as const;
 
 const LESSON_UNITS: readonly LessonUnit[] = [
@@ -359,7 +359,7 @@ const LESSON_UNITS: readonly LessonUnit[] = [
     id: 12,
     name: '芯闯关 · 趣味游戏馆',
     chipLabel: '🎮 趣味闯关 · 芯游戏馆',
-    textbookLabel: '全课程「芯系列」互动游戏馆 · 电路连线 · 排障扫雷 · 拨码点火 · 数制译码',
+    textbookLabel: '80C51 趣味闯关专区 · 电路连线 · 排障扫雷 · 拨码点火 · 数制译码',
     base: '/resources/course/courseware/u8',
     notes: GAMES_NOTES,
     bannerMid: (
@@ -367,7 +367,7 @@ const LESSON_UNITS: readonly LessonUnit[] = [
         玩中学透硬核考点：<b className="font-semibold text-amber-100">芯连线电路补全 · 芯排雷故障反推 · 芯点火寄存器 · 芯译码速配</b>
       </>
     ),
-    intro: '统一深色实验室视觉与机理同构玩法，把数制编码、寄存器配置、定时器排障与 AD/多路开关硬件接线做成多关卡闯关挑战，玩过就能上手实操与应试。',
+    intro: '把数制编码、芯片引脚、寄存器配置、定时器排障与总线/模拟接口接线做成多关卡实战挑战，边练边看波形与原理反馈，玩过就能上手实操与应试。',
     figures: 'CD4051 / ADC0809 原理图连线 · 定时器示波排障 · SFR 拨码表 · 8-Bit 位权LED',
   },
 ] as const;

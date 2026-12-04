@@ -369,7 +369,7 @@ svg#wireSvg{
       <div class="mod" style="flex:1;">
         <div class="mod-h">
           <span>配对解析与位权提示</span>
-          <span class="mod-tag" id="seedTag">SEED</span>
+          <span class="mod-tag" id="seedTag">题组</span>
         </div>
         <div class="explain-box" id="explainBox">
           完成任意一对速配后，这里会自动展示位权展开过程，帮你把进制心算变成条件反射！
@@ -381,10 +381,10 @@ svg#wireSvg{
   <footer class="dock">
     <div class="dock-group">
       <button class="act-btn" id="btnReset" type="button">↺ 重开本关</button>
-      <button class="act-btn seed" id="btnShuffleSeed" type="button">🎲 生成防抄新种子</button>
+      <button class="act-btn seed" id="btnShuffleSeed" type="button">🎲 换一组新题</button>
     </div>
     <div style="font-size:11.5px;color:#cbd5e1;">
-      支持鼠标点选配对与触控操作 · 参数化防撞车生成 · 成绩自动同步平台
+      支持鼠标拖拽连线、点选配对与触控操作 · 每次随机出题 · 通关成绩自动保存
     </div>
   </footer>
 </div>
@@ -396,10 +396,10 @@ svg#wireSvg{
       <div>
         <div class="map-logo">
           <span>🔢 芯译码 · 80C51 数制与编码速配实验室</span>
-          <span class="tag">第1章 · 三模式引擎</span>
+          <span class="tag">第1章 · 3 关闯关</span>
         </div>
         <div class="map-sub">
-          涵盖二/十/十六进制连线、8421 BCD 与 8 位补码消除、核心寄存器常数翻牌记忆。题目支持种子随机化！
+          涵盖二/十/十六进制连线、8421 BCD 与 8 位补码消除、核心寄存器常数翻牌记忆，随时可换新题反复练！
         </div>
       </div>
       <div class="tele-bar">
@@ -555,7 +555,14 @@ svg#wireSvg{
         timeSpentSec: dur, duration: dur, payload: detail, detail: detail
       })
     }).then(function (r) {
-      if (r && r.ok) showToast('✓ 已同步平台成绩 · ' + score + ' 分 ' + '★'.repeat(stars));
+      if (r && r.ok) {
+        showToast('✓ 成绩已保存 · ' + score + ' 分' + (stars > 0 ? ' ' + '★'.repeat(stars) : ''));
+        try {
+          if (global.parent && global.parent !== global && location.origin && location.origin !== 'null') {
+            global.parent.postMessage({ type: 'edu-game:attempt', slug: slug, score: score, stars: stars }, location.origin);
+          }
+        } catch (e) {}
+      }
       return { ok: !!(r && r.ok) };
     }).catch(function () { return { ok: false }; });
   }
@@ -1067,7 +1074,7 @@ svg#wireSvg{
     dom.lvlBadge.textContent = `关卡 ${lvIdx + 1}/${DATA.levels.length}`;
     dom.lvlTitle.textContent = lv.title;
     dom.missionText.innerHTML = `<b>${lv.num}：</b>${lv.desc}`;
-    dom.seedTag.textContent = lv.seededParams && lv.seededParams.enabled ? `SEED #${currentSeed % 1000}` : 'FIXED';
+    dom.seedTag.textContent = lv.seededParams && lv.seededParams.enabled ? `题组 #${currentSeed % 1000}` : '精选汇总';
     dom.resultModal.classList.remove('show');
     dom.explainBox.textContent = '选中并配对两个等价数值，右侧实时记录位权展开解析！';
 
@@ -1124,7 +1131,7 @@ svg#wireSvg{
       <div class="stars-big">${[1, 2, 3].map(n => `<span class="${n <= stars ? 'lit' : ''}">★</span>`).join(' ')}</div>
       <div class="score-banner">
         <div>
-          <div style="font-size:12px;color:#94a3b8;">本关评分（§5.5 统一规则）</div>
+          <div style="font-size:12px;color:#94a3b8;">本关得分</div>
           <div style="font-size:12px;color:#cbd5e1;margin-top:3px;">用时 ${fmtTime(elapsedSec)} · 最高连击 x${maxCombo} · 失误 ${mistakes} 次</div>
         </div>
         <div class="score-num">${score}</div>
@@ -1134,7 +1141,7 @@ svg#wireSvg{
     const replay = document.createElement('button');
     replay.type = 'button';
     replay.className = 'm-btn';
-    replay.textContent = '换种子再刷一次';
+    replay.textContent = '换新题再练一次';
     replay.addEventListener('click', () => {
       currentSeed = (currentSeed * 1664525 + 1013904223) >>> 0;
       startLevel(lvIdx);

@@ -141,14 +141,14 @@ export default function GamesHubPage(): React.JSX.Element {
                 用电路连线、故障排雷与拨码闯关，练透微控制器核心考点
               </h1>
               <p className="max-w-3xl text-sm leading-6 text-slate-300">
-                统一深色实验室视觉与「机理同构」交互体验——每一关成绩与星级自动同步平台档案（仅作学习激励，不计入平时扣分）。
+                结合芯片引脚、电路原理图与寄存器工作过程，在连线、排障与拨码实战中掌握核心考点，通关成绩与星级自动记录到个人学习档案。
               </p>
             </div>
 
             <div className="grid shrink-0 grid-cols-3 gap-2.5 sm:gap-3">
               <div className="rounded-xl border border-[#233554] bg-[#0a1322] px-4 py-3 text-center">
                 <div className="font-mono text-xl font-bold text-cyan-300">{stats.totalGames}</div>
-                <div className="mt-0.5 text-xs text-slate-400">精品关卡库</div>
+                <div className="mt-0.5 text-xs text-slate-400">闯关项目</div>
               </div>
               <div className="rounded-xl border border-[#233554] bg-[#0a1322] px-4 py-3 text-center">
                 <div className="font-mono text-xl font-bold text-emerald-300">
