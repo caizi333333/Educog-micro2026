@@ -32,7 +32,7 @@ export async function POST(
     return NextResponse.json({ error: '批改参数格式无效' }, { status: 400 });
   }
 
-  const assignment = await prisma.assignment.findUnique({ where: { id }, select: { classId: true } });
+  const assignment = await prisma.assignment.findUnique({ where: { id }, select: { classId: true, items: true } });
   if (!assignment) return NextResponse.json({ error: '作业不存在' }, { status: 404 });
   const accessible = await getAccessibleClassIds(payload);
   if (!accessible.includes(assignment.classId)) {
@@ -47,7 +47,18 @@ export async function POST(
     return NextResponse.json({ error: '提交记录不存在' }, { status: 404 });
   }
 
+  // 主观分不能超过该作业主观题满分（含变体，取各变体分值上限之和）
+  const items = assignment.items as Array<{ type?: string; score?: number; variants?: Array<{ score?: number }> }>;
+  const subjectiveMax = items
+    .filter((it) => it.type === 'subjective')
+    .reduce((sum, it) => {
+      const variantScores = (it.variants ?? []).map((v) => v.score ?? 0);
+      return sum + Math.max(it.score ?? 0, ...variantScores, 0);
+    }, 0);
   const manual = parsed.data.manualScore;
+  if (manual > subjectiveMax + 1e-6) {
+    return NextResponse.json({ error: `主观分不能超过该作业主观题满分 ${subjectiveMax}` }, { status: 400 });
+  }
   const total = Math.round(((submission.objectiveScore ?? 0) + manual) * 100) / 100;
   const updated = await prisma.assignmentSubmission.update({
     where: { id: submission.id },
