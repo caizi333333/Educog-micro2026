@@ -1139,7 +1139,7 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
           '实验五：8 位数码管的段选数据由 P0 口经 74HC573 锁存驱动。按 HC6800-EM3（V2.2）板丝印，P0 排线（JP10）应接到哪个插座？',
         options: ['J12', 'J15', 'J16', 'J8'],
         answer: 0,
-        score: 6,
+        score: 4,
         explanation: 'J12 是段选输入（经 74HC573）。J16 是位选，J15 是 138 译码输出，J8 是蜂鸣器控制。',
         variants: [
           {
@@ -1165,7 +1165,7 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
           '实验五最容易漏的一步：74HC573 的锁存使能端 LE 需要固定接高电平才能直通数据。J21 跳帽应如何置位？',
         options: ['短接 1-2 脚（LE 接 VCC）', '短接 2-3 脚（LE 接地）', '跳帽空置不插', '1-3 脚跨接'],
         answer: 0,
-        score: 6,
+        score: 4,
         explanation: 'J21 置 1-2 时 LE 接 VCC，573 输出跟随输入；漏插或接反时 LED/段码完全不亮——实验五最常见故障。',
         variants: [
           {
@@ -1190,7 +1190,7 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         question: '实验六中，向蜂鸣器控制口线输出什么电平时蜂鸣器发声？',
         options: ['低电平（J8=0，PNP 三极管导通）', '高电平（J8=1）', '高低交替才响，恒 0 恒 1 均不响', '悬空电平'],
         answer: 0,
-        score: 6,
+        score: 4,
         explanation: 'Q2 为 2TY PNP 管：基极经 R39 拉低时导通，BZ 得电发声；高电平截止。发声频率由电平翻转周期决定。',
         variants: [
           {
@@ -1217,7 +1217,7 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         type: 'numeric',
         question:
           '实验五：晶振 12 MHz（机器周期 1 μs），用 T0 方式 1（16 位）定时 {p} ms。则 TH0/TL0 装载的 16 位初值 X = {{a}}（十六进制，带 H 后缀，如 3CB0H）。',
-        score: 12,
+        score: 10,
         params: [{ name: 'p', min: 5, max: 50, step: 5 }],
         blanks: [{ key: 'a', answer: '{HEX(65536 - p*1000)}' }],
         explanation: 'X = 65536 − p×1000（μs）；如 50ms → 65536−50000 = 15536 = 3CB0H。',
@@ -1227,7 +1227,7 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         type: 'numeric',
         question:
           '实验五.2：8 位数码管动态扫描，每位点亮 {p} ms 后切换下一位。一轮 8 位全部刷新的频率约为 {{f}} Hz（只填数字，可带 1 位小数）。',
-        score: 10,
+        score: 8,
         params: [{ name: 'p', min: 1, max: 5, step: 1 }],
         blanks: [{ key: 'f', answer: '{1000 / (p * 8)}', tolerance: 0.2 }],
         explanation: '刷新率 = 1 / (每位时间 × 8)；2ms/位 → 62.5Hz 已高于视觉暂留下限 50Hz，显示稳定。',
@@ -1237,7 +1237,7 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         type: 'numeric',
         question:
           '实验六：驱动蜂鸣器发出 {fq} Hz 音频，需要按半周期翻转电平。该半周期为 {{us}} μs（只填数字，可带 1 位小数）。',
-        score: 10,
+        score: 8,
         params: [{ name: 'fq', min: 500, max: 2000, step: 500 }],
         blanks: [{ key: 'us', answer: '{500000 / fq}', tolerance: 0.5 }],
         explanation: '半周期 = 1/(2f) 秒 = 500000/f μs；1kHz → 500μs，667Hz → 约 750μs。',
@@ -1248,6 +1248,84 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
             params: [{ name: 'fq', min: 667, max: 1000, step: 333 }],
             blanks: [{ key: 'us', answer: '{500000 / fq}', tolerance: 0.5 }],
             explanation: '双音方案为 1000Hz/375ms → 静音 → 667Hz/375ms 交替；半周期 = 500000/f μs。',
+          },
+        ],
+      },
+      {
+        id: 'c1',
+        type: 'cloze',
+        question:
+          '代码补全（随堂小测）：下面是用 T0 方式 1 中断实现 8 位数码管动态扫描（每位 {t} ms 换位）的程序骨架。只填本卷标出的空位；初值按你抽到的 {t} ms 计算。',
+        code: `        ORG  0000H
+        SJMP MAIN
+        ORG  000BH
+        SJMP T0ISR
+MAIN:   MOV  TMOD, #{{a}}      ; T0 方式1
+        MOV  TH0,  #{{b}}
+        MOV  TL0,  #{{c}}
+        SETB {{d}}             ; 允许 T0 中断
+        SETB EA
+        SETB TR0
+        SJMP $
+;--- T0 中断：每 {t}ms 换一位 ---
+T0ISR:  MOV  TH0,  #{{b}}      ; 重载初值
+        MOV  TL0,  #{{c}}
+        MOV  P1,   #{{e}}      ; 先消影（位选全灭）
+        MOV  DPTR, #SEGTAB
+        MOV  A,    R7
+        MOVC A,    @A+DPTR
+        MOV  P0,   A           ; 送段码
+        MOV  DPTR, #BITTAB
+        MOV  A,    R7
+        MOVC A,    @A+DPTR
+        MOV  P1,   A           ; 点亮当前位
+        INC  R7
+        CJNE R7,   #{{f}}, T0E
+        MOV  R7,   #0
+T0E:    RETI`,
+        blanks: [
+          { key: 'a', answer: '01H', accept: ['1', '01', '#01H', '#1'] },
+          { key: 'b', answer: '{HEX(INT((65536-t*1000)/256))}' },
+          { key: 'c', answer: '{HEX(MOD(65536-t*1000,256))}' },
+          { key: 'd', answer: 'ET0', accept: ['IE.1', '0A9H', 'A9H'] },
+          { key: 'e', answer: '0FFH', accept: ['FFH', '255', '#0FFH', '#FFH'] },
+          { key: 'f', answer: '8', accept: ['08H', '#8', '08'] },
+        ],
+        pick: 4,
+        score: 12,
+        params: [{ name: 't', min: 1, max: 5, step: 1 }],
+        explanation:
+          'TMOD=01H 选方式1；初值 65536−t×1000 拆高低字节；消影送 0FFH（共阴位选低电平有效，全高=全灭）；CJNE 到 8 归零形成 0–7 循环。',
+        variants: [
+          {
+            question:
+              '代码补全（随堂小测）：下面是用 T0 方式 1 中断让蜂鸣器（P1.5）输出方波的程序骨架，半周期 {h} μs。只填本卷标出的空位。',
+            code: `        ORG  0000H
+        SJMP MAIN
+        ORG  000BH
+        SJMP T0ISR
+MAIN:   MOV  TMOD, #{{a}}      ; T0 方式1
+        MOV  TH0,  #{{b}}
+        MOV  TL0,  #{{c}}
+        SETB {{d}}             ; 允许 T0 中断
+        SETB EA
+        SETB TR0
+        SJMP $
+;--- T0 中断：每 {h}μs 翻转一次 ---
+T0ISR:  MOV  TH0,  #{{b}}      ; 重载初值
+        MOV  TL0,  #{{c}}
+        CPL  {{g}}             ; 电平翻转 → 方波
+        RETI`,
+            blanks: [
+              { key: 'a', answer: '01H', accept: ['1', '01', '#01H', '#1'] },
+              { key: 'b', answer: '{HEX(INT((65536-h)/256))}' },
+              { key: 'c', answer: '{HEX(MOD(65536-h,256))}' },
+              { key: 'd', answer: 'ET0', accept: ['IE.1', '0A9H', 'A9H'] },
+              { key: 'g', answer: 'P1.5', accept: ['BZ', 'BUZZER', 'P1^5'] },
+            ],
+            params: [{ name: 'h', min: 250, max: 1000, step: 250 }],
+            explanation:
+              '半周期 h μs → 初值 65536−h；CPL 取反 P1.5（2TY PNP 蜂鸣器低电平导通）；双音即两组半周期交替。',
           },
         ],
       },

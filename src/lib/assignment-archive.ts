@@ -203,6 +203,7 @@ export const ARCHIVE_CSS = `
   .muted { color: #64748b; }
   .q-text { white-space: pre-wrap; word-break: break-word; }
   .opt-list { margin: 4px 0 0; padding-left: 14px; font-size: 8.8pt; color: #334155; }
+  .code-block { margin: 4px 0 0; padding: 6px 8px; background: #f1f5f9; border: 0.5pt solid #cbd5e1; border-radius: 4px; font-family: 'Courier New', monospace; font-size: 8.4pt; white-space: pre-wrap; color: #0f172a; }
   .sign-box {
     margin-top: 14px;
     border: 1px solid #334155;
@@ -288,7 +289,7 @@ function renderStudentSheetHtml(params: {
   const userId = submission.userId;
   const hasFullItems = items.every((it) => {
     if (it.type === 'mcq') return 'answer' in it;
-    if (it.type === 'numeric') return 'blanks' in it;
+    if (it.type === 'numeric' || it.type === 'cloze') return 'blanks' in it;
     return true;
   });
   const results = precomputedResults
@@ -328,12 +329,15 @@ function renderStudentSheetHtml(params: {
           expectedAnsText = `${String.fromCharCode(65 + grade.correctOption)}. ${opts[grade.correctOption]}`;
         }
         stemHtml += `<ol class="opt-list" type="A">${opts.map((o) => `<li>${escapeHtml(o)}</li>`).join('')}</ol>`;
-      } else if (item.type === 'numeric') {
+      } else if (item.type === 'numeric' || item.type === 'cloze') {
         const ansRec = typeof rawAns === 'object' && rawAns !== null ? (rawAns as Record<string, unknown>) : {};
         const blanks = grade?.blanks ?? [];
         if (blanks.length > 0) {
           studentAnsText = blanks.map((b) => `(${b.key}) ${String(ansRec[b.key] ?? '未填')}`).join('；');
           expectedAnsText = blanks.map((b) => `(${b.key}) ${b.expected}`).join('；');
+        }
+        if (item.type === 'cloze' && 'code' in pub && typeof pub.code === 'string') {
+          stemHtml += `<pre class="code-block">${escapeHtml(pub.code)}</pre>`;
         }
       } else {
         studentAnsText = typeof rawAns === 'string' && rawAns.trim() ? rawAns : '（未作答）';

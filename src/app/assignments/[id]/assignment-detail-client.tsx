@@ -438,6 +438,57 @@ export function AssignmentDetailClient() {
                 </div>
               )}
 
+              {/* 代码挖空：模板中 {{key}} 渲染为内嵌输入框；未被本卷抽中的空位显示为免填占位 */}
+              {item.type === 'cloze' && (
+                <div>
+                  <div className="mb-2 text-xs text-muted-foreground">
+                    本卷需填写空位：{(item.blankKeys ?? []).map((k) => `(${k})`).join(' ')}；灰色空位为免填位。
+                  </div>
+                  <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-black/40 p-3 font-mono text-[13px] leading-7 text-slate-100">
+                    {item.code.split(/\{\{([a-zA-Z0-9_]+)\}\}/g).map((seg, si) => {
+                      if (si % 2 === 0) return <span key={si}>{seg}</span>;
+                      const key = seg;
+                      const isPicked = (item.blankKeys ?? []).includes(key);
+                      if (!isPicked) {
+                        return (
+                          <span key={si} className="mx-0.5 inline-block min-w-16 rounded border border-dashed border-slate-600/60 bg-slate-700/20 px-1.5 text-center text-[11px] text-slate-500">
+                            ({key}) 免填
+                          </span>
+                        );
+                      }
+                      const blankResult = result?.blanks?.find((b) => b.key === key);
+                      const val = readOnly
+                        ? String((((myAnswer as Record<string, unknown>) ?? {})[key]) ?? '')
+                        : String((((answers[item.id] as Record<string, string>) ?? {})[key]) ?? '');
+                      return (
+                        <span key={si} className="inline-flex items-center">
+                          <input
+                            value={val}
+                            disabled={readOnly}
+                            onChange={(e) => setAnswers((prev) => ({
+                              ...prev,
+                              [item.id]: { ...((prev[item.id] as Record<string, string>) ?? {}), [key]: e.target.value },
+                            }))}
+                            placeholder={`(${key})`}
+                            className={cn(
+                              'mx-0.5 w-24 rounded border bg-black/50 px-1.5 py-0.5 text-center font-mono text-[13px] outline-none',
+                              blankResult
+                                ? blankResult.correct
+                                  ? 'border-emerald-500/60 text-emerald-300'
+                                  : 'border-rose-500/50 text-rose-300'
+                                : 'border-cyan-500/50 text-cyan-100 focus:border-cyan-300',
+                            )}
+                          />
+                          {blankResult && !blankResult.correct && (
+                            <span className="ml-1 font-sans text-xs text-muted-foreground">参考：{blankResult.expected}</span>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </pre>
+                </div>
+              )}
+
               {/* 主观 */}
               {item.type === 'subjective' && (
                 <textarea
@@ -470,7 +521,7 @@ export function AssignmentDetailClient() {
                   if (item.type === 'mcq') {
                     return ans === undefined || ans === null || ans === '' ? idx + 1 : null;
                   }
-                  if (item.type === 'numeric') {
+                  if (item.type === 'numeric' || item.type === 'cloze') {
                     const obj = typeof ans === 'object' && ans !== null ? (ans as Record<string, unknown>) : {};
                     const missingBlank = (item.blankKeys ?? []).some((k) => String(obj[k] ?? '').trim() === '');
                     return missingBlank ? idx + 1 : null;

@@ -51,16 +51,21 @@ type ClassOption = { id: string; name: string };
 
 type ParamDraft = { name: string; min: string; max: string; step?: string };
 
+type BlankDraft = { key: string; answer: string; tolerance?: number; acceptText?: string };
+
 type ItemDraft = {
   id: string;
-  type: 'mcq' | 'numeric' | 'subjective';
+  type: 'mcq' | 'numeric' | 'subjective' | 'cloze';
   question: string;
   score: string;
   // mcq
   options: string[];
   answer: number;
-  // numeric
-  blanks: { key: string; answer: string; tolerance?: number }[];
+  // numeric / cloze
+  blanks: BlankDraft[];
+  // cloze
+  code: string;
+  pick?: number;
   // subjective
   reference: string;
   // 参数化
@@ -128,6 +133,7 @@ function blankItem(seq: number): ItemDraft {
     options: ['', '', '', ''],
     answer: 0,
     blanks: [{ key: 'a', answer: '' }],
+    code: '',
     reference: '',
     params: [],
     showParams: false,
@@ -447,6 +453,7 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
         options: ['{BCD(n)}B', '{BCD(n+1)}B', '{BCD(n+9)}B', '{BCD(n+16)}B'],
         answer: 0,
         blanks: [{ key: 'a', answer: '' }],
+        code: '',
         reference: '',
         params: [{ name: 'n', min: '30', max: '83' }], // +16 余量：n+16 ≤ 99 不越 BCD 域
         showParams: true,
@@ -459,6 +466,7 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
         options: ['', '', '', ''],
         answer: 0,
         blanks: [{ key: 'a', answer: '{TC(x)}' }],
+        code: '',
         reference: '',
         params: [{ name: 'x', min: '-99', max: '-1' }],
         showParams: true,
@@ -482,7 +490,11 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
         blanks:
           it.type === 'numeric'
             ? it.blanks.map((b) => ({ key: b.key, answer: b.answer, tolerance: b.tolerance }))
-            : [{ key: 'a', answer: '' }],
+            : it.type === 'cloze'
+              ? it.blanks.map((b) => ({ key: b.key, answer: b.answer, tolerance: b.tolerance, acceptText: (b.accept ?? []).join('|') }))
+              : [{ key: 'a', answer: '' }],
+        code: it.type === 'cloze' ? it.code : '',
+        pick: it.type === 'cloze' ? it.pick : undefined,
         reference: it.type === 'subjective' ? (it.reference ?? '') : '',
         params: (it.params ?? []).map((p) => ({
           name: p.name,
@@ -529,6 +541,26 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
         const blanks = it.blanks.filter((b) => b.key.trim() && b.answer.trim());
         if (blanks.length === 0) { setError(`填空题 ${it.id} 至少需要一个空位及答案`); return; }
         payloadItems.push({ ...base, type: 'numeric', blanks });
+      } else if (it.type === 'cloze') {
+        if (!it.code.trim()) { setError(`代码挖空题 ${it.id} 缺少代码模板`); return; }
+        const blanks = it.blanks
+          .filter((b) => b.key.trim() && b.answer.trim())
+          .map((b) => ({
+            key: b.key,
+            answer: b.answer,
+            ...(b.tolerance !== undefined ? { tolerance: b.tolerance } : {}),
+            ...(b.acceptText && b.acceptText.trim()
+              ? { accept: b.acceptText.split('|').map((s) => s.trim()).filter(Boolean) }
+              : {}),
+          }));
+        if (blanks.length === 0) { setError(`代码挖空题 ${it.id} 至少需要一个空位及答案`); return; }
+        payloadItems.push({
+          ...base,
+          type: 'cloze',
+          code: it.code,
+          ...(it.pick && it.pick > 0 ? { pick: it.pick } : {}),
+          blanks,
+        });
       } else {
         payloadItems.push({ ...base, type: 'subjective', reference: it.reference || undefined });
       }
@@ -679,6 +711,7 @@ function ItemEditor({
             className="rounded-lg border border-border px-2 py-1 text-xs outline-none">
             <option value="mcq">单选题</option>
             <option value="numeric">数值填空</option>
+            <option value="cloze">代码挖空</option>
             <option value="subjective">主观简答</option>
           </select>
           {item.variants && item.variants.length > 0 && (
@@ -729,6 +762,48 @@ function ItemEditor({
                 onChange={(e) => onPatch({ blanks: item.blanks.map((b, i) => (i === bi ? { ...b, answer: e.target.value } : b)) })}
                 placeholder="标准答案，支持表达式如 {TC(x)}"
                 className={inputCls} />
+            </div>
+          ))}
+          <button onClick={() => onPatch({ blanks: [...item.blanks, { key: String.fromCharCode(97 + item.blanks.length), answer: '' }] })}
+            className="text-xs text-primary hover:underline">+ 添加空位</button>
+        </div>
+      )}
+
+      {item.type === 'cloze' && (
+        <div className="space-y-2">
+          <textarea
+            value={item.code}
+            onChange={(e) => onPatch({ code: e.target.value })}
+            placeholder={'代码模板：空位用 {{a}} {{b}} 双花括号标出，如 MOV TMOD, #{{a}}'}
+            rows={8}
+            className={cn(inputCls, 'resize-y font-mono text-xs')}
+          />
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span>每生抽取空位数</span>
+            <input
+              value={item.pick !== undefined ? String(item.pick) : ''}
+              onChange={(e) => {
+                const v = e.target.value.trim();
+                onPatch({ pick: v === '' ? undefined : Math.max(1, parseInt(v, 10) || 1) });
+              }}
+              placeholder="全部"
+              className="w-16 rounded border border-border px-2 py-1 text-center text-xs outline-none"
+            />
+            <span>（留空=全部空位都考；填 N 则每人随机抽 N 个）</span>
+          </div>
+          {item.blanks.map((blank, bi) => (
+            <div key={bi} className="flex items-center gap-2">
+              <input value={blank.key}
+                onChange={(e) => onPatch({ blanks: item.blanks.map((b, i) => (i === bi ? { ...b, key: e.target.value } : b)) })}
+                placeholder="空位" className="w-16 rounded-lg border border-border px-2 py-2 text-center text-sm outline-none" />
+              <input value={blank.answer}
+                onChange={(e) => onPatch({ blanks: item.blanks.map((b, i) => (i === bi ? { ...b, answer: e.target.value } : b)) })}
+                placeholder="参考答案，支持 {表达式}"
+                className={inputCls} />
+              <input value={blank.acceptText ?? ''}
+                onChange={(e) => onPatch({ blanks: item.blanks.map((b, i) => (i === bi ? { ...b, acceptText: e.target.value } : b)) })}
+                placeholder="等价写法|分隔"
+                className={cn(inputCls, 'text-xs')} />
             </div>
           ))}
           <button onClick={() => onPatch({ blanks: [...item.blanks, { key: String.fromCharCode(97 + item.blanks.length), answer: '' }] })}
@@ -1258,7 +1333,7 @@ function DetailView({
                           if (grade?.correctOption !== undefined && pub.options[grade.correctOption] !== undefined) {
                             expText = `${String.fromCharCode(65 + grade.correctOption)}. ${pub.options[grade.correctOption]}`;
                           }
-                        } else if (pub.type === 'numeric') {
+                        } else if (pub.type === 'numeric' || pub.type === 'cloze') {
                           const ansObj = typeof rawAns === 'object' && rawAns !== null ? (rawAns as Record<string, unknown>) : {};
                           const blanks = grade?.blanks ?? [];
                           if (blanks.length > 0) {
@@ -1284,6 +1359,11 @@ function DetailView({
                                     <div key={oi}>{String.fromCharCode(65 + oi)}. {opt}</div>
                                   ))}
                                 </div>
+                              )}
+                              {pub.type === 'cloze' && (
+                                <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded bg-black/30 p-2 font-mono text-[11px] text-slate-300">
+                                  {pub.code}
+                                </pre>
                               )}
                             </td>
                             <td className="py-2 pr-3 whitespace-pre-wrap text-foreground">{gotText}</td>

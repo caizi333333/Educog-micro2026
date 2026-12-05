@@ -77,7 +77,7 @@ describe('0872 新大纲全自动批改作业预设与归档导出', () => {
               : -1;
             expect(displayIdx).toBeGreaterThanOrEqual(0);
             answers[item.id] = displayIdx;
-          } else if (activeItem.type === 'numeric') {
+          } else if (activeItem.type === 'numeric' || activeItem.type === 'cloze') {
             const seeded = gradeSubmission([item], preset.key, userId, {});
             const firstRes = seeded.results[0];
             const ansMap: Record<string, string> = {};

@@ -135,7 +135,8 @@ describe('实验门禁：提交拦截', () => {
       params: Promise.resolve({ id: 'a1' }),
     });
     expect(res.status).toBe(403);
-    expect(res.data.error).toContain('仿真实验');
+    const body = (res as unknown as { data: { error: string } }).data;
+    expect(body.error).toContain('仿真实验');
     expect(mockPrisma.assignmentSubmission.create).not.toHaveBeenCalled();
   });
 

@@ -77,7 +77,35 @@ export type SubjectiveItem = {
   variants?: SubjectiveVariant[]; // 同难度等价变体，按学生独立分卷
 };
 
-export type AssignmentItem = McqItem | NumericItem | SubjectiveItem;
+export type ClozeBlank = {
+  key: string; // 空位标识，如 a / b
+  answer: string; // 支持 {expr} 插值
+  accept?: string[]; // 等价写法（助记符/等价常量写法），逐项判定
+  tolerance?: number; // 数值容差，缺省 0
+};
+
+export type CodeClozeVariant = {
+  question: string;
+  code: string; // 代码模板，空位用 {{key}} 标出
+  blanks: ClozeBlank[];
+  params?: AssignmentParam[];
+  explanation?: string;
+};
+
+export type CodeClozeItem = {
+  id: string;
+  type: 'cloze';
+  question: string; // 支持 {expr}
+  code: string; // 代码模板，空位用 {{key}} 标出；支持 {expr} 插值
+  blanks: ClozeBlank[]; // 候选空位全集
+  pick?: number; // 每生随机抽取的空位数（缺省=全部），配合播种实现"每人挖空位置不同"
+  score: number; // 全卷满分，按实际抽中空位均分
+  params?: AssignmentParam[];
+  explanation?: string;
+  variants?: CodeClozeVariant[]; // 同难度等价变体（不同代码段/挖空集）
+};
+
+export type AssignmentItem = McqItem | NumericItem | SubjectiveItem | CodeClozeItem;
 
 export type ResolvedParams = Record<string, number>; // { n: 92 }
 
@@ -149,6 +177,21 @@ export function resolveItemVariant<T extends AssignmentItem>(
     };
     return { item: materialized as T, variantIndex, variantCount };
   }
+  if (item.type === 'cloze') {
+    const v = chosen as CodeClozeVariant;
+    const materialized: CodeClozeItem = {
+      id: item.id,
+      type: 'cloze',
+      score: item.score,
+      pick: item.pick,
+      question: v.question,
+      code: v.code,
+      blanks: v.blanks,
+      params: v.params,
+      explanation: v.explanation,
+    };
+    return { item: materialized as T, variantIndex, variantCount };
+  }
   const v = chosen as SubjectiveVariant;
   const materialized: SubjectiveItem = {
     id: item.id,
@@ -159,6 +202,26 @@ export function resolveItemVariant<T extends AssignmentItem>(
     params: v.params,
   };
   return { item: materialized as T, variantIndex, variantCount };
+}
+
+/** 代码挖空题：按学生播种从候选空位中抽取本卷实际要填的空位（缺省全用）。
+ * 使用独立随机流（:pick 后缀），不干扰参数流与选项洗牌流。 */
+export function pickClozeBlanks(
+  item: CodeClozeItem,
+  userId: string,
+  assignmentId: string,
+): ClozeBlank[] {
+  const all = item.blanks;
+  const want = item.pick !== undefined && item.pick > 0 && item.pick < all.length ? item.pick : all.length;
+  if (want >= all.length) return all;
+  const rng = mulberry32(fnv1a(`${userId}:${assignmentId}:${item.id}:pick`));
+  const idx = all.map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [idx[i], idx[j]] = [idx[j], idx[i]];
+  }
+  const chosen = new Set(idx.slice(0, want));
+  return all.filter((_, i) => chosen.has(i));
 }
 
 /** 每位学生每个题拿到稳定且互不相同的参数。 */
@@ -406,7 +469,10 @@ export type PublicNumericItem = Omit<NumericItem, 'blanks' | 'explanation'> & {
   blankKeys: string[];
 };
 export type PublicSubjectiveItem = Omit<SubjectiveItem, 'reference'>;
-export type PublicItem = PublicMcqItem | PublicNumericItem | PublicSubjectiveItem;
+export type PublicClozeItem = Omit<CodeClozeItem, 'blanks' | 'explanation'> & {
+  blankKeys: string[]; // 本卷实际要填的空位（按学生播种抽取）
+};
+export type PublicItem = PublicMcqItem | PublicNumericItem | PublicSubjectiveItem | PublicClozeItem;
 
 export function toPublicItem(
   item: AssignmentItem,
@@ -440,6 +506,26 @@ export function toPublicItem(
       score: active.score,
       params: undefined,
     } as unknown as PublicNumericItem;
+  }
+  if (active.type === 'cloze') {
+    const picked = shuffleCtx
+      ? pickClozeBlanks(active, shuffleCtx.userId, shuffleCtx.assignmentId)
+      : active.blanks;
+    // interpolate 会把 {{key}} 坍缩成 {key}（数字题空位语义）；cloze 需恢复双花括号供前端切片
+    let code = interpolate(active.code, params);
+    for (const b of active.blanks) {
+      const re = new RegExp(`\\{${b.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}`, 'g');
+      code = code.replace(re, `{{${b.key}}}`);
+    }
+    return {
+      id: active.id,
+      type: 'cloze',
+      question: interpolate(active.question, params),
+      code,
+      blankKeys: picked.map((b) => b.key),
+      score: active.score,
+      params: undefined,
+    } as unknown as PublicClozeItem;
   }
   return {
     id: active.id,
@@ -587,6 +673,55 @@ export function gradeNumeric(
   };
 }
 
+/** 代码挖空空位判定：数值/十六进制走归一化+容差；助记符/寄存器名走文本归一（大小写、空白、前导#抹平）。 */
+function matchClozeBlank(got: string, candidates: string[], tolerance?: number): boolean {
+  const textNorm = (s: string) => s.trim().toUpperCase().replace(/\s+/g, '').replace(/^#/, '');
+  for (const cand of candidates) {
+    const stripped = cand.trim().replace(/^#\s*/, '');
+    const { normalized: normExpected, hex } = analyzeExpected(stripped);
+    const numericLike = hex || /^[-+]?\d*\.?\d+$/.test(stripped) || /^[01]+B$/i.test(stripped);
+    if (numericLike) {
+      const g = got.trim().replace(/^#\s*/, '');
+      if (normExpected !== '' && normExpected === normalizeNumericAnswer(g, hex)) return true;
+      const en = parseFloat(stripped);
+      const gn = parseFloat(g);
+      if (!Number.isNaN(en) && !Number.isNaN(gn) && (tolerance ?? 0) > 0 && Math.abs(en - gn) <= (tolerance ?? 0)) {
+        return true;
+      }
+    }
+    if (textNorm(got) !== '' && textNorm(got) === textNorm(cand)) return true;
+  }
+  return false;
+}
+
+export function gradeCloze(
+  item: CodeClozeItem,
+  params: ResolvedParams,
+  answers: unknown,
+  variantCtx?: { userId: string; assignmentId: string },
+): ItemGradeResult {
+  const active = variantCtx
+    ? (resolveItemVariant(item, variantCtx.userId, variantCtx.assignmentId).item as CodeClozeItem)
+    : item;
+  const blanks = variantCtx
+    ? pickClozeBlanks(active, variantCtx.userId, variantCtx.assignmentId)
+    : active.blanks;
+  const record = (typeof answers === 'object' && answers !== null ? answers : {}) as Record<string, unknown>;
+  const perBlank = blanks.length > 0 ? active.score / blanks.length : 0;
+  const verdicts: BlankVerdict[] = [];
+  let earned = 0;
+  for (const blank of blanks) {
+    const candidates = [blank.answer, ...(blank.accept ?? [])].map((c) => interpolate(c, params));
+    const expectedRaw = candidates[0] ?? '';
+    const gotRaw = typeof record[blank.key] === 'string' ? (record[blank.key] as string) : '';
+    const correct = gotRaw.trim() !== '' && matchClozeBlank(gotRaw, candidates, blank.tolerance);
+    if (correct) earned += perBlank;
+    verdicts.push({ key: blank.key, correct, expected: expectedRaw, got: gotRaw });
+  }
+  earned = Math.round(earned * 100) / 100;
+  return { itemId: active.id, type: 'cloze', earned, max: active.score, autoGraded: true, blanks: verdicts };
+}
+
 export function gradeItem(
   item: AssignmentItem,
   params: ResolvedParams,
@@ -595,6 +730,7 @@ export function gradeItem(
 ): ItemGradeResult {
   if (item.type === 'mcq') return gradeMcq(item, params, answer, shuffleCtx);
   if (item.type === 'numeric') return gradeNumeric(item, params, answer, shuffleCtx);
+  if (item.type === 'cloze') return gradeCloze(item, params, answer, shuffleCtx);
   return { itemId: item.id, type: 'subjective', earned: 0, max: item.score, autoGraded: false };
 }
 
@@ -637,6 +773,8 @@ function validateSingleItemShape(
     answer?: unknown;
     blanks?: unknown;
     params?: unknown;
+    code?: unknown;
+    pick?: unknown;
   },
   label: string,
 ): string | null {
@@ -654,6 +792,30 @@ function validateSingleItemShape(
   } else if (type === 'numeric') {
     if (!Array.isArray(shape.blanks) || shape.blanks.length === 0) {
       return `填空题 ${label} 至少需要一个空位`;
+    }
+  } else if (type === 'cloze') {
+    if (typeof shape.code !== 'string' || !shape.code.trim()) {
+      return `代码挖空题 ${label} 缺少代码模板`;
+    }
+    if (!Array.isArray(shape.blanks) || shape.blanks.length === 0) {
+      return `代码挖空题 ${label} 至少需要一个空位`;
+    }
+    for (const b of shape.blanks as ClozeBlank[]) {
+      if (typeof b.key !== 'string' || !b.key.trim()) {
+        return `代码挖空题 ${label} 存在缺少 key 的空位`;
+      }
+      if (typeof b.answer !== 'string' || !b.answer.trim()) {
+        return `代码挖空题 ${label} 空位 (${b.key}) 缺少参考答案`;
+      }
+      if (!shape.code.includes(`{{${b.key}}}`)) {
+        return `代码挖空题 ${label} 代码模板中找不到空位标记 {{${b.key}}}`;
+      }
+    }
+    if (shape.pick !== undefined) {
+      const pick = shape.pick;
+      if (typeof pick !== 'number' || !Number.isInteger(pick) || pick < 1 || pick > (shape.blanks as unknown[]).length) {
+        return `代码挖空题 ${label} pick 须为 1~空位总数的整数`;
+      }
     }
   }
   // 参数定义校验 + 表达式试算（参数取中位数及边界极值试跑一遍，尽早暴露表达式错误）
@@ -690,6 +852,15 @@ function validateSingleItemShape(
         if (type === 'numeric' && Array.isArray(shape.blanks)) {
           (shape.blanks as NumericBlank[]).forEach((b) => probeWith(b.answer));
         }
+        if (type === 'cloze') {
+          if (typeof shape.code === 'string') probeWith(shape.code);
+          if (Array.isArray(shape.blanks)) {
+            (shape.blanks as ClozeBlank[]).forEach((b) => {
+              probeWith(b.answer);
+              (b.accept ?? []).forEach(probeWith);
+            });
+          }
+        }
       }
     } catch (err) {
       return `${label} 表达式错误: ${err instanceof Error ? err.message : '未知'}（请检查参数边界）`;
@@ -713,7 +884,7 @@ export function validateItems(items: unknown): { ok: true; items: AssignmentItem
     if (typeof item.score !== 'number' || item.score <= 0 || item.score > 1000) {
       return { ok: false, error: `题目 ${item.id} 分值无效` };
     }
-    if (item.type !== 'mcq' && item.type !== 'numeric' && item.type !== 'subjective') {
+    if (item.type !== 'mcq' && item.type !== 'numeric' && item.type !== 'subjective' && item.type !== 'cloze') {
       return { ok: false, error: `题目 ${item.id} 类型未知` };
     }
     const baseErr = validateSingleItemShape(item.type, item, `题目 ${item.id}`);
