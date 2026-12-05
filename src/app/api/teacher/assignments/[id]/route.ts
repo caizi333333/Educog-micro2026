@@ -86,6 +86,7 @@ export async function GET(
           totalScore: true,
           feedback: true,
           status: true,
+          channel: true,
           submittedAt: true,
           user: { select: { id: true, name: true, username: true, studentId: true } },
         },

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { gradeSubmission, resolveParams, toPublicItem, type AssignmentItem } from '@/lib/assignment-items';
+import { gradeSubmission, injectLabTokens, resolveParams, toPublicItem, type AssignmentItem } from '@/lib/assignment-items';
 import { describeLabGate, findQualifyingLabRecord, labGateHint, parseLabGate } from '@/lib/lab-gate';
 
 // 学生查看作业详情：按自己学号播种的参数渲染题目，答案不下发。
@@ -71,13 +71,19 @@ export async function GET(
     select: { id: true, name: true, username: true, studentId: true },
   });
 
-  // 实验报告门禁：有 gate 时附带学生是否已有合格仿真记录
+  // 实验报告门禁：有 gate 时附带学生是否已有合格仿真记录，并把记录数据注入题干占位符
   const labGate = parseLabGate(assignment.labGate);
+  const labRecord = labGate ? await findQualifyingLabRecord(payload.userId, labGate) : null;
+  if (labGate) {
+    for (const item of publicItems) {
+      item.question = injectLabTokens(item.question, labRecord);
+    }
+  }
   const labGateState = labGate
     ? {
         ...describeLabGate(labGate),
         hint: labGateHint(labGate),
-        record: await findQualifyingLabRecord(payload.userId, labGate),
+        record: labRecord,
       }
     : null;
 

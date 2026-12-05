@@ -462,6 +462,29 @@ export function interpolate(text: string, params: ResolvedParams): string {
   return out.replace(/࿝/g, '{').replace(/࿞/g, '}');
 }
 
+/** 实验记录占位符注入：题干里的 {lab:title}/{lab:minutes}/{lab:at} 由该生实验留痕填充。
+ * 纯函数，学生端与教师批改端共用；无记录时占位显示 —。 */
+export interface LabRecordLike {
+  experimentTitle: string;
+  timeSpent: number | null;
+  completedAt: Date | string | null;
+}
+
+export function injectLabTokens(text: string, record: LabRecordLike | null): string {
+  const mins = record?.timeSpent != null ? Math.round(record.timeSpent / 60) : null;
+  const at = record?.completedAt ? new Date(record.completedAt) : null;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const atText = at && !Number.isNaN(at.getTime())
+    ? `${at.getMonth() + 1}/${at.getDate()} ${pad(at.getHours())}:${pad(at.getMinutes())}`
+    : null;
+  return text.replace(/\{lab:([a-zA-Z]+)\}/g, (_, key: string) => {
+    if (key === 'title') return record?.experimentTitle ?? '—';
+    if (key === 'minutes') return mins !== null ? `${mins} 分钟` : '—';
+    if (key === 'at') return atText ?? '—';
+    return '—';
+  });
+}
+
 // ============ 学生可见视图（去答案） ============
 
 export type PublicMcqItem = Omit<McqItem, 'answer' | 'explanation'>;

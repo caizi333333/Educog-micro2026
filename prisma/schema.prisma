@@ -652,6 +652,7 @@ model AssignmentSubmission {
   totalScore     Float?
   feedback       String?
   status         String    @default("SUBMITTED") // SUBMITTED | GRADED
+  channel        String    @default("online") // online=学生线上提交 | paper=教师录入线下纸质卷
   submittedAt    DateTime  @default(now())
   gradedAt       DateTime?
   createdAt      DateTime  @default(now())

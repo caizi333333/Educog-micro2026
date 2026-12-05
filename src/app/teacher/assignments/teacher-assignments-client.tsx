@@ -12,10 +12,12 @@ import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 import {
   gradeSubmission,
+  injectLabTokens,
   resolveParams,
   toPublicItem,
   type AssignmentItem,
   type ItemGradeResult,
+  type LabRecordLike,
 } from '@/lib/assignment-items';
 import { ASSIGNMENT_PRESETS_0872, type AssignmentPreset0872 } from '@/lib/assignments-0872-presets';
 import type { LabGate } from '@/lib/lab-gate';
@@ -83,6 +85,7 @@ type SubmissionRow = {
   totalScore: number | null;
   feedback: string | null;
   status: string;
+  channel?: string;
   submittedAt: string;
   user: { id: string; name: string | null; username: string; studentId: string | null };
 };
@@ -879,6 +882,8 @@ function DetailView({
   const [updatingMeta, setUpdatingMeta] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [metaNotice, setMetaNotice] = useState('');
+  const [paperForm, setPaperForm] = useState<{ userId: string; score: string; feedback: string }>({ userId: '', score: '', feedback: '' });
+  const [paperSaving, setPaperSaving] = useState(false);
   const subjectiveItems = detail.items.filter((it) => it.type === 'subjective');
   const hasSubjective = subjectiveItems.length > 0;
 
@@ -1030,6 +1035,62 @@ function DetailView({
     openPrintableHtml(html);
   };
 
+  const exportGradesCsv = () => {
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [
+      ['学号', '姓名', '客观分', '主观分', '总分', '渠道', '状态', '提交时间'],
+      ...detail.submissions.map((s) => [
+        s.user.studentId ?? s.user.username,
+        s.user.name ?? s.user.username,
+        s.objectiveScore ?? '',
+        s.manualScore ?? '',
+        s.totalScore ?? '',
+        s.channel === 'paper' ? '线下纸质' : '线上提交',
+        s.status === 'GRADED' ? '已批改' : '待批改',
+        s.submittedAt ? new Date(s.submittedAt).toLocaleString('zh-CN') : '',
+      ]),
+      ...detail.missingStudents.map((s) => [
+        s.studentId ?? s.username, s.name ?? s.username, '', '', '', '未交', '未交', '',
+      ]),
+    ];
+    const csv = '﻿' + rows.map((r) => r.map(esc).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${sanitizeArchiveFilename(detail.title)}_成绩表.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const submitPaperEntry = async () => {
+    if (!paperForm.userId) { setExportError('请选择要录入的学生'); return; }
+    const score = parseFloat(paperForm.score);
+    if (!Number.isFinite(score) || score < 0) { setExportError('请填写有效分数'); return; }
+    setPaperSaving(true);
+    setExportError('');
+    try {
+      const token = getStoredAccessToken();
+      const res = await fetch(`/api/teacher/assignments/${detail.id}/paper`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: paperForm.userId,
+          score,
+          feedback: paperForm.feedback || undefined,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? '录入失败');
+      setPaperForm({ userId: '', score: '', feedback: '' });
+      setMetaNotice('已录入线下纸质成绩');
+      onRefresh();
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : '录入失败');
+    } finally {
+      setPaperSaving(false);
+    }
+  };
+
   const grade = async (submissionId: string) => {
     const draft = grading[submissionId];
     if (!draft || draft.score.trim() === '') return;
@@ -1109,6 +1170,13 @@ function DetailView({
             className="flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-300/35 bg-cyan-300/15 px-3 py-1.5 text-xs font-semibold text-cyan-100 hover:bg-cyan-300/25"
           >
             <Printer className="h-3.5 w-3.5" /> 整班合并打印 PDF
+          </button>
+          <button
+            type="button"
+            onClick={exportGradesCsv}
+            className="flex min-h-9 items-center gap-1.5 rounded-lg border border-violet-400/35 bg-violet-500/10 px-3 py-1.5 text-xs font-medium text-violet-200 hover:bg-violet-500/20"
+          >
+            <Download className="h-3.5 w-3.5" /> 导出成绩 CSV（含渠道）
           </button>
         </div>
       </div>
@@ -1205,6 +1273,7 @@ function DetailView({
           const draft = grading[sub.id] ?? { score: '', feedback: '' };
           const isExpanded = Boolean(expandedSubIds[sub.id]);
           const isDownloadingThis = downloadingSubId === sub.id;
+          const labRec: LabRecordLike | null = detail.labRecordsBySubmission?.[sub.id] ?? null;
           const results = isExpanded
             ? (detail.gradeResultsBySubmission?.[sub.id]
                 ?? gradeSubmission(detail.items, detail.id, sub.userId, sub.answers).results)
@@ -1220,6 +1289,11 @@ function DetailView({
                   <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
                     提交 {fmtSubmitTime(sub.submittedAt)}
                   </span>
+                  {sub.channel === 'paper' && (
+                    <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                      线下纸质录入
+                    </span>
+                  )}
                   <span className="rounded-full border border-cyan-400/25 bg-cyan-400/10 px-2 py-0.5 text-[11px] font-mono text-cyan-300">
                     异卷核验 {sub.id.slice(-6).toUpperCase()}
                   </span>
@@ -1268,7 +1342,7 @@ function DetailView({
               {detail.labGate && (
                 <div className="mt-3 rounded-lg border border-cyan-400/25 bg-cyan-400/5 px-3 py-2 text-xs">
                   {(() => {
-                    const rec = detail.labRecordsBySubmission?.[sub.id];
+                    const rec = labRec;
                     if (!rec) {
                       return (
                         <span className="text-amber-400">
@@ -1352,7 +1426,7 @@ function DetailView({
                           <tr key={item.id} className="align-top">
                             <td className="py-2 pr-2 font-mono text-muted-foreground">{idx + 1}</td>
                             <td className="py-2 pr-3">
-                              <div className="whitespace-pre-wrap text-foreground">{pub.question}</div>
+                              <div className="whitespace-pre-wrap text-foreground">{injectLabTokens(pub.question, labRec)}</div>
                               {pub.type === 'mcq' && (
                                 <div className="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
                                   {pub.options.map((opt, oi) => (
@@ -1388,9 +1462,10 @@ function DetailView({
                 <div className="mt-3 space-y-2">
                   {subjectiveItems.map((it) => {
                     const ans = (sub.answers as Record<string, unknown>)[it.id];
+                    const stem = injectLabTokens(it.question, labRec);
                     return (
                       <div key={it.id} className="rounded-lg bg-muted/50 px-3 py-2">
-                        <div className="text-xs font-medium text-muted-foreground">{it.question.slice(0, 60)}{it.question.length > 60 ? '…' : ''}（{it.score}分）</div>
+                        <div className="text-xs font-medium text-muted-foreground">{stem.slice(0, 60)}{stem.length > 60 ? '…' : ''}（{it.score}分）</div>
                         <div className="mt-1 whitespace-pre-wrap text-sm text-foreground">
                           {typeof ans === 'string' && ans.trim() ? ans : <span className="text-muted-foreground">（未作答）</span>}
                         </div>
@@ -1443,6 +1518,40 @@ function DetailView({
                 {s.name ?? s.username}
               </span>
             ))}
+          </div>
+          {/* 线下纸质卷录入：学生交了纸质报告的，教师在此直接给定成绩 */}
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3 text-xs">
+            <span className="font-medium text-foreground">录入线下纸质成绩：</span>
+            <select
+              value={paperForm.userId}
+              onChange={(e) => setPaperForm((p) => ({ ...p, userId: e.target.value }))}
+              className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none"
+            >
+              <option value="">选择学生…</option>
+              {detail.missingStudents.map((s) => (
+                <option key={s.id} value={s.id}>{s.name ?? s.username}（{s.studentId ?? s.username}）</option>
+              ))}
+            </select>
+            <input
+              value={paperForm.score}
+              onChange={(e) => setPaperForm((p) => ({ ...p, score: e.target.value }))}
+              placeholder={`总分(≤${detail.totalScore})`}
+              className="w-24 rounded-lg border border-border bg-background px-2 py-1.5 text-center text-xs outline-none"
+            />
+            <input
+              value={paperForm.feedback}
+              onChange={(e) => setPaperForm((p) => ({ ...p, feedback: e.target.value }))}
+              placeholder="评语（可选）"
+              className="w-48 rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none"
+            />
+            <button
+              type="button"
+              disabled={paperSaving}
+              onClick={() => void submitPaperEntry()}
+              className="rounded-lg bg-amber-500/20 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/30 disabled:opacity-50"
+            >
+              {paperSaving ? '录入中…' : '录入'}
+            </button>
           </div>
         </div>
       )}
