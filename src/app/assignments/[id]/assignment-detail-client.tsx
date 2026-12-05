@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Loader2, CheckCircle2, XCircle, Send, Lock, Printer, Download } from 'lucide-react';
@@ -51,30 +51,70 @@ export function AssignmentDetailClient() {
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [results, setResults] = useState<ItemGradeResult[] | null>(null);
   const [justSubmitted, setJustSubmitted] = useState<SubmissionInfo | null>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [earnedPoints, setEarnedPoints] = useState<number | null>(null);
+  const draftLoadedRef = useRef(false);
+
+  const draftOwnerKey = detail?.student?.id ?? authUser?.id ?? 'self';
+  const draftStorageKey = id ? `asgn_draft_${id}_${draftOwnerKey}` : '';
+
+  const loadDetail = useCallback(async () => {
+    if (!id) return;
+    try {
+      const token = getStoredAccessToken();
+      const res = await fetch(`/api/assignments/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? '加载失败');
+      setDetail(body.data);
+      if (Array.isArray(body.data?.results)) {
+        setResults(body.data.results);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '加载失败');
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
 
   useEffect(() => {
-    if (!id) return;
-    (async () => {
-      try {
-        const token = getStoredAccessToken();
-        const res = await fetch(`/api/assignments/${id}`, { headers: { Authorization: `Bearer ${token}` } });
-        const body = await res.json();
-        if (!res.ok) throw new Error(body.error ?? '加载失败');
-        setDetail(body.data);
-        if (Array.isArray(body.data?.results)) {
-          setResults(body.data.results);
-        }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : '加载失败');
-      } finally {
-        setLoading(false);
-      }
-    })().catch(() => undefined);
-  }, [id]);
+    void loadDetail();
+  }, [loadDetail]);
 
   const overdue = detail?.deadline ? new Date(detail.deadline) < new Date() : false;
   const submission = justSubmitted ?? detail?.submission ?? null;
   const readOnly = submission !== null;
+
+  // 恢复未提交的本地草稿（已提交则清理本地草稿）
+  useEffect(() => {
+    if (!detail || !draftStorageKey || draftLoadedRef.current) return;
+    draftLoadedRef.current = true;
+    try {
+      if (detail.submission) {
+        window.localStorage.removeItem(draftStorageKey);
+        return;
+      }
+      const saved = window.localStorage.getItem(draftStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Record<string, unknown>;
+        if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+          setAnswers(parsed);
+          setDraftRestored(true);
+        }
+      }
+    } catch {
+      // Ignore storage errors (e.g. private browsing restrictions).
+    }
+  }, [detail, draftStorageKey]);
+
+  // 自动保存作答草稿到本地，防误关标签页丢答案
+  useEffect(() => {
+    if (!detail || !draftStorageKey || readOnly || !draftLoadedRef.current) return;
+    try {
+      window.localStorage.setItem(draftStorageKey, JSON.stringify(answers));
+    } catch {
+      // Ignore quota/storage errors.
+    }
+  }, [answers, detail, draftStorageKey, readOnly]);
 
   const submit = useCallback(async () => {
     if (!detail) return;
@@ -88,7 +128,22 @@ export function AssignmentDetailClient() {
         body: JSON.stringify({ answers }),
       });
       const body = await res.json();
+      if (res.status === 409) {
+        if (draftStorageKey) {
+          try { window.localStorage.removeItem(draftStorageKey); } catch { /* ignore */ }
+        }
+        await loadDetail();
+        setDraftRestored(false);
+        return;
+      }
       if (!res.ok) throw new Error(body.error ?? '提交失败');
+      if (draftStorageKey) {
+        try { window.localStorage.removeItem(draftStorageKey); } catch { /* ignore */ }
+      }
+      setDraftRestored(false);
+      if (typeof body.data?.pointsEarned === 'number') {
+        setEarnedPoints(body.data.pointsEarned);
+      }
       setResults(body.data.results ?? null);
       setJustSubmitted({
         id: body.data.id,
@@ -106,7 +161,7 @@ export function AssignmentDetailClient() {
     } finally {
       setSubmitting(false);
     }
-  }, [detail, answers]);
+  }, [detail, answers, draftStorageKey, loadDetail]);
 
   if (loading) {
     return <div className="flex justify-center py-24"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
@@ -136,6 +191,12 @@ export function AssignmentDetailClient() {
         <div className="mb-4 rounded-lg bg-muted/50 px-4 py-3 text-sm text-muted-foreground">{detail.description}</div>
       )}
 
+      {!readOnly && draftRestored && (
+        <div className="mb-4 rounded-lg border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-xs text-cyan-200">
+          已自动恢复上次未提交的本地草稿，核对无误后点击底部「提交作业」即可交卷。
+        </div>
+      )}
+
       {/* 成绩条 */}
       {submission && (
         <div className="mb-5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-5 py-4">
@@ -151,6 +212,9 @@ export function AssignmentDetailClient() {
                 <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-sm font-bold text-emerald-500">总分 {submission.totalScore}</span>
               ) : (
                 <span className="text-xs text-muted-foreground">主观题待教师批改后出总分</span>
+              )}
+              {earnedPoints !== null && earnedPoints > 0 && (
+                <span className="rounded-full bg-amber-400/15 px-3 py-1 text-xs font-semibold text-amber-300">+{earnedPoints} 学习积分</span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -363,10 +427,29 @@ export function AssignmentDetailClient() {
 
       {/* 提交条 */}
       {!readOnly && !overdue && (
-        <div className="mt-6 flex items-center justify-between rounded-xl border border-border bg-card px-5 py-4">
-          <p className="text-xs text-muted-foreground">提交后不可修改，客观题立即出分。每人题目数值不同，请独立完成。</p>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-5 py-4">
+          <p className="text-xs text-muted-foreground">已开启本地防丢失自动暂存；提交后不可修改，客观题立即出分。每人同难度异卷，请独立完成。</p>
           <button
-            onClick={() => { if (window.confirm('确认提交？提交后不可修改。')) void submit(); }}
+            onClick={() => {
+              const unanswered = detail.items
+                .map((item, idx) => {
+                  const ans = answers[item.id];
+                  if (item.type === 'mcq') {
+                    return ans === undefined || ans === null || ans === '' ? idx + 1 : null;
+                  }
+                  if (item.type === 'numeric') {
+                    const obj = typeof ans === 'object' && ans !== null ? (ans as Record<string, unknown>) : {};
+                    const missingBlank = (item.blankKeys ?? []).some((k) => String(obj[k] ?? '').trim() === '');
+                    return missingBlank ? idx + 1 : null;
+                  }
+                  return String(ans ?? '').trim() === '' ? idx + 1 : null;
+                })
+                .filter((n): n is number => n !== null);
+              const prompt = unanswered.length > 0
+                ? `你还有 ${unanswered.length} 道题未填写完整（第 ${unanswered.join('、')} 题）。提交后不可修改，确定现在提交吗？`
+                : `全部 ${detail.items.length} 道题均已作答，确认提交？提交后不可修改。`;
+              if (window.confirm(prompt)) void submit();
+            }}
             disabled={submitting}
             className="flex items-center gap-2 rounded-lg bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
           >

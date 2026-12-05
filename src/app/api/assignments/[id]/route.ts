@@ -65,12 +65,10 @@ export async function GET(
       ).results
     : null;
 
-  const studentUser = submission
-    ? await prisma.user.findUnique({
-        where: { id: payload.userId },
-        select: { id: true, name: true, username: true, studentId: true },
-      })
-    : null;
+  const studentUser = await prisma.user.findUnique({
+    where: { id: payload.userId },
+    select: { id: true, name: true, username: true, studentId: true },
+  });
 
   return NextResponse.json({
     success: true,

@@ -186,4 +186,35 @@ describe('0872 新大纲全自动批改作业预设与归档导出', () => {
     // 中文文件名以 UTF-8 原样存在于二进制流中
     expect(Buffer.from(zip).toString('utf8')).toContain('01_20240001_张三.html');
   });
+
+  it('00H / 0H 与前导零十六进制答案等价判分，且 toPublicItem 绝不泄露答案或未抽中变体', () => {
+    const hw3 = ASSIGNMENT_PRESETS_0872.find((p) => p.key === '0872-hw3')!;
+    const q7 = hw3.items.find((it) => it.id === 'q7')!;
+    // q7 ms=32 → 65536 - 32000 = 33536 = 8300H → TH=83H, TL=0H/00H；验证 00H 与 0H 均判对
+    if (q7.type === 'numeric') {
+      const graded00 = gradeSubmission([{ ...q7, params: [{ name: 'ms', min: 32, max: 32 }], variants: undefined }], 'test-zero', 'u-z', {
+        q7: { th: '83H', tl: '00H' },
+      });
+      const graded0 = gradeSubmission([{ ...q7, params: [{ name: 'ms', min: 32, max: 32 }], variants: undefined }], 'test-zero', 'u-z', {
+        q7: { th: '83H', tl: '0H' },
+      });
+      expect(graded00.objectiveScore).toBe(q7.score);
+      expect(graded0.objectiveScore).toBe(q7.score);
+    }
+
+    // 所有 0872 题目公开下发时绝不泄露 variants/answer/blanks/explanation
+    for (const preset of ASSIGNMENT_PRESETS_0872) {
+      for (const item of preset.items) {
+        const pub = toPublicItem(
+          item,
+          resolveParams(item, 'stu-privacy', preset.key),
+          { userId: 'stu-privacy', assignmentId: preset.key },
+        ) as Record<string, unknown>;
+        expect(pub).not.toHaveProperty('variants');
+        expect(pub).not.toHaveProperty('answer');
+        expect(pub).not.toHaveProperty('blanks');
+        expect(pub).not.toHaveProperty('explanation');
+      }
+    }
+  });
 });

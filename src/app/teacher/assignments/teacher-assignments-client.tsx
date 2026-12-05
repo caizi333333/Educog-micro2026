@@ -40,6 +40,7 @@ type AssignmentRow = {
   deadline: string | null;
   totalScore: number;
   createdAt: string;
+  classId?: string;
   className: string;
   submittedCount: number;
   enrolledCount: number;
@@ -84,6 +85,7 @@ type DetailData = {
   id: string;
   title: string;
   description?: string | null;
+  status: string;
   deadline?: string | null;
   totalScore: number;
   items: AssignmentItem[];
@@ -94,6 +96,14 @@ type DetailData = {
   gradeResultsBySubmission?: Record<string, ItemGradeResult[]>;
   missingStudents: { id: string; name: string | null; username: string; studentId: string | null }[];
 };
+
+function toLocalDatetimeInput(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 // ============ 工具 ============
 
@@ -175,7 +185,19 @@ export function TeacherAssignmentsClient() {
     setNotice('');
     try {
       const token = getStoredAccessToken();
+      const targetClassName = batchClasses.find((c) => c.id === batchClassId)?.name;
+      const existingTitles = new Set(
+        rows
+          .filter((r) => (r.classId ? r.classId === batchClassId : r.className === targetClassName))
+          .map((r) => r.title),
+      );
+      let imported = 0;
+      let skipped = 0;
       for (const preset of ASSIGNMENT_PRESETS_0872) {
+        if (existingTitles.has(preset.title)) {
+          skipped += 1;
+          continue;
+        }
         const res = await fetch('/api/teacher/assignments', {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -190,9 +212,16 @@ export function TeacherAssignmentsClient() {
         });
         const body = await res.json();
         if (!res.ok) throw new Error(body.error ?? `导入 ${preset.title} 失败`);
+        imported += 1;
       }
       setShowBatch0872(false);
-      setNotice(`已成功为所选班级导入 0872 新大纲全部 4 套全自动批改作业（${batchStatus === 'PUBLISHED' ? '已发布' : '草稿'}）`);
+      if (imported === 0) {
+        setNotice(`所选班级已包含全部 4 套 0872 作业，无需重复导入（跳过 ${skipped} 套）`);
+      } else {
+        setNotice(
+          `新导入 ${imported} 套 0872 自动批改作业${skipped > 0 ? `，跳过已存在 ${skipped} 套` : ''}（${batchStatus === 'PUBLISHED' ? '已发布' : '草稿'}）`,
+        );
+      }
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : '批量导入失败');
@@ -226,6 +255,12 @@ export function TeacherAssignmentsClient() {
         teacherName={user?.name ?? user?.username}
         onBack={() => { setView('list'); void load(); }}
         onRefresh={() => void openDetail(detail.id)}
+        onDeleted={() => {
+          setDetail(null);
+          setView('list');
+          setNotice(`已删除作业《${detail.title}》`);
+          void load();
+        }}
       />
     );
   }
@@ -724,11 +759,13 @@ function DetailView({
   teacherName,
   onBack,
   onRefresh,
+  onDeleted,
 }: {
   detail: DetailData;
   teacherName?: string | null;
   onBack: () => void;
   onRefresh: () => void;
+  onDeleted: () => void;
 }) {
   const [grading, setGrading] = useState<Record<string, { score: string; feedback: string }>>({});
   const [saving, setSaving] = useState('');
@@ -736,8 +773,63 @@ function DetailView({
   const [downloadingSubId, setDownloadingSubId] = useState('');
   const [zipProgress, setZipProgress] = useState<{ done: number; total: number; label: string } | null>(null);
   const [exportError, setExportError] = useState('');
+  const [deadlineDraft, setDeadlineDraft] = useState(() => toLocalDatetimeInput(detail.deadline));
+  const [updatingMeta, setUpdatingMeta] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [metaNotice, setMetaNotice] = useState('');
   const subjectiveItems = detail.items.filter((it) => it.type === 'subjective');
   const hasSubjective = subjectiveItems.length > 0;
+
+  useEffect(() => {
+    setDeadlineDraft(toLocalDatetimeInput(detail.deadline));
+  }, [detail.id, detail.deadline]);
+
+  const patchAssignment = async (payload: { status?: 'DRAFT' | 'PUBLISHED' | 'CLOSED'; deadline?: string | null }) => {
+    setUpdatingMeta(true);
+    setExportError('');
+    setMetaNotice('');
+    try {
+      const token = getStoredAccessToken();
+      const res = await fetch(`/api/teacher/assignments/${detail.id}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? '更新失败');
+      setMetaNotice('作业设置已更新');
+      onRefresh();
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : '更新失败');
+    } finally {
+      setUpdatingMeta(false);
+    }
+  };
+
+  const deleteAssignment = async () => {
+    const count = detail.submissions.length;
+    const msg = count > 0
+      ? `该作业已有 ${count} 名学生提交记录！确认删除将同时清除这些已提交答卷且不可恢复，确定继续吗？`
+      : `确认永久删除作业《${detail.title}》？`;
+    if (!window.confirm(msg)) return;
+    setDeleting(true);
+    setExportError('');
+    try {
+      const token = getStoredAccessToken();
+      const suffix = count > 0 ? '?force=1' : '';
+      const res = await fetch(`/api/teacher/assignments/${detail.id}${suffix}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? '删除失败');
+      onDeleted();
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : '删除失败');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const fmtSubmitTime = (iso: string) => {
     const d = new Date(iso);
@@ -874,18 +966,24 @@ function DetailView({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={Boolean(zipProgress)}
+            disabled={Boolean(zipProgress) || detail.submissions.length === 0}
+            title={detail.submissions.length === 0 ? '暂无学生提交，可使用右侧「汇总表打印」' : undefined}
             onClick={() => void handleDownloadPdfZip()}
-            className="flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-60"
+            className="flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50"
           >
             {zipProgress ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileArchive className="h-3.5 w-3.5" />}
-            {zipProgress ? `正在生成 ${zipProgress.done}/${zipProgress.total}（${zipProgress.label}）…` : '打包下载每生 PDF (.zip)'}
+            {zipProgress
+              ? `正在生成 ${zipProgress.done}/${zipProgress.total}（${zipProgress.label}）…`
+              : detail.submissions.length === 0
+                ? '暂无提交 (每生 PDF)'
+                : '打包下载每生 PDF (.zip)'}
           </button>
           <button
             type="button"
-            disabled={Boolean(zipProgress)}
+            disabled={Boolean(zipProgress) || detail.submissions.length === 0}
+            title={detail.submissions.length === 0 ? '暂无学生提交，可使用右侧「汇总表打印」' : undefined}
             onClick={handleDownloadHtmlZip}
-            className="flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60 disabled:opacity-60"
+            className="flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60 disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5 text-cyan-300" /> 秒下每生答卷 HTML (.zip)
           </button>
@@ -912,6 +1010,80 @@ function DetailView({
           </button>
         </div>
       </div>
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-4 py-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={cn(
+            'rounded-full px-2.5 py-0.5 font-medium',
+            detail.status === 'PUBLISHED'
+              ? 'bg-emerald-500/15 text-emerald-400'
+              : detail.status === 'CLOSED'
+                ? 'bg-rose-500/15 text-rose-300'
+                : 'bg-amber-500/15 text-amber-300',
+          )}>
+            状态：{detail.status === 'PUBLISHED' ? '已发布' : detail.status === 'CLOSED' ? '已关闭' : '草稿'}
+          </span>
+          {detail.status !== 'PUBLISHED' ? (
+            <button
+              type="button"
+              disabled={updatingMeta}
+              onClick={() => void patchAssignment({ status: 'PUBLISHED' })}
+              className="rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50"
+            >
+              立即发布给学生
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={updatingMeta}
+              onClick={() => void patchAssignment({ status: 'CLOSED' })}
+              className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-amber-200 hover:bg-amber-500/20 disabled:opacity-50"
+            >
+              关闭提交
+            </button>
+          )}
+          <span className="ml-1 text-muted-foreground">截止时间：</span>
+          <input
+            type="datetime-local"
+            value={deadlineDraft}
+            onChange={(e) => setDeadlineDraft(e.target.value)}
+            className="rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground outline-none focus:border-primary"
+          />
+          <button
+            type="button"
+            disabled={updatingMeta}
+            onClick={() => void patchAssignment({ deadline: deadlineDraft ? new Date(deadlineDraft).toISOString() : null })}
+            className="rounded-lg border border-border px-2.5 py-1 text-foreground hover:bg-muted/60 disabled:opacity-50"
+          >
+            保存截止
+          </button>
+          {detail.deadline && (
+            <button
+              type="button"
+              disabled={updatingMeta}
+              onClick={() => void patchAssignment({ deadline: null })}
+              className="rounded-lg border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted/60 disabled:opacity-50"
+            >
+              清除截止
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          disabled={deleting}
+          onClick={() => void deleteAssignment()}
+          className="flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+        >
+          {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+          删除作业
+        </button>
+      </div>
+
+      {metaNotice && (
+        <div className="mb-4 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-xs text-emerald-200">
+          {metaNotice}
+        </div>
+      )}
 
       {exportError && (
         <div className="mb-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs text-rose-400">

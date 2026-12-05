@@ -29,6 +29,9 @@ export async function POST(
   if (!parsed.success) {
     return NextResponse.json({ error: '答案格式无效' }, { status: 400 });
   }
+  if (JSON.stringify(parsed.data.answers).length > 65536) {
+    return NextResponse.json({ error: '答案内容过长' }, { status: 400 });
+  }
 
   const assignment = await prisma.assignment.findUnique({
     where: { id },
@@ -62,20 +65,39 @@ export async function POST(
   const graded = gradeSubmission(items, assignment.id, payload.userId, parsed.data.answers);
   const hasSubjective = items.some((it) => it.type === 'subjective');
 
-  const submission = await prisma.assignmentSubmission.create({
-    data: {
-      assignmentId: assignment.id,
-      userId: payload.userId,
-      params: graded.paramsByItem as object,
-      answers: parsed.data.answers as object,
-      objectiveScore: graded.objectiveScore,
-      // 纯客观题作业无需教师介入，直接出总分；含主观题则等批改
-      totalScore: hasSubjective ? null : graded.objectiveScore,
-      status: hasSubjective ? 'SUBMITTED' : 'GRADED',
-      gradedAt: hasSubjective ? null : new Date(),
-    },
-    select: { id: true, objectiveScore: true, totalScore: true, status: true, submittedAt: true },
-  });
+  let submission: {
+    id: string;
+    objectiveScore: number | null;
+    totalScore: number | null;
+    status: string;
+    submittedAt: Date;
+  };
+  try {
+    submission = await prisma.assignmentSubmission.create({
+      data: {
+        assignmentId: assignment.id,
+        userId: payload.userId,
+        params: graded.paramsByItem as object,
+        answers: parsed.data.answers as object,
+        objectiveScore: graded.objectiveScore,
+        // 纯客观题作业无需教师介入，直接出总分；含主观题则等批改
+        totalScore: hasSubjective ? null : graded.objectiveScore,
+        status: hasSubjective ? 'SUBMITTED' : 'GRADED',
+        gradedAt: hasSubjective ? null : new Date(),
+      },
+      select: { id: true, objectiveScore: true, totalScore: true, status: true, submittedAt: true },
+    });
+  } catch (err) {
+    const code = typeof err === 'object' && err !== null && 'code' in err ? (err as { code?: unknown }).code : undefined;
+    if (code === 'P2002') {
+      const concurrentExisting = await prisma.assignmentSubmission.findUnique({
+        where: { assignmentId_userId: { assignmentId: assignment.id, userId: payload.userId } },
+        select: { id: true, objectiveScore: true, totalScore: true, status: true, submittedAt: true },
+      });
+      return NextResponse.json({ error: '已提交过，不可重复提交', data: concurrentExisting }, { status: 409 });
+    }
+    throw err;
+  }
 
   // 记入统一学习事件流：教师端活跃度/每日脉搏据此感知作业行为
   await prisma.learningEvent.create({

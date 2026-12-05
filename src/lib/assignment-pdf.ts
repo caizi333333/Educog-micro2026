@@ -230,6 +230,12 @@ export async function htmlDocumentToPdfBytes(fullHtml: string): Promise<Uint8Arr
   document.body.appendChild(host);
 
   try {
+    if (document.fonts?.ready) {
+      await Promise.race([
+        document.fonts.ready,
+        new Promise<void>((resolve) => window.setTimeout(resolve, 800)),
+      ]);
+    }
     const slices = paginateSourcePages(sourcePages, host);
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
@@ -241,6 +247,10 @@ export async function htmlDocumentToPdfBytes(fullHtml: string): Promise<Uint8Arr
         useCORS: true,
         logging: false,
         width: PDF_CONTENT_WIDTH_PX,
+        onclone: (clonedDoc) => {
+          clonedDoc.documentElement.classList.remove('dark');
+          if (clonedDoc.body) clonedDoc.body.style.background = '#ffffff';
+        },
       });
       const imgData = canvas.toDataURL('image/jpeg', 0.92);
       const heightMm = (canvas.height * PDF_CONTENT_WIDTH_MM) / canvas.width;
