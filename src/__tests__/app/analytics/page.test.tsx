@@ -147,7 +147,7 @@ describe('AnalyticsPage role and data states', () => {
 
     expect(screen.getByText(/已记录章节的平均掌握度为 55%/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /查看薄弱点/ })).toHaveAttribute('href', '/weak-nodes');
-    expect(screen.getByText(/不会直接改变测验得分、任务进度或实验完成状态/)).toBeInTheDocument();
+    expect(screen.getByText(/本页汇总你已提交的测验、作业与实验记录/)).toBeInTheDocument();
   });
 
   it('excludes chapters without progress records from the personal mastery average', () => {

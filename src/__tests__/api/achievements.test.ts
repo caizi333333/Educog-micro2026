@@ -778,7 +778,7 @@ describe('Achievements API Routes（V2 最小回归）', () => {
         progress: 100,
       },
       {
-        achievementId: 'quizzes_completed_bronze',
+        achievementId: 'first_quiz_special',
         unlockedAt: new Date('2026-10-26T02:00:00.000Z'),
         progress: 100,
       },
@@ -813,16 +813,16 @@ describe('Achievements API Routes（V2 最小回归）', () => {
     expect(data.userStats.experiment_time).toBe(3600);
     expect(data.studyPoints.note).toContain('未满 1 小时');
     expect(data.stats.totalPoints).toBe(175);
-    expect(data.stats.latestAchievement).toMatchObject({ id: 'quizzes_completed_bronze', name: '测验达人 · 铜章' });
+    expect(data.stats.latestAchievement).toMatchObject({ id: 'first_quiz_special', name: '首次测评' });
     expect(data.stats.unlockedAchievementsList.map((item: { name: string }) => item.name)).toEqual([
-      '测验达人 · 铜章',
+      '首次测评',
       '初次登录',
     ]);
     expect(data.achievements.filter((item: { unlocked: boolean }) => item.unlocked).map((item: { name: string }) => item.name))
-      .toEqual(expect.arrayContaining(['测验达人 · 铜章', '初次登录']));
-    const bronze = data.achievements.find((item: any) => item.id === 'experiment_time_bronze');
-    expect(bronze.progressPercentage).toBe(100);
-    expect(bronze.isUnlocked).toBe(false);
+      .toEqual(expect.arrayContaining(['首次测评', '初次登录']));
+    const silver = data.achievements.find((item: any) => item.id === 'experiments_completed_silver');
+    expect(silver.progressPercentage).toBe(50);
+    expect(silver.isUnlocked).toBe(false);
   });
 
   it('POST /api/achievements/check：未授权应返回 401', async () => {

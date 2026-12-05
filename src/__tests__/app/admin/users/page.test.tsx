@@ -293,7 +293,7 @@ describe('管理员概览与账户设置稳健状态', () => {
   it('设置页不再提供无效通知开关或伪删除动作', () => {
     render(<SettingsPage />);
 
-    expect(screen.getByText('当前未接入外部邮件发送服务，避免显示无效开关。')).toBeInTheDocument();
+    expect(screen.getByText('学习提醒与公告统一在站内展示，暂不发送邮件。')).toBeInTheDocument();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /需管理员核对/ })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /删除我的账户/ })).not.toBeInTheDocument();

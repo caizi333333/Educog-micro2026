@@ -200,12 +200,8 @@ describe('HomePage', () => {
     expect(screen.getByText('10 / 10 UNITS')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /实验工作台/ }));
-    const experimentSearch = screen.getByPlaceholderText('搜索实验、主题、编号...');
-    fireEvent.change(experimentSearch, { target: { value: '不存在的实验内容' } });
-    expect(screen.getByText('当前搜索与筛选条件下没有匹配的实验。')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '清除搜索与筛选' }));
-    expect(experimentSearch).toHaveValue('');
-    expect(screen.getByText(/13 \/ 13 ITEMS/)).toBeInTheDocument();
+    // WORKSHOP_PRIMARY：实验区已替换为心智工坊入口提示，不再提供旧版实验卡片搜索。
+    expect(screen.getByText(/实验实操已统一升级为上方「心智工坊」数字孪生实验台/)).toBeInTheDocument();
   });
 
   it('restores course section and filters from the URL and keeps later changes shareable', async () => {
@@ -262,10 +258,11 @@ describe('HomePage', () => {
     rerender(<HomePage initialFilters={filters} />);
 
     await waitFor(() => {
-      expect(screen.getAllByRole('button', { name: new RegExp(viewLabel) })[0]).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('heading', { name: '课程实验工作台' })).toBeInTheDocument();
       expect(window.location.search).toContain(`view=${requestedView}`);
     });
-    expect((await screen.findAllByText('EXP02')).length).toBeGreaterThan(0);
+    // WORKSHOP_PRIMARY：实验卡片网格已升级为心智工坊入口，不再渲染旧版卡片/进度按钮。
+    expect(screen.getByText(/实验实操已统一升级为上方「心智工坊」数字孪生实验台/)).toBeInTheDocument();
   });
 
   it.each([
@@ -403,9 +400,8 @@ describe('HomePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /实验工作台/ }));
     expect(screen.queryByText('未开始')).not.toBeInTheDocument();
-    expect(screen.getAllByText('课程目录')).toHaveLength(13);
-    expect(screen.queryByRole('button', { name: /进行中/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /已完成/ })).not.toBeInTheDocument();
+    // WORKSHOP_PRIMARY：实验区显示心智工坊入口提示，不再渲染旧版「课程目录」实验卡片。
+    expect(screen.getByText(/实验实操已统一升级为上方「心智工坊」数字孪生实验台/)).toBeInTheDocument();
   });
 
   it('keeps teacher reviewers in the teacher workflow after authentication', () => {
@@ -424,7 +420,8 @@ describe('HomePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /实验工作台/ }));
     expect(screen.queryByText('未开始')).not.toBeInTheDocument();
-    expect(screen.getAllByText('课程目录')).toHaveLength(13);
+    // WORKSHOP_PRIMARY：实验区显示心智工坊入口提示，不再渲染旧版「课程目录」实验卡片。
+    expect(screen.getByText(/实验实操已统一升级为上方「心智工坊」数字孪生实验台/)).toBeInTheDocument();
     expect((global.fetch as jest.Mock).mock.calls.some(([url]) => url === '/api/experiments/save')).toBe(false);
   });
 
