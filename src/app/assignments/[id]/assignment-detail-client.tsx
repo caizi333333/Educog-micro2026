@@ -429,7 +429,9 @@ export function AssignmentDetailClient() {
                           )}
                         />
                         {blankResult && !blankResult.correct && (
-                          <span className="text-xs text-muted-foreground">参考答案：{blankResult.expected}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {blankResult.expected ? `参考答案：${blankResult.expected}` : '参考答案将在批改或截止后公布'}
+                          </span>
                         )}
                         {blankResult?.correct && <CheckCircle2 className="h-4 w-4 text-emerald-500" />}
                       </div>
@@ -479,7 +481,7 @@ export function AssignmentDetailClient() {
                                 : 'border-cyan-500/50 text-cyan-100 focus:border-cyan-300',
                             )}
                           />
-                          {blankResult && !blankResult.correct && (
+                          {blankResult && !blankResult.correct && blankResult.expected && (
                             <span className="ml-1 font-sans text-xs text-muted-foreground">参考：{blankResult.expected}</span>
                           )}
                         </span>
