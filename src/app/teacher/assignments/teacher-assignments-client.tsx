@@ -17,7 +17,6 @@ import {
   toPublicItem,
   type AssignmentItem,
   type ItemGradeResult,
-  type LabRecordLike,
 } from '@/lib/assignment-items';
 import { ASSIGNMENT_PRESETS_0872, type AssignmentPreset0872 } from '@/lib/assignments-0872-presets';
 import type { LabGate } from '@/lib/lab-gate';
@@ -1273,7 +1272,7 @@ function DetailView({
           const draft = grading[sub.id] ?? { score: '', feedback: '' };
           const isExpanded = Boolean(expandedSubIds[sub.id]);
           const isDownloadingThis = downloadingSubId === sub.id;
-          const labRec: LabRecordLike | null = detail.labRecordsBySubmission?.[sub.id] ?? null;
+          const labRec: LabRecordView | null = detail.labRecordsBySubmission?.[sub.id] ?? null;
           const results = isExpanded
             ? (detail.gradeResultsBySubmission?.[sub.id]
                 ?? gradeSubmission(detail.items, detail.id, sub.userId, sub.answers).results)
