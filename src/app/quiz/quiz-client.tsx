@@ -32,17 +32,21 @@ import {
   ArrowRight,
   BarChart4,
   BookCopy,
+  Check,
   CheckCircle,
   ChevronDown,
   ChevronsLeft,
   ChevronsRight,
   ClipboardCheck,
   Flag,
+  Flame,
   GitBranch,
+  LayoutGrid,
   Lightbulb,
   ListChecks,
   Loader2,
   RotateCcw,
+  Sparkles,
   Target,
   XCircle,
   Zap,
@@ -482,6 +486,8 @@ export function QuizClient(): React.JSX.Element {
   const [hasPendingSubmission, setHasPendingSubmission] = useState(false);
   const [flaggedIds, setFlaggedIds] = useState<Record<number, true>>({});
   const [autoAdvance, setAutoAdvance] = useState(false);
+  const [questionLimit, setQuestionLimit] = useState<5 | 10 | 'all'>(10);
+  const [confirmEarlySubmit, setConfirmEarlySubmit] = useState(false);
   const [reviewFilter, setReviewFilter] = useState<'missed' | 'all' | 'correct'>('missed');
   const startedAtRef = useRef(Date.now());
   const skipNextAnswerSaveRef = useRef(true);
@@ -491,6 +497,7 @@ export function QuizClient(): React.JSX.Element {
   const pendingSubmissionRef = useRef<PendingSubmission | null>(null);
   const questionHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const autoAdvanceTimerRef = useRef<number | null>(null);
+  const questionPoolRef = useRef<PublicQuestion[]>([]);
   const keydownHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
 
   // ?chapter=N filters the quiz to that chapter only. Preserved across the
@@ -549,6 +556,7 @@ export function QuizClient(): React.JSX.Element {
       ? `quiz-ch${chapterFilter}`
       : 'comprehensive-assessment';
   const preserveFinalSectionOrder = topicFilter === FINAL_OBJECTIVE_TOPIC_ID;
+  const supportsFlexibleMode = !taskPathId && topicFilter === null;
   const requiresCompleteSubmission = true;
 
   const sourceQuestions = useMemo(
@@ -584,10 +592,12 @@ export function QuizClient(): React.JSX.Element {
     setReceiptEvidence(null);
     setAnswerStatus({});
     setFlaggedIds({});
+    setConfirmEarlySubmit(false);
+    setQuestionLimit(!taskPathId && topicFilter === null ? 10 : 'all');
     setReviewFilter('missed');
     setShowResults(false);
     setShowReceiptReview(requestedAttemptId !== null);
-  }, [currentQuizContext, requestedAttemptId]);
+  }, [currentQuizContext, requestedAttemptId, taskPathId, topicFilter]);
 
   useEffect(() => {
     if (safeStorageGet('quiz-auto-advance') === 'true') {
@@ -810,11 +820,17 @@ export function QuizClient(): React.JSX.Element {
   useEffect(() => {
     if (requestedAttemptId !== null) {
       setShuffledQuestions([]);
+      questionPoolRef.current = [];
       return;
     }
     // Shuffling is done on the client-side to avoid hydration mismatch
     // 章节参数或题库变化时重建题集，保证按章练习只出该章题目
-    let next = preserveFinalSectionOrder ? [...sourceQuestions] : shuffleArray(sourceQuestions);
+    const pool = preserveFinalSectionOrder ? [...sourceQuestions] : shuffleArray(sourceQuestions);
+    let next: PublicQuestion[] = supportsFlexibleMode
+      ? pool.slice(0, Math.min(10, pool.length))
+      : pool;
+    let restoredPool = pool;
+    let nextLimit: 5 | 10 | 'all' = supportsFlexibleMode ? 10 : 'all';
     let savedProgress: z.infer<typeof savedProgressSchema> | null = null;
 
     if (typeof window !== 'undefined') {
@@ -827,15 +843,36 @@ export function QuizClient(): React.JSX.Element {
         const validatedProgress = savedProgressSchema.safeParse(parsedProgress);
         savedProgress = validatedProgress.success ? validatedProgress.data : null;
         const savedIds = savedProgress?.questionOrderIds;
-        if (Array.isArray(savedIds) && savedIds.length === sourceQuestions.length) {
+        if (Array.isArray(savedIds) && savedIds.length > 0 && savedIds.length <= sourceQuestions.length) {
           const byId = new Map(sourceQuestions.map((question) => [question.id, question]));
-          const restoredOrder = savedIds.map((id) => byId.get(id)).filter((question): question is PublicQuestion => Boolean(question));
-          if (restoredOrder.length === sourceQuestions.length) next = restoredOrder;
+          const seenIds = new Set<number>();
+          const restoredOrder = savedIds
+            .filter((id) => {
+              if (seenIds.has(id) || !byId.has(id)) return false;
+              seenIds.add(id);
+              return true;
+            })
+            .map((id) => byId.get(id))
+            .filter((question): question is PublicQuestion => Boolean(question));
+          const canUseSubset = supportsFlexibleMode || restoredOrder.length === sourceQuestions.length;
+          if (restoredOrder.length === savedIds.length && canUseSubset) {
+            next = restoredOrder;
+            restoredPool = [...restoredOrder, ...pool.filter((q) => !seenIds.has(q.id))];
+            if (!supportsFlexibleMode || (restoredOrder.length === sourceQuestions.length && sourceQuestions.length > 10)) {
+              nextLimit = 'all';
+            } else if (restoredOrder.length === 5 && sourceQuestions.length > 5) {
+              nextLimit = 5;
+            } else {
+              nextLimit = 10;
+            }
+          }
         }
       } catch (error) {
         console.warn('Failed to parse quiz progress:', error);
       }
     }
+    questionPoolRef.current = restoredPool;
+    setQuestionLimit(nextLimit);
     setShuffledQuestions(next);
     setCurrentQuestionIndex(0);
     // 报告只在当次交卷后展示，不从存储恢复
@@ -859,7 +896,7 @@ export function QuizClient(): React.JSX.Element {
         console.warn('Failed to load quiz progress:', error);
       }
     }
-  }, [anonymousProgressKey, preserveFinalSectionOrder, progressKey, requestedAttemptId, sourceQuestions, user]);
+  }, [anonymousProgressKey, preserveFinalSectionOrder, progressKey, requestedAttemptId, sourceQuestions, supportsFlexibleMode, user]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -900,13 +937,14 @@ export function QuizClient(): React.JSX.Element {
   const saveQuizProgress = (
     index = currentQuestionIndex,
     statuses: { [key: number]: 'correct' | 'incorrect' } = answerStatus,
+    questionsList: PublicQuestion[] = shuffledQuestions,
   ): void => {
     if (typeof window !== 'undefined') {
       try {
         const progress = {
           currentQuestionIndex: index,
           answerStatus: statuses,
-          questionOrderIds: shuffledQuestions.map((question) => question.id),
+          questionOrderIds: questionsList.map((question) => question.id),
           timestamp: new Date().toISOString()
         };
         localStorage.setItem(progressKey, JSON.stringify(progress));
@@ -914,6 +952,29 @@ export function QuizClient(): React.JSX.Element {
         console.warn('Failed to save quiz progress:', error);
       }
     }
+  };
+
+  const handleQuestionLimitChange = (nextLimit: 5 | 10 | 'all'): void => {
+    if (!supportsFlexibleMode || isSavingResults || hasPendingSubmission) return;
+    clearAutoAdvanceTimer();
+    setConfirmEarlySubmit(false);
+    const existingIds = new Set(shuffledQuestions.map((question) => question.id));
+    const pool = questionPoolRef.current.length === sourceQuestions.length
+      ? questionPoolRef.current
+      : [...shuffledQuestions, ...sourceQuestions.filter((question) => !existingIds.has(question.id))];
+    questionPoolRef.current = pool;
+    const currentFirst = [
+      ...shuffledQuestions.filter((question) => (answers[question.id] ?? '').trim() !== ''),
+      ...shuffledQuestions.filter((question) => (answers[question.id] ?? '').trim() === ''),
+    ];
+    const orderedIds = new Set(currentFirst.map((question) => question.id));
+    const fullOrdered = [...currentFirst, ...pool.filter((question) => !orderedIds.has(question.id))];
+    const targetCount = nextLimit === 'all' ? fullOrdered.length : Math.min(nextLimit, fullOrdered.length);
+    const nextSlice = fullOrdered.slice(0, targetCount);
+    setQuestionLimit(nextLimit);
+    setShuffledQuestions(nextSlice);
+    setCurrentQuestionIndex(0);
+    saveQuizProgress(0, answerStatus, nextSlice);
   };
 
   const clearAutoAdvanceTimer = (): void => {
@@ -1083,11 +1144,27 @@ export function QuizClient(): React.JSX.Element {
     return (): void => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const handleSubmitQuiz = async (): Promise<void> => {
+  const handleSubmitQuiz = async (options?: { allowEarly?: boolean }): Promise<void> => {
     if (requestedAttemptId !== null) return;
     if (submissionInFlightRef.current) return;
+    clearAutoAdvanceTimer();
     const isRetryingPendingSubmission = pendingSubmissionRef.current !== null;
-    if (!isRetryingPendingSubmission && requiresCompleteSubmission && answeredCount !== shuffledQuestions.length) {
+    const allowEarly = Boolean(options?.allowEarly) && supportsFlexibleMode;
+    const gradedQuestions = allowEarly
+      ? shuffledQuestions.filter((question) => (answers[question.id] ?? '').trim() !== '')
+      : shuffledQuestions;
+    const isPartialSubmission = supportsFlexibleMode && gradedQuestions.length < sourceQuestions.length;
+
+    if (!isRetryingPendingSubmission && gradedQuestions.length === 0) {
+      toast({
+        title: '请先至少作答 1 题',
+        description: '选定答案后即可提前或完成交卷。',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (!isRetryingPendingSubmission && !allowEarly && requiresCompleteSubmission && answeredCount !== shuffledQuestions.length) {
       toast({
         title: '还有题目未作答',
         description: `请完成剩余 ${shuffledQuestions.length - answeredCount} 道题后再交卷。`,
@@ -1133,7 +1210,7 @@ export function QuizClient(): React.JSX.Element {
       let pendingSubmission = pendingSubmissionRef.current;
       if (!pendingSubmission || pendingSubmission.attemptId !== attemptId) {
         const scopedAnswers = Object.fromEntries(
-          shuffledQuestions
+          gradedQuestions
             .map((question) => [String(question.id), answers[String(question.id)] ?? ''] as const)
             .filter(([, answer]) => answer.trim().length > 0),
         );
@@ -1163,8 +1240,9 @@ export function QuizClient(): React.JSX.Element {
             pathId: taskPathId,
             attemptId,
             score: 0,
-            totalQuestions: shuffledQuestions.length,
-            questionOrderIds: shuffledQuestions.map((question) => question.id),
+            totalQuestions: gradedQuestions.length,
+            questionOrderIds: gradedQuestions.map((question) => question.id),
+            ...(isPartialSubmission ? { allowPartial: true } : {}),
             correctAnswers: 0,
             timeSpent: Math.round((Date.now() - startedAtRef.current) / 1000),
             answers: scopedAnswers,
@@ -1274,6 +1352,7 @@ export function QuizClient(): React.JSX.Element {
       const missedCount = Object.values(result.questionResults).filter((item) => !item.correct).length;
       pendingSubmissionRef.current = null;
       setHasPendingSubmission(false);
+      setConfirmEarlySubmit(false);
       safeStorageRemove(pendingStorageKey);
       setSubmissionResult(result);
       setSubmittedReceipt(result);
@@ -1325,14 +1404,20 @@ export function QuizClient(): React.JSX.Element {
     }
   };
 
-  const handleRestart = (): void => {
+  const startFreshWithLimit = (nextLimit: 5 | 10 | 'all'): void => {
     if (requestedAttemptId !== null) return;
     clearAutoAdvanceTimer();
-    setShuffledQuestions(preserveFinalSectionOrder ? [...sourceQuestions] : shuffleArray(sourceQuestions));
+    const pool = preserveFinalSectionOrder ? [...sourceQuestions] : shuffleArray(sourceQuestions);
+    questionPoolRef.current = pool;
+    const resolvedLimit = supportsFlexibleMode ? nextLimit : 'all';
+    const targetCount = resolvedLimit === 'all' ? pool.length : Math.min(resolvedLimit, pool.length);
+    setQuestionLimit(resolvedLimit);
+    setShuffledQuestions(pool.slice(0, targetCount));
     setCurrentQuestionIndex(0);
     setAnswers({});
     setAnswerStatus({});
     setFlaggedIds({});
+    setConfirmEarlySubmit(false);
     setReviewFilter('missed');
     setShowResults(false);
     setSubmissionResult(null);
@@ -1349,6 +1434,10 @@ export function QuizClient(): React.JSX.Element {
     safeStorageRemove(attemptStorageKey);
     safeStorageRemove(pendingStorageKey);
     safeStorageRemove(receiptStorageKey);
+  };
+
+  const handleRestart = (): void => {
+    startFreshWithLimit(questionLimit);
   };
 
   const handleGeneratePlan = async (): Promise<void> => {
@@ -1555,19 +1644,47 @@ export function QuizClient(): React.JSX.Element {
   );
 
 
+  const gradedReportQuestions = shuffledQuestions.filter(
+    (question) => Boolean(submissionResult?.questionResults?.[String(question.id)]),
+  );
+  const reportAllQuestions = gradedReportQuestions.length > 0 ? gradedReportQuestions : shuffledQuestions;
+  const maxStreak = ((): number => {
+    let best = 0;
+    let current = 0;
+    for (const question of reportAllQuestions) {
+      if (submissionResult?.questionResults?.[String(question.id)]?.correct) {
+        current += 1;
+        if (current > best) best = current;
+      } else {
+        current = 0;
+      }
+    }
+    return best;
+  })();
+
   const visibleReportQuestions = reviewFilter === 'missed'
     ? missedQuestions
     : reviewFilter === 'correct'
       ? correctQuestions
-      : shuffledQuestions;
+      : reportAllQuestions;
 
   if (showResults && submissionResult) {
+    const clampedScore = Math.min(100, Math.max(0, totalScore));
+    const ringRadius = 46;
+    const ringCircumference = 2 * Math.PI * ringRadius;
+    const ringOffset = ringCircumference * (1 - clampedScore / 100);
+    const tierTone = clampedScore >= 80
+      ? { stroke: '#34d399', badge: '表现出色 · 核心概念很稳', badgeClass: 'border-emerald-300/35 bg-emerald-300/[0.12] text-emerald-100' }
+      : clampedScore >= 60
+        ? { stroke: '#22d3ee', badge: '稳步推进 · 补齐薄弱项会更稳', badgeClass: 'border-cyan-300/35 bg-cyan-300/[0.12] text-cyan-100' }
+        : { stroke: '#fbbf24', badge: '摸底完成 · 对照解析再练一轮', badgeClass: 'border-amber-300/35 bg-amber-300/[0.12] text-amber-100' };
+
     return (
-      <div className="-m-4 min-h-[calc(100vh-3.5rem)] animate-fade-in overflow-auto bg-[#070a0d] text-slate-100 sm:-m-6">
-        <div className="border-b border-white/[0.07] bg-[#0c1117]/95 backdrop-blur-xl">
+      <div className="-m-4 min-h-[calc(100vh-3.5rem)] animate-fade-in overflow-auto bg-[#070a0d] bg-[radial-gradient(ellipse_75%_40%_at_50%_-8%,rgba(34,211,238,0.12),transparent_70%)] text-slate-100 sm:-m-6">
+        <div className="border-b border-white/[0.07] bg-[#0c1117]/90 backdrop-blur-xl">
           <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-5 lg:flex-row lg:items-end lg:justify-between md:px-6">
             <div>
-              <div className="mb-2.5 inline-flex items-center gap-2 rounded-md border border-cyan-300/20 bg-cyan-300/[0.08] px-2.5 py-1 text-xs text-cyan-100">
+              <div className="mb-2.5 inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/[0.08] px-3 py-1 text-xs text-cyan-100">
                 <BarChart4 className="h-3.5 w-3.5" />
                 测评诊断报告 · 80C51
               </div>
@@ -1588,35 +1705,45 @@ export function QuizClient(): React.JSX.Element {
               <span className="sr-only">您回答了 {answeredCount} 道题，答对 {correctAnsweredCount} 道题。</span>
             </div>
             <div className="flex flex-wrap gap-2">
+              {supportsFlexibleMode && sourceQuestions.length > 5 && (
+                <Button
+                  type="button"
+                  onClick={() => startFreshWithLimit(5)}
+                  className="min-h-11 rounded-xl border border-cyan-300/30 bg-cyan-300/[0.08] text-cyan-100 hover:bg-cyan-300/[0.16]"
+                >
+                  <Zap className="mr-1.5 h-4 w-4" />
+                  再来 5 题快练
+                </Button>
+              )}
               <Button
                 type="button"
                 onClick={handleRestart}
-                className="min-h-11 border border-white/[0.1] bg-white/[0.04] text-slate-200 hover:bg-white/[0.08] hover:text-slate-50"
+                className="min-h-11 rounded-xl border border-white/[0.1] bg-white/[0.04] text-slate-200 hover:bg-white/[0.08] hover:text-slate-50"
               >
                 <RotateCcw className="mr-2 h-4 w-4" />
                 重新测试
                 <span className="sr-only">再试一次</span>
               </Button>
               {assessmentMode === 'retest' ? (
-                <Button asChild className="min-h-11 bg-cyan-300 text-[#001014] hover:bg-cyan-200">
+                <Button asChild className="min-h-11 rounded-xl bg-cyan-300 text-[#001014] hover:bg-cyan-200">
                   <Link href="/tasks">继续：返回任务回执<ArrowRight className="ml-2 h-4 w-4" /></Link>
                 </Button>
               ) : topicFilter === ADDRESSING_TOPIC_ID ? (
-                <Button asChild className="min-h-11 bg-cyan-300 text-[#001014] hover:bg-cyan-200">
+                <Button asChild className="min-h-11 rounded-xl bg-cyan-300 text-[#001014] hover:bg-cyan-200">
                   <Link href={addressingRemediationHref}>继续：查看补学清单<ArrowRight className="ml-2 h-4 w-4" /></Link>
                 </Button>
               ) : topicFilter === AI_LITERACY_TOPIC_ID ? (
-                <Button asChild className="min-h-11 bg-cyan-300 text-[#001014] hover:bg-cyan-200">
+                <Button asChild className="min-h-11 rounded-xl bg-cyan-300 text-[#001014] hover:bg-cyan-200">
                   <Link href="/knowledge-graph?chapter=10&node=10.5">继续：核对责任使用清单<ArrowRight className="ml-2 h-4 w-4" /></Link>
                 </Button>
               ) : weakKAs.length > 0 ? (
-                <Button onClick={handleGeneratePlan} disabled={isGeneratingPlan} className="min-h-11 bg-cyan-300 text-[#001014] hover:bg-cyan-200">
+                <Button onClick={handleGeneratePlan} disabled={isGeneratingPlan} className="min-h-11 rounded-xl bg-cyan-300 text-[#001014] hover:bg-cyan-200">
                   {isGeneratingPlan ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   {isGeneratingPlan ? '正在生成路径…' : '继续：生成补学路径'}
                   {!isGeneratingPlan && <ArrowRight className="ml-2 h-4 w-4" />}
                 </Button>
               ) : (
-                <Button asChild className="min-h-11 bg-cyan-300 text-[#001014] hover:bg-cyan-200">
+                <Button asChild className="min-h-11 rounded-xl bg-cyan-300 text-[#001014] hover:bg-cyan-200">
                   <Link href={WORKSHOP_PRIMARY ? '/workshop' : '/simulation'}>
                     {WORKSHOP_PRIMARY ? '继续：进入实战工坊' : '继续：进入仿真实践'}
                     <ArrowRight className="ml-2 h-4 w-4" />
@@ -1633,57 +1760,93 @@ export function QuizClient(): React.JSX.Element {
 
         <section aria-labelledby="quiz-report-title" className="mx-auto grid max-w-6xl items-start gap-5 px-4 py-5 xl:grid-cols-[minmax(0,1fr)_320px] md:px-6">
           <section className="space-y-5">
-            <div className="rounded-lg border border-white/[0.08] bg-[#0c1117]/90 p-5">
-              <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
-                <div className="rounded-lg border border-cyan-300/20 bg-cyan-300/[0.08] p-5">
-                  <div className="text-xs font-medium text-cyan-100">本次得分</div>
-                  <div className="mt-3 flex items-end gap-2">
-                    <span className="font-mono text-6xl font-semibold text-slate-50 stat-glow">{totalScore.toFixed(0)}</span>
-                    <span className="pb-2 font-mono text-xl text-slate-400">%</span>
+            {/* Hero Celebration Card */}
+            <div className="rounded-2xl border border-white/[0.09] bg-[#0c121a]/90 p-5 sm:p-6 shadow-xl shadow-black/30">
+              <div className="flex flex-col gap-6 lg:flex-row lg:items-center">
+                <div className="flex items-center gap-5">
+                  <div className="relative flex h-28 w-28 shrink-0 items-center justify-center">
+                    <svg className="h-28 w-28 -rotate-90" viewBox="0 0 112 112" aria-hidden="true">
+                      <circle
+                        cx="56"
+                        cy="56"
+                        r={ringRadius}
+                        fill="none"
+                        stroke="rgba(255,255,255,0.08)"
+                        strokeWidth="8"
+                      />
+                      <circle
+                        cx="56"
+                        cy="56"
+                        r={ringRadius}
+                        fill="none"
+                        stroke={tierTone.stroke}
+                        strokeWidth="8"
+                        strokeLinecap="round"
+                        strokeDasharray={ringCircumference}
+                        strokeDashoffset={ringOffset}
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="font-mono text-2xl font-bold text-slate-50">{totalScore.toFixed(0)}%</span>
+                      <span className="text-[10px] text-slate-400">本次得分</span>
+                    </div>
                   </div>
-                  <div className="mt-5 h-2 overflow-hidden rounded-full bg-black/30">
-                    <div className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-emerald-300 transition-all duration-700" style={{ width: `${Math.min(100, Math.max(0, totalScore))}%` }} />
+                  <div className="space-y-2">
+                    <div className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium', tierTone.badgeClass)}>
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      {tierTone.badge}
+                    </div>
+                    {maxStreak >= 2 && (
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-amber-200">
+                        <Flame className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                        最高连对 {maxStreak} 题
+                      </div>
+                    )}
+                    <p className="text-xs text-slate-400">
+                      本轮共计分 {submissionResult.totalQuestions} 题，答对 {correctAnsweredCount} 题
+                    </p>
                   </div>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 stagger-children">
-                  <div className="glass-hover animate-slide-up rounded-md border border-white/[0.08] bg-black/20 p-4 transition-all">
-                    <div className="chip-mark mb-3 flex h-7 w-7 items-center justify-center rounded-md"><ClipboardCheck className="h-3.5 w-3.5 text-cyan-100" /></div>
-                    <div className="font-mono text-2xl text-slate-50 stat-glow">{answeredCount}</div>
-                    <div className="text-xs text-slate-400">已答题</div>
+
+                <div className="grid flex-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 stagger-children">
+                  <div className="glass-hover animate-slide-up rounded-xl border border-white/[0.08] bg-black/25 p-4 transition-all">
+                    <div className="chip-mark mb-2.5 flex h-7 w-7 items-center justify-center rounded-md"><ClipboardCheck className="h-3.5 w-3.5 text-cyan-100" /></div>
+                    <div className="font-mono text-2xl text-slate-50 stat-glow">{submissionResult.totalQuestions}</div>
+                    <div className="text-xs text-slate-400">计分题数</div>
                   </div>
-                  <div className="glass-hover animate-slide-up rounded-md border border-white/[0.08] bg-black/20 p-4 transition-all">
-                    <div className="chip-mark mb-3 flex h-7 w-7 items-center justify-center rounded-md"><CheckCircle className="h-3.5 w-3.5 text-emerald-100" /></div>
+                  <div className="glass-hover animate-slide-up rounded-xl border border-white/[0.08] bg-black/25 p-4 transition-all">
+                    <div className="chip-mark mb-2.5 flex h-7 w-7 items-center justify-center rounded-md"><CheckCircle className="h-3.5 w-3.5 text-emerald-100" /></div>
                     <div className="font-mono text-2xl text-slate-50 stat-glow">{correctAnsweredCount}</div>
                     <div className="text-xs text-slate-400">答对题</div>
                   </div>
-                  <div className="glass-hover animate-slide-up rounded-md border border-white/[0.08] bg-black/20 p-4 transition-all">
-                    <div className="chip-mark mb-3 flex h-7 w-7 items-center justify-center rounded-md"><Target className="h-3.5 w-3.5 text-amber-100" /></div>
+                  <div className="glass-hover animate-slide-up rounded-xl border border-white/[0.08] bg-black/25 p-4 transition-all">
+                    <div className="chip-mark mb-2.5 flex h-7 w-7 items-center justify-center rounded-md"><Target className="h-3.5 w-3.5 text-amber-100" /></div>
                     <div className="font-mono text-2xl text-slate-50 stat-glow">{weakKAs.length}</div>
                     <div className="text-xs text-slate-400">待巩固知识点</div>
                   </div>
-                  <div className="glass-hover animate-slide-up rounded-md border border-white/[0.08] bg-black/20 p-4 transition-all">
-                    <div className="chip-mark mb-3 flex h-7 w-7 items-center justify-center rounded-md"><ListChecks className="h-3.5 w-3.5 text-slate-200" /></div>
+                  <div className="glass-hover animate-slide-up rounded-xl border border-white/[0.08] bg-black/25 p-4 transition-all">
+                    <div className="chip-mark mb-2.5 flex h-7 w-7 items-center justify-center rounded-md"><ListChecks className="h-3.5 w-3.5 text-slate-200" /></div>
                     <div className="font-mono text-2xl text-slate-50 stat-glow">{shuffledQuestions.length}</div>
-                    <div className="text-xs text-slate-400">题目总数</div>
+                    <div className="text-xs text-slate-400">本组题量</div>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-lg border border-white/[0.08] bg-[#0c1117]/90">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#0c121a]/90">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
                 <div>
                   <h2 className="text-lg font-semibold text-slate-50">知识点掌握度</h2>
                   <span className="sr-only">知识原子掌握度分析</span>
                   <p className="mt-1 text-xs text-slate-400">按得分从低到高排序，薄弱环节优先前置。</p>
                 </div>
-                <span className="rounded-md border border-white/[0.08] bg-black/20 px-2.5 py-1 font-mono text-xs text-slate-400">
+                <span className="rounded-full border border-white/[0.08] bg-black/20 px-3 py-1 font-mono text-xs text-slate-400">
                   {scoreEntries.length} 个知识点
                 </span>
               </div>
               <div className="grid gap-3 p-5 lg:grid-cols-2">
                 {scoreEntries.map(([ka, result]) => (
-                  <div key={ka} className="glass-hover animate-slide-up rounded-md border border-white/[0.08] bg-black/20 p-4 transition-all">
+                  <div key={ka} className="glass-hover animate-slide-up rounded-xl border border-white/[0.08] bg-black/20 p-4 transition-all">
                     <div className="mb-3 flex items-center justify-between gap-3">
                       <span className="min-w-0">
                         <KaChip ka={ka} />
@@ -1710,18 +1873,18 @@ export function QuizClient(): React.JSX.Element {
                   </div>
                 ))}
                 {scoreEntries.length === 0 && (
-                  <div className="rounded-md border border-amber-300/20 bg-amber-300/[0.06] p-4 text-sm leading-6 text-amber-100 lg:col-span-2" role="status">
+                  <div className="rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-sm leading-6 text-amber-100 lg:col-span-2" role="status">
                     暂未收到各知识点分项统计。
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="rounded-lg border border-white/[0.08] bg-[#0c1117]/90">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#0c121a]/90">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
                 <div>
                   <h2 className="text-lg font-semibold text-slate-50">逐题解析回看</h2>
-                  <p className="mt-1 text-xs text-slate-400">对照正确答案与讲义章节，快速定位薄弱点。</p>
+                  <p className="mt-1 text-xs text-slate-400">直观对比你的选择与正确答案，快速定位讲义。</p>
                 </div>
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label="题目筛选">
                   <button
@@ -1729,7 +1892,7 @@ export function QuizClient(): React.JSX.Element {
                     aria-pressed={reviewFilter === 'missed'}
                     onClick={() => setReviewFilter('missed')}
                     className={cn(
-                      'min-h-10 rounded-md border px-3 py-1.5 text-xs font-medium transition',
+                      'min-h-10 rounded-full border px-3.5 py-1.5 text-xs font-medium transition',
                       reviewFilter === 'missed'
                         ? 'border-red-300/50 bg-red-300/[0.14] text-red-100'
                         : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:bg-white/[0.07] hover:text-slate-200',
@@ -1742,20 +1905,20 @@ export function QuizClient(): React.JSX.Element {
                     aria-pressed={reviewFilter === 'all'}
                     onClick={() => setReviewFilter('all')}
                     className={cn(
-                      'min-h-10 rounded-md border px-3 py-1.5 text-xs font-medium transition',
+                      'min-h-10 rounded-full border px-3.5 py-1.5 text-xs font-medium transition',
                       reviewFilter === 'all'
                         ? 'border-cyan-300/50 bg-cyan-300/[0.14] text-cyan-100'
                         : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:bg-white/[0.07] hover:text-slate-200',
                     )}
                   >
-                    全部 ({shuffledQuestions.length})
+                    全部 ({reportAllQuestions.length})
                   </button>
                   <button
                     type="button"
                     aria-pressed={reviewFilter === 'correct'}
                     onClick={() => setReviewFilter('correct')}
                     className={cn(
-                      'min-h-10 rounded-md border px-3 py-1.5 text-xs font-medium transition',
+                      'min-h-10 rounded-full border px-3.5 py-1.5 text-xs font-medium transition',
                       reviewFilter === 'correct'
                         ? 'border-emerald-300/50 bg-emerald-300/[0.14] text-emerald-100'
                         : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:bg-white/[0.07] hover:text-slate-200',
@@ -1769,14 +1932,15 @@ export function QuizClient(): React.JSX.Element {
                 {visibleReportQuestions.map((question) => {
                   const qResult = submissionResult.questionResults[String(question.id)];
                   const isCorrect = qResult?.correct === true;
+                  const pickedAnswer = answers[question.id] ?? '';
                   return (
                     <div
                       key={question.id}
                       className={cn(
-                        'rounded-md border p-4',
+                        'rounded-xl border p-4 sm:p-5',
                         isCorrect
-                          ? 'border-emerald-300/15 bg-emerald-300/[0.05]'
-                          : 'border-red-300/15 bg-red-300/[0.06]',
+                          ? 'border-emerald-300/20 bg-emerald-300/[0.05]'
+                          : 'border-red-300/20 bg-red-300/[0.06]',
                       )}
                     >
                       <div className="flex items-start gap-3">
@@ -1789,14 +1953,40 @@ export function QuizClient(): React.JSX.Element {
                           <div className="text-sm font-medium leading-6 text-slate-100">
                             第 {shuffledQuestions.findIndex(item => item.id === question.id) + 1} 题：{question.questionText}
                           </div>
-                          <div className="mt-2 grid gap-2 text-xs text-slate-400 sm:grid-cols-2">
-                            <div className="rounded border border-white/[0.08] bg-black/20 p-2">
+
+                          {question.type === 'multiple-choice' && (
+                            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                              {question.options.map((opt, idx) => {
+                                const isOptCorrect = opt === qResult?.correctAnswer;
+                                const isOptPickedWrong = !isCorrect && opt === pickedAnswer;
+                                return (
+                                  <div
+                                    key={opt}
+                                    className={cn(
+                                      'flex items-center gap-2 rounded-lg border px-3 py-2 text-xs',
+                                      isOptCorrect
+                                        ? 'border-emerald-300/45 bg-emerald-300/[0.12] text-emerald-100'
+                                        : isOptPickedWrong
+                                          ? 'border-red-300/45 bg-red-300/[0.12] text-red-100'
+                                          : 'border-white/[0.06] bg-black/20 text-slate-400',
+                                    )}
+                                  >
+                                    <span className="min-w-0 flex-1">{String.fromCharCode(65 + idx)}. {opt}</span>
+                                    {isOptCorrect && <Check className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          <div className="mt-3 grid gap-2 text-xs text-slate-400 sm:grid-cols-2">
+                            <div className="rounded-lg border border-white/[0.08] bg-black/20 p-2.5">
                               <span className="text-slate-500">你的答案：</span>
                               <span className={cn('ml-1 font-semibold text-slate-200', question.type === 'code-completion' && 'font-code')}>
-                                {answers[question.id] || '未作答'}
+                                {pickedAnswer || '未作答'}
                               </span>
                             </div>
-                            <div className="rounded border border-emerald-300/15 bg-emerald-300/[0.06] p-2">
+                            <div className="rounded-lg border border-emerald-300/20 bg-emerald-300/[0.06] p-2.5">
                               <span className="text-slate-500">正确答案：</span>
                               <span className={cn('ml-1 font-semibold text-emerald-200', question.type === 'code-completion' && 'font-code')}>
                                 {qResult?.correctAnswer || '以教师复核结果为准'}
@@ -1824,7 +2014,7 @@ export function QuizClient(): React.JSX.Element {
                   );
                 })}
                 {visibleReportQuestions.length === 0 && (
-                  <div className="flex items-center gap-3 rounded-md border border-emerald-300/20 bg-emerald-300/[0.08] p-4 text-sm text-emerald-100">
+                  <div className="flex items-center gap-3 rounded-xl border border-emerald-300/20 bg-emerald-300/[0.08] p-4 text-sm text-emerald-100">
                     <CheckCircle className="h-4 w-4" />
                     {reviewFilter === 'missed' ? '本次测试没有错题。' : '当前筛选下暂无题目。'}
                   </div>
@@ -1834,7 +2024,7 @@ export function QuizClient(): React.JSX.Element {
           </section>
 
           <aside className="space-y-5 xl:sticky xl:top-20 xl:self-start">
-            <div className="rounded-lg border border-white/[0.08] bg-[#0c1117]/90 p-5">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#0c121a]/90 p-5">
               <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-50">
                 <Lightbulb className="h-4 w-4 text-amber-300" />
                 下一步建议
@@ -1967,18 +2157,25 @@ export function QuizClient(): React.JSX.Element {
 
   const totalFinalObjectiveCount = FINAL_OBJECTIVE_CHOICE_COUNT + FINAL_OBJECTIVE_JUDGMENT_COUNT;
   const isComprehensiveMode = !chapterFilter && !topicFilter;
+  const canEarlySubmit = supportsFlexibleMode && !hasPendingSubmission && answeredCount > 0 && answeredCount < shuffledQuestions.length;
+  const encouragementText = hasPendingSubmission
+    ? '正在等待确认上一次交卷回执，请直接重试核对'
+    : answeredCount === 0
+      ? '选一个答案开始，支持随时提前交卷'
+      : unansweredCount === 0
+        ? '全部答完！点击右侧立即揭晓成绩与解析'
+        : unansweredCount <= 2
+          ? `还差最后 ${unansweredCount} 题，马上收尾`
+          : `已答 ${answeredCount}/${shuffledQuestions.length} · 保持节奏`;
 
   return (
-    <div className="-m-4 min-h-[calc(100vh-3.5rem)] animate-fade-in overflow-auto bg-[#070a0d] text-slate-100 sm:-m-6">
-      <div className="border-b border-white/[0.07] bg-[#0c1117]/95 backdrop-blur-xl">
-        <div className="mx-auto max-w-6xl px-4 py-4 md:px-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="min-w-0 flex-1">
-              <div className="mb-2.5 inline-flex items-center gap-2 rounded-md border border-cyan-300/20 bg-cyan-300/[0.08] px-2.5 py-1 text-xs text-cyan-100">
-                <ClipboardCheck className="h-3.5 w-3.5" />
-                在线测评 · 80C51
-              </div>
-              <h1 id="quiz-assessment-title" className="text-2xl font-semibold tracking-tight text-slate-50 md:text-3xl">
+    <div className="-m-4 min-h-[calc(100vh-3.5rem)] overflow-auto bg-[#070a0d] bg-[radial-gradient(ellipse_75%_40%_at_50%_-8%,rgba(34,211,238,0.12),transparent_70%)] text-slate-100 sm:-m-6">
+      {/* Studio Top Bar */}
+      <div className="sticky top-0 z-20 border-b border-white/[0.06] bg-[#070a0d]/85 backdrop-blur-xl">
+        <div className="mx-auto max-w-3xl px-4 py-3 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 id="quiz-assessment-title" className="text-base font-semibold tracking-tight text-slate-50 sm:text-lg">
                 {topicFilter === ADDRESSING_TOPIC_ID
                   ? assessmentMode === 'retest' ? '3.1 寻址方式 · 再次测评' : '3.1 寻址方式 · 专项测评'
                   : topicFilter === AI_LITERACY_TOPIC_ID
@@ -1987,189 +2184,306 @@ export function QuizClient(): React.JSX.Element {
                     ? '期末客观模拟'
                   : chapterFilter ? `第 ${chapterFilter} 章 测验` : '综合测评'}
               </h1>
-              <p className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-400">
-                {topicFilter === ADDRESSING_TOPIC_ID
-                  ? `聚焦 3.1 寻址方式，共 ${shuffledQuestions.length} 题，完成后生成薄弱知识点诊断。`
-                  : topicFilter === AI_LITERACY_TOPIC_ID
-                    ? `共 ${shuffledQuestions.length} 道情境判断题，检验第 10.5 节责任使用要点。`
-                  : topicFilter === FINAL_OBJECTIVE_TOPIC_ID
-                    ? `共 ${shuffledQuestions.length} 题（前 ${FINAL_OBJECTIVE_CHOICE_COUNT} 道单选 + 后 ${FINAL_OBJECTIVE_JUDGMENT_COUNT} 道判断，A 为正确、B 为错误），80C51 口径、不计时，聚焦期末客观高频考点。`
-                  : chapterFilter
-                  ? `第 ${chapterFilter} 章专项练习，共 ${shuffledQuestions.length} 题；交卷后逐题查看解析与知识点定位。`
-                  : `涵盖第 1–10 章核心考点，共 ${shuffledQuestions.length} 题；支持答题卡跳转、待查标记与键盘快捷操作。`}
-              </p>
 
               {!taskPathId && (
-                <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Link
                     href="/quiz"
                     className={cn(
-                      'inline-flex min-h-11 items-center rounded-md border px-3.5 py-2 text-xs font-medium transition',
+                      'inline-flex min-h-9 items-center rounded-full border px-3 py-1 text-xs font-medium transition',
                       isComprehensiveMode
-                        ? 'border-cyan-300/60 bg-cyan-300/[0.14] text-cyan-50'
+                        ? 'border-cyan-300/60 bg-cyan-300/[0.15] text-cyan-50'
                         : 'border-white/[0.1] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-slate-100',
                     )}
                   >
-                    {chapterFilter !== null || topicFilter !== null ? '返回综合测评' : '综合测评'}
+                    {chapterFilter !== null || topicFilter !== null ? '返回综合' : '综合'}
                   </Link>
                   <Link
                     href={`/quiz?topic=${FINAL_OBJECTIVE_TOPIC_ID}`}
                     className={cn(
-                      'inline-flex min-h-11 items-center rounded-md border px-3.5 py-2 text-xs font-medium transition',
+                      'inline-flex min-h-9 items-center rounded-full border px-3 py-1 text-xs font-medium transition',
                       topicFilter === FINAL_OBJECTIVE_TOPIC_ID
-                        ? 'border-cyan-300/60 bg-cyan-300/[0.14] text-cyan-50'
-                        : 'border-white/[0.1] bg-white/[0.04] text-slate-300 hover:border-cyan-300/30 hover:bg-cyan-300/[0.08] hover:text-cyan-100',
+                        ? 'border-cyan-300/60 bg-cyan-300/[0.15] text-cyan-50'
+                        : 'border-white/[0.1] bg-white/[0.04] text-slate-300 hover:border-cyan-300/35 hover:text-cyan-100',
                     )}
                   >
                     期末客观模拟 · {totalFinalObjectiveCount} 题
                   </Link>
-                  <details className="group relative" open={chapterFilter !== null}>
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md border border-white/[0.1] bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-slate-300 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200">
-                      <span>{chapterFilter ? `按章刷题 · 第 ${chapterFilter} 章` : '按章刷题'}</span>
+                  <details className="group relative">
+                    <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-full border border-white/[0.1] bg-white/[0.04] px-3 py-1 text-xs font-medium text-slate-300 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200">
+                      <span>{chapterFilter ? `第 ${chapterFilter} 章` : '按章刷题'}</span>
                       <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
                     </summary>
-                    <div className="mt-2 flex flex-wrap gap-1.5 rounded-md border border-white/[0.08] bg-[#090d12] p-2">
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((ch) => (
-                        <Link
-                          key={ch}
-                          href={`/quiz?chapter=${ch}`}
-                          className={cn(
-                            'inline-flex min-h-11 items-center rounded-md border px-3 py-1.5 text-xs transition',
-                            chapterFilter === ch
-                              ? 'border-cyan-300/60 bg-cyan-300/[0.16] font-semibold text-cyan-50'
-                              : 'border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-cyan-300/30 hover:bg-cyan-300/[0.08] hover:text-cyan-100',
-                          )}
-                        >
-                          第{ch}章
-                        </Link>
-                      ))}
+                    <div className="absolute left-0 z-30 mt-2 w-[272px] rounded-2xl border border-white/[0.12] bg-[#0d141c]/95 p-3 shadow-2xl shadow-black/70 backdrop-blur-xl sm:w-[310px]">
+                      <div className="mb-2 text-[11px] font-medium text-slate-400">选择章节直接开练</div>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((ch) => (
+                          <Link
+                            key={ch}
+                            href={`/quiz?chapter=${ch}`}
+                            className={cn(
+                              'flex min-h-9 items-center justify-center rounded-lg border text-xs transition',
+                              chapterFilter === ch
+                                ? 'border-cyan-300/60 bg-cyan-300/[0.18] font-semibold text-cyan-50'
+                                : 'border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-cyan-300/35 hover:text-cyan-100',
+                            )}
+                          >
+                            {ch}章
+                          </Link>
+                        ))}
+                      </div>
+                      <div className="mt-2.5 border-t border-white/[0.08] pt-2">
+                        <div className="mb-1.5 text-[11px] text-slate-500">第 8 章讲义随堂测</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <Link href="/lesson-notes?note=u8-quiz-part1" className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-[11px] text-slate-300 hover:text-cyan-100">上节测</Link>
+                          <Link href="/lesson-notes?note=u8-quiz-part2" className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-[11px] text-slate-300 hover:text-cyan-100">下节测</Link>
+                          <Link href="/lesson-notes?note=u8-exam-pack" className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-[11px] text-slate-300 hover:text-cyan-100">压轴包</Link>
+                        </div>
+                      </div>
                     </div>
                   </details>
-                  {isComprehensiveMode && (
-                    <details className="group">
-                      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-xs text-slate-400 hover:bg-white/[0.06] hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200">
-                        <span>第8章讲义随堂测</span>
-                        <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
-                      </summary>
-                      <div className="mt-2 flex flex-wrap gap-1.5 rounded-md border border-white/[0.08] bg-[#090d12] p-2">
-                        <Link
-                          href="/lesson-notes?note=u8-quiz-part1"
-                          className="inline-flex min-h-11 items-center rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs text-slate-300 hover:border-cyan-300/30 hover:text-cyan-100"
-                        >
-                          上节测 · 多路开关10题
-                        </Link>
-                        <Link
-                          href="/lesson-notes?note=u8-quiz-part2"
-                          className="inline-flex min-h-11 items-center rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs text-slate-300 hover:border-cyan-300/30 hover:text-cyan-100"
-                        >
-                          下节测 · D/A与A/D 10题
-                        </Link>
-                        <Link
-                          href="/lesson-notes?note=u8-exam-pack"
-                          className="inline-flex min-h-11 items-center rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs text-slate-300 hover:border-cyan-300/30 hover:text-cyan-100"
-                        >
-                          压轴大题与演示包
-                        </Link>
-                      </div>
-                    </details>
-                  )}
                 </div>
               )}
             </div>
 
-            <div className="grid min-w-[220px] gap-2 rounded-md border border-white/[0.08] bg-white/[0.03] p-3">
-              <div className="flex items-center justify-between font-mono text-xs text-slate-300">
-                <span className="text-slate-400">作答进度</span>
-                <span>{answeredCount}/{shuffledQuestions.length}</span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-white/[0.08]">
-                <div className="h-full rounded-full bg-cyan-300 transition-all duration-300" style={{ width: `${answerProgress}%` }} />
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-slate-500">
-                <span>{unansweredCount === 0 ? '已全部完成，可交卷' : `还差 ${unansweredCount} 题`}</span>
-                {flaggedCount > 0 && <span className="text-amber-300">待查 {flaggedCount} 题</span>}
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {supportsFlexibleMode && sourceQuestions.length > 5 && (
+                <div className="inline-flex items-center rounded-full border border-white/[0.1] bg-white/[0.03] p-0.5 text-xs" role="group" aria-label="练习题量">
+                  {([5, 10, 'all'] as const).map((limit) => {
+                    if (limit === 10 && sourceQuestions.length <= 10) return null;
+                    const active = questionLimit === limit;
+                    const label = limit === 5 ? '5题快练' : limit === 10 ? '10题巩固' : `全卷(${sourceQuestions.length}题)`;
+                    return (
+                      <button
+                        key={String(limit)}
+                        type="button"
+                        aria-pressed={active}
+                        disabled={isSavingResults || hasPendingSubmission}
+                        onClick={() => handleQuestionLimitChange(limit)}
+                        className={cn(
+                          'min-h-8 rounded-full px-2.5 py-1 text-xs font-medium transition disabled:opacity-50',
+                          active
+                            ? 'bg-cyan-300 text-[#001014] shadow-sm'
+                            : 'text-slate-400 hover:text-slate-100',
+                        )}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* 抽屉式答题卡 */}
+              <details className="group relative">
+                <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] px-3 py-1 text-xs font-medium text-slate-200 hover:bg-white/[0.09] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200">
+                  <LayoutGrid className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
+                  <span>题目导航 · 第 {currentQuestionIndex + 1}/{shuffledQuestions.length} 题</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div className="absolute right-0 z-30 mt-2 w-[300px] rounded-2xl border border-white/[0.12] bg-[#0d141c]/95 p-4 shadow-2xl shadow-black/75 backdrop-blur-xl sm:w-[340px]">
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-xs font-semibold text-slate-100">答题卡</span>
+                    <span className="font-mono text-xs text-slate-400">已答 {answeredCount}/{shuffledQuestions.length}</span>
+                  </div>
+                  <div className="grid max-h-[260px] grid-cols-5 gap-2 overflow-y-auto pr-1">
+                    {shuffledQuestions.map((question, index) => {
+                      const status = answerStatus[question.id];
+                      const hasAnswer = !!answers[question.id]?.trim();
+                      const isCurrent = index === currentQuestionIndex;
+                      const isFlagged = Boolean(flaggedIds[question.id]);
+                      return (
+                        <button
+                          key={question.id}
+                          type="button"
+                          onClick={() => goToQuestion(index)}
+                          className={cn(
+                            'relative flex aspect-square min-h-10 items-center justify-center rounded-lg border font-mono text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-100',
+                            isCurrent && 'border-cyan-300 bg-cyan-300/20 font-semibold text-cyan-50 ring-1 ring-cyan-300/40',
+                            !isCurrent && status === 'correct' && 'border-emerald-300/40 bg-emerald-300/[0.12] text-emerald-100',
+                            !isCurrent && status === 'incorrect' && 'border-red-300/40 bg-red-300/[0.12] text-red-100',
+                            !isCurrent && !status && hasAnswer && 'border-emerald-400/40 bg-emerald-400/15 text-emerald-100',
+                            !isCurrent && !status && !hasAnswer && 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-slate-100',
+                          )}
+                          aria-label={`第 ${index + 1} 题`}
+                          aria-current={isCurrent ? 'step' : undefined}
+                        >
+                          <span>{index + 1}</span>
+                          {isFlagged && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-300"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-3 space-y-2.5 border-t border-white/[0.08] pt-3 text-xs text-slate-400">
+                    {(unansweredCount > 0 || flaggedCount > 0) && (
+                      <div className="flex flex-wrap gap-2">
+                        {unansweredCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={jumpToNextUnanswered}
+                            className="min-h-9 flex-1 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs text-slate-200 hover:bg-white/[0.08]"
+                          >
+                            跳到未答题
+                          </button>
+                        )}
+                        {flaggedCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={jumpToNextFlagged}
+                            className="min-h-9 rounded-lg border border-amber-300/30 bg-amber-300/[0.1] px-2.5 py-1.5 text-xs text-amber-100 hover:bg-amber-300/[0.18]"
+                          >
+                            待查 ({flaggedCount})
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-2">
+                      <KaChip ka={currentQuestion.ka} />
+                      {flaggedCount > 0 && <span className="text-[11px] text-amber-300">已标 {flaggedCount} 题</span>}
+                    </div>
+                    <div className="text-[11px] leading-5 text-slate-500">
+                      正确答案将在交卷成功后由服务端统一返回。
+                    </div>
+                  </div>
+                </div>
+              </details>
             </div>
+          </div>
+
+          {topicFilter === FINAL_OBJECTIVE_TOPIC_ID && (
+            <p className="mt-1.5 text-xs text-slate-400">
+              前 {FINAL_OBJECTIVE_CHOICE_COUNT} 道单选、后 {FINAL_OBJECTIVE_JUDGMENT_COUNT} 道判断（A 为正确、B 为错误），80C51 口径、不计时。
+            </p>
+          )}
+
+          {/* Interactive Segmented Progress Rail */}
+          <div className="mt-3 flex items-center gap-3">
+            {shuffledQuestions.length <= 25 ? (
+              <div className="flex flex-1 items-center gap-1.5" role="group" aria-label="题目进度条">
+                {shuffledQuestions.map((question, index) => {
+                  const hasAnswer = !!answers[question.id]?.trim();
+                  const isCurrent = index === currentQuestionIndex;
+                  const isFlagged = Boolean(flaggedIds[question.id]);
+                  return (
+                    <button
+                      key={question.id}
+                      type="button"
+                      onClick={() => goToQuestion(index)}
+                      aria-label={`进度第 ${index + 1} 题`}
+                      title={`第 ${index + 1} 题${isFlagged ? '（待查）' : hasAnswer ? '（已答）' : ''}`}
+                      className={cn(
+                        'h-2 flex-1 rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300',
+                        isCurrent
+                          ? 'h-2.5 bg-cyan-300 shadow-[0_0_12px_rgba(103,232,249,0.75)]'
+                          : isFlagged
+                            ? 'bg-amber-300/85 hover:bg-amber-300'
+                            : hasAnswer
+                              ? 'bg-emerald-400/80 hover:bg-emerald-300'
+                              : 'bg-white/[0.12] hover:bg-white/25',
+                      )}
+                    />
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.1]">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-emerald-400 transition-all duration-300"
+                  style={{ width: `${answerProgress}%` }}
+                />
+              </div>
+            )}
+            <span className="shrink-0 font-mono text-xs text-slate-400">
+              {answeredCount}/{shuffledQuestions.length}
+            </span>
           </div>
         </div>
       </div>
 
-      <div className="mx-auto max-w-6xl px-4 pt-4 md:px-6">
+      <div className="mx-auto max-w-3xl px-4 pt-4 sm:px-6">
         <QuizEvidenceBanner evidence={quizEvidence} />
       </div>
 
-      <section aria-labelledby="quiz-assessment-title" className="mx-auto grid max-w-6xl items-start gap-5 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_280px] md:px-6">
-        <section className="rounded-lg border border-white/[0.08] bg-[#0c1117]/90 shadow-xl shadow-black/20">
-          <div className="border-b border-white/[0.08] p-5 sm:p-6">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md border border-cyan-300/25 bg-cyan-300/[0.1] px-2.5 py-1 font-mono text-xs font-medium text-cyan-100">
-                  第 {currentQuestionIndex + 1} / {shuffledQuestions.length} 题
-                </span>
-                <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-xs text-slate-300">
-                  第 {currentQuestion.chapter} 章
-                </span>
-                <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-xs text-slate-400">
-                  {currentQuestion.type === 'code-completion'
-                    ? '代码填空'
-                    : topicFilter === FINAL_OBJECTIVE_TOPIC_ID && isJudgmentOptionPair(currentQuestion.options)
-                      ? '判断 · A正确/B错误'
-                      : '单选题'}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => toggleFlagQuestion(currentQuestion.id)}
-                  aria-pressed={isCurrentFlagged}
-                  className={cn(
-                    'inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300',
-                    isCurrentFlagged
-                      ? 'border-amber-300/50 bg-amber-300/[0.15] text-amber-100'
-                      : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:bg-white/[0.07] hover:text-slate-200',
-                  )}
-                >
-                  <Flag className="h-3.5 w-3.5" aria-hidden="true" />
-                  {isCurrentFlagged ? '已标记待查' : '标记待查'}
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleAutoAdvance}
-                  aria-pressed={autoAdvance}
-                  disabled={isAnswerInputLocked}
-                  title="选择单选题选项后自动跳到下一题"
-                  className={cn(
-                    'inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-50',
-                    autoAdvance
-                      ? 'border-cyan-300/50 bg-cyan-300/[0.14] text-cyan-100'
-                      : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:bg-white/[0.07] hover:text-slate-200',
-                  )}
-                >
-                  <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-                  选完自动切题
-                </button>
-              </div>
+      {/* Centered Single-Question Immersion Stage */}
+      <section aria-labelledby="quiz-assessment-title" className="mx-auto max-w-2xl px-4 pb-10 pt-5 sm:px-6">
+        <div
+          key={currentQuestion.id}
+          className="animate-slide-up rounded-2xl border border-white/[0.09] bg-[#0c121a]/85 p-6 shadow-[0_24px_64px_-24px_rgba(0,0,0,0.85)] backdrop-blur-md sm:p-8"
+        >
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-full border border-cyan-300/30 bg-cyan-300/[0.1] px-3 py-1 font-mono font-medium text-cyan-100">
+                第 {currentQuestionIndex + 1} / {shuffledQuestions.length} 题
+              </span>
+              <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-slate-300">
+                第 {currentQuestion.chapter} 章
+              </span>
+              <span className="text-slate-400">
+                {currentQuestion.type === 'code-completion'
+                  ? '代码填空'
+                  : topicFilter === FINAL_OBJECTIVE_TOPIC_ID && isJudgmentOptionPair(currentQuestion.options)
+                    ? '判断 · A正确/B错误'
+                    : '单选题'}
+              </span>
             </div>
 
-            <h2
-              ref={questionHeadingRef}
-              tabIndex={-1}
-              className="text-lg font-semibold leading-8 text-slate-50 focus-visible:outline-none md:text-xl"
-            >
-              {currentQuestion.questionText}
-            </h2>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => toggleFlagQuestion(currentQuestion.id)}
+                aria-pressed={isCurrentFlagged}
+                className={cn(
+                  'inline-flex min-h-9 items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300',
+                  isCurrentFlagged
+                    ? 'border-amber-300/60 bg-amber-300/[0.16] text-amber-100'
+                    : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:bg-white/[0.08] hover:text-slate-200',
+                )}
+              >
+                <Flag className="h-3 w-3" aria-hidden="true" />
+                {isCurrentFlagged ? '已标记待查' : '标记待查'}
+              </button>
+              <button
+                type="button"
+                onClick={toggleAutoAdvance}
+                aria-pressed={autoAdvance}
+                disabled={isAnswerInputLocked}
+                title="选择单选题选项后自动跳到下一题"
+                className={cn(
+                  'inline-flex min-h-9 items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-50',
+                  autoAdvance
+                    ? 'border-cyan-300/60 bg-cyan-300/[0.15] text-cyan-100'
+                    : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:bg-white/[0.08] hover:text-slate-200',
+                )}
+              >
+                <Zap className="h-3 w-3" aria-hidden="true" />
+                选完自动切题
+              </button>
+            </div>
           </div>
 
-          <div className="space-y-5 p-5 sm:p-6">
+          <h2
+            ref={questionHeadingRef}
+            tabIndex={-1}
+            className="text-xl font-semibold leading-8 tracking-[-0.01em] text-slate-50 focus-visible:outline-none sm:text-[22px] sm:leading-9"
+          >
+            {currentQuestion.questionText}
+          </h2>
+
+          <div className="mt-6 space-y-5">
             {hasPendingSubmission && (
               <div
-                className="rounded-md border border-amber-300/25 bg-amber-300/[0.08] px-4 py-3 text-sm leading-6 text-amber-100"
+                className="rounded-xl border border-amber-300/30 bg-amber-300/[0.08] px-4 py-3 text-sm leading-6 text-amber-100"
                 role="status"
               >
                 原交卷结果尚待确认，答案已锁定。再次提交将按原答题内容核对，不会改写本次尝试。
               </div>
             )}
+
             {currentQuestion.type === 'multiple-choice' && (
               <RadioGroup
                 value={currentAnswer}
@@ -2179,7 +2493,11 @@ export function QuizClient(): React.JSX.Element {
                     e.preventDefault();
                   }
                 }}
-                className="space-y-3"
+                className={cn(
+                  isJudgmentOptionPair(currentQuestion.options)
+                    ? 'grid gap-3.5 sm:grid-cols-2'
+                    : 'space-y-3',
+                )}
                 disabled={isAnswerInputLocked}
               >
                 {currentQuestion.options.map((option, index) => {
@@ -2190,26 +2508,31 @@ export function QuizClient(): React.JSX.Element {
                     <Label
                       key={option}
                       className={cn(
-                        'flex min-h-12 cursor-pointer items-start gap-3.5 rounded-lg border p-4 transition-all',
-                        'border-white/[0.09] bg-black/25 text-slate-200 hover:border-cyan-300/35 hover:bg-white/[0.05]',
-                        isAnswerInputLocked && 'cursor-default hover:border-white/[0.09] hover:bg-black/25',
-                        !isCurrentQuestionChecked && isSelectedOption && 'border-cyan-300/75 bg-cyan-300/[0.13] text-slate-50 shadow-[0_0_0_1px_rgba(103,232,249,0.3)]',
-                        isCurrentQuestionChecked && isCorrectOption && 'border-emerald-300/45 bg-emerald-300/[0.1] text-emerald-100',
-                        isCurrentQuestionChecked && !isCorrectOption && isSelectedOption && 'border-red-300/45 bg-red-300/[0.1] text-red-100',
+                        'group/opt relative flex min-h-[60px] cursor-pointer items-center gap-3.5 rounded-xl border border-b-[3px] px-4 py-3.5 transition-all duration-150 sm:px-5',
+                        'border-white/[0.1] border-b-white/[0.16] bg-white/[0.03] text-slate-200 hover:-translate-y-[1px] hover:border-cyan-300/40 hover:bg-white/[0.06] active:translate-y-[1px] active:border-b',
+                        isAnswerInputLocked && 'cursor-default hover:translate-y-0 hover:border-white/[0.1] hover:bg-white/[0.03] active:translate-y-0',
+                        !isCurrentQuestionChecked && isSelectedOption && 'border-cyan-400/80 border-b-cyan-400 bg-cyan-400/[0.14] text-white shadow-[0_0_24px_rgba(34,211,238,0.16)] hover:border-cyan-400/80 hover:bg-cyan-400/[0.16]',
+                        isCurrentQuestionChecked && isCorrectOption && 'border-emerald-300/60 border-b-emerald-400 bg-emerald-300/[0.12] text-emerald-100',
+                        isCurrentQuestionChecked && !isCorrectOption && isSelectedOption && 'border-red-300/60 border-b-red-400 bg-red-300/[0.12] text-red-100',
                       )}
                     >
-                      <RadioGroupItem value={option} id={`${currentQuestion.id}-${index}`} aria-label={option} className="mt-1 shrink-0" />
+                      <RadioGroupItem value={option} id={`${currentQuestion.id}-${index}`} aria-label={option} className="sr-only" />
                       <span
                         className={cn(
-                          'flex h-6 w-6 shrink-0 items-center justify-center rounded border font-mono text-xs transition-colors',
+                          'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border font-mono text-sm font-bold transition-colors',
                           !isCurrentQuestionChecked && isSelectedOption
-                            ? 'border-cyan-300 bg-cyan-300 font-semibold text-[#001014]'
-                            : 'border-white/[0.14] bg-white/[0.04] text-slate-400',
+                            ? 'border-cyan-300 bg-cyan-300 text-[#001014]'
+                            : 'border-white/[0.14] bg-black/30 text-slate-400 group-hover/opt:border-cyan-300/40 group-hover/opt:text-cyan-100',
                         )}
                       >
                         {String.fromCharCode(65 + index)}
                       </span>
-                      <span className="min-w-0 flex-1 text-sm leading-6 md:text-base">{option}</span>
+                      <span className="min-w-0 flex-1 text-sm leading-6 sm:text-base">{option}</span>
+                      {!isCurrentQuestionChecked && isSelectedOption && (
+                        <span className="animate-scale-in flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-cyan-300/20 text-cyan-200" aria-hidden="true">
+                          <Check className="h-3.5 w-3.5" />
+                        </span>
+                      )}
                     </Label>
                   );
                 })}
@@ -2220,15 +2543,15 @@ export function QuizClient(): React.JSX.Element {
               const codeCompletionQuestion = currentQuestion as Extract<PublicQuestion, { type: 'code-completion' }>;
               const codeParts = codeCompletionQuestion.code.split('___');
               return (
-                <div className="space-y-3">
+                <div className="space-y-3 rounded-xl border border-white/[0.08] bg-[#05080d] p-4">
                   {codeParts[0] && (
-                    <div className="overflow-x-auto rounded-md border border-white/[0.08] bg-[#05070a] p-4">
+                    <div className="overflow-x-auto">
                       <pre className="font-code text-sm leading-6 text-slate-300"><code>{codeParts[0]}</code></pre>
                     </div>
                   )}
                   <Input
                     className={cn(
-                      'h-12 border-white/[0.12] bg-black/40 font-code text-base text-slate-100 placeholder:text-slate-500 focus-visible:ring-cyan-300/70',
+                      'h-12 border-cyan-300/25 bg-[#0b1118] font-code text-base text-slate-100 placeholder:text-slate-500 focus-visible:border-cyan-300 focus-visible:ring-cyan-300/50',
                       isCurrentQuestionChecked && isCurrentAnswerCorrect && 'border-emerald-300/50 focus-visible:ring-emerald-300/70',
                       isCurrentQuestionChecked && !isCurrentAnswerCorrect && 'border-red-300/50 focus-visible:ring-red-300/70'
                     )}
@@ -2243,10 +2566,11 @@ export function QuizClient(): React.JSX.Element {
                     spellCheck={false}
                   />
                   {codeParts[1] && (
-                    <div className="overflow-x-auto rounded-md border border-white/[0.08] bg-[#05070a] p-4">
+                    <div className="overflow-x-auto">
                       <pre className="font-code text-sm leading-6 text-slate-300"><code>{codeParts[1]}</code></pre>
                     </div>
                   )}
+                  <p className="text-[11px] text-slate-500">大小写与逗号后空格自动兼容 · 按 Enter 可跳下一题</p>
                 </div>
               );
             })()}
@@ -2254,7 +2578,7 @@ export function QuizClient(): React.JSX.Element {
             {isCurrentQuestionChecked && (
               <div
                 className={cn(
-                  'rounded-md border p-4',
+                  'rounded-xl border p-4',
                   isCurrentAnswerCorrect ? 'border-emerald-300/25 bg-emerald-300/[0.08]' : 'border-red-300/25 bg-red-300/[0.08]'
                 )}
               >
@@ -2288,158 +2612,115 @@ export function QuizClient(): React.JSX.Element {
               </div>
             )}
           </div>
+        </div>
 
-          <div className="border-t border-white/[0.08] p-5 sm:px-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {/* Floating Action Dock */}
+        <div className="mt-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-400">
+            <span className="inline-flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
+              {encouragementText}
+            </span>
+            <span className="hidden text-[11px] text-slate-500 sm:inline">
+              A–D / 1–4 选答案 · ← → 切题 · F 标记
+            </span>
+          </div>
+
+          {confirmEarlySubmit && canEarlySubmit && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300/30 bg-amber-300/[0.08] px-4 py-3 text-xs text-amber-100">
+              <span>仅按已作答的 {answeredCount} 题评分并展示解析，确认现在交卷吗？</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmEarlySubmit(false)}
+                  className="min-h-9 rounded-lg border border-white/[0.12] bg-white/[0.05] px-3 py-1.5 text-xs text-slate-200 hover:bg-white/[0.1]"
+                >
+                  继续答题
+                </button>
+                <button
+                  type="button"
+                  disabled={isSavingResults}
+                  onClick={() => {
+                    void handleSubmitQuiz({ allowEarly: true });
+                  }}
+                  className="min-h-9 rounded-lg bg-amber-300 px-3.5 py-1.5 text-xs font-semibold text-[#001014] hover:bg-amber-200 disabled:opacity-50"
+                >
+                  确认交卷
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 onClick={handlePrevious}
                 disabled={currentQuestionIndex === 0}
-                className="min-h-11 border border-white/[0.1] bg-white/[0.04] text-slate-200 hover:bg-white/[0.08] hover:text-slate-50"
+                className="min-h-11 rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 text-slate-200 hover:bg-white/[0.08] hover:text-slate-50"
               >
-                <ChevronsLeft className="mr-2 h-4 w-4" />
+                <ChevronsLeft className="mr-1.5 h-4 w-4" />
                 上一题
               </Button>
-
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                {!hasPendingSubmission && requiresCompleteSubmission && unansweredCount > 0 && (
-                  <Button
-                    type="button"
-                    onClick={jumpToNextUnanswered}
-                    className="min-h-11 border border-white/[0.1] bg-white/[0.04] text-slate-200 hover:bg-white/[0.08] hover:text-slate-50"
-                  >
-                    定位未答题
-                  </Button>
-                )}
+              {canEarlySubmit && !confirmEarlySubmit && (
                 <Button
                   type="button"
-                  onClick={handleNext}
-                  disabled={currentQuestionIndex >= shuffledQuestions.length - 1}
-                  className="min-h-11 bg-cyan-300 text-[#001014] hover:bg-cyan-200"
+                  onClick={() => setConfirmEarlySubmit(true)}
+                  className="min-h-11 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs text-slate-300 hover:border-amber-300/40 hover:text-amber-100"
                 >
-                  下一题
-                  <ChevronsRight className="ml-2 h-4 w-4" />
+                  提前交卷 ({answeredCount}题)
                 </Button>
-                <Button
-                  type="button"
-                  onClick={handleSubmitQuiz}
-                  disabled={isSavingResults || (!hasPendingSubmission && (answeredCount === 0 || (requiresCompleteSubmission && answeredCount !== shuffledQuestions.length)))}
-                  aria-busy={isSavingResults}
-                  title={hasPendingSubmission
-                    ? '按原答题内容重新核对本次交卷'
-                    : requiresCompleteSubmission && answeredCount !== shuffledQuestions.length
-                      ? `还有 ${unansweredCount} 道题未作答`
-                      : undefined}
-                  className={cn(
-                    'min-h-11 border transition',
-                    hasPendingSubmission || answeredCount === shuffledQuestions.length
-                      ? 'border-emerald-300/50 bg-emerald-400/20 font-semibold text-emerald-100 hover:bg-emerald-400/30'
-                      : 'border-amber-300/25 bg-amber-300/[0.1] text-amber-100/90 hover:bg-amber-300/[0.18]',
-                  )}
-                >
-                  {isSavingResults ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  {hasPendingSubmission
-                    ? isSavingResults ? '正在核对原交卷...' : '重新核对原交卷'
-                    : requiresCompleteSubmission && answeredCount !== shuffledQuestions.length
-                      ? `还需完成 ${unansweredCount} 题`
-                      : '完成并查看报告'}
-                </Button>
-              </div>
-            </div>
-            <p className="mt-3 hidden text-[11px] text-slate-500 sm:block">
-              快捷键：A–D / 1–4 选答案 · ← → 切题 · F 标记待查
-            </p>
-          </div>
-        </section>
-
-        <aside className="rounded-lg border border-white/[0.08] bg-[#0c1117]/90 p-4 lg:sticky lg:top-20 lg:self-start">
-          <details className="group">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-md px-2 py-2 text-sm font-semibold text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 lg:hidden">
-              <span>题目导航 · 第 {currentQuestionIndex + 1}/{shuffledQuestions.length} 题</span>
-              <span className="flex items-center gap-2 font-mono text-xs font-normal text-slate-400">
-                已答 {answeredCount}/{shuffledQuestions.length}
-                <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
-              </span>
-            </summary>
-            <div className="mb-3 hidden items-center justify-between lg:flex">
-              <div className="text-sm font-semibold text-slate-100">答题卡</div>
-              <div className="font-mono text-xs text-slate-400">已答 {answeredCount}/{shuffledQuestions.length}</div>
-            </div>
-            <div className="mt-2 hidden max-h-[300px] grid-cols-5 gap-2 overflow-y-auto pr-1 group-open:grid lg:mt-0 lg:grid lg:max-h-[380px]">
-              {shuffledQuestions.map((question, index) => {
-                const status = answerStatus[question.id];
-                const hasAnswer = !!answers[question.id]?.trim();
-                const isCurrent = index === currentQuestionIndex;
-                const isFlagged = Boolean(flaggedIds[question.id]);
-                return (
-                  <button
-                    key={question.id}
-                    type="button"
-                    onClick={() => goToQuestion(index)}
-                    className={cn(
-                      'relative flex aspect-square min-h-11 items-center justify-center rounded-md border font-mono text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-100',
-                      isCurrent && 'border-cyan-300 bg-cyan-300/20 font-semibold text-cyan-50 ring-1 ring-cyan-300/40',
-                      !isCurrent && status === 'correct' && 'border-emerald-300/40 bg-emerald-300/[0.12] text-emerald-100',
-                      !isCurrent && status === 'incorrect' && 'border-red-300/40 bg-red-300/[0.12] text-red-100',
-                      !isCurrent && !status && hasAnswer && 'border-emerald-400/40 bg-emerald-400/15 text-emerald-100',
-                      !isCurrent && !status && !hasAnswer && 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-slate-100',
-                    )}
-                    aria-label={`第 ${index + 1} 题`}
-                    aria-current={isCurrent ? 'step' : undefined}
-                  >
-                    <span>{index + 1}</span>
-                    {isFlagged && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-300"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-3 hidden space-y-3 border-t border-white/[0.08] pt-3 text-xs text-slate-400 group-open:block lg:block">
-              {(unansweredCount > 0 || flaggedCount > 0) && (
-                <div className="flex flex-wrap gap-2">
-                  {unansweredCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={jumpToNextUnanswered}
-                      className="min-h-9 flex-1 rounded-md border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs text-slate-200 hover:bg-white/[0.08]"
-                    >
-                      跳到未答题
-                    </button>
-                  )}
-                  {flaggedCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={jumpToNextFlagged}
-                      className="min-h-9 rounded-md border border-amber-300/30 bg-amber-300/[0.1] px-2.5 py-1.5 text-xs text-amber-100 hover:bg-amber-300/[0.18]"
-                    >
-                      待查 ({flaggedCount})
-                    </button>
-                  )}
-                </div>
               )}
-
-              <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
-                <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-cyan-300" />当前</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-400" />已答</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-amber-300" />待查</span>
-              </div>
-
-              <div className="rounded-md border border-white/[0.06] bg-black/20 p-2.5">
-                <div className="mb-1.5 text-[11px] text-slate-500">本题考点</div>
-                <KaChip ka={currentQuestion.ka} />
-              </div>
-
-              <div className="text-[11px] leading-5 text-slate-500">
-                正确答案将在交卷成功后由服务端统一返回。
-              </div>
             </div>
-          </details>
-        </aside>
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              {!hasPendingSubmission && requiresCompleteSubmission && unansweredCount > 0 && (
+                <Button
+                  type="button"
+                  onClick={jumpToNextUnanswered}
+                  className="min-h-11 rounded-xl border border-white/[0.1] bg-white/[0.04] text-slate-200 hover:bg-white/[0.08] hover:text-slate-50"
+                >
+                  定位未答题
+                </Button>
+              )}
+              <Button
+                type="button"
+                onClick={handleNext}
+                disabled={currentQuestionIndex >= shuffledQuestions.length - 1}
+                className="min-h-11 rounded-xl border-b-[3px] border-cyan-500 bg-cyan-300 px-5 font-semibold text-[#001014] hover:bg-cyan-200 active:translate-y-[1px] active:border-b"
+              >
+                下一题
+                <ChevronsRight className="ml-1.5 h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  void handleSubmitQuiz();
+                }}
+                disabled={isSavingResults || (!hasPendingSubmission && (answeredCount === 0 || (requiresCompleteSubmission && answeredCount !== shuffledQuestions.length)))}
+                aria-busy={isSavingResults}
+                title={hasPendingSubmission
+                  ? '按原答题内容重新核对本次交卷'
+                  : requiresCompleteSubmission && answeredCount !== shuffledQuestions.length
+                    ? `还有 ${unansweredCount} 道题未作答`
+                    : undefined}
+                className={cn(
+                  'min-h-11 rounded-xl border border-b-[3px] px-5 transition active:translate-y-[1px] active:border-b',
+                  hasPendingSubmission || answeredCount === shuffledQuestions.length
+                    ? 'border-emerald-300/60 border-b-emerald-400 bg-emerald-400 font-semibold text-[#00140d] hover:bg-emerald-300'
+                    : 'border-white/[0.1] border-b-white/[0.14] bg-white/[0.04] text-slate-400',
+                )}
+              >
+                {isSavingResults ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {hasPendingSubmission
+                  ? isSavingResults ? '正在核对原交卷...' : '重新核对原交卷'
+                  : requiresCompleteSubmission && answeredCount !== shuffledQuestions.length
+                    ? `还需完成 ${unansweredCount} 题`
+                    : '完成并查看报告'}
+              </Button>
+            </div>
+          </div>
+        </div>
       </section>
     </div>
   );

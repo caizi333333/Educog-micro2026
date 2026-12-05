@@ -49,6 +49,7 @@ const quizSubmitSchema = z.object({
   attemptId: optionalTrimmedString(128),
   pathId: optionalTrimmedString(128),
   questionOrderIds: z.array(z.number().int().positive()).min(1).max(2_000).optional(),
+  allowPartial: z.boolean().optional(),
 });
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -388,13 +389,22 @@ export async function POST(request: Request): Promise<NextResponse> {
       if ([...answeredIds].some((id) => !officialQuestionIds.has(id))) {
         return NextResponse.json({ error: '答题记录包含无效题目编号' }, { status: 400 });
       }
-      const missingCount = officialQuestions.filter((question) => !normalizeAnswer(normalizedAnswers[String(question.id)])).length;
-      if (missingCount > 0) {
-        return NextResponse.json({ error: `还有 ${missingCount} 道题未作答` }, { status: 400 });
+      const allowPartial = Boolean(parsedData.data.allowPartial) && !requestedPathId;
+      const questionsToGrade = allowPartial
+        ? officialQuestions.filter((question) => normalizeAnswer(normalizedAnswers[String(question.id)]).length > 0)
+        : officialQuestions;
+      if (!allowPartial) {
+        const missingCount = officialQuestions.filter((question) => !normalizeAnswer(normalizedAnswers[String(question.id)])).length;
+        if (missingCount > 0) {
+          return NextResponse.json({ error: `还有 ${missingCount} 道题未作答` }, { status: 400 });
+        }
+      }
+      if (questionsToGrade.length === 0) {
+        return NextResponse.json({ error: '没有可判定的正式题目' }, { status: 400 });
       }
       const perKA: Record<string, { correct: number; total: number; score: number }> = {};
       let correctCount = 0;
-      for (const question of officialQuestions) {
+      for (const question of questionsToGrade) {
         if (!perKA[question.ka]) perKA[question.ka] = { correct: 0, total: 0, score: 0 };
         const bucket = perKA[question.ka]!;
         bucket.total += 1;
@@ -408,7 +418,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       for (const bucket of Object.values(perKA)) {
         bucket.score = bucket.total > 0 ? (bucket.correct / bucket.total) * 100 : 0;
       }
-      numTotal = officialQuestions.length;
+      numTotal = questionsToGrade.length;
       numCorrect = correctCount;
       numScore = numTotal > 0 ? (numCorrect / numTotal) * 100 : 0;
       resolvedScoresByKA = perKA;

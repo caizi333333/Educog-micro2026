@@ -117,18 +117,22 @@ jest.mock('lucide-react', () => {
     ChevronDown: Icon,
     XCircle: Icon,
     BarChart4: Icon,
+    Check: Icon,
     Target: Icon,
     BookCopy: Icon,
     ClipboardCheck: Icon,
     FileText: Icon,
     Flag: Icon,
+    Flame: Icon,
     GitBranch: Icon,
+    LayoutGrid: Icon,
     ChevronsRight: Icon,
     ChevronsLeft: Icon,
     RotateCcw: Icon,
     Loader2: Icon,
     Lightbulb: Icon,
     ListChecks: Icon,
+    Sparkles: Icon,
     TerminalSquare: Icon,
     Timer: Icon,
     Zap: Icon,
@@ -1302,7 +1306,7 @@ describe('QuizClient', () => {
       fireEvent.keyDown(window, { key: '2' });
       const radio4 = screen.getByRole('radio', { name: '4' });
       expect(radio4).toBeChecked();
-      expect(radio4.closest('label')?.className).toContain('border-cyan-300/75');
+      expect(radio4.closest('label')?.className).toContain('border-cyan-400/80');
 
       // 按 ArrowRight 切到第 2 题（代码填空）
       fireEvent.keyDown(window, { key: 'ArrowRight' });
@@ -1411,6 +1415,134 @@ describe('QuizClient', () => {
       fireEvent.click(screen.getByRole('button', { name: '答对 (1)' }));
       expect(screen.queryByText('两数相加等于 4。')).not.toBeInTheDocument();
       expect(screen.getByText('返回两数之和。')).toBeInTheDocument();
+    });
+
+    it('支持自由切换题量（5题快练 / 10题巩固 / 全卷）并按子集提交', async () => {
+      mockUseAuth.mockReturnValue(authValue(mockUser) as any);
+      const twelveQuestions = Array.from({ length: 12 }, (_, idx) => ({
+        id: idx + 1,
+        type: 'multiple-choice' as const,
+        questionText: `题目 ${idx + 1}`,
+        options: ['A项', 'B项', 'C项', 'D项'],
+        ka: '1.1',
+        chapter: 1,
+      }));
+      mockFetch.mockImplementation((input: string | Request | URL) => {
+        const url = String(input);
+        if (url.includes('/api/quiz/questions')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({ ...quizEvidence, sampleSize: { questions: 12 }, success: true, data: twelveQuestions }),
+          } as Response);
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            ...serverResult,
+            totalQuestions: 5,
+            correctAnswers: 5,
+            score: 100,
+            questionResults: Object.fromEntries(
+              twelveQuestions.slice(0, 5).map((q) => [String(q.id), { correct: true, correctAnswer: 'A项' }]),
+            ),
+          }),
+        } as Response);
+      });
+
+      render(<QuizClient />);
+      // 大题库默认先给 10 题巩固，不压迫学生
+      expect(await screen.findByText('第 1 / 10 题')).toBeInTheDocument();
+
+      // 切换全卷可见 12 题
+      fireEvent.click(screen.getByRole('button', { name: '全卷(12题)' }));
+      expect(await screen.findByText('第 1 / 12 题')).toBeInTheDocument();
+
+      // 切到 5 题快练并全部答完后交卷，携带 allowPartial=true 与 5 道题序
+      fireEvent.click(screen.getByRole('button', { name: '5题快练' }));
+      expect(await screen.findByText('第 1 / 5 题')).toBeInTheDocument();
+      for (let i = 0; i < 5; i += 1) {
+        fireEvent.click(screen.getByRole('radio', { name: 'A项' }));
+        if (i < 4) fireEvent.click(screen.getByText('下一题'));
+      }
+      fireEvent.click(screen.getByText('完成并查看报告'));
+      expect(await screen.findByText('测试诊断报告')).toBeInTheDocument();
+
+      const submitCall = mockFetch.mock.calls.find(([input]) => String(input).includes('/api/quiz/submit'));
+      const payload = JSON.parse(String(submitCall?.[1]?.body));
+      expect(payload.allowPartial).toBe(true);
+      expect(payload.questionOrderIds).toHaveLength(5);
+    });
+
+    it('支持作答过程中随时点击提前交卷并按已答题数评分', async () => {
+      mockUseAuth.mockReturnValue(authValue(mockUser) as any);
+      mockFetch.mockImplementation((input: string | Request | URL) => Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => String(input).includes('/api/quiz/questions')
+          ? { ...quizEvidence, success: true, data: publicQuestions }
+          : {
+            ...serverResult,
+            totalQuestions: 1,
+            correctAnswers: 1,
+            score: 100,
+            questionResults: { '1': { correct: true, correctAnswer: '4' } },
+          },
+      } as Response));
+
+      render(<QuizClient />);
+      await screen.findByText('第 1 / 2 题');
+      expect(screen.queryByRole('button', { name: /提前交卷/ })).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('radio', { name: '4' }));
+      fireEvent.click(screen.getByRole('button', { name: '提前交卷 (1题)' }));
+      expect(screen.getByText(/仅按已作答的 1 题评分/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '确认交卷' }));
+
+      expect(await screen.findByText('测试诊断报告')).toBeInTheDocument();
+      const submitCall = mockFetch.mock.calls.find(([input]) => String(input).includes('/api/quiz/submit'));
+      const payload = JSON.parse(String(submitCall?.[1]?.body));
+      expect(payload.allowPartial).toBe(true);
+      expect(payload.questionOrderIds).toEqual([1]);
+      expect(payload.answers).toEqual({ '1': '4' });
+    });
+
+    it('隐藏原生单选圆点、支持进度条点击跳题并在报告中展示最高连对', async () => {
+      mockUseAuth.mockReturnValue(authValue(mockUser) as any);
+      mockFetch.mockImplementation((input: string | Request | URL) => Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => String(input).includes('/api/quiz/questions')
+          ? { ...quizEvidence, success: true, data: publicQuestions }
+          : {
+            ...serverResult,
+            totalQuestions: 2,
+            correctAnswers: 2,
+            score: 100,
+            questionResults: {
+              '1': { correct: true, correctAnswer: '4' },
+              '2': { correct: true, correctAnswer: 'a + b' },
+            },
+          },
+      } as Response));
+
+      render(<QuizClient />);
+      await screen.findByText('第 1 / 2 题');
+
+      // 原生 radio 使用 sr-only 视觉隐藏，由选项卡片承接点击态
+      const radio4 = screen.getByRole('radio', { name: '4' });
+      expect(radio4.className).toContain('sr-only');
+      fireEvent.click(radio4);
+
+      // 顶部交互式分段进度条可直接跳转题目
+      fireEvent.click(screen.getByRole('button', { name: '进度第 2 题' }));
+      expect(await screen.findByText('第 2 / 2 题')).toBeInTheDocument();
+      fireEvent.change(screen.getByPlaceholderText('在此处输入代码...'), { target: { value: 'a + b' } });
+
+      fireEvent.click(screen.getByText('完成并查看报告'));
+      expect(await screen.findByText('测试诊断报告')).toBeInTheDocument();
+      expect(screen.getByText('最高连对 2 题')).toBeInTheDocument();
     });
   });
 

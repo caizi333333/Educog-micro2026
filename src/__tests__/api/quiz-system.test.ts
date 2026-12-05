@@ -354,6 +354,125 @@ describe('Quiz System API Tests', () => {
       expect(mockCheckAchievementsForQuiz).toHaveBeenCalledWith('test-user-id', baseScore, 'comprehensive-assessment');
     });
 
+    it('allowPartial=true 时支持综合与章节自主刷题按已答题子集服务端判分与快照保存', async () => {
+      const subset = comprehensiveQuestions.slice(0, 5);
+      const subsetAnswers = Object.fromEntries(
+        subset.map((question, idx) => [String(question.id), idx < 4 ? question.correctAnswer : '__incorrect__']),
+      );
+      setupPrismaMock(mockPrisma, 'quizAttempt', 'create', { id: 'attempt-partial-5' } as any);
+      setupPrismaMock(mockPrisma, 'userActivity', 'create', {} as any);
+      setupPrismaMock(mockPrisma, 'userPointsTransaction', 'create', {} as any);
+      setupPrismaMock(mockPrisma, 'user', 'update', {} as any);
+      setupPrismaMock(mockPrisma, 'learningProgress', 'findUnique', null);
+
+      const response = await submitQuiz(new NextRequest('http://localhost/api/quiz/submit', {
+        method: 'POST',
+        headers: { authorization: 'Bearer valid-token', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          expectedUserId: 'test-user-id',
+          quizId: 'comprehensive-assessment',
+          score: 0,
+          questionOrderIds: subset.map((q) => q.id),
+          answers: subsetAnswers,
+          allowPartial: true,
+        }),
+      }));
+
+      expect(response.status).toBe(200);
+      const data = await response.json();
+      expect(data.totalQuestions).toBe(5);
+      expect(data.correctAnswers).toBe(4);
+      expect(data.score).toBe(80);
+      expect(Object.keys(data.questionResults)).toHaveLength(5);
+
+      const saved = (mockPrisma.quizAttempt.create as jest.Mock).mock.calls[0][0].data.answers;
+      expect(JSON.parse(saved).questionSnapshots).toHaveLength(5);
+      expect(JSON.parse(saved).questionOrderIds).toEqual(subset.map((q) => q.id));
+
+      // 章节练习子集提交（5 题快练）
+      const ch3Subset = quizQuestions.filter((q) => q.chapter === 3).slice(0, 5);
+      const ch3Response = await submitQuiz(new NextRequest('http://localhost/api/quiz/submit', {
+        method: 'POST',
+        headers: { authorization: 'Bearer valid-token', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          expectedUserId: 'test-user-id',
+          quizId: 'quiz-ch3',
+          chapterId: 'ch3',
+          moduleId: getModuleIdForChapter(3),
+          score: 0,
+          questionOrderIds: ch3Subset.map((q) => q.id),
+          answers: Object.fromEntries(ch3Subset.map((q) => [String(q.id), q.correctAnswer])),
+          allowPartial: true,
+        }),
+      }));
+      expect(ch3Response.status).toBe(200);
+      const ch3Data = await ch3Response.json();
+      expect(ch3Data.totalQuestions).toBe(5);
+      expect(ch3Data.correctAnswers).toBe(5);
+      expect(ch3Data.score).toBe(100);
+    });
+
+    it('allowPartial=true 仍拒绝无效题号，且专项测评/期末模拟/任务路径不开放缺题提交', async () => {
+      const foreignResponse = await submitQuiz(new NextRequest('http://localhost/api/quiz/submit', {
+        method: 'POST',
+        headers: { authorization: 'Bearer valid-token', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          expectedUserId: 'test-user-id',
+          quizId: 'comprehensive-assessment',
+          score: 0,
+          answers: { '999999': 'A' },
+          allowPartial: true,
+        }),
+      }));
+      expect(foreignResponse.status).toBe(400);
+
+      const partialAddressing = await submitQuiz(new NextRequest('http://localhost/api/quiz/submit', {
+        method: 'POST',
+        headers: { authorization: 'Bearer valid-token', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          expectedUserId: 'test-user-id',
+          quizId: 'quiz-ch3-addressing',
+          topicId: 'addressing-modes',
+          moduleId: 'module-1',
+          chapterId: 'ch3',
+          assessmentMode: 'initial',
+          score: 0,
+          answers: { [String(getAddressingQuestionIds('initial')[0])]: 'A' },
+          allowPartial: true,
+        }),
+      }));
+      expect(partialAddressing.status).toBe(400);
+
+      const firstFinal = getFinalObjectiveQuestions()[0]!;
+      const partialFinal = await submitQuiz(new NextRequest('http://localhost/api/quiz/submit', {
+        method: 'POST',
+        headers: { authorization: 'Bearer valid-token', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          expectedUserId: 'test-user-id',
+          quizId: 'quiz-final-objective',
+          topicId: 'final-objective',
+          score: 0,
+          answers: { [String(firstFinal.id)]: firstFinal.correctAnswer },
+          allowPartial: true,
+        }),
+      }));
+      expect(partialFinal.status).toBe(400);
+
+      const partialTaskPath = await submitQuiz(new NextRequest('http://localhost/api/quiz/submit', {
+        method: 'POST',
+        headers: { authorization: 'Bearer valid-token', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          expectedUserId: 'test-user-id',
+          quizId: 'comprehensive-assessment',
+          pathId: 'path-1',
+          score: 0,
+          answers: { [String(comprehensiveQuestions[0]!.id)]: comprehensiveQuestions[0]!.correctAnswer },
+          allowPartial: true,
+        }),
+      }));
+      expect(partialTaskPath.status).toBe(400);
+    });
+
     it('期末客观模拟由服务端按发布卷判分，客户端分数不落盘', async () => {
       const official = getFinalObjectiveQuestions();
       const answers = Object.fromEntries(official.map((question) => [String(question.id), question.correctAnswer]));
