@@ -583,6 +583,14 @@ D2: DJNZ R6, D2
       : `draft_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
   );
   const draftChannelRef = useRef<BroadcastChannel | null>(null);
+  // 实验会话墙钟基线：草稿/完成保存时取增量上报（服务端 increment 累加）。
+  const sessionTimeBaselineRef = useRef<number>(Date.now());
+  const consumeSessionSeconds = useCallback((): number => {
+    const now = Date.now();
+    const seconds = Math.max(0, Math.floor((now - sessionTimeBaselineRef.current) / 1000));
+    sessionTimeBaselineRef.current = now;
+    return seconds;
+  }, []);
   const saveDraftRef = useRef<(baseUpdatedAt?: string | null) => Promise<void>>(async () => undefined);
   const refreshStatusRef = useRef<() => Promise<void>>(async () => undefined);
 
@@ -594,7 +602,11 @@ D2: DJNZ R6, D2
   }, []);
 
   useEffect(() => { codeRef.current = code; }, [code]);
-  useEffect(() => { selectedExperimentRef.current = selectedExperiment; }, [selectedExperiment]);
+  useEffect(() => {
+    selectedExperimentRef.current = selectedExperiment;
+    // 切换实验时重置墙钟基线：timeSpent 按会话增量上报，服务端累加。
+    sessionTimeBaselineRef.current = Date.now();
+  }, [selectedExperiment]);
 
   // 卸载时确保动画循环停止，避免离开页面后仍在后台步进
   useEffect(() => {
@@ -1210,6 +1222,7 @@ D2: DJNZ R6, D2
           pathId,
           stepId,
           completionKey,
+          timeSpent: consumeSessionSeconds(),
           results: {
             ...result,
             execution: {
