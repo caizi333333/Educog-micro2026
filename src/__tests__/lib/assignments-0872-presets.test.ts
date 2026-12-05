@@ -13,8 +13,8 @@ import {
 import { buildZipBytes, sanitizeArchiveFilename, utf8Bytes } from '@/lib/zip-store';
 
 describe('0872 新大纲全自动批改作业预设与归档导出', () => {
-  it('全部 4 套预设通过 validateItems 边界校验、满分 100、100% 题目支持异卷变化且不含超纲词', () => {
-    expect(ASSIGNMENT_PRESETS_0872).toHaveLength(4);
+  it('全部 5 套预设通过 validateItems 边界校验、满分 100、100% 题目支持异卷变化且不含超纲词', () => {
+    expect(ASSIGNMENT_PRESETS_0872).toHaveLength(5);
     const forbidden = /\bC51\b|C语言|\bsbit\b|\bvoid\b|I2C|IIC|\bSPI\b|DS18B20|AT24C|PCB|Gerber|ADC080[49]|DAC0832|CD4051|步进电机|直流电机|蜂鸣器|LCD|1602|RISC-V|ESP8266|MQTT/i;
 
     for (const preset of ASSIGNMENT_PRESETS_0872) {
@@ -23,7 +23,12 @@ describe('0872 新大纲全自动批改作业预设与归档导出', () => {
 
       const total = preset.items.reduce((sum, item) => sum + item.score, 0);
       expect(total).toBe(100);
-      expect(preset.items.some((item) => item.type === 'subjective')).toBe(false);
+
+      // 大纲理论作业（hw1-4）必须 100% 自动判分且无超纲词；实验配套包（lab56）允许主观题、内容即实验范围
+      const isLabPack = preset.key === '0872-lab56';
+      if (!isLabPack) {
+        expect(preset.items.some((item) => item.type === 'subjective')).toBe(false);
+      }
 
       // 每道题都必须配置参数化或同难度等价变体（>=2 个附加变体即至少 3 套）
       for (const item of preset.items) {
@@ -33,7 +38,9 @@ describe('0872 新大纲全自动批改作业预设与归档导出', () => {
       }
 
       const serialized = JSON.stringify(preset);
-      expect(serialized).not.toMatch(forbidden);
+      if (!isLabPack) {
+        expect(serialized).not.toMatch(forbidden);
+      }
     }
   });
 
@@ -41,6 +48,9 @@ describe('0872 新大纲全自动批改作业预设与归档导出', () => {
     const students = Array.from({ length: 10 }, (_, i) => `stu-${String(i + 1).padStart(3, '0')}`);
 
     for (const preset of ASSIGNMENT_PRESETS_0872) {
+      const expectedObjective = preset.items
+        .filter((item) => item.type !== 'subjective')
+        .reduce((sum, item) => sum + item.score, 0);
       const renderedPapers = new Map<string, string>();
       const answersByStudent = new Map<string, Record<string, unknown>>();
 
@@ -79,7 +89,7 @@ describe('0872 新大纲全自动批改作业预设与归档导出', () => {
         }
 
         const graded = gradeSubmission(preset.items, preset.key, userId, answers);
-        expect(graded.objectiveScore).toBe(100);
+        expect(graded.objectiveScore).toBe(expectedObjective);
         renderedPapers.set(userId, stems.join('\n'));
         answersByStudent.set(userId, answers);
       }
@@ -95,7 +105,7 @@ describe('0872 新大纲全自动批改作业预设与归档导出', () => {
         students[1]!,
         answersByStudent.get(students[0]!)!,
       );
-      expect(copied.objectiveScore).toBeLessThan(100);
+      expect(copied.objectiveScore).toBeLessThan(expectedObjective);
     }
   });
 

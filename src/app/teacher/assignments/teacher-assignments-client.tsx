@@ -193,7 +193,8 @@ export function TeacherAssignmentsClient() {
       );
       let imported = 0;
       let skipped = 0;
-      for (const preset of ASSIGNMENT_PRESETS_0872) {
+      // 批量导入只含 0872 理论作业 4 套；实验配套包（0872-lab56）走下方"载入预设"单独布置
+      for (const preset of ASSIGNMENT_PRESETS_0872.filter((p) => p.key.startsWith('0872-hw'))) {
         if (existingTitles.has(preset.title)) {
           skipped += 1;
           continue;
@@ -560,7 +561,7 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
             }}
             className="rounded-lg border border-cyan-300/35 bg-cyan-300/10 px-3 py-1.5 text-xs font-medium text-cyan-100 outline-none"
           >
-            <option value="" disabled>载入 0872 新大纲标准作业…</option>
+            <option value="" disabled>载入预设作业模板（大纲作业/实验配套）…</option>
             {ASSIGNMENT_PRESETS_0872.map((p) => (
               <option key={p.key} value={p.key}>{p.chapterRange} · {p.title}</option>
             ))}
