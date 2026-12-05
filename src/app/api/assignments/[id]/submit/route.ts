@@ -5,6 +5,7 @@ import { verifyToken } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { gradeSubmission, type AssignmentItem } from '@/lib/assignment-items';
 import { checkAndUpdateAchievements } from '@/lib/achievement-checker';
+import { findQualifyingLabRecord, labGateHint, parseLabGate } from '@/lib/lab-gate';
 
 const submitSchema = z.object({
   answers: z.record(z.string(), z.unknown()),
@@ -35,7 +36,7 @@ export async function POST(
 
   const assignment = await prisma.assignment.findUnique({
     where: { id },
-    select: { id: true, title: true, status: true, deadline: true, totalScore: true, items: true, classId: true },
+    select: { id: true, title: true, status: true, deadline: true, totalScore: true, items: true, classId: true, labGate: true },
   });
   if (!assignment || assignment.status !== 'PUBLISHED') {
     return NextResponse.json({ error: '作业不存在或未发布' }, { status: 404 });
@@ -59,6 +60,15 @@ export async function POST(
 
   if (assignment.deadline && assignment.deadline < new Date()) {
     return NextResponse.json({ error: '已过截止时间，无法提交' }, { status: 410 });
+  }
+
+  // 实验报告门禁：须先完成指定仿真实验留痕（COMPLETED + 用时达标 + 代码快照）
+  const labGate = parseLabGate(assignment.labGate);
+  if (labGate) {
+    const record = await findQualifyingLabRecord(payload.userId, labGate);
+    if (!record) {
+      return NextResponse.json({ error: labGateHint(labGate) }, { status: 403 });
+    }
   }
 
   const items = assignment.items as unknown as AssignmentItem[];

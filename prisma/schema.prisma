@@ -628,6 +628,7 @@ model Assignment {
   status      String   @default("PUBLISHED") // DRAFT | PUBLISHED | CLOSED
   deadline    DateTime?
   items       Json     // AssignmentItem[]，题型结构见 src/lib/assignment-items.ts
+  labGate     Json?    // 实验报告门禁 { experimentIds: string[]; minSeconds: number }，见 src/lib/lab-gate.ts
   totalScore  Float    @default(100)
   publishedAt DateTime?
   createdAt   DateTime @default(now())

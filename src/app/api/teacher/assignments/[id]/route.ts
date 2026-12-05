@@ -4,6 +4,8 @@ import { verifyToken, type JWTPayload } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { getAccessibleClassIds } from '@/lib/classroom';
 import { gradeSubmission, type AssignmentItem, type ItemGradeResult } from '@/lib/assignment-items';
+import { describeLabGate, parseLabGate, type QualifyingLabRecord } from '@/lib/lab-gate';
+import { experimentConfigs } from '@/lib/experiment-config';
 
 const patchSchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
@@ -105,6 +107,52 @@ export async function GET(
   const submittedIds = new Set(assignment.submissions.map((s) => s.userId));
   const missing = enrolled.filter((e) => !submittedIds.has(e.user.id)).map((e) => e.user);
   const typedItems = assignment.items as unknown as AssignmentItem[];
+
+  // 实验报告门禁：批量取各提交者最匹配的实验记录（COMPLETED+用时达标+代码快照优先，无则取最近一条作参考）
+  const labGate = parseLabGate(assignment.labGate);
+  const labRecordsBySubmission: Record<string, QualifyingLabRecord | null> = {};
+  if (labGate) {
+    const userIds = assignment.submissions.map((s) => s.userId);
+    const records = await prisma.userExperiment.findMany({
+      where: { userId: { in: userIds }, experimentId: { in: labGate.experimentIds } },
+      orderBy: { completedAt: 'desc' },
+      select: { userId: true, experimentId: true, status: true, completedAt: true, timeSpent: true, lastCode: true, score: true },
+    });
+    const titleMap = new Map(experimentConfigs.map((c) => [c.id, c.title]));
+    const bestByUser = new Map<string, (typeof records)[number]>();
+    for (const r of records) {
+      const qualifies =
+        r.status === 'COMPLETED' &&
+        (r.timeSpent ?? 0) >= labGate.minSeconds &&
+        typeof r.lastCode === 'string' &&
+        r.lastCode.trim() !== '';
+      const prev = bestByUser.get(r.userId);
+      // 合格记录优先；同优先级取完成时间较新者
+      const prevQualifies =
+        prev &&
+        prev.status === 'COMPLETED' &&
+        (prev.timeSpent ?? 0) >= labGate.minSeconds &&
+        typeof prev.lastCode === 'string' &&
+        prev.lastCode.trim() !== '';
+      if (!prev || (qualifies && !prevQualifies) ||
+          (qualifies === prevQualifies && (r.completedAt?.getTime() ?? 0) > (prev.completedAt?.getTime() ?? 0))) {
+        bestByUser.set(r.userId, r);
+      }
+    }
+    for (const sub of assignment.submissions) {
+      const r = bestByUser.get(sub.userId);
+      labRecordsBySubmission[sub.id] = r
+        ? {
+            experimentId: r.experimentId,
+            experimentTitle: titleMap.get(r.experimentId) ?? r.experimentId,
+            completedAt: r.completedAt,
+            timeSpent: r.timeSpent,
+            lastCode: r.lastCode,
+            score: r.score,
+          }
+        : null;
+    }
+  }
   const gradeResultsBySubmission: Record<string, ItemGradeResult[]> = {};
   for (const sub of assignment.submissions) {
     const ansObj = typeof sub.answers === 'object' && sub.answers !== null
@@ -130,6 +178,8 @@ export async function GET(
       submissions: assignment.submissions,
       gradeResultsBySubmission,
       missingStudents: missing,
+      labGate: labGate ? describeLabGate(labGate) : null,
+      labRecordsBySubmission,
     },
   });
 }

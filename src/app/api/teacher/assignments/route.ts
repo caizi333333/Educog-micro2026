@@ -12,6 +12,13 @@ const createSchema = z.object({
   deadline: z.string().datetime({ offset: true }).optional(),
   items: z.unknown(),
   status: z.enum(['DRAFT', 'PUBLISHED']).default('PUBLISHED'),
+  // 实验报告门禁：须先有合格仿真实验记录才可提交（见 src/lib/lab-gate.ts）
+  labGate: z
+    .object({
+      experimentIds: z.array(z.string().trim().min(1).max(64)).min(1).max(20),
+      minSeconds: z.number().int().min(0).max(86400),
+    })
+    .optional(),
 });
 
 async function requireTeacher(request: NextRequest) {
@@ -36,7 +43,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!parsed.success) {
     return NextResponse.json({ error: '作业参数格式无效', details: parsed.error.issues[0]?.message }, { status: 400 });
   }
-  const { title, description, classId, deadline, items: rawItems, status } = parsed.data;
+  const { title, description, classId, deadline, items: rawItems, status, labGate } = parsed.data;
 
   const accessible = await getAccessibleClassIds(payload);
   if (!accessible.includes(classId)) {
@@ -58,6 +65,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       status,
       deadline: deadline ? new Date(deadline) : null,
       items: validated.items as object[],
+      labGate: labGate ?? undefined,
       totalScore,
       publishedAt: status === 'PUBLISHED' ? new Date() : null,
     },

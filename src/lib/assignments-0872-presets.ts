@@ -1,4 +1,5 @@
 import type { AssignmentItem } from '@/lib/assignment-items';
+import type { LabGate } from '@/lib/lab-gate';
 
 export type AssignmentPreset0872 = {
   key: '0872-hw1' | '0872-hw2' | '0872-hw3' | '0872-hw4' | '0872-lab56';
@@ -6,6 +7,8 @@ export type AssignmentPreset0872 = {
   title: string;
   description: string;
   items: AssignmentItem[];
+  /** 实验报告门禁：学生须先在仿真器完成指定实验留痕（COMPLETED+用时达标+代码快照）才可提交 */
+  labGate?: LabGate;
 };
 
 // 严格对齐 2026 级 0872《微控制器应用技术》教学大纲：
@@ -1126,7 +1129,8 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
     chapterRange: '实验五六配套',
     title: '3084 实验五六配套：接线自测＋初值计算＋实验报告',
     description:
-      '对齐实验五（LED/数码管动静态显示）与实验六（蜂鸣器）：先自测接线要点，再计算定时初值与蜂鸣器参数，最后提交三段式实验报告（步骤/总结/发现与问题）。同难度异卷，客观题自动判分，报告由教师批改。',
+      '对齐实验五（LED/数码管动静态显示）与实验六（蜂鸣器）：先自测接线要点，再计算定时初值与蜂鸣器参数，最后提交三段式实验报告（步骤/总结/发现与问题）。同难度异卷，客观题自动判分，报告由教师批改。提交前须先在仿真器完成实验留痕。',
+    labGate: { experimentIds: ['exp01', 'exp04', 'exp07'], minSeconds: 180 },
     items: [
       {
         id: 'w1',

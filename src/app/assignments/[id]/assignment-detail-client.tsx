@@ -36,6 +36,21 @@ type DetailData = {
   submission: SubmissionInfo | null;
   results?: ItemGradeResult[] | null;
   student?: { id: string; name: string | null; username: string; studentId: string | null } | null;
+  labGate?: {
+    experimentIds: string[];
+    titles: string[];
+    minSeconds: number;
+    minMinutes: number;
+    hint: string;
+    record: {
+      experimentId: string;
+      experimentTitle: string;
+      completedAt: string | null;
+      timeSpent: number | null;
+      lastCode: string | null;
+      score: number | null;
+    } | null;
+  } | null;
 };
 
 export function AssignmentDetailClient() {
@@ -83,6 +98,8 @@ export function AssignmentDetailClient() {
   const overdue = detail?.deadline ? new Date(detail.deadline) < new Date() : false;
   const submission = justSubmitted ?? detail?.submission ?? null;
   const readOnly = submission !== null;
+  // 实验报告门禁：未留痕则禁止提交（服务端同样拦截，此处前置提示）
+  const labGateBlocked = Boolean(detail?.labGate && !detail.labGate.record && !submission);
 
   // 恢复未提交的本地草稿（已提交则清理本地草稿）
   useEffect(() => {
@@ -195,6 +212,22 @@ export function AssignmentDetailClient() {
         <div className="mb-4 rounded-lg border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-xs text-cyan-200">
           已自动恢复上次未提交的本地草稿，核对无误后点击底部「提交作业」即可交卷。
         </div>
+      )}
+
+      {/* 实验记录门禁提示 */}
+      {detail.labGate && !submission && (
+        detail.labGate.record ? (
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-300">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            已检测到合格实验记录：{detail.labGate.record.experimentTitle}
+            {detail.labGate.record.timeSpent ? `（用时 ${Math.round(detail.labGate.record.timeSpent / 60)} 分钟）` : ''}，可正常提交报告。
+          </div>
+        ) : (
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs text-amber-300">
+            <Lock className="h-4 w-4 shrink-0" />
+            {detail.labGate.hint}
+          </div>
+        )
       )}
 
       {/* 成绩条 */}
@@ -450,11 +483,12 @@ export function AssignmentDetailClient() {
                 : `全部 ${detail.items.length} 道题均已作答，确认提交？提交后不可修改。`;
               if (window.confirm(prompt)) void submit();
             }}
-            disabled={submitting}
+            disabled={submitting || labGateBlocked}
+            title={labGateBlocked ? '须先完成仿真实验留痕' : undefined}
             className="flex items-center gap-2 rounded-lg bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
           >
-            {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            提交作业
+            {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : labGateBlocked ? <Lock className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+            {labGateBlocked ? '先完成仿真再提交' : '提交作业'}
           </button>
         </div>
       )}

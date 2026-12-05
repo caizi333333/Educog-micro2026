@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {
   ArrowLeft, Plus, Trash2, Loader2, ClipboardList, Users, Clock,
   ChevronDown, ChevronUp, Sparkles, PenSquare, Printer, BookOpenCheck,
-  Download, Eye, EyeOff, FileArchive, CheckCircle2, XCircle,
+  Download, Eye, EyeOff, FileArchive, CheckCircle2, XCircle, FlaskConical,
 } from 'lucide-react';
 import { getStoredAccessToken } from '@/lib/auth-storage';
 import { useAuth } from '@/contexts/AuthContext';
@@ -18,6 +18,7 @@ import {
   type ItemGradeResult,
 } from '@/lib/assignment-items';
 import { ASSIGNMENT_PRESETS_0872, type AssignmentPreset0872 } from '@/lib/assignments-0872-presets';
+import type { LabGate } from '@/lib/lab-gate';
 import {
   buildClassArchiveHtml,
   buildStudentReceiptHtml,
@@ -81,6 +82,15 @@ type SubmissionRow = {
   user: { id: string; name: string | null; username: string; studentId: string | null };
 };
 
+type LabRecordView = {
+  experimentId: string;
+  experimentTitle: string;
+  completedAt: string | null;
+  timeSpent: number | null;
+  lastCode: string | null;
+  score: number | null;
+};
+
 type DetailData = {
   id: string;
   title: string;
@@ -95,6 +105,8 @@ type DetailData = {
   submissions: SubmissionRow[];
   gradeResultsBySubmission?: Record<string, ItemGradeResult[]>;
   missingStudents: { id: string; name: string | null; username: string; studentId: string | null }[];
+  labGate?: { experimentIds: string[]; titles: string[]; minSeconds: number; minMinutes: number } | null;
+  labRecordsBySubmission?: Record<string, LabRecordView | null>;
 };
 
 function toLocalDatetimeInput(iso: string | null | undefined): string {
@@ -405,6 +417,7 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
   const [deadline, setDeadline] = useState('');
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [items, setItems] = useState<ItemDraft[]>([blankItem(1)]);
+  const [labGate, setLabGate] = useState<LabGate | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -457,6 +470,7 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
   const loadPreset0872 = (preset: AssignmentPreset0872) => {
     setTitle(preset.title);
     setDescription(preset.description);
+    setLabGate(preset.labGate ?? null);
     setItems(
       preset.items.map((it) => ({
         id: it.id,
@@ -533,6 +547,7 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
           deadline: deadline ? new Date(deadline).toISOString() : undefined,
           items: payloadItems,
           status: 'PUBLISHED',
+          labGate: labGate ?? undefined,
         }),
       });
       const body = await res.json();
@@ -598,6 +613,17 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
               className="w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary" />
           </label>
         </div>
+        {labGate && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+            <FlaskConical className="h-3.5 w-3.5" />
+            <span>
+              实验记录门禁已启用：学生须先在仿真器完成 {labGate.experimentIds.join(' / ')}（用时 ≥ {Math.ceil(labGate.minSeconds / 60)} 分钟且有代码快照）才可提交。
+            </span>
+            <button type="button" onClick={() => setLabGate(null)} className="ml-auto text-amber-200/70 underline hover:text-amber-100">
+              移除门禁
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 题目编辑 */}
@@ -1162,6 +1188,43 @@ function DetailView({
                   </button>
                 </div>
               </div>
+
+              {/* 实验记录卡：门禁作业显示该生仿真留痕，便于对照报告内容 */}
+              {detail.labGate && (
+                <div className="mt-3 rounded-lg border border-cyan-400/25 bg-cyan-400/5 px-3 py-2 text-xs">
+                  {(() => {
+                    const rec = detail.labRecordsBySubmission?.[sub.id];
+                    if (!rec) {
+                      return (
+                        <span className="text-amber-400">
+                          未查到合格实验记录（{detail.labGate.titles.join(' / ')}）——报告可能为纯线上补交，请重点核对。
+                        </span>
+                      );
+                    }
+                    const mins = rec.timeSpent ? Math.round(rec.timeSpent / 60) : 0;
+                    const qualified = (rec.timeSpent ?? 0) >= detail.labGate!.minSeconds;
+                    return (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-cyan-200">
+                        <FlaskConical className="h-3.5 w-3.5" />
+                        <span className="font-medium">{rec.experimentTitle}</span>
+                        <span>用时 {mins} 分钟{qualified ? '' : '（低于门禁要求）'}</span>
+                        {rec.completedAt && <span>完成于 {fmtSubmitTime(rec.completedAt)}</span>}
+                        {rec.score !== null && <span>实验分 {rec.score}</span>}
+                        {rec.lastCode && (
+                          <details className="w-full">
+                            <summary className="cursor-pointer text-cyan-300/80 hover:text-cyan-200">
+                              查看提交时代码快照（{rec.lastCode.split('\n').length} 行）
+                            </summary>
+                            <pre className="mt-1 max-h-48 overflow-auto rounded bg-black/40 p-2 font-mono text-[11px] text-slate-200">
+                              {rec.lastCode}
+                            </pre>
+                          </details>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
 
               {isExpanded && (
                 <div className="mt-4 overflow-x-auto rounded-lg border border-border bg-muted/20 p-3">

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { gradeSubmission, resolveParams, toPublicItem, type AssignmentItem } from '@/lib/assignment-items';
+import { describeLabGate, findQualifyingLabRecord, labGateHint, parseLabGate } from '@/lib/lab-gate';
 
 // 学生查看作业详情：按自己学号播种的参数渲染题目，答案不下发。
 // 已提交过则连同自己的得分/批改结果一起返回。
@@ -21,7 +22,7 @@ export async function GET(
     where: { id },
     select: {
       id: true, title: true, description: true, status: true, deadline: true,
-      totalScore: true, items: true, classId: true,
+      totalScore: true, items: true, classId: true, labGate: true,
       classGroup: { select: { name: true, courseName: true, semester: true } },
     },
   });
@@ -70,6 +71,16 @@ export async function GET(
     select: { id: true, name: true, username: true, studentId: true },
   });
 
+  // 实验报告门禁：有 gate 时附带学生是否已有合格仿真记录
+  const labGate = parseLabGate(assignment.labGate);
+  const labGateState = labGate
+    ? {
+        ...describeLabGate(labGate),
+        hint: labGateHint(labGate),
+        record: await findQualifyingLabRecord(payload.userId, labGate),
+      }
+    : null;
+
   return NextResponse.json({
     success: true,
     data: {
@@ -85,6 +96,7 @@ export async function GET(
       submission,
       results: gradedResults,
       student: studentUser,
+      labGate: labGateState,
     },
   });
 }
