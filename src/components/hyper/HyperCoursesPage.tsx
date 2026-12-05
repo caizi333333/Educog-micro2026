@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { experiments as staticExperiments, type ExperimentConfig, getExperimentConfig } from '@/lib/experiment-config';
+import { visibilityFor, unitScope, experimentScope, type CourseCode } from '@/lib/course-scope';
 import {
   buildHyperExperiments,
   fetchHyperJson,
@@ -349,6 +350,7 @@ type CourseNavigationProps = {
   isTeacher: boolean;
   isAuthenticated: boolean;
   showPersonalProgress: boolean;
+  courseCode?: CourseCode | null;
 };
 
 function CourseSideNav({
@@ -364,6 +366,7 @@ function CourseSideNav({
   isTeacher,
   isAuthenticated,
   showPersonalProgress,
+  courseCode,
 }: CourseNavigationProps) {
   const navClass = (active: boolean) =>
     cn(
@@ -375,7 +378,7 @@ function CourseSideNav({
     <aside className="glass-hover order-2 hidden rounded-md border border-white/[0.08] bg-white/[0.035] p-3 transition-all lg:order-1 lg:sticky lg:top-20 lg:block lg:self-start">
       <div className="border-b border-white/[0.08] px-2 pb-3">
         <div className="font-mono text-xs text-slate-400">当前课程</div>
-        <div className="mt-1 text-sm font-semibold text-slate-100">《微控制器原理及应用技术》</div>
+        <div className="mt-1 text-sm font-semibold text-slate-100">{courseCode === '0872' ? '《微控制器应用技术》' : '《微控制器原理及应用技术》'}</div>
         <div className="mt-1 text-xs text-slate-400">8051 · AT89C52 · 实验工作台</div>
       </div>
 
@@ -603,19 +606,27 @@ function ResourceChip({ resource, chapter }: { resource: KnowledgePointResource;
   );
 }
 
-function CourseUnitOverview() {
+function CourseUnitOverview({ courseCode }: { courseCode: CourseCode | null }) {
+  const visibleChapters = courseChapters.filter((chapter) => {
+    const tag = unitScope(chapter.chapter);
+    if (!tag) return true;
+    return visibilityFor(tag.scope, courseCode) !== 'other-course';
+  });
   return (
     <section aria-labelledby="unit-overview-title" data-tone="course" className="edu-surface edu-cell-enter mb-5">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <div className="edu-surface-kicker font-mono uppercase tracking-[0.13em]" data-tone="course">Course Structure · 课程结构</div>
-          <h2 id="unit-overview-title" className="mt-1.5 text-xl font-semibold text-slate-50">10 个平台单元</h2>
+          <h2 id="unit-overview-title" className="mt-1.5 text-xl font-semibold text-slate-50">{visibleChapters.length} 个平台单元{courseCode ? `（按 ${courseCode} 大纲过滤标注）` : ''}</h2>
         </div>
         <span className="text-xs text-slate-400">选择单元后查看知识点与资源</span>
       </div>
       <CellGrid className="grid-cols-2 xl:grid-cols-5">
-        {courseChapters.map((chapter) => {
+        {visibleChapters.map((chapter) => {
           const topicCount = getChildPoints(chapter.id).filter((point) => point.level === 2).length;
+          const tag = unitScope(chapter.chapter);
+          const isExtension = tag?.scope === 'extension';
+          const note = tag && courseCode ? tag.syllabusNote[courseCode] : null;
           return (
             <a
               key={chapter.id}
@@ -626,9 +637,15 @@ function CourseUnitOverview() {
                 className: 'group block min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/70',
               })}
             >
-              <span className="font-mono text-xs text-cyan-200">单元 {chapter.chapter}</span>
+              <span className="flex items-center gap-1.5">
+                <span className="font-mono text-xs text-cyan-200">单元 {chapter.chapter}</span>
+                {isExtension && (
+                  <span className="rounded border border-amber-300/40 bg-amber-300/10 px-1 py-px font-mono text-[10px] text-amber-200" title={note ?? '大纲外拓展内容'}>拓展</span>
+                )}
+              </span>
               <span className="mt-2 block text-sm font-semibold leading-5 text-slate-100 group-hover:text-cyan-50">{chapter.name}</span>
               <span className="mt-1.5 block text-xs text-slate-400">{topicCount} 个主题</span>
+              {note && <span className="mt-1 block text-[11px] leading-4 text-slate-500">{note}</span>}
             </a>
           );
         })}
@@ -1277,11 +1294,13 @@ function CourseChaptersView({
   isPublicShell,
   role,
   onClearQuery,
+  courseCode,
 }: {
   query: string;
   isPublicShell: boolean;
   role?: string | null;
   onClearQuery: () => void;
+  courseCode: CourseCode | null;
 }) {
   const isSearching = query.trim().length > 0;
   const filteredChapters = useMemo(() => {
@@ -1298,7 +1317,7 @@ function CourseChaptersView({
     <div className="order-1 min-w-0 lg:order-2">
       {!isSearching && (
         <>
-          <CourseUnitOverview />
+          <CourseUnitOverview courseCode={courseCode} />
           <SampleLessonPanel isPublicShell={isPublicShell} role={role} />
           <CourseMaterialPanel />
           <CourseTopicAlignmentPanel onSelectUnit={onClearQuery} />
@@ -1437,8 +1456,39 @@ function WorkshopEntryCard() {
 
 export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {}) {
   const { user, loading: authLoading } = useAuth();
+  const [courseCode, setCourseCode] = useState<CourseCode | null>(null);
+  const [courseScopeLoaded, setCourseScopeLoaded] = useState(false);
+
+  // 课程视角：按学生所在班级的 courseCode 过滤/标注大纲外内容；未登录或未分班不隔离
+  useEffect(() => {
+    let active = true;
+    async function loadScope() {
+      const token = getStoredAccessToken();
+      if (!token) { if (active) setCourseScopeLoaded(true); return; }
+      try {
+        const res = await fetch('/api/course-scope', { headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok) return;
+        const json = await res.json();
+        const code = json?.data?.courseCode;
+        if (active && (code === '0872' || code === '3084')) setCourseCode(code);
+      } catch {
+        // 保持不隔离
+      } finally {
+        if (active) setCourseScopeLoaded(true);
+      }
+    }
+    void loadScope();
+    return () => { active = false; };
+  }, [user?.id]);
+
   const showPersonalProgress = !authLoading && user?.role === 'STUDENT';
   const [experimentCatalog, setExperimentCatalog] = useState<ExperimentConfig[]>(staticExperiments);
+  // 大纲视角过滤：另一门课专属实验对本课程学生隔离；拓展实验保留（卡片上另行标注）
+  const scopedExperimentCatalog = experimentCatalog.filter((exp) => {
+    const tag = experimentScope(exp.id);
+    if (!tag) return true;
+    return visibilityFor(tag.scope, courseCode) !== 'other-course';
+  });
   const [labs, setLabs] = useState<HyperExperimentCard[]>(() => buildHyperExperiments(staticExperiments, []));
   const [loading, setLoading] = useState(true);
   const [recordsError, setRecordsError] = useState<string | null>(null);
@@ -1520,13 +1570,13 @@ export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {})
       setLoading(true);
       setRecordsError(null);
       if (!showPersonalProgress) {
-        setLabs(buildHyperExperiments(experimentCatalog, []));
+        setLabs(buildHyperExperiments(scopedExperimentCatalog, []));
         setLoading(false);
         return;
       }
       const token = getStoredAccessToken();
       if (!token) {
-        setLabs(buildHyperExperiments(experimentCatalog, []));
+        setLabs(buildHyperExperiments(scopedExperimentCatalog, []));
         if (user) setRecordsError('登录凭据尚未恢复，个人实验完成状态无法确认。');
         setLoading(false);
         return;
@@ -1534,7 +1584,7 @@ export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {})
       const result = await fetchHyperJson<unknown>('/api/experiments/save', token);
       if (!active) return;
       if (!result.ok) {
-        setLabs(buildHyperExperiments(experimentCatalog, []));
+        setLabs(buildHyperExperiments(scopedExperimentCatalog, []));
         setRecordsError(
           result.status === 401 || result.status === 403
             ? '登录状态已失效，个人实验完成状态无法确认。'
@@ -1544,19 +1594,19 @@ export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {})
         return;
       }
       if (!isExperimentRecordsPayload(result.data)) {
-        setLabs(buildHyperExperiments(experimentCatalog, []));
+        setLabs(buildHyperExperiments(scopedExperimentCatalog, []));
         setRecordsError('个人实验进度返回格式异常；下方完成状态尚未确认。');
         setLoading(false);
         return;
       }
-      setLabs(buildHyperExperiments(experimentCatalog, normalizeExperimentRecords(result.data)));
+      setLabs(buildHyperExperiments(scopedExperimentCatalog, normalizeExperimentRecords(result.data)));
       setLoading(false);
     }
     void loadRecords();
     return () => {
       active = false;
     };
-  }, [experimentCatalog, recordsReloadKey, showPersonalProgress, user?.id]);
+  }, [scopedExperimentCatalog, recordsReloadKey, showPersonalProgress, user?.id]);
 
   const topics = useMemo(() => Array.from(new Set(labs.map((lab) => lab.topic))), [labs]);
   const continueLab = useMemo(() => getContinueExperiment(labs), [labs]);
@@ -1668,6 +1718,7 @@ export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {})
           isTeacher={user?.role === 'TEACHER' || user?.role === 'ADMIN'}
           isAuthenticated={Boolean(user)}
           showPersonalProgress={showPersonalProgress}
+          courseCode={courseCode}
         />
         <CourseSideNav
           topics={topics}
@@ -1682,6 +1733,7 @@ export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {})
           isTeacher={user?.role === 'TEACHER' || user?.role === 'ADMIN'}
           isAuthenticated={Boolean(user)}
           showPersonalProgress={showPersonalProgress}
+          courseCode={courseCode}
         />
 
         {section === 'chapters' ? (
@@ -1690,6 +1742,7 @@ export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {})
             isPublicShell={isPublicShell}
             role={user?.role}
             onClearQuery={() => setQuery('')}
+            courseCode={courseCode}
           />
         ) : (
           <div className="order-1 min-w-0 lg:order-2">

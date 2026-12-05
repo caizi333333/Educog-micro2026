@@ -64,6 +64,7 @@ model ClassGroup {
   name           String
   inviteCode     String            @unique
   courseName     String?
+  courseCode     String?           // 课程号归属：0872 | 3084（null=未归属/通用）
   semester       String?
   teacherId      String?
   creationRequestKey String?           @unique

@@ -48,6 +48,8 @@ import {
   validateExperimentObservation,
   type ExperimentConfig,
 } from '@/lib/experiment-config';
+import { visibilityFor, experimentScope, type CourseCode } from '@/lib/course-scope';
+import { getStoredAccessToken } from '@/lib/auth-storage';
 
 import ExperimentSelector from '@/components/simulation/ExperimentSelector';
 import CodeEditor from '@/components/simulation/CodeEditor';
@@ -136,6 +138,25 @@ export default function SimulationPage(): React.JSX.Element {
   const [activeRightTab, setActiveRightTab] = useState<'registers' | 'memory' | 'console' | 'trace' | 'guide' | 'ai'>('registers');
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [experiments, setExperiments] = useState<ExperimentConfig[]>(staticExperiments);
+  const [courseCode, setCourseCode] = useState<CourseCode | null>(null);
+
+  // 课程视角：0872/3084 按班隔离另一门课的专属实验（拓展项目保留并标注）
+  useEffect(() => {
+    let active = true;
+    async function loadScope(): Promise<void> {
+      const token = getStoredAccessToken();
+      if (!token) return;
+      try {
+        const res = await fetch('/api/course-scope', { headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok) return;
+        const json = await res.json();
+        const code = json?.data?.courseCode;
+        if (active && (code === '0872' || code === '3084')) setCourseCode(code);
+      } catch { /* 保持不隔离 */ }
+    }
+    void loadScope();
+    return (): void => { active = false; };
+  }, []);
   const [guideDismissed, setGuideDismissed] = useState<boolean>(
     () => typeof window !== 'undefined' && localStorage.getItem('sim_guide_dismissed') === '1',
   );
@@ -738,7 +759,11 @@ export default function SimulationPage(): React.JSX.Element {
             sidebarOpen ? "h-64 w-full lg:h-auto lg:w-[260px]" : "h-0 w-full lg:h-auto lg:w-0"
           )}>
             <ExperimentSelector
-              experiments={experiments}
+              experiments={experiments.filter((exp) => {
+                const tag = experimentScope(exp.id);
+                if (!tag) return true;
+                return visibilityFor(tag.scope, courseCode) !== 'other-course';
+              })}
               selectedExperiment={localSelectedExperiment ?? selectedExperiment}
               onExperimentSelect={(id) => setLocalSelectedExperiment(id)}
               onLoadExperiment={openExperiment}
