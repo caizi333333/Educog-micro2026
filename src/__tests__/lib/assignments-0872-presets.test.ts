@@ -5,13 +5,15 @@ import {
 } from '@/lib/assignment-archive';
 import {
   gradeSubmission,
+  resolveItemVariant,
   resolveParams,
   toPublicItem,
   validateItems,
 } from '@/lib/assignment-items';
+import { buildZipBytes, sanitizeArchiveFilename, utf8Bytes } from '@/lib/zip-store';
 
 describe('0872 新大纲全自动批改作业预设与归档导出', () => {
-  it('全部 4 套预设通过 validateItems 边界校验、满分 100 且不含任何主观题或超纲词', () => {
+  it('全部 4 套预设通过 validateItems 边界校验、满分 100、100% 题目支持异卷变化且不含超纲词', () => {
     expect(ASSIGNMENT_PRESETS_0872).toHaveLength(4);
     const forbidden = /\bC51\b|C语言|\bsbit\b|\bvoid\b|I2C|IIC|\bSPI\b|DS18B20|AT24C|PCB|Gerber|ADC080[49]|DAC0832|CD4051|步进电机|直流电机|蜂鸣器|LCD|1602|RISC-V|ESP8266|MQTT/i;
 
@@ -23,31 +25,49 @@ describe('0872 新大纲全自动批改作业预设与归档导出', () => {
       expect(total).toBe(100);
       expect(preset.items.some((item) => item.type === 'subjective')).toBe(false);
 
+      // 每道题都必须配置参数化或同难度等价变体（>=2 个附加变体即至少 3 套）
+      for (const item of preset.items) {
+        const hasParams = (item.params?.length ?? 0) > 0;
+        const hasVariants = (item.variants?.length ?? 0) >= 1;
+        expect(hasParams || hasVariants).toBe(true);
+      }
+
       const serialized = JSON.stringify(preset);
       expect(serialized).not.toMatch(forbidden);
     }
   });
 
-  it('按学生播种的参数化题目均能通过自动批改拿到满分（涵盖 4 套预设）', () => {
+  it('同难度异卷：10 名学生各自拿到不同题干/数值且都能拿满分，直接抄别人答案无法拿满分', () => {
+    const students = Array.from({ length: 10 }, (_, i) => `stu-${String(i + 1).padStart(3, '0')}`);
+
     for (const preset of ASSIGNMENT_PRESETS_0872) {
-      for (const userId of ['stu-001', 'stu-002', 'stu-103']) {
+      const renderedPapers = new Map<string, string>();
+      const answersByStudent = new Map<string, Record<string, unknown>>();
+
+      for (const userId of students) {
         const answers: Record<string, unknown> = {};
+        const stems: string[] = [];
+
         for (const item of preset.items) {
+          const { item: activeItem } = resolveItemVariant(item, userId, preset.key);
           const params = resolveParams(item, userId, preset.key);
           const pub = toPublicItem(item, params, { userId, assignmentId: preset.key });
-          if (item.type === 'mcq') {
-            const expectedText = item.options[item.answer];
-            // 反查洗牌后正确答案在学生视图中的下标
+          stems.push(pub.question);
+
+          if (activeItem.type === 'mcq') {
+            const expectedText = activeItem.options[activeItem.answer];
             const displayIdx = pub.type === 'mcq'
               ? pub.options.findIndex((o) => {
-                  const expectedResolved = toPublicItem({ ...item, options: [expectedText], answer: 0 }, params);
-                  return expectedResolved.type === 'mcq' && o === expectedResolved.options[0];
+                  const singlePub = toPublicItem(
+                    { ...activeItem, options: [expectedText], answer: 0, variants: undefined },
+                    params,
+                  );
+                  return singlePub.type === 'mcq' && o === singlePub.options[0];
                 })
               : -1;
             expect(displayIdx).toBeGreaterThanOrEqual(0);
             answers[item.id] = displayIdx;
-          } else if (item.type === 'numeric') {
-            // 先拿正确数值，验证 gradeSubmission 可全对
+          } else if (activeItem.type === 'numeric') {
             const seeded = gradeSubmission([item], preset.key, userId, {});
             const firstRes = seeded.results[0];
             const ansMap: Record<string, string> = {};
@@ -57,9 +77,25 @@ describe('0872 新大纲全自动批改作业预设与归档导出', () => {
             answers[item.id] = ansMap;
           }
         }
+
         const graded = gradeSubmission(preset.items, preset.key, userId, answers);
         expect(graded.objectiveScore).toBe(100);
+        renderedPapers.set(userId, stems.join('\n'));
+        answersByStudent.set(userId, answers);
       }
+
+      // 验证不同学生得到的试卷文本有明显差异（10 人中绝大部分乃至全部互不相同）
+      const uniquePaperCount = new Set(renderedPapers.values()).size;
+      expect(uniquePaperCount).toBeGreaterThanOrEqual(9);
+
+      // 拿第 1 个学生的答案直接交到第 2 个学生名下，防抄机制生效（不能拿满分）
+      const copied = gradeSubmission(
+        preset.items,
+        preset.key,
+        students[1]!,
+        answersByStudent.get(students[0]!)!,
+      );
+      expect(copied.objectiveScore).toBeLessThan(100);
     }
   });
 
@@ -121,8 +157,33 @@ describe('0872 新大纲全自动批改作业预设与归档导出', () => {
       totalScore: 100,
       items: preset.items,
       submission: submissions[0]!,
+      teacherName: '孙延才',
     });
     expect(receiptHtml).toContain('课程平时作业电子留痕归档单');
     expect(receiptHtml).toContain('任课教师复核签字');
+    expect(receiptHtml).toContain('卷号特征 / 防抄校验码');
+    expect(receiptHtml).toContain('孙延才');
+  });
+
+  it('ZIP 打包器支持中文文件名（UTF-8 标记）与规范 PKZIP 头部结构', () => {
+    expect(sanitizeArchiveFilename('2024/0872 张三:作业 1.pdf')).toBe('2024_0872_张三_作业_1.pdf');
+
+    const payloadA = utf8Bytes('学生A答卷内容');
+    const payloadB = new Uint8Array([0x25, 0x50, 0x44, 0x46]); // %PDF
+    const zip = buildZipBytes([
+      { name: '01_20240001_张三.html', data: payloadA },
+      { name: '02_20240002_李四.pdf', data: payloadB },
+    ]);
+
+    const dv = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+    // 第一个 Local File Header 签名与 UTF-8 flag (0x0800)
+    expect(dv.getUint32(0, true)).toBe(0x04034b50);
+    expect(dv.getUint16(6, true)).toBe(0x0800);
+    // EOCD 签名与条目数（末尾 22 字节）
+    const eocdOffset = zip.length - 22;
+    expect(dv.getUint32(eocdOffset, true)).toBe(0x06054b50);
+    expect(dv.getUint16(eocdOffset + 10, true)).toBe(2);
+    // 中文文件名以 UTF-8 原样存在于二进制流中
+    expect(Buffer.from(zip).toString('utf8')).toContain('01_20240001_张三.html');
   });
 });

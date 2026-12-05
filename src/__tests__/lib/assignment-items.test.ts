@@ -1,4 +1,5 @@
 import {
+  resolveItemVariant,
   resolveParams,
   evalExpr,
   interpolate,
@@ -389,5 +390,126 @@ describe('validateItems 空位标记', () => {
       },
     ]);
     expect(result.ok).toBe(true);
+  });
+});
+
+// ============ 同难度等价变体（variants） ============
+
+describe('resolveItemVariant 同难度等价变体分卷与批改', () => {
+  const variantNumeric: NumericItem = {
+    id: 'qv1',
+    type: 'numeric',
+    question: '原题干 {n} 填入 {{a}}',
+    blanks: [{ key: 'a', answer: '{n + 1}' }],
+    params: [{ name: 'n', min: 10, max: 30 }],
+    score: 10,
+    variants: [
+      {
+        question: '变体1 {m} 填入 {{b}}',
+        blanks: [{ key: 'b', answer: '{m * 2}' }],
+        params: [{ name: 'm', min: 5, max: 15 }],
+      },
+      {
+        question: '变体2 常量填入 {{c}}',
+        blanks: [{ key: 'c', answer: '42' }],
+      },
+    ],
+  };
+
+  const variantMcq: McqItem = {
+    id: 'qvm',
+    type: 'mcq',
+    question: '原选择题',
+    options: ['对0', '错1', '错2', '错3'],
+    answer: 0,
+    score: 10,
+    variants: [
+      {
+        question: '变体选择题',
+        options: ['V错', 'V对', 'V错2', 'V错3'],
+        answer: 1,
+      },
+    ],
+  };
+
+  it('同一学生同一作业命中恒定变体，不同学生分布到不同变体且参数跟随变体生效', () => {
+    const first = resolveItemVariant(variantNumeric, 'stu-1', 'asg-1');
+    const second = resolveItemVariant(variantNumeric, 'stu-1', 'asg-1');
+    expect(first.variantIndex).toBe(second.variantIndex);
+    expect(first.variantCount).toBe(3);
+
+    const seen = new Set<number>();
+    for (let i = 0; i < 30; i++) {
+      seen.add(resolveItemVariant(variantNumeric, `stu-${i}`, 'asg-1').variantIndex);
+    }
+    expect(seen.size).toBe(3);
+  });
+
+  it('gradeSubmission / toPublicItem 按学生实得变体与洗牌选项判分，并输出 variantByItem', async () => {
+    const { shuffleMcqOrder } = await import('@/lib/assignment-items');
+    for (let i = 0; i < 10; i++) {
+      const uid = `u-var-${i}`;
+      const { item: activeNum } = resolveItemVariant(variantNumeric, uid, 'asg-v');
+      const numParams = resolveParams(variantNumeric, uid, 'asg-v');
+      const numAns: Record<string, string> = {};
+      for (const b of activeNum.blanks) {
+        numAns[b.key] = interpolate(b.answer, numParams);
+      }
+
+      const { item: activeMcq } = resolveItemVariant(variantMcq, uid, 'asg-v');
+      const mcqOrder = shuffleMcqOrder(activeMcq, uid, 'asg-v');
+      const mcqDisplayIdx = mcqOrder.indexOf(activeMcq.answer);
+
+      const pubMcq = toPublicItem(variantMcq, {}, { userId: uid, assignmentId: 'asg-v' });
+      expect(pubMcq.question).toBe(activeMcq.question);
+
+      const graded = gradeSubmission([variantNumeric, variantMcq], 'asg-v', uid, {
+        qv1: numAns,
+        qvm: mcqDisplayIdx,
+      });
+      expect(graded.objectiveScore).toBe(20);
+      expect(graded.variantByItem.qv1).toBeGreaterThanOrEqual(0);
+      expect(graded.variantByItem.qvm).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('validateItems 拦截变体内部的越界表达式或缺少选项', () => {
+    const badExpr = validateItems([
+      {
+        id: 'q1',
+        type: 'numeric',
+        question: '基准 {n}',
+        blanks: [{ key: 'a', answer: '{n}' }],
+        params: [{ name: 'n', min: 1, max: 5 }],
+        score: 10,
+        variants: [
+          {
+            question: '越界 {BCD(n + 20)}',
+            blanks: [{ key: 'a', answer: '{n}' }],
+            params: [{ name: 'n', min: 80, max: 90 }],
+          },
+        ],
+      },
+    ]);
+    expect(badExpr.ok).toBe(false);
+
+    const badMcq = validateItems([
+      {
+        id: 'q2',
+        type: 'mcq',
+        question: '基准',
+        options: ['A', 'B'],
+        answer: 0,
+        score: 10,
+        variants: [
+          {
+            question: '错误下标',
+            options: ['A', 'B'],
+            answer: 4,
+          },
+        ],
+      },
+    ]);
+    expect(badMcq.ok).toBe(false);
   });
 });

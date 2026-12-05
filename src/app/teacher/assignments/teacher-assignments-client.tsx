@@ -5,13 +5,31 @@ import Link from 'next/link';
 import {
   ArrowLeft, Plus, Trash2, Loader2, ClipboardList, Users, Clock,
   ChevronDown, ChevronUp, Sparkles, PenSquare, Printer, BookOpenCheck,
+  Download, Eye, EyeOff, FileArchive, CheckCircle2, XCircle,
 } from 'lucide-react';
 import { getStoredAccessToken } from '@/lib/auth-storage';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
-import type { AssignmentItem, ItemGradeResult } from '@/lib/assignment-items';
+import {
+  gradeSubmission,
+  resolveParams,
+  toPublicItem,
+  type AssignmentItem,
+  type ItemGradeResult,
+} from '@/lib/assignment-items';
 import { ASSIGNMENT_PRESETS_0872, type AssignmentPreset0872 } from '@/lib/assignments-0872-presets';
-import { buildClassArchiveHtml, openPrintableHtml, type ArchiveScope } from '@/lib/assignment-archive';
+import {
+  buildClassArchiveHtml,
+  buildStudentReceiptHtml,
+  openPrintableHtml,
+  type ArchiveScope,
+} from '@/lib/assignment-archive';
+import {
+  downloadAllStudentsHtmlZip,
+  downloadAllStudentsPdfZip,
+  downloadStudentPdf,
+} from '@/lib/assignment-pdf';
+import { sanitizeArchiveFilename } from '@/lib/zip-store';
 
 // ============ 类型 ============
 
@@ -46,6 +64,7 @@ type ItemDraft = {
   // 参数化
   params: ParamDraft[];
   showParams: boolean;
+  variants?: AssignmentItem['variants'];
 };
 
 type SubmissionRow = {
@@ -422,6 +441,7 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
           step: p.step !== undefined ? String(p.step) : undefined,
         })),
         showParams: (it.params ?? []).length > 0,
+        variants: it.variants,
       })),
     );
   };
@@ -449,6 +469,7 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
         question: it.question,
         score,
         ...(params.length > 0 ? { params } : {}),
+        ...(it.variants && it.variants.length > 0 ? { variants: it.variants } : {}),
       };
       if (it.type === 'mcq') {
         const options = it.options.map((o) => o.trim()).filter((o) => o !== '');
@@ -598,6 +619,11 @@ function ItemEditor({
             <option value="numeric">数值填空</option>
             <option value="subjective">主观简答</option>
           </select>
+          {item.variants && item.variants.length > 0 && (
+            <span className="rounded-full bg-cyan-400/15 px-2 py-0.5 text-[11px] font-medium text-cyan-300">
+              含 {item.variants.length + 1} 套同难度等价变体
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <label className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -706,23 +732,105 @@ function DetailView({
 }) {
   const [grading, setGrading] = useState<Record<string, { score: string; feedback: string }>>({});
   const [saving, setSaving] = useState('');
+  const [expandedSubIds, setExpandedSubIds] = useState<Record<string, boolean>>({});
+  const [downloadingSubId, setDownloadingSubId] = useState('');
+  const [zipProgress, setZipProgress] = useState<{ done: number; total: number; label: string } | null>(null);
+  const [exportError, setExportError] = useState('');
   const subjectiveItems = detail.items.filter((it) => it.type === 'subjective');
   const hasSubjective = subjectiveItems.length > 0;
 
+  const fmtSubmitTime = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const archiveBase = {
+    assignmentId: detail.id,
+    title: detail.title,
+    description: detail.description,
+    className: detail.className,
+    courseName: detail.courseName,
+    semester: detail.semester,
+    deadline: detail.deadline,
+    totalScore: detail.totalScore,
+    items: detail.items,
+    submissions: detail.submissions,
+    missingStudents: detail.missingStudents,
+    teacherName,
+  };
+
   const exportArchivePdf = (scope: ArchiveScope) => {
-    const html = buildClassArchiveHtml({
+    const html = buildClassArchiveHtml({ ...archiveBase, scope });
+    openPrintableHtml(html);
+  };
+
+  const handleDownloadPdfZip = async () => {
+    setExportError('');
+    setZipProgress({ done: 0, total: 1 + detail.submissions.length, label: '准备导出' });
+    try {
+      await downloadAllStudentsPdfZip(archiveBase, (done, total, label) => {
+        setZipProgress({ done, total, label });
+      });
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : '打包 PDF 失败，请改用「秒下 HTML (.zip)」或整班打印。');
+    } finally {
+      setZipProgress(null);
+    }
+  };
+
+  const handleDownloadHtmlZip = () => {
+    setExportError('');
+    try {
+      downloadAllStudentsHtmlZip(archiveBase);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : '导出 HTML 压缩包失败');
+    }
+  };
+
+  const handleSingleStudentPdf = async (sub: SubmissionRow) => {
+    setExportError('');
+    setDownloadingSubId(sub.id);
+    try {
+      const stuCode = sanitizeArchiveFilename(sub.user.studentId ?? sub.user.username);
+      const stuName = sanitizeArchiveFilename(sub.user.name ?? sub.user.username);
+      const titlePart = sanitizeArchiveFilename(detail.title);
+      await downloadStudentPdf(
+        {
+          assignmentId: detail.id,
+          submissionId: sub.id,
+          title: detail.title,
+          className: detail.className,
+          courseName: detail.courseName,
+          semester: detail.semester,
+          totalScore: detail.totalScore,
+          items: detail.items,
+          submission: sub,
+          results: detail.gradeResultsBySubmission?.[sub.id],
+          teacherName,
+        },
+        `${stuCode}_${stuName}_${titlePart}.pdf`,
+      );
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : '生成个人 PDF 失败，请尝试右侧「打印」保存 PDF。');
+    } finally {
+      setDownloadingSubId('');
+    }
+  };
+
+  const handleSingleStudentPrint = (sub: SubmissionRow) => {
+    const html = buildStudentReceiptHtml({
       assignmentId: detail.id,
+      submissionId: sub.id,
       title: detail.title,
-      description: detail.description,
       className: detail.className,
       courseName: detail.courseName,
       semester: detail.semester,
-      deadline: detail.deadline,
       totalScore: detail.totalScore,
       items: detail.items,
-      submissions: detail.submissions,
-      missingStudents: detail.missingStudents,
-      scope,
+      submission: sub,
+      results: detail.gradeResultsBySubmission?.[sub.id],
       teacherName,
     });
     openPrintableHtml(html);
@@ -766,27 +874,50 @@ function DetailView({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={Boolean(zipProgress)}
+            onClick={() => void handleDownloadPdfZip()}
+            className="flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-60"
+          >
+            {zipProgress ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileArchive className="h-3.5 w-3.5" />}
+            {zipProgress ? `正在生成 ${zipProgress.done}/${zipProgress.total}（${zipProgress.label}）…` : '打包下载每生 PDF (.zip)'}
+          </button>
+          <button
+            type="button"
+            disabled={Boolean(zipProgress)}
+            onClick={handleDownloadHtmlZip}
+            className="flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60 disabled:opacity-60"
+          >
+            <Download className="h-3.5 w-3.5 text-cyan-300" /> 秒下每生答卷 HTML (.zip)
+          </button>
+          <button
+            type="button"
             onClick={() => exportArchivePdf('summary')}
             className="flex min-h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.09]"
           >
-            <Printer className="h-3.5 w-3.5 text-cyan-300" /> 汇总表 PDF（含签字栏）
+            <Printer className="h-3.5 w-3.5 text-cyan-300" /> 汇总表打印（含签字栏）
           </button>
           <button
             type="button"
             onClick={() => exportArchivePdf('sample')}
             className="flex min-h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.09]"
           >
-            <Printer className="h-3.5 w-3.5 text-emerald-300" /> 汇总 + 3份样卷 PDF
+            <Printer className="h-3.5 w-3.5 text-emerald-300" /> 汇总 + 3份样卷打印
           </button>
           <button
             type="button"
             onClick={() => exportArchivePdf('all')}
             className="flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-300/35 bg-cyan-300/15 px-3 py-1.5 text-xs font-semibold text-cyan-100 hover:bg-cyan-300/25"
           >
-            <Printer className="h-3.5 w-3.5" /> 整班完整归档 PDF
+            <Printer className="h-3.5 w-3.5" /> 整班合并打印 PDF
           </button>
         </div>
       </div>
+
+      {exportError && (
+        <div className="mb-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs text-rose-400">
+          {exportError}
+        </div>
+      )}
 
       {hasSubjective && (
         <div className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs text-amber-400">
@@ -798,13 +929,28 @@ function DetailView({
         {detail.submissions.map((sub) => {
           const name = sub.user.name ?? sub.user.username;
           const draft = grading[sub.id] ?? { score: '', feedback: '' };
+          const isExpanded = Boolean(expandedSubIds[sub.id]);
+          const isDownloadingThis = downloadingSubId === sub.id;
+          const results = isExpanded
+            ? (detail.gradeResultsBySubmission?.[sub.id]
+                ?? gradeSubmission(detail.items, detail.id, sub.userId, sub.answers).results)
+            : [];
+          const resultMap = new Map(results.map((r) => [r.itemId, r]));
+
           return (
             <div key={sub.id} className="rounded-xl border border-border bg-card p-5">
-              <div className="flex items-center justify-between">
-                <div className="font-medium text-foreground">
-                  {name} <span className="ml-1 text-xs text-muted-foreground">{sub.user.studentId ?? sub.user.username}</span>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-foreground">{name}</span>
+                  <span className="text-xs text-muted-foreground">{sub.user.studentId ?? sub.user.username}</span>
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                    提交 {fmtSubmitTime(sub.submittedAt)}
+                  </span>
+                  <span className="rounded-full border border-cyan-400/25 bg-cyan-400/10 px-2 py-0.5 text-[11px] font-mono text-cyan-300">
+                    异卷核验 {sub.id.slice(-6).toUpperCase()}
+                  </span>
                 </div>
-                <div className="flex items-center gap-2 text-sm">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
                   {sub.objectiveScore !== null && (
                     <span className="rounded-full bg-cyan-400/10 px-2.5 py-0.5 text-xs text-cyan-300">客观 {sub.objectiveScore}</span>
                   )}
@@ -817,8 +963,109 @@ function DetailView({
                   <span className={cn('text-xs', sub.status === 'GRADED' ? 'text-emerald-500' : 'text-amber-500')}>
                     {sub.status === 'GRADED' ? '已批改' : '待批改'}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedSubIds((prev) => ({ ...prev, [sub.id]: !prev[sub.id] }))}
+                    className="flex min-h-8 items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs text-foreground hover:bg-muted/60"
+                  >
+                    {isExpanded ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    {isExpanded ? '收起答卷' : '查看答卷'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isDownloadingThis || Boolean(zipProgress)}
+                    onClick={() => void handleSingleStudentPdf(sub)}
+                    className="flex min-h-8 items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1 text-xs font-medium text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50"
+                  >
+                    {isDownloadingThis ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                    下载 PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSingleStudentPrint(sub)}
+                    className="flex min-h-8 items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                  >
+                    <Printer className="h-3.5 w-3.5" /> 打印
+                  </button>
                 </div>
               </div>
+
+              {isExpanded && (
+                <div className="mt-4 overflow-x-auto rounded-lg border border-border bg-muted/20 p-3">
+                  <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
+                    <span>以下为系统按 {name}（{sub.user.studentId ?? sub.user.username}）学号抽取的实得变体与参数卷明细：</span>
+                  </div>
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-border text-muted-foreground">
+                        <th className="w-12 py-1.5 pr-2">题号</th>
+                        <th className="py-1.5 pr-3">实得题目（含个人变体/参数）</th>
+                        <th className="w-36 py-1.5 pr-3">学生作答</th>
+                        <th className="w-36 py-1.5 pr-3">参考答案</th>
+                        <th className="w-20 py-1.5 text-right">得分</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/60">
+                      {detail.items.map((item, idx) => {
+                        const resolvedParams = resolveParams(item, sub.userId, detail.id);
+                        const pub = toPublicItem(item, resolvedParams, { userId: sub.userId, assignmentId: detail.id });
+                        const grade = resultMap.get(item.id);
+                        const rawAns = (sub.answers as Record<string, unknown>)[item.id];
+                        let gotText = '（未作答）';
+                        let expText = '—';
+
+                        if (pub.type === 'mcq') {
+                          const chosen = typeof rawAns === 'number' ? rawAns : parseInt(String(rawAns ?? ''), 10);
+                          if (!Number.isNaN(chosen) && pub.options[chosen] !== undefined) {
+                            gotText = `${String.fromCharCode(65 + chosen)}. ${pub.options[chosen]}`;
+                          }
+                          if (grade?.correctOption !== undefined && pub.options[grade.correctOption] !== undefined) {
+                            expText = `${String.fromCharCode(65 + grade.correctOption)}. ${pub.options[grade.correctOption]}`;
+                          }
+                        } else if (pub.type === 'numeric') {
+                          const ansObj = typeof rawAns === 'object' && rawAns !== null ? (rawAns as Record<string, unknown>) : {};
+                          const blanks = grade?.blanks ?? [];
+                          if (blanks.length > 0) {
+                            gotText = blanks.map((b) => `(${b.key}) ${String(ansObj[b.key] ?? '未填')}`).join('；');
+                            expText = blanks.map((b) => `(${b.key}) ${b.expected}`).join('；');
+                          }
+                        } else {
+                          gotText = typeof rawAns === 'string' && rawAns.trim() ? rawAns : '（未作答）';
+                          expText = item.type === 'subjective' && item.reference ? item.reference : '教师评定';
+                        }
+
+                        const earned = grade?.earned ?? 0;
+                        const ok = grade?.autoGraded ? earned >= item.score : null;
+
+                        return (
+                          <tr key={item.id} className="align-top">
+                            <td className="py-2 pr-2 font-mono text-muted-foreground">{idx + 1}</td>
+                            <td className="py-2 pr-3">
+                              <div className="whitespace-pre-wrap text-foreground">{pub.question}</div>
+                              {pub.type === 'mcq' && (
+                                <div className="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
+                                  {pub.options.map((opt, oi) => (
+                                    <div key={oi}>{String.fromCharCode(65 + oi)}. {opt}</div>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-2 pr-3 whitespace-pre-wrap text-foreground">{gotText}</td>
+                            <td className="py-2 pr-3 whitespace-pre-wrap text-muted-foreground">{expText}</td>
+                            <td className="py-2 text-right font-mono">
+                              <span className="inline-flex items-center gap-1">
+                                {ok === true && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />}
+                                {ok === false && <XCircle className="h-3.5 w-3.5 text-rose-400" />}
+                                {earned}/{item.score}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {/* 主观题作答展示 */}
               {hasSubjective && (

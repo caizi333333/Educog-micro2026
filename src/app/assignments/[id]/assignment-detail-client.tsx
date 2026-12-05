@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Loader2, CheckCircle2, XCircle, Send, Lock, Printer } from 'lucide-react';
+import { ArrowLeft, Loader2, CheckCircle2, XCircle, Send, Lock, Printer, Download } from 'lucide-react';
 import { getStoredAccessToken } from '@/lib/auth-storage';
+import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 import type { PublicItem, ItemGradeResult } from '@/lib/assignment-items';
 import { buildStudentReceiptHtml, openPrintableHtml } from '@/lib/assignment-archive';
+import { downloadStudentPdf } from '@/lib/assignment-pdf';
+import { sanitizeArchiveFilename } from '@/lib/zip-store';
 
 type SubmissionInfo = {
   id?: string;
@@ -36,6 +39,7 @@ type DetailData = {
 };
 
 export function AssignmentDetailClient() {
+  const { user: authUser } = useAuth();
   const params = useParams() ?? {};
   const rawId = (params as Record<string, unknown>).id;
   const id = typeof rawId === 'string' ? rawId : '';
@@ -44,6 +48,7 @@ export function AssignmentDetailClient() {
   const [error, setError] = useState('');
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [results, setResults] = useState<ItemGradeResult[] | null>(null);
   const [justSubmitted, setJustSubmitted] = useState<SubmissionInfo | null>(null);
 
@@ -148,39 +153,98 @@ export function AssignmentDetailClient() {
                 <span className="text-xs text-muted-foreground">主观题待教师批改后出总分</span>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                const subId = submission.id ?? `${detail.id}_receipt`;
-                const html = buildStudentReceiptHtml({
-                  assignmentId: detail.id,
-                  submissionId: subId,
-                  title: detail.title,
-                  className: detail.className,
-                  courseName: detail.courseName,
-                  semester: detail.semester,
-                  totalScore: detail.totalScore,
-                  items: detail.items,
-                  results: results ?? undefined,
-                  submission: {
-                    id: subId,
-                    userId: detail.student?.id ?? 'student',
-                    answers: submission.answers,
-                    objectiveScore: submission.objectiveScore,
-                    manualScore: submission.manualScore,
-                    totalScore: submission.totalScore,
-                    feedback: submission.feedback,
-                    status: submission.status,
-                    submittedAt: submission.submittedAt,
-                    user: detail.student ?? { id: 'student', name: '本人', username: 'student', studentId: null },
-                  },
-                });
-                openPrintableHtml(html);
-              }}
-              className="flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-400/15 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-400/25"
-            >
-              <Printer className="h-3.5 w-3.5" /> 打印 / 导出作业留痕 PDF
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={downloadingPdf}
+                onClick={() => {
+                  const subId = submission.id ?? `${detail.id}_receipt`;
+                  const studentInfo = detail.student ?? (authUser ? {
+                    id: authUser.id,
+                    name: authUser.name ?? authUser.username,
+                    username: authUser.username,
+                    studentId: authUser.studentId ?? null,
+                  } : { id: 'student', name: '本人', username: 'student', studentId: null });
+                  const stuCode = sanitizeArchiveFilename(studentInfo.studentId ?? studentInfo.username);
+                  const stuName = sanitizeArchiveFilename(studentInfo.name ?? studentInfo.username);
+                  const titlePart = sanitizeArchiveFilename(detail.title);
+                  setDownloadingPdf(true);
+                  void downloadStudentPdf(
+                    {
+                      assignmentId: detail.id,
+                      submissionId: subId,
+                      title: detail.title,
+                      className: detail.className,
+                      courseName: detail.courseName,
+                      semester: detail.semester,
+                      totalScore: detail.totalScore,
+                      items: detail.items,
+                      results: results ?? undefined,
+                      submission: {
+                        id: subId,
+                        userId: studentInfo.id,
+                        answers: submission.answers,
+                        objectiveScore: submission.objectiveScore,
+                        manualScore: submission.manualScore,
+                        totalScore: submission.totalScore,
+                        feedback: submission.feedback,
+                        status: submission.status,
+                        submittedAt: submission.submittedAt,
+                        user: studentInfo,
+                      },
+                    },
+                    `${stuCode}_${stuName}_${titlePart}.pdf`,
+                  ).catch((err) => {
+                    setError(err instanceof Error ? err.message : '直接生成 PDF 失败，请点击右侧打印按钮另存为 PDF');
+                  }).finally(() => {
+                    setDownloadingPdf(false);
+                  });
+                }}
+                className="flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/25 disabled:opacity-60"
+              >
+                {downloadingPdf ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                直接下载答卷 PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const subId = submission.id ?? `${detail.id}_receipt`;
+                  const studentInfo = detail.student ?? (authUser ? {
+                    id: authUser.id,
+                    name: authUser.name ?? authUser.username,
+                    username: authUser.username,
+                    studentId: authUser.studentId ?? null,
+                  } : { id: 'student', name: '本人', username: 'student', studentId: null });
+                  const html = buildStudentReceiptHtml({
+                    assignmentId: detail.id,
+                    submissionId: subId,
+                    title: detail.title,
+                    className: detail.className,
+                    courseName: detail.courseName,
+                    semester: detail.semester,
+                    totalScore: detail.totalScore,
+                    items: detail.items,
+                    results: results ?? undefined,
+                    submission: {
+                      id: subId,
+                      userId: studentInfo.id,
+                      answers: submission.answers,
+                      objectiveScore: submission.objectiveScore,
+                      manualScore: submission.manualScore,
+                      totalScore: submission.totalScore,
+                      feedback: submission.feedback,
+                      status: submission.status,
+                      submittedAt: submission.submittedAt,
+                      user: studentInfo,
+                    },
+                  });
+                  openPrintableHtml(html);
+                }}
+                className="flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-400/15 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-400/25"
+              >
+                <Printer className="h-3.5 w-3.5" /> 打印 / 另存为 PDF
+              </button>
+            </div>
           </div>
           {submission.feedback && <div className="mt-2 text-xs text-muted-foreground">教师评语：{submission.feedback}</div>}
         </div>

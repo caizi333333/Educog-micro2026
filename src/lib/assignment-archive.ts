@@ -1,5 +1,6 @@
 import {
   gradeSubmission,
+  resolveItemVariant,
   resolveParams,
   toPublicItem,
   type AssignmentItem,
@@ -57,6 +58,7 @@ export type StudentReceiptInput = {
   items: Array<AssignmentItem | PublicItem>;
   submission: ArchiveSubmission;
   results?: ItemGradeResult[];
+  teacherName?: string | null;
   generatedAt?: string;
 };
 
@@ -111,7 +113,7 @@ function pickSampleSubmissions(submissions: ArchiveSubmission[]): ArchiveSubmiss
   return picks;
 }
 
-const ARCHIVE_CSS = `
+export const ARCHIVE_CSS = `
   @page { size: A4 portrait; margin: 15mm 15mm 16mm 15mm; }
   * { box-sizing: border-box; }
   html, body {
@@ -241,6 +243,20 @@ const ARCHIVE_CSS = `
   }
 `;
 
+function shortVariantSignature(items: AssignmentItem[], userId: string, assignmentId: string): string {
+  let hash = 0x811c9dc5;
+  for (const it of items) {
+    const { variantIndex } = resolveItemVariant(it, userId, assignmentId);
+    const p = resolveParams(it, userId, assignmentId);
+    const seg = `${it.id}#${variantIndex}:${Object.entries(p).map(([k, v]) => `${k}=${v}`).join(',')};`;
+    for (let i = 0; i < seg.length; i++) {
+      hash ^= seg.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+  }
+  return (hash >>> 0).toString(16).toUpperCase().padStart(8, '0').slice(0, 6);
+}
+
 function renderStudentSheetHtml(params: {
   assignmentId: string;
   title: string;
@@ -251,6 +267,7 @@ function renderStudentSheetHtml(params: {
   items: Array<AssignmentItem | PublicItem>;
   submission: ArchiveSubmission;
   precomputedResults?: ItemGradeResult[];
+  teacherName?: string | null;
   pageBreak: boolean;
   sampleTag?: string;
 }): string {
@@ -264,6 +281,7 @@ function renderStudentSheetHtml(params: {
     items,
     submission,
     precomputedResults,
+    teacherName,
     pageBreak,
     sampleTag,
   } = params;
@@ -279,7 +297,10 @@ function renderStudentSheetHtml(params: {
       : []);
   const resultMap = new Map(results.map((r) => [r.itemId, r]));
   const finalScore = effectiveScore(submission);
-  const checkCode = `${submission.id.slice(-8).toUpperCase()}`;
+  const subTail = submission.id.slice(-8).toUpperCase();
+  const paperCode = hasFullItems
+    ? `V${shortVariantSignature(items as AssignmentItem[], userId, assignmentId)}-${subTail.slice(-4)}`
+    : subTail;
 
   const itemRows = items
     .map((item, idx) => {
@@ -378,7 +399,7 @@ function renderStudentSheetHtml(params: {
         <thead>
           <tr>
             <th style="width:6%" class="num">题号</th>
-            <th style="width:42%">题目内容（该生实得参数卷）</th>
+            <th style="width:42%">题目内容（该生实得异卷参数版）</th>
             <th style="width:17%">学生作答</th>
             <th style="width:17%">标准答案</th>
             <th style="width:9%" class="num">判分</th>
@@ -394,7 +415,7 @@ function renderStudentSheetHtml(params: {
 
       <div class="sign-box">
         <div style="font-size:9.5pt;">
-          <strong>归档核验说明：</strong>本电子作业通过统一平台登录提交，客观及数值计算题已按每生独立随机参数自动批改留痕（防抄校验码：<code>${escapeHtml(checkCode)}</code>）。
+          <strong>归档核验说明：</strong>本电子作业通过统一平台登录提交，系统按学生学号自动抽取同难度变体与独立参数（卷号特征 / 防抄校验码：<code>${escapeHtml(paperCode)}</code>${teacherName ? ` · 授课教师：${escapeHtml(teacherName)}` : ''}）。
         </div>
         <div class="sign-row">
           <div>任课教师复核签字：<span class="sign-line"></span></div>
@@ -496,6 +517,7 @@ export function buildClassArchiveHtml(input: ClassArchiveInput): string {
           totalScore,
           items,
           submission: sub,
+          teacherName,
           pageBreak: true,
           sampleTag: samples.length === 3 ? sampleTags[i] : '代表样卷',
         }),
@@ -513,6 +535,7 @@ export function buildClassArchiveHtml(input: ClassArchiveInput): string {
           totalScore,
           items,
           submission: sub,
+          teacherName,
           pageBreak: true,
         }),
       )
@@ -630,6 +653,7 @@ export function buildStudentReceiptHtml(input: StudentReceiptInput): string {
     items,
     submission,
     results,
+    teacherName,
     generatedAt,
   } = input;
 
@@ -643,6 +667,7 @@ export function buildStudentReceiptHtml(input: StudentReceiptInput): string {
     items,
     submission,
     precomputedResults: results,
+    teacherName,
     pageBreak: false,
   });
 

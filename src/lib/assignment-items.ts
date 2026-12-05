@@ -17,6 +17,14 @@ export type AssignmentParam = {
   step?: number; // 缺省 1
 };
 
+export type McqVariant = {
+  question: string;
+  options: string[];
+  answer: number;
+  params?: AssignmentParam[];
+  explanation?: string;
+};
+
 export type McqItem = {
   id: string;
   type: 'mcq';
@@ -26,12 +34,20 @@ export type McqItem = {
   score: number;
   params?: AssignmentParam[];
   explanation?: string;
+  variants?: McqVariant[]; // 同难度等价变体，按学生独立分卷
 };
 
 export type NumericBlank = {
   key: string; // 空位标识，如 a / b
   answer: string; // 支持 {expr} 插值
   tolerance?: number; // 数值容差，缺省 0（精确）
+};
+
+export type NumericVariant = {
+  question: string;
+  blanks: NumericBlank[];
+  params?: AssignmentParam[];
+  explanation?: string;
 };
 
 export type NumericItem = {
@@ -42,6 +58,13 @@ export type NumericItem = {
   score: number; // 全空合计满分；按空均分
   params?: AssignmentParam[];
   explanation?: string;
+  variants?: NumericVariant[]; // 同难度等价变体，按学生独立分卷
+};
+
+export type SubjectiveVariant = {
+  question: string;
+  reference?: string;
+  params?: AssignmentParam[];
 };
 
 export type SubjectiveItem = {
@@ -51,6 +74,7 @@ export type SubjectiveItem = {
   reference?: string; // 参考答案，批改时展示给教师
   score: number;
   params?: AssignmentParam[];
+  variants?: SubjectiveVariant[]; // 同难度等价变体，按学生独立分卷
 };
 
 export type AssignmentItem = McqItem | NumericItem | SubjectiveItem;
@@ -79,15 +103,74 @@ function mulberry32(seed: number): () => number {
   };
 }
 
+/** 按学生与作业 ID 确定性抽取本题同难度等价变体（无 variants 时返回原题）。
+ * 使用独立随机流（:var 后缀），不干扰参数流与选项洗牌流。 */
+export function resolveItemVariant<T extends AssignmentItem>(
+  item: T,
+  userId: string,
+  assignmentId: string,
+): { item: T; variantIndex: number; variantCount: number } {
+  const extras = item.variants;
+  if (!Array.isArray(extras) || extras.length === 0) {
+    return { item, variantIndex: 0, variantCount: 1 };
+  }
+  const variantCount = 1 + extras.length;
+  const rng = mulberry32(fnv1a(`${userId}:${assignmentId}:${item.id}:var`));
+  const variantIndex = Math.floor(rng() * variantCount);
+  if (variantIndex === 0) {
+    const clean = { ...item, variants: undefined } as T;
+    return { item: clean, variantIndex: 0, variantCount };
+  }
+  const chosen = extras[variantIndex - 1];
+  if (item.type === 'mcq') {
+    const v = chosen as McqVariant;
+    const materialized: McqItem = {
+      id: item.id,
+      type: 'mcq',
+      score: item.score,
+      question: v.question,
+      options: v.options,
+      answer: v.answer,
+      params: v.params,
+      explanation: v.explanation,
+    };
+    return { item: materialized as T, variantIndex, variantCount };
+  }
+  if (item.type === 'numeric') {
+    const v = chosen as NumericVariant;
+    const materialized: NumericItem = {
+      id: item.id,
+      type: 'numeric',
+      score: item.score,
+      question: v.question,
+      blanks: v.blanks,
+      params: v.params,
+      explanation: v.explanation,
+    };
+    return { item: materialized as T, variantIndex, variantCount };
+  }
+  const v = chosen as SubjectiveVariant;
+  const materialized: SubjectiveItem = {
+    id: item.id,
+    type: 'subjective',
+    score: item.score,
+    question: v.question,
+    reference: v.reference,
+    params: v.params,
+  };
+  return { item: materialized as T, variantIndex, variantCount };
+}
+
 /** 每位学生每个题拿到稳定且互不相同的参数。 */
 export function resolveParams(
   item: AssignmentItem,
   userId: string,
   assignmentId: string,
 ): ResolvedParams {
-  const defs = item.params ?? [];
+  const active = resolveItemVariant(item, userId, assignmentId).item;
+  const defs = active.params ?? [];
   if (defs.length === 0) return {};
-  const rng = mulberry32(fnv1a(`${userId}:${assignmentId}:${item.id}`));
+  const rng = mulberry32(fnv1a(`${userId}:${assignmentId}:${active.id}`));
   const out: ResolvedParams = {};
   for (const def of defs) {
     const step = def.step && def.step > 0 ? def.step : 1;
@@ -330,36 +413,39 @@ export function toPublicItem(
   params: ResolvedParams,
   shuffleCtx?: { userId: string; assignmentId: string },
 ): PublicItem {
-  if (item.type === 'mcq') {
-    const interpolated = item.options.map((o) => interpolate(o, params));
+  const active = shuffleCtx
+    ? resolveItemVariant(item, shuffleCtx.userId, shuffleCtx.assignmentId).item
+    : item;
+  if (active.type === 'mcq') {
+    const interpolated = active.options.map((o) => interpolate(o, params));
     // 有洗牌上下文时按学生播种打乱选项顺序——正确项位置因人而异
     const options = shuffleCtx
-      ? shuffleMcqOrder(item, shuffleCtx.userId, shuffleCtx.assignmentId).map((origIdx) => interpolated[origIdx])
+      ? shuffleMcqOrder(active, shuffleCtx.userId, shuffleCtx.assignmentId).map((origIdx) => interpolated[origIdx])
       : interpolated;
     return {
-      id: item.id,
+      id: active.id,
       type: 'mcq',
-      question: interpolate(item.question, params),
+      question: interpolate(active.question, params),
       options,
-      score: item.score,
+      score: active.score,
       params: undefined,
     } as PublicMcqItem;
   }
-  if (item.type === 'numeric') {
+  if (active.type === 'numeric') {
     return {
-      id: item.id,
+      id: active.id,
       type: 'numeric',
-      question: interpolate(item.question, params),
-      blankKeys: item.blanks.map((b) => b.key),
-      score: item.score,
+      question: interpolate(active.question, params),
+      blankKeys: active.blanks.map((b) => b.key),
+      score: active.score,
       params: undefined,
     } as unknown as PublicNumericItem;
   }
   return {
-    id: item.id,
+    id: active.id,
     type: 'subjective',
-    question: interpolate(item.question, params),
-    score: item.score,
+    question: interpolate(active.question, params),
+    score: active.score,
     params: undefined,
   } as PublicSubjectiveItem;
 }
@@ -430,21 +516,24 @@ export function gradeMcq(
   shuffleCtx?: { userId: string; assignmentId: string },
 ): ItemGradeResult {
   void params;
+  const active = shuffleCtx
+    ? resolveItemVariant(item, shuffleCtx.userId, shuffleCtx.assignmentId).item
+    : item;
   const chose = typeof answer === 'number' ? answer : typeof answer === 'string' ? parseInt(answer, 10) : NaN;
   // 学生作答的是洗牌后的显示下标；correctOption 也按显示口径返回，方便前端对照展示
-  let correctDisplay = item.answer;
+  let correctDisplay = active.answer;
   let choseOriginal = chose;
   if (shuffleCtx) {
-    const order = shuffleMcqOrder(item, shuffleCtx.userId, shuffleCtx.assignmentId);
-    correctDisplay = order.indexOf(item.answer);
+    const order = shuffleMcqOrder(active, shuffleCtx.userId, shuffleCtx.assignmentId);
+    correctDisplay = order.indexOf(active.answer);
     choseOriginal = Number.isNaN(chose) ? NaN : order[chose];
   }
-  const correct = choseOriginal === item.answer;
+  const correct = choseOriginal === active.answer;
   return {
-    itemId: item.id,
+    itemId: active.id,
     type: 'mcq',
-    earned: correct ? item.score : 0,
-    max: item.score,
+    earned: correct ? active.score : 0,
+    max: active.score,
     autoGraded: true,
     correctOption: correctDisplay,
     choseOption: Number.isNaN(chose) ? undefined : chose,
@@ -455,12 +544,16 @@ export function gradeNumeric(
   item: NumericItem,
   params: ResolvedParams,
   answers: unknown,
+  variantCtx?: { userId: string; assignmentId: string },
 ): ItemGradeResult {
+  const active = variantCtx
+    ? resolveItemVariant(item, variantCtx.userId, variantCtx.assignmentId).item
+    : item;
   const record = (typeof answers === 'object' && answers !== null ? answers : {}) as Record<string, unknown>;
-  const perBlank = item.blanks.length > 0 ? item.score / item.blanks.length : 0;
+  const perBlank = active.blanks.length > 0 ? active.score / active.blanks.length : 0;
   const verdicts: BlankVerdict[] = [];
   let earned = 0;
-  for (const blank of item.blanks) {
+  for (const blank of active.blanks) {
     const expectedRaw = interpolate(blank.answer, params);
     const gotRaw = typeof record[blank.key] === 'string' ? (record[blank.key] as string) : '';
     let correct = false;
@@ -485,10 +578,10 @@ export function gradeNumeric(
   // 防浮点毛刺
   earned = Math.round(earned * 100) / 100;
   return {
-    itemId: item.id,
+    itemId: active.id,
     type: 'numeric',
     earned,
-    max: item.score,
+    max: active.score,
     autoGraded: true,
     blanks: verdicts,
   };
@@ -501,7 +594,7 @@ export function gradeItem(
   shuffleCtx?: { userId: string; assignmentId: string },
 ): ItemGradeResult {
   if (item.type === 'mcq') return gradeMcq(item, params, answer, shuffleCtx);
-  if (item.type === 'numeric') return gradeNumeric(item, params, answer);
+  if (item.type === 'numeric') return gradeNumeric(item, params, answer, shuffleCtx);
   return { itemId: item.id, type: 'subjective', earned: 0, max: item.score, autoGraded: false };
 }
 
@@ -511,11 +604,19 @@ export function gradeSubmission(
   assignmentId: string,
   userId: string,
   answers: Record<string, unknown>,
-): { objectiveScore: number; results: ItemGradeResult[]; paramsByItem: Record<string, ResolvedParams> } {
+): {
+  objectiveScore: number;
+  results: ItemGradeResult[];
+  paramsByItem: Record<string, ResolvedParams>;
+  variantByItem: Record<string, number>;
+} {
   let objective = 0;
   const results: ItemGradeResult[] = [];
   const paramsByItem: Record<string, ResolvedParams> = {};
+  const variantByItem: Record<string, number> = {};
   for (const item of items) {
+    const { variantIndex } = resolveItemVariant(item, userId, assignmentId);
+    variantByItem[item.id] = variantIndex;
     const params = resolveParams(item, userId, assignmentId);
     paramsByItem[item.id] = params;
     const result = gradeItem(item, params, answers[item.id], { userId, assignmentId });
@@ -523,10 +624,79 @@ export function gradeSubmission(
     if (result.autoGraded) objective += result.earned;
   }
   objective = Math.round(objective * 100) / 100;
-  return { objectiveScore: objective, results, paramsByItem };
+  return { objectiveScore: objective, results, paramsByItem, variantByItem };
 }
 
 // ============ 校验（教师端出题时的结构校验） ============
+
+function validateSingleItemShape(
+  type: AssignmentItem['type'],
+  shape: {
+    question?: unknown;
+    options?: unknown;
+    answer?: unknown;
+    blanks?: unknown;
+    params?: unknown;
+  },
+  label: string,
+): string | null {
+  if (typeof shape.question !== 'string' || !shape.question.trim()) {
+    return `${label} 缺少题干`;
+  }
+  if (type === 'mcq') {
+    const options = shape.options;
+    if (!Array.isArray(options) || options.length < 2 || options.length > 8) {
+      return `选择题 ${label} 选项数须为 2-8`;
+    }
+    if (typeof shape.answer !== 'number' || shape.answer < 0 || shape.answer >= options.length) {
+      return `选择题 ${label} 正确选项下标越界`;
+    }
+  } else if (type === 'numeric') {
+    if (!Array.isArray(shape.blanks) || shape.blanks.length === 0) {
+      return `填空题 ${label} 至少需要一个空位`;
+    }
+  }
+  // 参数定义校验 + 表达式试算（参数取中位数及边界极值试跑一遍，尽早暴露表达式错误）
+  if (Array.isArray(shape.params)) {
+    const typedParams = shape.params as AssignmentParam[];
+    for (const p of typedParams) {
+      if (typeof p.name !== 'string' || !/^[a-zA-Z_][a-zA-Z0-9_]{0,15}$/.test(p.name)) {
+        return `${label} 参数名非法`;
+      }
+      if (typeof p.min !== 'number' || typeof p.max !== 'number' || p.min > p.max) {
+        return `${label} 参数 ${p.name} 范围非法`;
+      }
+    }
+    const mid: ResolvedParams = {};
+    for (const p of typedParams) mid[p.name] = Math.round((p.min + p.max) / 2);
+    const samples: ResolvedParams[] = [{ ...mid }];
+    for (const p of typedParams) {
+      samples.push({ ...mid, [p.name]: p.min });
+      samples.push({ ...mid, [p.name]: p.max });
+    }
+    try {
+      for (const sample of samples) {
+        const probeWith = (text: string) => {
+          const text2 = text.replace(/\{\{[^{}]*\}\}/g, '');
+          const found = text2.match(PLACEHOLDER_RE) ?? [];
+          for (const ph of found) {
+            evalExpr(ph.slice(1, -1), sample);
+          }
+        };
+        probeWith(shape.question);
+        if (type === 'mcq' && Array.isArray(shape.options)) {
+          (shape.options as string[]).forEach(probeWith);
+        }
+        if (type === 'numeric' && Array.isArray(shape.blanks)) {
+          (shape.blanks as NumericBlank[]).forEach((b) => probeWith(b.answer));
+        }
+      }
+    } catch (err) {
+      return `${label} 表达式错误: ${err instanceof Error ? err.message : '未知'}（请检查参数边界）`;
+    }
+  }
+  return null;
+}
 
 export function validateItems(items: unknown): { ok: true; items: AssignmentItem[] } | { ok: false; error: string } {
   if (!Array.isArray(items) || items.length === 0) return { ok: false, error: '题目列表为空' };
@@ -534,68 +704,36 @@ export function validateItems(items: unknown): { ok: true; items: AssignmentItem
   const ids = new Set<string>();
   for (const raw of items) {
     if (typeof raw !== 'object' || raw === null) return { ok: false, error: '题目格式错误' };
-    const item = raw as Partial<AssignmentItem>;
+    const item = raw as Partial<AssignmentItem> & Record<string, unknown>;
     if (typeof item.id !== 'string' || !/^[a-zA-Z0-9_-]{1,32}$/.test(item.id)) {
       return { ok: false, error: '题目 id 须为 1-32 位字母数字' };
     }
     if (ids.has(item.id)) return { ok: false, error: `题目 id 重复: ${item.id}` };
     ids.add(item.id);
-    if (typeof item.question !== 'string' || !item.question.trim()) {
-      return { ok: false, error: `题目 ${item.id} 缺少题干` };
-    }
     if (typeof item.score !== 'number' || item.score <= 0 || item.score > 1000) {
       return { ok: false, error: `题目 ${item.id} 分值无效` };
     }
-    if (item.type === 'mcq') {
-      const options = item.options;
-      if (!Array.isArray(options) || options.length < 2 || options.length > 8) {
-        return { ok: false, error: `选择题 ${item.id} 选项数须为 2-8` };
-      }
-      if (typeof item.answer !== 'number' || item.answer < 0 || item.answer >= options.length) {
-        return { ok: false, error: `选择题 ${item.id} 正确选项下标越界` };
-      }
-    } else if (item.type === 'numeric') {
-      if (!Array.isArray(item.blanks) || item.blanks.length === 0) {
-        return { ok: false, error: `填空题 ${item.id} 至少需要一个空位` };
-      }
-    } else if (item.type !== 'subjective') {
+    if (item.type !== 'mcq' && item.type !== 'numeric' && item.type !== 'subjective') {
       return { ok: false, error: `题目 ${item.id} 类型未知` };
     }
-    // 参数定义校验 + 表达式试算（参数取中位数试跑一遍，尽早暴露表达式错误）
-    if (Array.isArray(item.params)) {
-      for (const p of item.params) {
-        if (typeof p.name !== 'string' || !/^[a-zA-Z_][a-zA-Z0-9_]{0,15}$/.test(p.name)) {
-          return { ok: false, error: `题目 ${item.id} 参数名非法` };
-        }
-        if (typeof p.min !== 'number' || typeof p.max !== 'number' || p.min > p.max) {
-          return { ok: false, error: `题目 ${item.id} 参数 ${p.name} 范围非法` };
-        }
+    const baseErr = validateSingleItemShape(item.type, item, `题目 ${item.id}`);
+    if (baseErr) return { ok: false, error: baseErr };
+
+    if (item.variants !== undefined) {
+      if (!Array.isArray(item.variants) || item.variants.length > 20) {
+        return { ok: false, error: `题目 ${item.id} 变体数量须为 0-20` };
       }
-      // 角落值探测：中位数 + 各参数分别取 min/max（其余取中位）。
-      // 只试中位数会漏掉边界——例如 BCD(n+16) 在 n 取最大值时越界，
-      // 学生会在选项里看到未替换的模板原文。
-      const mid: ResolvedParams = {};
-      for (const p of item.params) mid[p.name] = Math.round((p.min + p.max) / 2);
-      const samples: ResolvedParams[] = [{ ...mid }];
-      for (const p of item.params) {
-        samples.push({ ...mid, [p.name]: p.min });
-        samples.push({ ...mid, [p.name]: p.max });
-      }
-      try {
-        for (const sample of samples) {
-          const probeWith = (text: string) => {
-            const text2 = text.replace(/\{\{[^{}]*\}\}/g, '');
-            const found = text2.match(PLACEHOLDER_RE) ?? [];
-            for (const ph of found) {
-              evalExpr(ph.slice(1, -1), sample);
-            }
-          };
-          probeWith(item.question);
-          if (item.type === 'mcq' && Array.isArray(item.options)) item.options.forEach(probeWith);
-          if (item.type === 'numeric' && Array.isArray(item.blanks)) item.blanks.forEach((b) => probeWith(b.answer));
+      for (let vi = 0; vi < item.variants.length; vi++) {
+        const rawVar = item.variants[vi];
+        if (typeof rawVar !== 'object' || rawVar === null) {
+          return { ok: false, error: `题目 ${item.id} 变体#${vi + 1} 格式错误` };
         }
-      } catch (err) {
-        return { ok: false, error: `题目 ${item.id} 表达式错误: ${err instanceof Error ? err.message : '未知'}（请检查参数边界）` };
+        const varErr = validateSingleItemShape(
+          item.type,
+          rawVar as Record<string, unknown>,
+          `题目 ${item.id} 变体#${vi + 1}`,
+        );
+        if (varErr) return { ok: false, error: varErr };
       }
     }
   }

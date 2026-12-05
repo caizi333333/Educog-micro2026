@@ -10,15 +10,15 @@ export type AssignmentPreset0872 = {
 
 // 严格对齐 2026 级 0872《微控制器应用技术》教学大纲：
 // - 全客观 + 参数化数值/十六进制/二进制填空（100% 系统自动判分，无需人工批阅）
+// - 同难度异卷（40/40 题均配备独立播种参数与/或等难度变体题池，选项按学生洗牌）
 // - 0 处出现 C51、I2C/SPI、PCB/Gerber、AD/DA、CD4051、电机/PWM、蜂鸣器/LCD 等超纲或 3084 内容
-// - 每题核心参数由学生学号与作业 ID 确定性播种，数值因人而异，防止抄袭
 export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
   {
     key: '0872-hw1',
     chapterRange: '第1–2章',
     title: '0872 作业1：数制编码与 80C51 基本结构',
     description:
-      '对齐 0872 大纲第 1–2 章（绪论与数制编码、80C51 基本结构、存储器分区、SFR 复位初值、I/O 口及机器周期）。全部系统自动批改，每人数值独立随机生成。',
+      '对齐 0872 大纲第 1–2 章（绪论与数制编码、80C51 基本结构、存储器分区、SFR 复位初值、I/O 口及机器周期）。同难度异卷：每生随机分卷并独立播种参数，全自动判分。',
     items: [
       {
         id: 'q1',
@@ -33,6 +33,30 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: '经典 80C51 采用程序与数据空间独立编址的哈佛结构。',
+        variants: [
+          {
+            question: '80C51 单片机凭借 16 位地址线，对片外程序存储器和片外数据存储器的最大可寻址容量分别是（ ）。',
+            options: [
+              '64 KB、64 KB（独立编址）',
+              '64 KB、128 B',
+              '4 KB、256 B',
+              '32 KB、32 KB（统一编址）',
+            ],
+            answer: 0,
+            explanation: 'DPTR 和 PC 均为 16 位宽度，哈佛结构下片外 ROM 与片外 RAM 各自独立拥有 64 KB 寻址空间。',
+          },
+          {
+            question: '80C51 片内高 128 字节地址空间（80H~FFH）中，实际实现并可供用户直接寻址访问的是（ ）。',
+            options: [
+              '分散分布于 80H~FFH 内的特殊功能寄存器（SFR）',
+              '128 个连续字节的普通数据缓存区',
+              '片内程序存储器 ROM 的引导区',
+              '4 组工作寄存器 R0~R7',
+            ],
+            answer: 0,
+            explanation: '标准 80C51 在 80H~FFH 地址区间安排特殊功能寄存器（SFR），物理占用 21 个字节单元，需直接寻址访问。',
+          },
+        ],
       },
       {
         id: 'q2',
@@ -42,6 +66,20 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: '复位后 PC=0000H，P0~P3 端口锁存器均置为 FFH。',
+        variants: [
+          {
+            question: '80C51 上电复位完成后，堆栈指针 SP 与 P0 端口锁存器的初始值分别是（ ）。',
+            options: ['07H、FFH', '00H、00H', '60H、FFH', '07H、00H'],
+            answer: 0,
+            explanation: '复位后堆栈指针 SP 初始化为 07H（栈顶指向 07H，首次压栈写入 08H），P0~P3 锁存器均复位为 FFH。',
+          },
+          {
+            question: '80C51 上电复位完成后，程序状态字 PSW 与中断允许寄存器 IE 的初始值分别是（ ）。',
+            options: ['00H、00H', 'FFH、80H', '07H、00H', '00H、FFH'],
+            answer: 0,
+            explanation: '复位后 PSW=00H（默认选中 0 组工作寄存器）、IE=00H（全局与各分中断均禁止）。',
+          },
+        ],
       },
       {
         id: 'q3',
@@ -51,6 +89,25 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: 'P0 口内部输出级为开漏结构（无内置上拉电阻），作通用输出时需外接上拉电阻。',
+        variants: [
+          {
+            question: '80C51 的 4 个并行 I/O 口在读取引脚外部输入电平前，CPU 必须先向对应端口锁存器执行的操作是（ ）。',
+            options: [
+              '先向端口写 FFH（写 1）关断内部下拉场效应管',
+              '先向端口写 00H 清零锁存器',
+              '先执行 RETI 指令恢复端口电平',
+              '先将堆栈指针 SP 指向端口地址',
+            ],
+            answer: 0,
+            explanation: '80C51 并行口为准双向口，读引脚前必须先向锁存器写 1，避免内部 NMOS 导通将引脚电平强行拉低。',
+          },
+          {
+            question: '80C51 在并行扩展外部存储器时，通常分时传输低 8 位地址/数据与固定输出高 8 位地址（A8~A15）的两个端口分别是（ ）。',
+            options: ['P0 口、P2 口', 'P1 口、P3 口', 'P2 口、P0 口', 'P1 口、P0 口'],
+            answer: 0,
+            explanation: '系统扩展三总线结构中，P0 口分时复用输出 A0~A7 与 D0~D7，P2 口输出高 8 位地址 A8~A15。',
+          },
+        ],
       },
       {
         id: 'q4',
@@ -60,6 +117,25 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: '00H~1FH 为工作寄存器区，20H~2FH（共 16B，128 位）为位寻址区，30H~7FH 为通用 RAM。',
+        variants: [
+          {
+            question: '80C51 片内低 128 字节 RAM 中，用于存放 4 组通用工作寄存器 R0~R7 的字节地址范围是（ ）。',
+            options: ['00H ~ 1FH', '20H ~ 2FH', '30H ~ 7FH', '80H ~ 9FH'],
+            answer: 0,
+            explanation: '片内 RAM 00H~1FH（32 字节）划分为 4 组工作寄存器区，通过 PSW 的 RS1、RS0 选择当前组。',
+          },
+          {
+            question: '80C51 片内 RAM 中，专为位寻址区（20H~2FH）分配的位地址总数与位地址范围分别是（ ）。',
+            options: [
+              '128 位，位地址 00H ~ 7FH',
+              '64 位，位地址 00H ~ 3FH',
+              '256 位，位地址 00H ~ FFH',
+              '128 位，位地址 20H ~ 2FH',
+            ],
+            answer: 0,
+            explanation: '20H~2FH 共 16 个字节 × 8 位 = 128 位，对应内部 RAM 位地址 00H~7FH。',
+          },
+        ],
       },
       {
         id: 'q5',
@@ -84,6 +160,30 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: '80C51 复位为高电平有效，须持续至少 2 个机器周期（24 个振荡周期）。',
+        variants: [
+          {
+            question: '经典 12T 架构 80C51 单片机中，1 个机器周期固定包含的状态周期数与时钟（振荡）周期数分别是（ ）。',
+            options: [
+              '6 个状态周期（S1~S6）、12 个时钟周期',
+              '4 个状态周期、8 个时钟周期',
+              '12 个状态周期、24 个时钟周期',
+              '2 个状态周期、6 个时钟周期',
+            ],
+            answer: 0,
+            explanation: '经典 80C51 每个机器周期由 S1~S6 共 6 个状态周期组成，每个状态周期含 P1、P2 两拍共 12 个时钟周期。',
+          },
+          {
+            question: '要使 80C51 单片机从 0000H 开始优先执行片内程序存储器（当有片内 ROM 时），EA 引脚的正确接法是（ ）。',
+            options: [
+              '接高电平 VCC（/EA = 1）',
+              '固定接地 GND（/EA = 0）',
+              '与 RST 引脚直接短接',
+              '悬空不接即可自适应切换',
+            ],
+            answer: 0,
+            explanation: 'EA 为外部程序存储器访问允许端（低电平有效），接高电平时优先使用片内程序存储器，超出容量再转片外。',
+          },
+        ],
       },
       {
         id: 'q7',
@@ -122,6 +222,22 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         params: [{ name: 'f', min: 6, max: 24, step: 6 }],
         blanks: [{ key: 'us', answer: '{12 / f}', tolerance: 0.01 }],
         explanation: '1 个机器周期 = 12 个时钟周期 = 12 / f_osc（μs）。',
+        variants: [
+          {
+            question:
+              '80C51 单片机外接 {f} MHz 晶振（经典 12T 结构）时，执行一条双周期指令（占用 2 个机器周期）共耗时 {{us}} μs（只填数字）。',
+            params: [{ name: 'f', min: 6, max: 24, step: 6 }],
+            blanks: [{ key: 'us', answer: '{24 / f}', tolerance: 0.01 }],
+            explanation: '双周期指令共消耗 2×12 = 24 个时钟周期，即 24 / f_osc（μs）。',
+          },
+          {
+            question:
+              '经典 12T 结构 80C51 外接 {f} MHz 晶振时，一个使 RST 脚有效复位的最小高电平持续时间（按 2 个机器周期计）为 {{us}} μs（只填数字）。',
+            params: [{ name: 'f', min: 6, max: 24, step: 6 }],
+            blanks: [{ key: 'us', answer: '{24 / f}', tolerance: 0.01 }],
+            explanation: '复位最小高电平持续 2 个机器周期 = 24 / f_osc（μs）。',
+          },
+        ],
       },
     ],
   },
@@ -130,7 +246,7 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
     chapterRange: '第3–4章',
     title: '0872 作业2：指令系统与汇编程序设计',
     description:
-      '对齐 0872 大纲第 3–4 章（7 种寻址方式、五类指令、汇编伪指令及顺序/分支/循环/查表/堆栈程序分析）。全部自动判分，每人程序初始值独立生成。',
+      '对齐 0872 大纲第 3–4 章（7 种寻址方式、五类指令、汇编伪指令及顺序/分支/循环/查表/堆栈程序分析）。同难度异卷：每生随机分卷并独立播种参数，全自动判分。',
     items: [
       {
         id: 'q1',
@@ -145,6 +261,21 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: '@A+DPTR 以 DPTR 为基址、A 为变址，读取程序存储器内容。',
+        variants: [
+          {
+            question: 'MCS-51 指令「MOV A, @R0」中，源操作数采用的寻址方式是（ ）。',
+            options: ['寄存器间接寻址', '寄存器寻址', '直接寻址', '立即寻址'],
+            answer: 0,
+            explanation: '@R0 表示以 R0 中的值作为片内 RAM 单元地址，属于寄存器间接寻址。',
+          },
+          {
+            question: 'MCS-51 指令「MOV A, #{HEX(k)}」中，源操作数采用的寻址方式是（ ）。',
+            params: [{ name: 'k', min: 18, max: 90 }],
+            options: ['立即寻址', '直接寻址', '寄存器寻址', '变址寻址'],
+            answer: 0,
+            explanation: '操作数前带 # 号直接跟随在操作码之后，属于立即寻址。',
+          },
+        ],
       },
       {
         id: 'q2',
@@ -154,6 +285,20 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: '工作寄存器间不能直接 MOV；间接寻址仅支持 @R0/@R1；8 位寄存器不能装入 16 位立即数。',
+        variants: [
+          {
+            question: '下列 80C51 汇编指令中，能够正确执行且无语法错误的是（ ）。',
+            options: ['MOV DPTR, #2000H', 'MOV A, #1234H', 'MOV @R2, A', 'MOVX A, 30H'],
+            answer: 0,
+            explanation: 'DPTR 为 16 位寄存器可装入 16 位立即数；8 位 A 不能装 16 位值，间接寻址仅能用 @R0/@R1，MOVX 不能直接寻址。',
+          },
+          {
+            question: '下列对外部 RAM 读写或位操作指令中，语法完全正确的一条是（ ）。',
+            options: ['MOVX A, @DPTR', 'MOVX 40H, @DPTR', 'SETB A', 'PUSH R0'],
+            answer: 0,
+            explanation: '外部 RAM 传送只能经累加器 A 中转；PUSH 仅接受直接地址而不能写寄存器名 R0；累加器位不可直接写 SETB A。',
+          },
+        ],
       },
       {
         id: 'q3',
@@ -163,6 +308,20 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: 'DB（Define Byte）用于在 ROM 中按字节依次定义数据表。',
+        variants: [
+          {
+            question: '在 80C51 汇编语言中，用来指定后续目标程序或数据表格在程序存储器中起始装配地址的伪指令是（ ）。',
+            options: ['ORG', 'DB', 'DW', 'END'],
+            answer: 0,
+            explanation: 'ORG（Origin）用于设定汇编程序或数据块的起始地址。',
+          },
+          {
+            question: '在 80C51 汇编语言中，只给符号或常量名赋予数值而不占用任何 ROM/RAM 存储空间的伪指令是（ ）。',
+            options: ['EQU', 'DB', 'DW', 'ORG'],
+            answer: 0,
+            explanation: 'EQU 为赋值伪指令，仅在汇编阶段替换符号常量，不分配目标机器码空间。',
+          },
+        ],
       },
       {
         id: 'q4',
@@ -177,24 +336,89 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: '80C51 严格区分片内数据区（MOV）、片外数据区（MOVX）与程序存储区（MOVC）。',
+        variants: [
+          {
+            question: '欲从外部数据存储器 6264 的 2050H 单元读取一个字节到累加器 A，下列指令序列正确的是（ ）。',
+            options: [
+              'MOV DPTR, #2050H / MOVX A, @DPTR',
+              'MOV DPTR, #2050H / MOVC A, @A+DPTR',
+              'MOV A, 2050H',
+              'MOV DPTR, #2050H / MOV A, @DPTR',
+            ],
+            answer: 0,
+            explanation: '访问片外 16 位地址数据 RAM 必须先设 DPTR，再用 MOVX A, @DPTR。',
+          },
+          {
+            question: '利用指令「CLR A / MOV DPTR, #3000H / MOVC A, @A+DPTR」实际完成的功能是（ ）。',
+            options: [
+              '读取程序存储器 3000H 单元存放的常数存入累加器 A',
+              '将片外 RAM 3000H 单元清零',
+              '向程序存储器 3000H 单元写入 00H',
+              '将 A 与 DPTR 相加存回 R0',
+            ],
+            answer: 0,
+            explanation: 'CLR A 使变址 A=0，MOVC A, @A+DPTR 读取 ROM 中 DPTR 指向地址的内容。',
+          },
+        ],
       },
       {
         id: 'q5',
         type: 'mcq',
-        question: '执行汇编伪指令段「ORG 0300H / DB 1AH, 2BH / DW 4C5DH」后，程序存储器 0302H 单元存放的字节是（ ）。',
-        options: ['4CH', '5DH', '2BH', '1AH'],
+        question: '执行汇编伪指令段「ORG 0300H / DB {HEX(a)}, {HEX(b)} / DW 4C5DH」后，程序存储器 0302H 单元存放的字节是（ ）。',
+        params: [
+          { name: 'a', min: 18, max: 30 },
+          { name: 'b', min: 34, max: 46 },
+        ],
+        options: ['4CH', '5DH', '{HEX(b)}', '{HEX(a)}'],
         answer: 0,
         score: 6,
-        explanation: '0300H 存 1AH、0301H 存 2BH；DW 按大端序存放高字节在前，故 0302H=4CH、0303H=5DH。',
+        explanation: '0300H 存第一个字节、0301H 存第二个字节；DW 按高字节在前存放，故 0302H=4CH、0303H=5DH。',
+        variants: [
+          {
+            question: '执行汇编伪指令段「ORG 0400H / DB {HEX(a)}, {HEX(b)} / DW 6A7EH」后，程序存储器 0403H 单元存放的字节是（ ）。',
+            params: [
+              { name: 'a', min: 18, max: 30 },
+              { name: 'b', min: 34, max: 46 },
+            ],
+            options: ['7EH', '6AH', '{HEX(b)}', '{HEX(a)}'],
+            answer: 0,
+            explanation: '0400H、0401H 为 DB 字节，0402H 存 6AH（高字节），0403H 存 7EH（低字节）。',
+          },
+          {
+            question: '执行汇编伪指令段「ORG 0500H / DW 3142H / DB {HEX(a)}, {HEX(b)}」后，程序存储器 0502H 单元存放的字节是（ ）。',
+            params: [
+              { name: 'a', min: 80, max: 94 },
+              { name: 'b', min: 98, max: 110 },
+            ],
+            options: ['{HEX(a)}', '{HEX(b)}', '31H', '42H'],
+            answer: 0,
+            explanation: 'DW 占 0500H~0501H 两个单元，因此紧接的 DB 第 1 字节存放在 0502H。',
+          },
+        ],
       },
       {
         id: 'q6',
         type: 'mcq',
-        question: '设片内 RAM 单元 40H 的内容为 38H，欲将 40H 的高 4 位清零、低 4 位保留后存回 40H，应使用（ ）。',
+        question: '设片内 RAM 单元 40H 的内容为 {HEX(v)}，欲将 40H 的高 4 位清零、低 4 位保留后存回 40H，应使用（ ）。',
+        params: [{ name: 'v', min: 34, max: 78 }],
         options: ['ANL 40H, #0FH', 'ORL 40H, #0FH', 'XRL 40H, #0FH', 'CPL 40H'],
         answer: 0,
         score: 6,
         explanation: '与 0FH 相与（ANL）可将高 4 位清零而保持低 4 位不变。',
+        variants: [
+          {
+            question: '欲将片内 RAM 单元 40H 的低 4 位全部清零、高 4 位保持不变，应选用的指令是（ ）。',
+            options: ['ANL 40H, #0F0H', 'ORL 40H, #0F0H', 'XRL 40H, #0F0H', 'SWAP A'],
+            answer: 0,
+            explanation: '与 F0H 按位逻辑与可将低 4 位屏蔽清零而保持高 4 位原值。',
+          },
+          {
+            question: '欲将累加器 A 的高 4 位全部置 1、低 4 位保持原状不变，应选用的逻辑指令是（ ）。',
+            options: ['ORL A, #0F0H', 'ANL A, #0F0H', 'XRL A, #0F0H', 'ORL A, #0FH'],
+            answer: 0,
+            explanation: '与 F0H 按位逻辑或（ORL）可强制将高 4 位置 1 且不影响低 4 位。',
+          },
+        ],
       },
       {
         id: 'q7',
@@ -253,6 +477,32 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         ],
         blanks: [{ key: 'val', answer: '{HEX(v2)}' }],
         explanation: 'DPTR 指向表首（偏移 0 对应第 1 个字节），偏移量 A=02H 取出的是表中的第 3 个字节。',
+        variants: [
+          {
+            question:
+              '读程序写结果：程序存储器有数据表「TAB: DB {HEX(v0)}, {HEX(v1)}, {HEX(v2)}, {HEX(v3)}」。\n执行「MOV DPTR, #TAB / MOV A, #03H / MOVC A, @A+DPTR」后，累加器 A 中的内容是 {{val}}（带 H 后缀）。',
+            params: [
+              { name: 'v0', min: 17, max: 30 },
+              { name: 'v1', min: 33, max: 46 },
+              { name: 'v2', min: 49, max: 62 },
+              { name: 'v3', min: 65, max: 78 },
+            ],
+            blanks: [{ key: 'val', answer: '{HEX(v3)}' }],
+            explanation: '偏移量 A=03H 时，@A+DPTR 读取表中偏移 3（第 4 个）字节。',
+          },
+          {
+            question:
+              '读程序写结果：程序存储器有数据表「TAB: DB {HEX(v0)}, {HEX(v1)}, {HEX(v2)}, {HEX(v3)}」。\n执行「MOV DPTR, #TAB / MOV A, #01H / MOVC A, @A+DPTR」后，累加器 A 中的内容是 {{val}}（带 H 后缀）。',
+            params: [
+              { name: 'v0', min: 17, max: 30 },
+              { name: 'v1', min: 33, max: 46 },
+              { name: 'v2', min: 49, max: 62 },
+              { name: 'v3', min: 65, max: 78 },
+            ],
+            blanks: [{ key: 'val', answer: '{HEX(v1)}' }],
+            explanation: '偏移量 A=01H 时，@A+DPTR 读取表中偏移 1（第 2 个）字节。',
+          },
+        ],
       },
     ],
   },
@@ -261,7 +511,7 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
     chapterRange: '第5–7章',
     title: '0872 作业3：中断系统、定时器与串行通信',
     description:
-      '对齐 0872 大纲第 5–7 章（5 个中断源与入口、T0/T1 方式控制与初值计算、串口方式 1 波特率设置与 SCON/PCON）。全部系统自动批改。',
+      '对齐 0872 大纲第 5–7 章（5 个中断源与入口、T0/T1 方式控制与初值计算、串口方式 1 波特率设置与 SCON/PCON）。同难度异卷：每生随机分卷并独立播种参数，全自动判分。',
     items: [
       {
         id: 'q1',
@@ -271,6 +521,25 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: '外部中断0=0003H，T0=000BH，外部中断1=0013H，T1=001BH，串口=0023H。',
+        variants: [
+          {
+            question: '80C51 单片机的 5 个基本中断源中，外部中断 /INT0 与外部中断 /INT1 的向量入口地址分别是（ ）。',
+            options: ['0003H、0013H', '000BH、001BH', '0003H、0023H', '0000H、0003H'],
+            answer: 0,
+            explanation: '/INT0 入口 0003H，/INT1 入口 0013H，间隔 8 字节用于放置跳转指令。',
+          },
+          {
+            question: '80C51 单片机串口（RI/TI）中断入口地址与 5 个基本中断源的自然优先级最高者分别是（ ）。',
+            options: [
+              '0023H、外部中断 0（INT0）',
+              '001BH、定时器 T0',
+              '0023H、串行口中断',
+              '0013H、定时器 T1',
+            ],
+            answer: 0,
+            explanation: '串口入口 0023H；自然优先级由高到低依次为 INT0 > T0 > INT1 > T1 > 串口。',
+          },
+        ],
       },
       {
         id: 'q2',
@@ -285,6 +554,30 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: 'RETI 除弹出断点 PC 外，还负责复位中断系统内部优先级激活触发器。',
+        variants: [
+          {
+            question: '若正在执行定时器 T0（低优先级）的中断服务程序，此时若出现高优先级的外部中断 /INT1 请求，CPU 将（ ）。',
+            options: [
+              '暂停当前 T0 中断服务程序，响应并执行高优先级 /INT1 中断，结束后再回到 T0',
+              '必须等待 T0 执行完 RETI 后才能响应 /INT1',
+              '同时忽略两个中断请求直到复位',
+              '丢弃 T0 断点直接结束主程序',
+            ],
+            answer: 0,
+            explanation: '高优先级中断源可以打断正在执行的低优先级中断服务，实现二级中断嵌套。',
+          },
+          {
+            question: '关于 80C51 外部中断 /INT0 的两种触发方式设置（TCON 中的 IT0 位），下列描述正确的是（ ）。',
+            options: [
+              'IT0=0 为低电平触发，IT0=1 为引脚下降沿触发',
+              'IT0=0 为上升沿触发，IT0=1 为高电平触发',
+              'IT0 必须由硬件自动清零',
+              '下降沿触发需要人为外加 RETI 指令锁存',
+            ],
+            answer: 0,
+            explanation: 'IT0=0 对应低电平有效触发；IT0=1 对应负跳变（下降沿）触发。',
+          },
+        ],
       },
       {
         id: 'q3',
@@ -294,6 +587,25 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: '串口方式 1 固定为 10 位异步帧：1 位起始位 0 + 8 位数据（低位在前）+ 1 位停止位 1。',
+        variants: [
+          {
+            question: '串行口工作于方式 2 或方式 3（9 位数据异步通信、含可编程第 9 位 TB8）时，每帧共包含的位数是（ ）。',
+            options: ['11 位（1 起始 + 8 数据 + 1 TB8 + 1 停止）', '10 位', '9 位', '8 位'],
+            answer: 0,
+            explanation: '方式 2/3 每帧 11 位：1 起始位 + 8 数据位 + 第 9 位数据/校验位 + 1 停止位。',
+          },
+          {
+            question: '80C51 串口工作在方式 0（同步移位寄存器模式）时，主要用途和串行数据引脚分别是（ ）。',
+            options: [
+              '扩展并行 I/O 口；RXD（P3.0）收发数据、TXD（P3.1）输出同步时钟',
+              '与 PC 机 RS-232 异步双工通信；TXD 发、RXD 收',
+              '固定以 9600 bps 进行双机通信',
+              '由 P1 口承担数据线、P2 口承担时钟线',
+            ],
+            answer: 0,
+            explanation: '方式 0 为同步移位寄存器工作方式，RXD 作数据线、TXD 输出 fosc/12 同步移位脉冲。',
+          },
+        ],
       },
       {
         id: 'q4',
@@ -308,6 +620,25 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: 'T1 作波特率发生器使用方式 2 自动重装，溢出率直接送入串口分频器，不需且应禁止触发 T1 中断。',
+        variants: [
+          {
+            question: '80C51 串口发送或接收完一帧数据时，硬件置位的 TI / RI 标志位在响应中断或查询完毕后必须如何清除？（ ）。',
+            options: [
+              '必须由软件指令（如 CLR TI / CLR RI）手动清零',
+              '执行 RETI 后由硬件自动同时清零 TI 与 RI',
+              '读取一次 SBUF 即可自动清零 TI',
+              '写入 SCON 后自动永久保持清零',
+            ],
+            answer: 0,
+            explanation: '串行口的 TI 和 RI 不能由 RETI 硬件自动清零，必须通过软件清零。',
+          },
+          {
+            question: '特殊功能寄存器 PCON 的最高位（D7 位）是波特率倍增控制位 SMOD。在串口方式 1 下若将 SMOD 从 0 置为 1，其余设置不变，则波特率变化为（ ）。',
+            options: ['加倍（变为原来的 2 倍）', '保持不变', '减半（变为原来的 1/2）', '变为原来的 4 倍'],
+            answer: 0,
+            explanation: '方式 1/2/3 中波特率因子含 2^SMOD，SMOD=1 时波特率翻倍。',
+          },
+        ],
       },
       {
         id: 'q5',
@@ -322,6 +653,30 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: '11.0592 MHz 可被 12、32、192 整除得到标准串口波特率，消除通信累积采样误差。',
+        variants: [
+          {
+            question: '定时器 T0/T1 的 4 种工作方式中，具备 8 位常数自动重新装入能力、最适合用作波特率发生器或周期脉冲定时的是（ ）。',
+            options: [
+              '方式 2（8 位自动重装定/计数器）',
+              '方式 0（13 位定/计数器）',
+              '方式 1（16 位非重装定/计数器）',
+              '方式 3（仅 T0 拆分为两个 8 位定时器）',
+            ],
+            answer: 0,
+            explanation: '方式 2 由 TLx 计数、THx 保存重装常数，溢出时硬件自动将 THx 装入 TLx，无软件重装误差。',
+          },
+          {
+            question: '当定时器 T0 工作在方式 1（16 位不自动重装）采用查询或中断产生周期方波时，为保持定时准确必须在每次溢出后（ ）。',
+            options: [
+              '由软件重新向 TH0 和 TL0 装入定时初值',
+              '无需重装，硬件自动将上次初值装入 TL0',
+              '只需重装高字节 TH0，TL0 自动保持',
+              '重启系统总开关 TR0 即可自动恢复初值',
+            ],
+            answer: 0,
+            explanation: '方式 1 溢出时 TH0/TL0 全变为 0000H，须由软件重新赋值才能保证下周期定时精度。',
+          },
+        ],
       },
       {
         id: 'q6',
@@ -331,6 +686,26 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         score: 14,
         blanks: [{ key: 'ie', answer: '82H' }],
         explanation: 'IE 位定义：EA(D7)=1, ET2=0, ES=0, ET1=0, EX1=0, ET0(D1)=1, EX0=0 → 1000 0010B = 82H。',
+        variants: [
+          {
+            question:
+              '只开启全局中断允许（EA=1）和定时器 T1 中断允许（ET1=1），其余中断位全清 0，则中断允许寄存器 IE 应写入 {{ie}}（十六进制，带 H 后缀）。',
+            blanks: [{ key: 'ie', answer: '88H' }],
+            explanation: 'IE 位定义：EA(D7)=1, ET1(D3)=1，其余为 0 → 1000 1000B = 88H。',
+          },
+          {
+            question:
+              '只开启全局中断允许（EA=1）和串行口中断允许（ES=1），其余中断位全清 0，则中断允许寄存器 IE 应写入 {{ie}}（十六进制，带 H 后缀）。',
+            blanks: [{ key: 'ie', answer: '90H' }],
+            explanation: 'IE 位定义：EA(D7)=1, ES(D4)=1，其余为 0 → 1001 0000B = 90H。',
+          },
+          {
+            question:
+              '开启全局中断允许（EA=1）以及外部中断 /INT0（EX0=1）和外部中断 /INT1（EX1=1），其余中断位全清 0，则 IE 应写入 {{ie}}（十六进制，带 H 后缀）。',
+            blanks: [{ key: 'ie', answer: '85H' }],
+            explanation: 'IE 位定义：EA(D7)=1, EX1(D2)=1, EX0(D0)=1 → 1000 0101B = 85H。',
+          },
+        ],
       },
       {
         id: 'q7',
@@ -344,6 +719,18 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
           { key: 'tl', answer: '{HEX(MOD(65536 - ms * 1000, 256))}' },
         ],
         explanation: '初值 N = 65536 - ms × 1000；TH0 = N / 256 取整，TL0 = N % 256。',
+        variants: [
+          {
+            question:
+              '设系统晶振为 12 MHz（机器周期 1 μs），采用定时器 T1 工作方式 1 定时 {ms} ms，则初值高字节 TH1 = {{th}}，低字节 TL1 = {{tl}}（均填十六进制，带 H 后缀）。',
+            params: [{ name: 'ms', min: 12, max: 52, step: 4 }],
+            blanks: [
+              { key: 'th', answer: '{HEX(INT((65536 - ms * 1000) / 256))}' },
+              { key: 'tl', answer: '{HEX(MOD(65536 - ms * 1000, 256))}' },
+            ],
+            explanation: '12 MHz 时 1 机器周期=1 μs；T1 方式 1 为 16 位定时，初值 N = 65536 - ms×1000。',
+          },
+        ],
       },
       {
         id: 'q8',
@@ -354,6 +741,15 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         params: [{ name: 'cnt', min: 20, max: 90, step: 5 }],
         blanks: [{ key: 'init', answer: '{HEX(256 - cnt)}' }],
         explanation: '8 位方式 2 计满溢出值为 256（2^8），故计数初值 = 256 - cnt。',
+        variants: [
+          {
+            question:
+              '利用 T0 工作在方式 2（8 位自动重装计数模式）对 P3.4 外部脉冲计数，每计满 {cnt} 个脉冲产生一次溢出，则重装初值 TH0 = {{init}}（十六进制，带 H 后缀）。',
+            params: [{ name: 'cnt', min: 25, max: 95, step: 5 }],
+            blanks: [{ key: 'init', answer: '{HEX(256 - cnt)}' }],
+            explanation: '8 位方式 2 最大计数模值为 256，初值 TH0 = TL0 = 256 - cnt。',
+          },
+        ],
       },
       {
         id: 'q9',
@@ -363,6 +759,26 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         score: 14,
         blanks: [{ key: 'tmod', answer: '20H' }],
         explanation: 'TMOD 高 4 位控制 T1：GATE=0, C/T=0, M1=1, M0=0 → 0010 0000B = 20H。',
+        variants: [
+          {
+            question:
+              '配置 T0 工作在定时模式（C/T=0）、方式 1（M1M0=01）、GATE=0，同时保持 T1 四位全 0，则方式寄存器 TMOD 应设为 {{tmod}}（十六进制，带 H 后缀，补齐两位）。',
+            blanks: [{ key: 'tmod', answer: '01H' }],
+            explanation: 'TMOD 低 4 位控制 T0：GATE=0, C/T=0, M1=0, M0=1 → 0000 0001B = 01H。',
+          },
+          {
+            question:
+              '配置 T1 工作在外部脉冲计数模式（C/T=1）、方式 2（M1M0=10）、GATE=0，T0 四位全 0，则方式寄存器 TMOD 应设为 {{tmod}}（十六进制，带 H 后缀）。',
+            blanks: [{ key: 'tmod', answer: '60H' }],
+            explanation: 'TMOD 高 4 位控制 T1：GATE=0, C/T=1, M1=1, M0=0 → 0110 0000B = 60H。',
+          },
+          {
+            question:
+              '配置 T0 工作在外部脉冲计数模式（C/T=1）、方式 1（M1M0=01）、GATE=0，T1 四位全 0，则方式寄存器 TMOD 应设为 {{tmod}}（十六进制，带 H 后缀，补齐两位）。',
+            blanks: [{ key: 'tmod', answer: '05H' }],
+            explanation: 'TMOD 低 4 位控制 T0：GATE=0, C/T=1, M1=0, M0=1 → 0000 0101B = 05H。',
+          },
+        ],
       },
       {
         id: 'q10',
@@ -375,6 +791,35 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
           { key: 'th1', answer: 'FAH' },
         ],
         explanation: '方式 1 且 REN=1 得 SCON=50H；N=256 - 11059200/(384×4800)=250=FAH。',
+        variants: [
+          {
+            question:
+              '晶振 11.0592 MHz，串口方式 1（允许接收、SM2=0）且 SMOD=0，利用 T1 方式 2 产生 9600 bps 波特率，则 SCON = {{scon}}，TH1 = {{th1}}（均为十六进制，带 H 后缀）。',
+            blanks: [
+              { key: 'scon', answer: '50H' },
+              { key: 'th1', answer: 'FDH' },
+            ],
+            explanation: '方式 1 允许接收 SCON=50H；N = 256 - 11059200/(384×9600) = 253 = FDH。',
+          },
+          {
+            question:
+              '晶振 11.0592 MHz，串口方式 1（允许接收、SM2=0）且 SMOD=0，利用 T1 方式 2 产生 2400 bps 波特率，则 SCON = {{scon}}，TH1 = {{th1}}（均为十六进制，带 H 后缀）。',
+            blanks: [
+              { key: 'scon', answer: '50H' },
+              { key: 'th1', answer: 'F4H' },
+            ],
+            explanation: '方式 1 允许接收 SCON=50H；N = 256 - 11059200/(384×2400) = 244 = F4H。',
+          },
+          {
+            question:
+              '晶振 11.0592 MHz，串口方式 1（仅发送、禁止接收 REN=0）且 SMOD=1，利用 T1 方式 2 产生 9600 bps 波特率，则 SCON = {{scon}}，TH1 = {{th1}}（均为十六进制，带 H 后缀）。',
+            blanks: [
+              { key: 'scon', answer: '40H' },
+              { key: 'th1', answer: 'FAH' },
+            ],
+            explanation: '方式 1 且 REN=0 得 SCON=40H；SMOD=1 时 N = 256 - 2×11059200/(384×9600) = 250 = FAH。',
+          },
+        ],
       },
     ],
   },
@@ -383,7 +828,7 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
     chapterRange: '第8–10章',
     title: '0872 作业4：并行扩展、人机接口与系统开发',
     description:
-      '对齐 0872 大纲第 8–10 章（三总线与并行存储器扩展 6264/2764 地址计算、独立/矩阵键盘与 LED 数码管接口、Keil μVision 5 开发全流程）。全部系统自动批改。',
+      '对齐 0872 大纲第 8–10 章（三总线与并行存储器扩展 6264/2764 地址计算、独立/矩阵键盘与 LED 数码管接口、Keil μVision 5 开发全流程）。同难度异卷：每生随机分卷并独立播种参数，全自动判分。',
     items: [
       {
         id: 'q1',
@@ -398,6 +843,20 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: 'ALE 下降沿将 P0 口输出的 A0~A7 锁存进 74LS373，随后 P0 释放为数据总线 D0~D7。',
+        variants: [
+          {
+            question: '在 80C51 并行存储扩展电路中，负责产生外部存储系统高位地址（A8~A15）的并行端口是（ ）。',
+            options: ['P2 口', 'P0 口', 'P1 口', 'P3 口'],
+            answer: 0,
+            explanation: '并行三总线扩展时，P2 口直接输出 A8~A15，无需外加锁存器。',
+          },
+          {
+            question: '采用全译码法将 80C51 高位地址 A15~A13 划分为 8 块连续地址空间分别片选 8 片外部芯片时，最常用的译码器芯片是（ ）。',
+            options: ['74LS138（3-8 线译码器）', '74LS373（8D 锁存器）', '74LS244（三态缓冲器）', '74LS04（六反相器）'],
+            answer: 0,
+            explanation: '74LS138 将 3 位高位地址输入译码为 8 路互斥低电平有效片选输出 /Y0~/Y7。',
+          },
+        ],
       },
       {
         id: 'q2',
@@ -412,6 +871,25 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: '/PSEN 为片外 ROM 读选通（接 /OE）；/RD、/WR 为片外 RAM 读写控制信号。',
+        variants: [
+          {
+            question: '如果仅靠 P1.7 直接接入一片外部 RAM 的片选端 /CS（P1.7=0 选中，其余高位地址线悬空），该芯片占用的地址特征是（ ）。',
+            options: [
+              '存在地址重叠（线选法导致芯片占据多个等价地址映像）',
+              '每个存储单元只存在唯一一个全局地址',
+              '片选速度比全译码法慢 100 倍',
+              '无法执行 MOVX 指令访问该芯片',
+            ],
+            answer: 0,
+            explanation: '线选法未参与译码的其余高位地址线可取任意值（0 或 1），因此会产生地址空间重叠。',
+          },
+          {
+            question: '当执行指令「MOVX @DPTR, A」向外部 6264 RAM 写数据时，单片机引脚有效（变为低电平）的控制选通信号是（ ）。',
+            options: ['/WR（P3.6）', '/RD（P3.7）', '/PSEN', 'RST'],
+            answer: 0,
+            explanation: 'MOVX 写外部 RAM 时 P3.6 输出低电平有效写脉冲 /WR；读外部 RAM 时 P3.7 输出 /RD。',
+          },
+        ],
       },
       {
         id: 'q3',
@@ -421,6 +899,25 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: '共阳极数码管公共端接正电源，段引脚给低电平（0）时对应 LED 正向导通点亮。',
+        variants: [
+          {
+            question: '对于共阴极 7 段 LED 数码管，要使某一段笔划点亮，其公共阴极与该段阳极应加的电平分别是（ ）。',
+            options: ['低电平、高电平', '高电平、低电平', '高电平、高电平', '低电平、低电平'],
+            answer: 0,
+            explanation: '共阴极数码管公共端接地，段引脚给高电平（1）时对应 LED 正向导通点亮。',
+          },
+          {
+            question: '将共阳极数码管全套字形段码逐位取反后，直接得到的是哪种类型数码管的同引脚定义字形段码？（ ）。',
+            options: [
+              '共阴极 LED 数码管段码',
+              '双色点阵屏控制字',
+              '矩阵键盘行列扫描码',
+              '串口波特率分频初值',
+            ],
+            answer: 0,
+            explanation: '共阴极高有效、共阳极低有效，二者字形段码逻辑上恰好按位互补（取反）。',
+          },
+        ],
       },
       {
         id: 'q4',
@@ -435,6 +932,30 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: '动态扫描使所有位共用 1 组 8 位段选线，仅增加位选控制，极大节省 I/O 资源。',
+        variants: [
+          {
+            question: 'LED 数码管的段选支路硬件连线中通常都要串联几百欧姆的电阻，该电阻的主要作用是（ ）。',
+            options: [
+              '限制 LED 工作电流，防止烧毁数码管和单片机引脚',
+              '提高晶振频率稳定性',
+              '代替 74LS373 完成地址锁存',
+              '将共阴极数码管直接转换成共阳极数码管',
+            ],
+            answer: 0,
+            explanation: '发光二极管正向压降较小，必须串联限流电阻保护 LED 及驱动端口。',
+          },
+          {
+            question: '多位 LED 数码管在动态扫描显示时，如果为了不产生肉眼可见的闪烁感，整屏轮流扫描一遍的频率通常应达到（ ）。',
+            options: [
+              '50 Hz 以上（每轮刷新周期不超过 20 ms）',
+              '1 Hz ~ 2 Hz',
+              '低于 10 Hz',
+              '只需开机扫描一次即可永久保持',
+            ],
+            answer: 0,
+            explanation: '利用人眼视觉暂留效应，整屏刷新率 ≥ 50 Hz（如每位数码管点亮 1~2 ms）可呈现稳定无闪烁显示。',
+          },
+        ],
       },
       {
         id: 'q5',
@@ -449,6 +970,25 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: '机械开关触点弹性抖动通常持续 5~15ms，软件延时消抖可保证一次按压只识别一次。',
+        variants: [
+          {
+            question: '在行线、列线分别接至 I/O 口的 4×4 矩阵键盘中，采用「线反转法」识别闭合按键的典型步骤是（ ）。',
+            options: [
+              '先置行输出全 0 读列线，再置列输出全 0 读行线，合并行码与列码定键',
+              '只读一次端口锁存器即可直接算出按键编号',
+              '必须逐个给 16 个引脚分别接独立中断源',
+              '依靠定时器 T1 自动完成键盘消抖',
+            ],
+            answer: 0,
+            explanation: '线反转法通过两次对调行/列输出与输入方向，即可迅速捕获闭合键所在行与列。',
+          },
+          {
+            question: '独立式按键电路中，当按键一端接地 GND、另一端接 P1.0 引脚（带内部上拉）时，正常未按下和按下瞬间单片机读到 P1.0 的电平分别是（ ）。',
+            options: ['高电平（1）、低电平（0）', '低电平（0）、高电平（1）', '均为高电平', '均为低电平'],
+            answer: 0,
+            explanation: '未按下时上拉为高电平 1；按下后引脚直接接地呈低电平 0。',
+          },
+        ],
       },
       {
         id: 'q6',
@@ -458,6 +998,20 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         answer: 0,
         score: 6,
         explanation: 'Intel HEX（.hex）是包含目标机器码与地址信息的标准烧录文件格式。',
+        variants: [
+          {
+            question: '在 Keil μVision 5 工程开发中，包含汇编源程序及每一行对应的机器码、汇编地址和错误提示列表文件扩展名是（ ）。',
+            options: ['.lst', '.hex', '.asm', '.bin'],
+            answer: 0,
+            explanation: '.lst（List）列表文件同时记录源代码与汇编生成的地址及机器码，是检查分支偏移与报错的重要依据。',
+          },
+          {
+            question: '在 Keil μVision 5 中开发 80C51 汇编语言项目时，存放汇编源程序指令代码的源文件常规扩展名是（ ）。',
+            options: ['.asm（或 .a51）', '.hex', '.obj', '.map'],
+            answer: 0,
+            explanation: '汇编源程序文本文件通常保存为 .asm 或 .a51 后缀，经 A51 汇编器生成目标码。',
+          },
+        ],
       },
       {
         id: 'q7',
@@ -483,6 +1037,26 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
           { key: 'smallbit', answer: '11' },
         ],
         explanation: '8KB = 2^13 字节，地址线为 A0~A12；4KB = 2^12 字节，地址线为 A0~A11。',
+        variants: [
+          {
+            question:
+              '一片 16KB 存储芯片需要占用内部地址线 A0 ~ A{{topbit}}（填写最高地址位编号数字，如 10）；若将其换成 2KB 芯片，则需要地址线 A0 ~ A{{smallbit}}。',
+            blanks: [
+              { key: 'topbit', answer: '13' },
+              { key: 'smallbit', answer: '10' },
+            ],
+            explanation: '16KB = 2^14 字节 → A0~A13；2KB = 2^11 字节 → A0~A10。',
+          },
+          {
+            question:
+              '一片 32KB 存储芯片需要占用内部地址线 A0 ~ A{{topbit}}（填写最高地址位编号数字，如 10）；若将其换成 8KB 芯片，则需要地址线 A0 ~ A{{smallbit}}。',
+            blanks: [
+              { key: 'topbit', answer: '14' },
+              { key: 'smallbit', answer: '12' },
+            ],
+            explanation: '32KB = 2^15 字节 → A0~A14；8KB = 2^13 字节 → A0~A12。',
+          },
+        ],
       },
       {
         id: 'q9',
@@ -511,6 +1085,35 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
           { key: 'seg1', answer: '06H' },
         ],
         explanation: '共阴极段码 dp g f e d c b a：显示 8 为 0111 1111B = 7FH；显示 1（b=P0.1, c=P0.2）为 0000 0110B = 06H。',
+        variants: [
+          {
+            question:
+              '某共阴极 7 段 LED 数码管的段选接法为：P0.0~P0.6 分别对应 a~g 段，P0.7 对应小数点 dp（高电平点亮）。\n则显示数字「0」（a~f 亮、g/dp 灭）的段码为 {{seg0}}，显示「7」（仅 a、b、c 段亮）的段码为 {{seg7}}（十六进制，带 H 后缀，注意补齐两位如 07H）。',
+            blanks: [
+              { key: 'seg0', answer: '3FH' },
+              { key: 'seg7', answer: '07H' },
+            ],
+            explanation: '共阴极 dp g f e d c b a：0 为 0011 1111B = 3FH；7（c,b,a）为 0000 0111B = 07H。',
+          },
+          {
+            question:
+              '某共阴极 7 段 LED 数码管的段选接法为：P0.0~P0.6 分别对应 a~g 段，P0.7 对应小数点 dp（高电平点亮）。\n则显示数字「3」（a、b、c、d、g 亮）的段码为 {{seg3}}，显示「4」（b、c、f、g 亮）的段码为 {{seg4}}（十六进制，带 H 后缀）。',
+            blanks: [
+              { key: 'seg3', answer: '4FH' },
+              { key: 'seg4', answer: '66H' },
+            ],
+            explanation: '共阴极 dp g f e d c b a：3 为 0100 1111B = 4FH；4 为 0110 0110B = 66H。',
+          },
+          {
+            question:
+              '某共阳极 7 段 LED 数码管的段选接法为：P0.0~P0.6 分别对应 a~g 段，P0.7 对应小数点 dp（低电平点亮）。\n则显示数字「8」（a~g 全亮、dp 灭）的段码为 {{seg8}}，显示「1」（仅 b、c 段亮、其余灭）的段码为 {{seg1}}（十六进制，带 H 后缀）。',
+            blanks: [
+              { key: 'seg8', answer: '80H' },
+              { key: 'seg1', answer: 'F9H' },
+            ],
+            explanation: '共阳极低有效（与共阴极按位取反）：8 为 1000 0000B = 80H；1 为 1111 1001B = F9H。',
+          },
+        ],
       },
     ],
   },
