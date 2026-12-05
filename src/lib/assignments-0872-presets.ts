@@ -1216,7 +1216,7 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
         id: 'n1',
         type: 'numeric',
         question:
-          '实验五：晶振 12 MHz（机器周期 1 μs），用 T0 方式 1（16 位）定时 {p} ms。则 TH0/TL0 装载的 16 位初值 X = {{a}}（十六进制，带 H 后缀，如 3CB0H）。',
+          '实验五：晶振 12 MHz（机器周期 1 μs），用 T0 方式 1（16 位）定时 {p} ms。则 TH0/TL0 装载的 16 位初值 X = {{a}}（十六进制，带 H 后缀，如 1234H）。',
         score: 10,
         params: [{ name: 'p', min: 5, max: 50, step: 5 }],
         blanks: [{ key: 'a', answer: '{HEX(65536 - p*1000)}' }],
