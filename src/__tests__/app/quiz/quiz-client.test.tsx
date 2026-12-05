@@ -121,6 +121,7 @@ jest.mock('lucide-react', () => {
     BookCopy: Icon,
     ClipboardCheck: Icon,
     FileText: Icon,
+    Flag: Icon,
     GitBranch: Icon,
     ChevronsRight: Icon,
     ChevronsLeft: Icon,
@@ -130,6 +131,7 @@ jest.mock('lucide-react', () => {
     ListChecks: Icon,
     TerminalSquare: Icon,
     Timer: Icon,
+    Zap: Icon,
   };
 });
 
@@ -1287,6 +1289,128 @@ describe('QuizClient', () => {
       expect(screen.queryByText('本次测评已经提交')).not.toBeInTheDocument();
       expect(screen.queryByText('原回执解析：两数相加等于四。')).not.toBeInTheDocument();
       expectNoSubmission();
+    });
+  });
+
+  describe('作答交互与体验增强', () => {
+    it('选中选项有明确高亮样式，且支持键盘数字/字母选答与方向键切题而不干扰代码输入', async () => {
+      mockUseAuth.mockReturnValue(authValue(mockUser) as any);
+      render(<QuizClient />);
+      await screen.findByText('第 1 / 2 题');
+
+      // 按数字 2 选中第 2 个选项（"4"）并确认 Label 有高亮样式
+      fireEvent.keyDown(window, { key: '2' });
+      const radio4 = screen.getByRole('radio', { name: '4' });
+      expect(radio4).toBeChecked();
+      expect(radio4.closest('label')?.className).toContain('border-cyan-300/75');
+
+      // 按 ArrowRight 切到第 2 题（代码填空）
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(await screen.findByText('第 2 / 2 题')).toBeInTheDocument();
+
+      // 在代码输入框中按字母/数字键不应被快捷键劫持
+      const codeInput = screen.getByPlaceholderText('在此处输入代码...');
+      fireEvent.keyDown(codeInput, { key: 'f' });
+      fireEvent.change(codeInput, { target: { value: 'a + b' } });
+      expect(codeInput).toHaveValue('a + b');
+
+      // 按 ArrowLeft 切回第 1 题，再按 A 改为第 1 个选项
+      fireEvent.keyDown(window, { key: 'ArrowLeft' });
+      expect(await screen.findByText('第 1 / 2 题')).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: 'a' });
+      expect(screen.getByRole('radio', { name: '3' })).toBeChecked();
+    });
+
+    it('答题卡始终保留题号，支持标记待查与一键定位未答题', async () => {
+      mockUseAuth.mockReturnValue(authValue(mockUser) as any);
+      render(<QuizClient />);
+      await screen.findByText('第 1 / 2 题');
+
+      // 回答第 1 题后，第 1 题按钮仍保留数字 "1"
+      fireEvent.click(screen.getByRole('radio', { name: '4' }));
+      const q1Nav = screen.getByRole('button', { name: '第 1 题' });
+      expect(q1Nav).toHaveTextContent('1');
+
+      // 标记待查后显示“待查 (1)”跳转按钮
+      const flagButton = screen.getByRole('button', { name: '标记待查' });
+      fireEvent.click(flagButton);
+      expect(screen.getByRole('button', { name: '已标记待查' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: '待查 (1)' })).toBeInTheDocument();
+
+      // 点击“定位未答题”直接跳转到第 2 题
+      fireEvent.click(screen.getByRole('button', { name: '定位未答题' }));
+      expect(await screen.findByText('第 2 / 2 题')).toBeInTheDocument();
+    });
+
+    it('选完自动切题仅在显式开启时生效', async () => {
+      mockUseAuth.mockReturnValue(authValue(mockUser) as any);
+      jest.useFakeTimers();
+      try {
+        render(<QuizClient />);
+        await screen.findByText('第 1 / 2 题');
+
+        // 默认关闭：选中不自动翻页
+        const toggle = screen.getByRole('button', { name: '选完自动切题' });
+        expect(toggle).toHaveAttribute('aria-pressed', 'false');
+        fireEvent.click(screen.getByRole('radio', { name: '3' }));
+        await act(async () => { await jest.advanceTimersByTimeAsync(300); });
+        expect(screen.getByText('第 1 / 2 题')).toBeInTheDocument();
+
+        // 开启后再选：自动跳转到第 2 题
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.click(screen.getByRole('radio', { name: '4' }));
+        await act(async () => { await jest.advanceTimersByTimeAsync(300); });
+        expect(screen.getByText('第 2 / 2 题')).toBeInTheDocument();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('交卷报告支持在错题、全部与答对题目之间切换查看', async () => {
+      mockUseAuth.mockReturnValue(authValue(mockUser) as any);
+      const mixedResult = {
+        ...serverResult,
+        score: 50,
+        totalQuestions: 2,
+        correctAnswers: 1,
+        weakAreas: ['Math'],
+        scoresByKA: {
+          Math: { correct: 0, total: 1, score: 0 },
+          Programming: { correct: 1, total: 1, score: 100 },
+        },
+        questionResults: {
+          '1': { correct: false, correctAnswer: '4', explanation: '两数相加等于 4。' },
+          '2': { correct: true, correctAnswer: 'a + b', explanation: '返回两数之和。' },
+        },
+      };
+      mockFetch.mockImplementation((input: string | Request | URL) => Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => String(input).includes('/api/quiz/questions')
+          ? { ...quizEvidence, success: true, data: publicQuestions }
+          : mixedResult,
+      } as Response));
+
+      render(<QuizClient />);
+      await screen.findByText('第 1 / 2 题');
+      fireEvent.click(screen.getByRole('radio', { name: '3' }));
+      fireEvent.click(screen.getByText('下一题'));
+      await screen.findByText('第 2 / 2 题');
+      fireEvent.change(screen.getByPlaceholderText('在此处输入代码...'), { target: { value: 'a + b' } });
+      fireEvent.click(screen.getByText('完成并查看报告'));
+
+      expect(await screen.findByText('测试诊断报告')).toBeInTheDocument();
+      expect(screen.getByText('两数相加等于 4。')).toBeInTheDocument();
+      expect(screen.queryByText('返回两数之和。')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: '全部 (2)' }));
+      expect(screen.getByText('两数相加等于 4。')).toBeInTheDocument();
+      expect(screen.getByText('返回两数之和。')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: '答对 (1)' }));
+      expect(screen.queryByText('两数相加等于 4。')).not.toBeInTheDocument();
+      expect(screen.getByText('返回两数之和。')).toBeInTheDocument();
     });
   });
 
