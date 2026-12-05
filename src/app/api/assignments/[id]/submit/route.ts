@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { createHash } from 'node:crypto';
 import { verifyToken } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { gradeSubmission, type AssignmentItem } from '@/lib/assignment-items';
+import { checkAndUpdateAchievements } from '@/lib/achievement-checker';
 
 const submitSchema = z.object({
   answers: z.record(z.string(), z.unknown()),
@@ -30,7 +32,7 @@ export async function POST(
 
   const assignment = await prisma.assignment.findUnique({
     where: { id },
-    select: { id: true, status: true, deadline: true, items: true, classId: true },
+    select: { id: true, title: true, status: true, deadline: true, totalScore: true, items: true, classId: true },
   });
   if (!assignment || assignment.status !== 'PUBLISHED') {
     return NextResponse.json({ error: '作业不存在或未发布' }, { status: 404 });
@@ -91,5 +93,43 @@ export async function POST(
     },
   }).catch(() => undefined);
 
-  return NextResponse.json({ success: true, data: { ...submission, results: graded.results } }, { status: 201 });
+  // 幂等发放作业积分：基础提交 +30，正确率 ≥80% +20，满分 +30（累计最高 80）
+  const maxScore = assignment.totalScore > 0 ? assignment.totalScore : 100;
+  const pct = (graded.objectiveScore / maxScore) * 100;
+  const pointsEarned = 30 + (pct >= 80 ? 20 : 0) + (pct >= 99.9 ? 30 : 0);
+  const pointsTxId = `asgn_${createHash('sha256').update(`${payload.userId}:${assignment.id}`).digest('hex').slice(0, 28)}`;
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.userPointsTransaction.create({
+        data: {
+          id: pointsTxId,
+          userId: payload.userId,
+          points: pointsEarned,
+          type: 'ASSIGNMENT_COMPLETE',
+          description: `完成作业《${assignment.title}》（客观得分 ${graded.objectiveScore}）`,
+          metadata: JSON.stringify({ assignmentId: assignment.id, objectiveScore: graded.objectiveScore }),
+        },
+      });
+      await tx.user.update({
+        where: { id: payload.userId },
+        data: { totalPoints: { increment: pointsEarned } },
+      });
+    });
+  } catch (err) {
+    // 若已存在同作业积分记录（P2002），不重复加分
+    const code = typeof err === 'object' && err !== null && 'code' in err ? (err as { code?: unknown }).code : undefined;
+    if (code !== 'P2002') {
+      console.warn('[assignment/submit] points award skipped:', err);
+    }
+  }
+
+  const newAchievements = await checkAndUpdateAchievements(payload.userId, 'learning').catch(() => []);
+
+  return NextResponse.json(
+    {
+      success: true,
+      data: { ...submission, results: graded.results, pointsEarned, newAchievements },
+    },
+    { status: 201 },
+  );
 }

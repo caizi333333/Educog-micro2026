@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { resolveParams, toPublicItem, type AssignmentItem } from '@/lib/assignment-items';
+import { gradeSubmission, resolveParams, toPublicItem, type AssignmentItem } from '@/lib/assignment-items';
 
 // 学生查看作业详情：按自己学号播种的参数渲染题目，答案不下发。
 // 已提交过则连同自己的得分/批改结果一起返回。
@@ -22,7 +22,7 @@ export async function GET(
     select: {
       id: true, title: true, description: true, status: true, deadline: true,
       totalScore: true, items: true, classId: true,
-      classGroup: { select: { name: true } },
+      classGroup: { select: { name: true, courseName: true, semester: true } },
     },
   });
   if (!assignment || assignment.status !== 'PUBLISHED') {
@@ -49,10 +49,28 @@ export async function GET(
   const submission = await prisma.assignmentSubmission.findUnique({
     where: { assignmentId_userId: { assignmentId: assignment.id, userId: payload.userId } },
     select: {
-      answers: true, objectiveScore: true, manualScore: true, totalScore: true,
+      id: true, answers: true, objectiveScore: true, manualScore: true, totalScore: true,
       feedback: true, status: true, submittedAt: true,
     },
   });
+
+  const gradedResults = submission
+    ? gradeSubmission(
+        items,
+        assignment.id,
+        payload.userId,
+        typeof submission.answers === 'object' && submission.answers !== null
+          ? (submission.answers as Record<string, unknown>)
+          : {},
+      ).results
+    : null;
+
+  const studentUser = submission
+    ? await prisma.user.findUnique({
+        where: { id: payload.userId },
+        select: { id: true, name: true, username: true, studentId: true },
+      })
+    : null;
 
   return NextResponse.json({
     success: true,
@@ -63,8 +81,12 @@ export async function GET(
       deadline: assignment.deadline,
       totalScore: assignment.totalScore,
       className: assignment.classGroup.name,
+      courseName: assignment.classGroup.courseName,
+      semester: assignment.classGroup.semester,
       items: publicItems,
       submission,
+      results: gradedResults,
+      student: studentUser,
     },
   });
 }

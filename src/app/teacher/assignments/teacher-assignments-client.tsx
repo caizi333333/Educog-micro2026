@@ -4,10 +4,14 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft, Plus, Trash2, Loader2, ClipboardList, Users, Clock,
-  ChevronDown, ChevronUp, Sparkles, CheckCircle2, PenSquare,
+  ChevronDown, ChevronUp, Sparkles, PenSquare, Printer, BookOpenCheck,
 } from 'lucide-react';
 import { getStoredAccessToken } from '@/lib/auth-storage';
+import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
+import type { AssignmentItem, ItemGradeResult } from '@/lib/assignment-items';
+import { ASSIGNMENT_PRESETS_0872, type AssignmentPreset0872 } from '@/lib/assignments-0872-presets';
+import { buildClassArchiveHtml, openPrintableHtml, type ArchiveScope } from '@/lib/assignment-archive';
 
 // ============ 类型 ============
 
@@ -25,7 +29,7 @@ type AssignmentRow = {
 
 type ClassOption = { id: string; name: string };
 
-type ParamDraft = { name: string; min: string; max: string };
+type ParamDraft = { name: string; min: string; max: string; step?: string };
 
 type ItemDraft = {
   id: string;
@@ -36,7 +40,7 @@ type ItemDraft = {
   options: string[];
   answer: number;
   // numeric
-  blanks: { key: string; answer: string }[];
+  blanks: { key: string; answer: string; tolerance?: number }[];
   // subjective
   reference: string;
   // 参数化
@@ -60,10 +64,15 @@ type SubmissionRow = {
 type DetailData = {
   id: string;
   title: string;
+  description?: string | null;
+  deadline?: string | null;
   totalScore: number;
-  items: { id: string; type: string; question: string; score: number; reference?: string }[];
+  items: AssignmentItem[];
   className: string;
+  courseName?: string | null;
+  semester?: string | null;
   submissions: SubmissionRow[];
+  gradeResultsBySubmission?: Record<string, ItemGradeResult[]>;
   missingStudents: { id: string; name: string | null; username: string; studentId: string | null }[];
 };
 
@@ -93,31 +102,85 @@ function fmtDeadline(s: string | null): string {
 // ============ 主组件 ============
 
 export function TeacherAssignmentsClient() {
+  const { user } = useAuth();
   const [view, setView] = useState<'list' | 'create' | 'detail'>('list');
   const [rows, setRows] = useState<AssignmentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [detail, setDetail] = useState<DetailData | null>(null);
+  const [showBatch0872, setShowBatch0872] = useState(false);
+  const [batchClasses, setBatchClasses] = useState<ClassOption[]>([]);
+  const [batchClassId, setBatchClassId] = useState('');
+  const [batchStatus, setBatchStatus] = useState<'PUBLISHED' | 'DRAFT'>('PUBLISHED');
+  const [batchDeadline, setBatchDeadline] = useState('');
+  const [batchSaving, setBatchSaving] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const token = getStoredAccessToken();
-      const res = await fetch('/api/teacher/assignments', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const [res, classRes] = await Promise.all([
+        fetch('/api/teacher/assignments', { headers: { Authorization: `Bearer ${token}` } }),
+        fetch('/api/classes', { headers: { Authorization: `Bearer ${token}` } }),
+      ]);
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? '加载失败');
       setRows(body.data);
+      if (classRes.ok) {
+        const classBody = await classRes.json();
+        const list = (classBody.data ?? classBody.classes ?? []) as { id: string; name: string }[];
+        setBatchClasses(list.map((c) => ({ id: c.id, name: c.name })));
+        if (list.length > 0 && !batchClassId) {
+          const preferred = list.find((c) => c.name.includes('0872') || c.name.includes('智工'));
+          setBatchClassId((preferred ?? list[0]).id);
+        }
+      }
       setError('');
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载失败');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [batchClassId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const batchImport0872 = async () => {
+    if (!batchClassId) {
+      setError('请先选择要下发作业的班级');
+      return;
+    }
+    setBatchSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      const token = getStoredAccessToken();
+      for (const preset of ASSIGNMENT_PRESETS_0872) {
+        const res = await fetch('/api/teacher/assignments', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: preset.title,
+            description: preset.description,
+            classId: batchClassId,
+            deadline: batchDeadline ? new Date(batchDeadline).toISOString() : undefined,
+            items: preset.items,
+            status: batchStatus,
+          }),
+        });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error ?? `导入 ${preset.title} 失败`);
+      }
+      setShowBatch0872(false);
+      setNotice(`已成功为所选班级导入 0872 新大纲全部 4 套全自动批改作业（${batchStatus === 'PUBLISHED' ? '已发布' : '草稿'}）`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '批量导入失败');
+    } finally {
+      setBatchSaving(false);
+    }
+  };
 
   const openDetail = useCallback(async (id: string) => {
     try {
@@ -138,24 +201,105 @@ export function TeacherAssignmentsClient() {
     return <CreateForm onDone={() => { setView('list'); void load(); }} onCancel={() => setView('list')} />;
   }
   if (view === 'detail' && detail) {
-    return <DetailView detail={detail} onBack={() => { setView('list'); void load(); }} onRefresh={() => void openDetail(detail.id)} />;
+    return (
+      <DetailView
+        detail={detail}
+        teacherName={user?.name ?? user?.username}
+        onBack={() => { setView('list'); void load(); }}
+        onRefresh={() => void openDetail(detail.id)}
+      />
+    );
   }
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6">
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-foreground">作业管理</h1>
-          <p className="mt-1 text-sm text-muted-foreground">布置作业、查看提交、批改主观题</p>
+          <p className="mt-1 text-sm text-muted-foreground">布置参数化防抄作业（客观自动核分免人工批改）、一键导出带签字栏 PDF 归档</p>
         </div>
-        <button
-          onClick={() => setView('create')}
-          className="flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-        >
-          <Plus className="h-4 w-4" /> 布置作业
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowBatch0872((v) => !v)}
+            className="flex min-h-10 items-center gap-1.5 rounded-lg border border-cyan-300/35 bg-cyan-300/10 px-3.5 py-2 text-xs font-medium text-cyan-100 hover:bg-cyan-300/20"
+          >
+            <BookOpenCheck className="h-4 w-4" /> 一键导入 0872 新大纲 4 套作业
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('create')}
+            className="flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            <Plus className="h-4 w-4" /> 布置作业
+          </button>
+        </div>
       </div>
 
+      {showBatch0872 && (
+        <div className="mb-5 rounded-xl border border-cyan-300/30 bg-[#0c121a] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-100">批量导入 0872《微控制器应用技术》新大纲 4 套自动批改作业</h2>
+              <p className="mt-1 text-xs text-slate-400">
+                含作业1（数制与80C51结构）、作业2（指令与汇编分析）、作业3（中断/定时/串口）、作业4（并行扩展/人机/Keil），每生独立防抄参数，交卷自动核分。
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <label className="block text-xs text-slate-300">
+              <span className="mb-1 block text-slate-400">目标班级</span>
+              <select
+                value={batchClassId}
+                onChange={(e) => setBatchClassId(e.target.value)}
+                className="w-full rounded-lg border border-border bg-black/30 px-2.5 py-2 text-xs text-slate-100 outline-none"
+              >
+                {batchClasses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+            <label className="block text-xs text-slate-300">
+              <span className="mb-1 block text-slate-400">发布状态</span>
+              <select
+                value={batchStatus}
+                onChange={(e) => setBatchStatus(e.target.value as 'PUBLISHED' | 'DRAFT')}
+                className="w-full rounded-lg border border-border bg-black/30 px-2.5 py-2 text-xs text-slate-100 outline-none"
+              >
+                <option value="PUBLISHED">立即发布给学生</option>
+                <option value="DRAFT">存为草稿稍后设置截止</option>
+              </select>
+            </label>
+            <label className="block text-xs text-slate-300">
+              <span className="mb-1 block text-slate-400">统一截止时间（可选）</span>
+              <input
+                type="datetime-local"
+                value={batchDeadline}
+                onChange={(e) => setBatchDeadline(e.target.value)}
+                className="w-full rounded-lg border border-border bg-black/30 px-2.5 py-2 text-xs text-slate-100 outline-none"
+              />
+            </label>
+          </div>
+          <div className="mt-3 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowBatch0872(false)}
+              className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/5"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              disabled={batchSaving}
+              onClick={() => void batchImport0872()}
+              className="flex items-center gap-1.5 rounded-lg bg-cyan-300 px-4 py-1.5 text-xs font-semibold text-[#001014] hover:bg-cyan-200 disabled:opacity-50"
+            >
+              {batchSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              确认生成 4 套作业
+            </button>
+          </div>
+        </div>
+      )}
+
+      {notice && <div className="mb-4 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-sm text-emerald-200">{notice}</div>}
       {error && <div className="mb-4 rounded-lg bg-rose-500/10 px-4 py-2 text-sm text-rose-400">{error}</div>}
       {loading ? (
         <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
@@ -255,6 +399,33 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
     setTitle((prev) => prev || '数制与编码练习');
   };
 
+  const loadPreset0872 = (preset: AssignmentPreset0872) => {
+    setTitle(preset.title);
+    setDescription(preset.description);
+    setItems(
+      preset.items.map((it) => ({
+        id: it.id,
+        type: it.type,
+        question: it.question,
+        score: String(it.score),
+        options: it.type === 'mcq' ? it.options : ['', '', '', ''],
+        answer: it.type === 'mcq' ? it.answer : 0,
+        blanks:
+          it.type === 'numeric'
+            ? it.blanks.map((b) => ({ key: b.key, answer: b.answer, tolerance: b.tolerance }))
+            : [{ key: 'a', answer: '' }],
+        reference: it.type === 'subjective' ? (it.reference ?? '') : '',
+        params: (it.params ?? []).map((p) => ({
+          name: p.name,
+          min: String(p.min),
+          max: String(p.max),
+          step: p.step !== undefined ? String(p.step) : undefined,
+        })),
+        showParams: (it.params ?? []).length > 0,
+      })),
+    );
+  };
+
   const submit = async () => {
     setError('');
     if (!title.trim()) { setError('请填写作业标题'); return; }
@@ -267,7 +438,12 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
       if (!Number.isFinite(score) || score <= 0) { setError(`题目 ${it.id} 分值无效`); return; }
       const params = it.params
         .filter((p) => p.name.trim() !== '')
-        .map((p) => ({ name: p.name.trim(), min: parseFloat(p.min), max: parseFloat(p.max) }));
+        .map((p) => ({
+          name: p.name.trim(),
+          min: parseFloat(p.min),
+          max: parseFloat(p.max),
+          ...(p.step && parseFloat(p.step) > 0 ? { step: parseFloat(p.step) } : {}),
+        }));
       const base = {
         id: it.id,
         question: it.question,
@@ -314,14 +490,29 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6">
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <button onClick={onCancel} className="rounded-lg p-2 hover:bg-muted"><ArrowLeft className="h-5 w-5 text-muted-foreground" /></button>
           <h1 className="text-xl font-bold text-foreground">布置作业</h1>
         </div>
-        <button onClick={loadExample} className="flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/15">
-          <Sparkles className="h-3.5 w-3.5" /> 载入参数化示例
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            defaultValue=""
+            onChange={(e) => {
+              const found = ASSIGNMENT_PRESETS_0872.find((p) => p.key === e.target.value);
+              if (found) loadPreset0872(found);
+            }}
+            className="rounded-lg border border-cyan-300/35 bg-cyan-300/10 px-3 py-1.5 text-xs font-medium text-cyan-100 outline-none"
+          >
+            <option value="" disabled>载入 0872 新大纲标准作业…</option>
+            {ASSIGNMENT_PRESETS_0872.map((p) => (
+              <option key={p.key} value={p.key}>{p.chapterRange} · {p.title}</option>
+            ))}
+          </select>
+          <button onClick={loadExample} className="flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/15">
+            <Sparkles className="h-3.5 w-3.5" /> 载入参数化示例
+          </button>
+        </div>
       </div>
 
       {/* 基本信息 */}
@@ -471,7 +662,7 @@ function ItemEditor({
           参数化防抄（每生数值不同）
         </button>
         {item.showParams && (
-          <div className="mt-2 space-y-2 rounded-lg bg-violet-50/60 p-3">
+          <div className="mt-2 space-y-2 rounded-lg border border-violet-400/25 bg-violet-500/10 p-3">
             <p className="text-xs text-muted-foreground">
               题干/选项/答案中用 {'{参数名}'} 引用；可用函数：BCD(n)、TC(x)补码、HEX、四则运算。每位学生看到不同数值。
             </p>
@@ -502,11 +693,40 @@ function ItemEditor({
 
 // ============ 详情+批改 ============
 
-function DetailView({ detail, onBack, onRefresh }: { detail: DetailData; onBack: () => void; onRefresh: () => void }) {
+function DetailView({
+  detail,
+  teacherName,
+  onBack,
+  onRefresh,
+}: {
+  detail: DetailData;
+  teacherName?: string | null;
+  onBack: () => void;
+  onRefresh: () => void;
+}) {
   const [grading, setGrading] = useState<Record<string, { score: string; feedback: string }>>({});
   const [saving, setSaving] = useState('');
   const subjectiveItems = detail.items.filter((it) => it.type === 'subjective');
   const hasSubjective = subjectiveItems.length > 0;
+
+  const exportArchivePdf = (scope: ArchiveScope) => {
+    const html = buildClassArchiveHtml({
+      assignmentId: detail.id,
+      title: detail.title,
+      description: detail.description,
+      className: detail.className,
+      courseName: detail.courseName,
+      semester: detail.semester,
+      deadline: detail.deadline,
+      totalScore: detail.totalScore,
+      items: detail.items,
+      submissions: detail.submissions,
+      missingStudents: detail.missingStudents,
+      scope,
+      teacherName,
+    });
+    openPrintableHtml(html);
+  };
 
   const grade = async (submissionId: string) => {
     const draft = grading[submissionId];
@@ -535,11 +755,36 @@ function DetailView({ detail, onBack, onRefresh }: { detail: DetailData; onBack:
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6">
-      <div className="mb-5 flex items-center gap-3">
-        <button onClick={onBack} className="rounded-lg p-2 hover:bg-muted"><ArrowLeft className="h-5 w-5 text-muted-foreground" /></button>
-        <div>
-          <h1 className="text-xl font-bold text-foreground">{detail.title}</h1>
-          <p className="text-sm text-muted-foreground">{detail.className} · 满分 {detail.totalScore} · 已交 {detail.submissions.length} · 未交 {detail.missingStudents.length}</p>
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <button onClick={onBack} className="rounded-lg p-2 hover:bg-muted"><ArrowLeft className="h-5 w-5 text-muted-foreground" /></button>
+          <div>
+            <h1 className="text-xl font-bold text-foreground">{detail.title}</h1>
+            <p className="text-sm text-muted-foreground">{detail.className} · 满分 {detail.totalScore} · 已交 {detail.submissions.length} · 未交 {detail.missingStudents.length}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => exportArchivePdf('summary')}
+            className="flex min-h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.09]"
+          >
+            <Printer className="h-3.5 w-3.5 text-cyan-300" /> 汇总表 PDF（含签字栏）
+          </button>
+          <button
+            type="button"
+            onClick={() => exportArchivePdf('sample')}
+            className="flex min-h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.09]"
+          >
+            <Printer className="h-3.5 w-3.5 text-emerald-300" /> 汇总 + 3份样卷 PDF
+          </button>
+          <button
+            type="button"
+            onClick={() => exportArchivePdf('all')}
+            className="flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-300/35 bg-cyan-300/15 px-3 py-1.5 text-xs font-semibold text-cyan-100 hover:bg-cyan-300/25"
+          >
+            <Printer className="h-3.5 w-3.5" /> 整班完整归档 PDF
+          </button>
         </div>
       </div>
 
@@ -561,10 +806,10 @@ function DetailView({ detail, onBack, onRefresh }: { detail: DetailData; onBack:
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   {sub.objectiveScore !== null && (
-                    <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs text-blue-400">客观 {sub.objectiveScore}</span>
+                    <span className="rounded-full bg-cyan-400/10 px-2.5 py-0.5 text-xs text-cyan-300">客观 {sub.objectiveScore}</span>
                   )}
                   {sub.manualScore !== null && (
-                    <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs text-violet-400">主观 {sub.manualScore}</span>
+                    <span className="rounded-full bg-violet-400/10 px-2.5 py-0.5 text-xs text-violet-300">主观 {sub.manualScore}</span>
                   )}
                   {sub.totalScore !== null && (
                     <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-500">总分 {sub.totalScore}</span>

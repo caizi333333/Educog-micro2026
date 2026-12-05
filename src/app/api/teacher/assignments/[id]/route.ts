@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { getAccessibleClassIds } from '@/lib/classroom';
+import { gradeSubmission, type AssignmentItem, type ItemGradeResult } from '@/lib/assignment-items';
 
 // 教师查看单份作业详情：题目（含答案）+ 全班提交情况。
 export async function GET(
@@ -22,12 +23,13 @@ export async function GET(
   const assignment = await prisma.assignment.findUnique({
     where: { id },
     include: {
-      classGroup: { select: { id: true, name: true } },
+      classGroup: { select: { id: true, name: true, courseName: true, semester: true } },
       submissions: {
         orderBy: { submittedAt: 'desc' },
         select: {
           id: true,
           userId: true,
+          params: true,
           answers: true,
           objectiveScore: true,
           manualScore: true,
@@ -54,6 +56,14 @@ export async function GET(
   });
   const submittedIds = new Set(assignment.submissions.map((s) => s.userId));
   const missing = enrolled.filter((e) => !submittedIds.has(e.user.id)).map((e) => e.user);
+  const typedItems = assignment.items as unknown as AssignmentItem[];
+  const gradeResultsBySubmission: Record<string, ItemGradeResult[]> = {};
+  for (const sub of assignment.submissions) {
+    const ansObj = typeof sub.answers === 'object' && sub.answers !== null
+      ? (sub.answers as Record<string, unknown>)
+      : {};
+    gradeResultsBySubmission[sub.id] = gradeSubmission(typedItems, assignment.id, sub.userId, ansObj).results;
+  }
 
   return NextResponse.json({
     success: true,
@@ -66,8 +76,11 @@ export async function GET(
       totalScore: assignment.totalScore,
       items: assignment.items,
       className: assignment.classGroup.name,
+      courseName: assignment.classGroup.courseName,
+      semester: assignment.classGroup.semester,
       classId: assignment.classId,
       submissions: assignment.submissions,
+      gradeResultsBySubmission,
       missingStudents: missing,
     },
   });

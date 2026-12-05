@@ -3,20 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Loader2, CheckCircle2, XCircle, Send, Lock } from 'lucide-react';
+import { ArrowLeft, Loader2, CheckCircle2, XCircle, Send, Lock, Printer } from 'lucide-react';
 import { getStoredAccessToken } from '@/lib/auth-storage';
 import { cn } from '@/lib/utils';
-
-type PublicItem = {
-  id: string;
-  type: 'mcq' | 'numeric' | 'subjective';
-  question: string;
-  score: number;
-  options?: string[];
-  blankKeys?: string[];
-};
+import type { PublicItem, ItemGradeResult } from '@/lib/assignment-items';
+import { buildStudentReceiptHtml, openPrintableHtml } from '@/lib/assignment-archive';
 
 type SubmissionInfo = {
+  id?: string;
   answers: Record<string, unknown>;
   objectiveScore: number | null;
   manualScore: number | null;
@@ -33,19 +27,12 @@ type DetailData = {
   deadline: string | null;
   totalScore: number;
   className: string;
+  courseName?: string | null;
+  semester?: string | null;
   items: PublicItem[];
   submission: SubmissionInfo | null;
-};
-
-type GradeResult = {
-  itemId: string;
-  type: string;
-  earned: number;
-  max: number;
-  autoGraded: boolean;
-  blanks?: { key: string; correct: boolean; expected: string; got: string }[];
-  correctOption?: number;
-  choseOption?: number;
+  results?: ItemGradeResult[] | null;
+  student?: { id: string; name: string | null; username: string; studentId: string | null } | null;
 };
 
 export function AssignmentDetailClient() {
@@ -57,7 +44,7 @@ export function AssignmentDetailClient() {
   const [error, setError] = useState('');
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [submitting, setSubmitting] = useState(false);
-  const [results, setResults] = useState<GradeResult[] | null>(null);
+  const [results, setResults] = useState<ItemGradeResult[] | null>(null);
   const [justSubmitted, setJustSubmitted] = useState<SubmissionInfo | null>(null);
 
   useEffect(() => {
@@ -69,6 +56,9 @@ export function AssignmentDetailClient() {
         const body = await res.json();
         if (!res.ok) throw new Error(body.error ?? '加载失败');
         setDetail(body.data);
+        if (Array.isArray(body.data?.results)) {
+          setResults(body.data.results);
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : '加载失败');
       } finally {
@@ -96,6 +86,7 @@ export function AssignmentDetailClient() {
       if (!res.ok) throw new Error(body.error ?? '提交失败');
       setResults(body.data.results ?? null);
       setJustSubmitted({
+        id: body.data.id,
         answers,
         objectiveScore: body.data.objectiveScore,
         manualScore: null,
@@ -143,18 +134,53 @@ export function AssignmentDetailClient() {
       {/* 成绩条 */}
       {submission && (
         <div className="mb-5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-5 py-4">
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            {submission.objectiveScore !== null && (
-              <span className="rounded-full bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-400">客观题 {submission.objectiveScore} 分</span>
-            )}
-            {submission.manualScore !== null && (
-              <span className="rounded-full bg-violet-500/15 px-3 py-1 text-xs font-medium text-violet-400">主观题 {submission.manualScore} 分</span>
-            )}
-            {submission.totalScore !== null ? (
-              <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-sm font-bold text-emerald-500">总分 {submission.totalScore}</span>
-            ) : (
-              <span className="text-xs text-muted-foreground">主观题待教师批改后出总分</span>
-            )}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              {submission.objectiveScore !== null && (
+                <span className="rounded-full bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-400">客观题 {submission.objectiveScore} 分</span>
+              )}
+              {submission.manualScore !== null && (
+                <span className="rounded-full bg-violet-500/15 px-3 py-1 text-xs font-medium text-violet-400">主观题 {submission.manualScore} 分</span>
+              )}
+              {submission.totalScore !== null ? (
+                <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-sm font-bold text-emerald-500">总分 {submission.totalScore}</span>
+              ) : (
+                <span className="text-xs text-muted-foreground">主观题待教师批改后出总分</span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const subId = submission.id ?? `${detail.id}_receipt`;
+                const html = buildStudentReceiptHtml({
+                  assignmentId: detail.id,
+                  submissionId: subId,
+                  title: detail.title,
+                  className: detail.className,
+                  courseName: detail.courseName,
+                  semester: detail.semester,
+                  totalScore: detail.totalScore,
+                  items: detail.items,
+                  results: results ?? undefined,
+                  submission: {
+                    id: subId,
+                    userId: detail.student?.id ?? 'student',
+                    answers: submission.answers,
+                    objectiveScore: submission.objectiveScore,
+                    manualScore: submission.manualScore,
+                    totalScore: submission.totalScore,
+                    feedback: submission.feedback,
+                    status: submission.status,
+                    submittedAt: submission.submittedAt,
+                    user: detail.student ?? { id: 'student', name: '本人', username: 'student', studentId: null },
+                  },
+                });
+                openPrintableHtml(html);
+              }}
+              className="flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-400/15 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-400/25"
+            >
+              <Printer className="h-3.5 w-3.5" /> 打印 / 导出作业留痕 PDF
+            </button>
           </div>
           {submission.feedback && <div className="mt-2 text-xs text-muted-foreground">教师评语：{submission.feedback}</div>}
         </div>
@@ -238,7 +264,7 @@ export function AssignmentDetailClient() {
                           placeholder="填写数值/十六进制"
                           className={cn(
                             'w-48 rounded-lg border px-3 py-2 text-sm outline-none',
-                            blankResult ? (blankResult.correct ? 'border-emerald-500/60 bg-emerald-50/50' : 'border-rose-500/50 bg-rose-500/10') : 'border-border focus:border-primary',
+                            blankResult ? (blankResult.correct ? 'border-emerald-500/60 bg-emerald-500/10' : 'border-rose-500/50 bg-rose-500/10') : 'border-border focus:border-primary',
                           )}
                         />
                         {blankResult && !blankResult.correct && (

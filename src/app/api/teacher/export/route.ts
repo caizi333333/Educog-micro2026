@@ -214,7 +214,7 @@ async function exportStudentSummary(
   students: ExportStudent[],
   identity: ExportIdentityPolicy,
 ): Promise<ExportRows> {
-  const [loginCounts, learningProgress, quizAttempts, experiments, aiEvents] = await Promise.all([
+  const [loginCounts, learningProgress, quizAttempts, experiments, aiEvents, assignmentSubmissions, userPointsRows, achievementCounts] = await Promise.all([
     prisma.userActivity.groupBy({ by: ['userId'], where: { userId: { in: studentIds }, action: 'LOGIN' }, _count: true }),
     prisma.learningProgress.findMany({ where: { userId: { in: studentIds } }, select: { userId: true, chapterId: true, timeSpent: true } }),
     prisma.quizAttempt.findMany({ where: { userId: { in: studentIds } }, select: { userId: true, quizId: true, score: true } }),
@@ -226,6 +226,21 @@ async function exportStudentSummary(
       select: { userId: true, status: true },
     }),
     prisma.userActivity.groupBy({ by: ['userId'], where: { userId: { in: studentIds }, action: 'ASK_AI_ASSISTANT' }, _count: true }),
+    prisma.assignmentSubmission?.findMany
+      ? prisma.assignmentSubmission.findMany({
+          where: { userId: { in: studentIds } },
+          select: { userId: true, totalScore: true, objectiveScore: true },
+        })
+      : Promise.resolve([]),
+    prisma.user?.findMany
+      ? prisma.user.findMany({
+          where: { id: { in: studentIds } },
+          select: { id: true, totalPoints: true },
+        })
+      : Promise.resolve([]),
+    prisma.userAchievement?.groupBy
+      ? prisma.userAchievement.groupBy({ by: ['userId'], where: { userId: { in: studentIds } }, _count: true })
+      : Promise.resolve([]),
   ]);
 
   const loginMap = new Map(loginCounts.map((record) => [record.userId, record._count]));
@@ -260,11 +275,29 @@ async function exportStudentSummary(
     if (exp.status === 'COMPLETED') expMap[exp.userId].completed++;
   }
 
+  const assignmentMap: Record<string, { sum: number; count: number; gradedCount: number }> = {};
+  for (const sub of assignmentSubmissions as Array<{ userId: string; totalScore: number | null; objectiveScore: number | null }>) {
+    if (!assignmentMap[sub.userId]) assignmentMap[sub.userId] = { sum: 0, count: 0, gradedCount: 0 };
+    assignmentMap[sub.userId].count += 1;
+    const score = sub.totalScore ?? sub.objectiveScore;
+    if (typeof score === 'number') {
+      assignmentMap[sub.userId].sum += score;
+      assignmentMap[sub.userId].gradedCount += 1;
+    }
+  }
+  const pointsMap = new Map(
+    (userPointsRows as Array<{ id: string; totalPoints?: number }>).map((row) => [row.id, row.totalPoints ?? 0]),
+  );
+  const badgeMap = new Map(
+    (achievementCounts as Array<{ userId: string; _count: number }>).map((row) => [row.userId, row._count]),
+  );
+
   const totalChapters = 10;
-  const headers = csvRow([...identity.headers, '登录次数', '学习总时长(分钟)', '测验最高分均值', '计分测验数', '实验完成数', '实验总数', '章节覆盖率(%)', 'AI使用次数', '最近活跃']);
+  const headers = csvRow([...identity.headers, '登录次数', '学习总时长(分钟)', '测验最高分均值', '计分测验数', '实验完成数', '实验总数', '章节覆盖率(%)', 'AI使用次数', '最近活跃', '作业已交数', '作业均分', '学习积分', '已获勋章数']);
   const rows = students.map((student) => {
     const quiz = quizMap[student.id] ?? { sum: 0, count: 0 };
     const experiment = expMap[student.id] ?? { completed: 0, total: 0 };
+    const assignment = assignmentMap[student.id] ?? { sum: 0, count: 0, gradedCount: 0 };
     const covered = chapterSet[student.id]?.size ?? 0;
     return csvRow([
       ...identity.cells(student),
@@ -276,6 +309,10 @@ async function exportStudentSummary(
       totalChapters > 0 ? Math.round(covered / totalChapters * 100) : 0,
       aiMap.get(student.id) ?? 0,
       formatExportDate(student.lastLoginAt, identity.mode),
+      assignment.count,
+      assignment.gradedCount > 0 ? Math.round((assignment.sum / assignment.gradedCount) * 10) / 10 : 0,
+      pointsMap.get(student.id) ?? 0,
+      badgeMap.get(student.id) ?? 0,
     ]);
   });
   return { headers, rows };
