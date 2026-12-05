@@ -1461,7 +1461,8 @@ function DetailView({
                 <div className="mt-3 space-y-2">
                   {subjectiveItems.map((it) => {
                     const ans = (sub.answers as Record<string, unknown>)[it.id];
-                    const stem = injectLabTokens(it.question, labRec);
+                    const pubSub = toPublicItem(it, resolveParams(it, sub.userId, detail.id), { userId: sub.userId, assignmentId: detail.id });
+                    const stem = injectLabTokens(pubSub.question, labRec);
                     return (
                       <div key={it.id} className="rounded-lg bg-muted/50 px-3 py-2">
                         <div className="text-xs font-medium text-muted-foreground">{stem.slice(0, 60)}{stem.length > 60 ? '…' : ''}（{it.score}分）</div>
