@@ -102,8 +102,8 @@ describe('interpolate 占位符插值', () => {
     expect(interpolate('十进制数 {n} 的BCD码', { n: 92 })).toBe('十进制数 92 的BCD码');
   });
 
-  it('HEX/TC 顶层格式化为大写十六进制+H', () => {
-    expect(interpolate('补码是 {TC(x)}', { x: -1 })).toBe('补码是 FFH');
+  it('HEX/TC 顶层格式化为大写十六进制+H（A–F 开头补前导 0，合 80C51 汇编规则）', () => {
+    expect(interpolate('补码是 {TC(x)}', { x: -1 })).toBe('补码是 0FFH');
     expect(interpolate('结果 {HEX(n)}', { n: 28 })).toBe('结果 1CH');
   });
 

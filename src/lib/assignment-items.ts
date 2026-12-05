@@ -438,7 +438,11 @@ function formatValue(raw: string, value: number | string): string {
   if (topFunc) {
     const fname = topFunc[1].toUpperCase();
     if (HEX_FORMAT_FUNCS.has(fname) && typeof value === 'number') {
-      return `${Math.round(value).toString(16).toUpperCase()}H`;
+      const digits = Math.round(value).toString(16).toUpperCase();
+      // 80C51 汇编规则：A–F 开头的十六进制常数必须补前导 0（否则被当成标识符），
+      // 学生照抄进 Keil 才不会报错；判分归一化本来就去前导零，不影响对错判定。
+      const body = /^[A-F]/.test(digits) ? `0${digits}` : digits;
+      return `${body}H`;
     }
   }
   if (typeof value === 'number') {
