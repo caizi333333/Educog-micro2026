@@ -20,8 +20,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ success: true, data: [] });
   }
 
+  // 已发布全部可见；已关闭的仅对"我交过"的学生可见（回看成绩与讲评）
   const assignments = await prisma.assignment.findMany({
-    where: { classId: { in: classIds }, status: 'PUBLISHED' },
+    where: {
+      classId: { in: classIds },
+      OR: [
+        { status: 'PUBLISHED' },
+        { status: 'CLOSED', submissions: { some: { userId: payload.userId } } },
+      ],
+    },
     orderBy: [{ deadline: 'asc' }, { createdAt: 'desc' }],
     select: {
       id: true,

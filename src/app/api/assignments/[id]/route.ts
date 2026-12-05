@@ -26,7 +26,7 @@ export async function GET(
       classGroup: { select: { name: true, courseName: true, semester: true } },
     },
   });
-  if (!assignment || assignment.status !== 'PUBLISHED') {
+  if (!assignment || assignment.status === 'DRAFT') {
     return NextResponse.json({ error: '作业不存在或未发布' }, { status: 404 });
   }
 
@@ -69,7 +69,7 @@ export async function GET(
   // 答案揭晓门禁：提交后立即可见对错与得分，但正确答案本体（correctOption/expected）
   // 只在教师批改完成或截止时间过后才下发——防止先提交的学生把答案传给未提交者。
   const revealAnswers = submission
-    ? submission.status === 'GRADED' || (assignment.deadline !== null && new Date() > assignment.deadline)
+    ? submission.status === 'GRADED' || assignment.status === 'CLOSED' || (assignment.deadline !== null && new Date() > assignment.deadline)
     : false;
   const resultsOut = gradedResults && !revealAnswers
     ? gradedResults.map((r) => ({
