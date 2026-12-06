@@ -1457,24 +1457,29 @@ function WorkshopEntryCard() {
 export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {}) {
   const { user, loading: authLoading } = useAuth();
   const [courseCode, setCourseCode] = useState<CourseCode | null>(null);
-  const [courseScopeLoaded, setCourseScopeLoaded] = useState(false);
 
   // 课程视角：按学生所在班级的 courseCode 过滤/标注大纲外内容；未登录或未分班不隔离
   useEffect(() => {
     let active = true;
     async function loadScope() {
       const token = getStoredAccessToken();
-      if (!token) { if (active) setCourseScopeLoaded(true); return; }
+      if (!token) {
+        if (active) setCourseCode(null);
+        return;
+      }
       try {
         const res = await fetch('/api/course-scope', { headers: { Authorization: `Bearer ${token}` } });
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (active) setCourseCode(null);
+          return;
+        }
         const json = await res.json();
         const code = json?.data?.courseCode;
-        if (active && (code === '0872' || code === '3084')) setCourseCode(code);
+        if (active) {
+          setCourseCode(code === '0872' || code === '3084' ? code : null);
+        }
       } catch {
         // 保持不隔离
-      } finally {
-        if (active) setCourseScopeLoaded(true);
       }
     }
     void loadScope();
@@ -1484,11 +1489,15 @@ export function HyperCoursesPage({ initialFilters }: HyperCoursesPageProps = {})
   const showPersonalProgress = !authLoading && user?.role === 'STUDENT';
   const [experimentCatalog, setExperimentCatalog] = useState<ExperimentConfig[]>(staticExperiments);
   // 大纲视角过滤：另一门课专属实验对本课程学生隔离；拓展实验保留（卡片上另行标注）
-  const scopedExperimentCatalog = experimentCatalog.filter((exp) => {
-    const tag = experimentScope(exp.id);
-    if (!tag) return true;
-    return visibilityFor(tag.scope, courseCode) !== 'other-course';
-  });
+  const scopedExperimentCatalog = useMemo(
+    () =>
+      experimentCatalog.filter((exp) => {
+        const tag = experimentScope(exp.id);
+        if (!tag) return true;
+        return visibilityFor(tag.scope, courseCode) !== 'other-course';
+      }),
+    [experimentCatalog, courseCode],
+  );
   const [labs, setLabs] = useState<HyperExperimentCard[]>(() => buildHyperExperiments(staticExperiments, []));
   const [loading, setLoading] = useState(true);
   const [recordsError, setRecordsError] = useState<string | null>(null);
