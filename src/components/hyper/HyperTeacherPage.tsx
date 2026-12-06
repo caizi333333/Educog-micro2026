@@ -544,9 +544,59 @@ const EXPORT_MODES = [
 
 type ExportMode = (typeof EXPORT_MODES)[number]['value'];
 
-const teacherMedals = ACHIEVEMENTS_V2
-  .filter((achievement) => achievement.category === 'social' || achievement.category === 'progress')
-  .slice(0, 5);
+const TEACHER_MEDAL_IDS = [
+  'assignment_excellent',
+  'experiments_completed_silver',
+  'comeback_kid',
+  'knowledge_seeker',
+  'quiz_average_silver',
+  'daily_learner',
+] as const;
+
+const teacherMedals: Achievement[] = (() => {
+  const curated = TEACHER_MEDAL_IDS
+    .map((id) => ACHIEVEMENTS_V2.find((achievement) => achievement.id === id))
+    .filter((achievement): achievement is Achievement => Boolean(achievement));
+  return curated.length > 0
+    ? curated
+    : ACHIEVEMENTS_V2.filter((achievement) => achievement.points > 0).slice(0, 6);
+})();
+
+const QUICK_AWARD_REASONS = [
+  '课堂演示思路清晰，回答问题准确。',
+  '实验调试独立完成，排查定位扎实。',
+  '阶段测验与作业进步显著，值得表扬。',
+  '主动帮助同学排错，课堂参与积极。',
+] as const;
+
+function rarityBadgeMeta(rarity?: string): { label: string; badgeClass: string; iconRingClass: string } {
+  switch (rarity) {
+    case 'legendary':
+      return {
+        label: '传说',
+        badgeClass: 'border-amber-300/35 bg-amber-300/15 text-amber-200',
+        iconRingClass: 'border-amber-300/40 bg-amber-300/10 text-amber-200',
+      };
+    case 'epic':
+      return {
+        label: '史诗',
+        badgeClass: 'border-violet-300/35 bg-violet-400/15 text-violet-200',
+        iconRingClass: 'border-violet-300/40 bg-violet-400/10 text-violet-200',
+      };
+    case 'rare':
+      return {
+        label: '稀有',
+        badgeClass: 'border-sky-300/35 bg-sky-400/15 text-sky-200',
+        iconRingClass: 'border-sky-300/40 bg-sky-400/10 text-sky-200',
+      };
+    default:
+      return {
+        label: '成长',
+        badgeClass: 'border-cyan-300/30 bg-cyan-300/10 text-cyan-200',
+        iconRingClass: 'border-cyan-300/35 bg-cyan-300/10 text-cyan-200',
+      };
+  }
+}
 
 function initialOf(name?: string | null): string {
   const initial = (name ?? 'U').trim().charAt(0).toUpperCase();
@@ -561,14 +611,6 @@ function chapterLabel(chapterId?: string | null): string {
   if (!chapterId) return '未分类';
   const key = String(chapterId).trim().replace(/^ch/i, '');
   return CHAPTER_NAME_MAP.get(key) ?? '未分类';
-}
-
-function achievementColor(achievement?: Achievement): string {
-  if (!achievement) return '#67e8f9';
-  if (achievement.rarity === 'legendary') return '#fbbf24';
-  if (achievement.rarity === 'epic') return '#c084fc';
-  if (achievement.rarity === 'rare') return '#60a5fa';
-  return '#67e8f9';
 }
 
 function formatSecondsAsHours(value?: number): string {
@@ -2503,7 +2545,7 @@ export function HyperTeacherPage(): JSX.Element {
               <h2 id="platform-health-title" className="text-lg font-semibold text-slate-50">技术状态复核</h2>
               <p className="mt-1 text-xs leading-5 text-slate-500">由教师主动发起一次只读连接探测；不自动轮询，也不将单次结果解释为长期可用率。</p>
             </div>
-            <span className="font-mono text-[10px] tracking-[0.12em] text-slate-600">ON-DEMAND · READ ONLY</span>
+            <span className="font-mono text-[11px] tracking-wide text-slate-500">按需检测 · 只读</span>
           </div>
           <DatabaseStatus />
         </section>
@@ -2813,86 +2855,156 @@ export function HyperTeacherPage(): JSX.Element {
       </section>
 
       <aside id="teacher-award-panel" tabIndex={-1} className="order-3 scroll-mt-20 border-t border-white/[0.08] bg-[#0c1117] p-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-200/60 xl:col-span-2 2xl:col-span-1 2xl:border-l 2xl:border-t-0">
-        <div className="mb-4 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500">课堂表彰 · 写入成就记录</div>
-        <div className="glass-hover transition-all rounded-md border border-white/[0.08] bg-white/[0.035] p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-cyan-300 to-amber-200 text-lg font-semibold text-[#061014]">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-100">课堂表彰</h2>
+            <p className="mt-0.5 text-xs text-slate-400">选择徽章并填写依据，核对后写入该生档案</p>
+          </div>
+          <div className="flex items-center gap-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-cyan-300/35 bg-cyan-300/10 text-sm font-semibold text-cyan-100">
               {initialOf(selectedStudent?.name)}
             </div>
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-slate-100">{selectedStudent?.name ?? '未选择学生'}</div>
-              <div className="truncate font-mono text-[10px] text-slate-500">{selectedStudent?.studentId ?? selectedStudent?.class ?? '暂无学生信息'}</div>
+              <div className="truncate text-sm font-medium text-slate-100">{selectedStudent?.name ?? '未选择学生'}</div>
+              <div className="truncate font-mono text-[11px] text-slate-400">
+                {selectedStudent?.studentId?.trim() || '未登记学号'}
+                {selectedStudentClasses ? ` · ${selectedStudentClasses}` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid gap-5 xl:grid-cols-[1.25fr_0.95fr] 2xl:grid-cols-1">
+          <div>
+            <div className="mb-2 text-xs font-medium text-slate-400">选择课堂徽章</div>
+            <div className="grid gap-2.5 sm:grid-cols-2 2xl:grid-cols-1">
+              {teacherMedals.map((achievement) => {
+                const isSelected = selectedMedal?.id === achievement.id;
+                const rarity = rarityBadgeMeta(achievement.rarity);
+                return (
+                  <button
+                    key={achievement.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      if (actionInFlightRef.current || awardControlsLocked) return;
+                      setSelectedMedalId(achievement.id);
+                    }}
+                    disabled={awardControlsLocked}
+                    className={cn(
+                      'flex min-h-11 w-full items-start gap-3 rounded-lg border p-3 text-left transition hover:border-amber-300/45 disabled:cursor-not-allowed disabled:opacity-55',
+                      isSelected
+                        ? 'border-amber-300/60 bg-amber-300/[0.08] ring-1 ring-amber-300/30'
+                        : 'border-white/[0.08] bg-white/[0.025]',
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-lg',
+                        rarity.iconRingClass,
+                      )}
+                      aria-hidden="true"
+                    >
+                      {achievement.icon || '🏅'}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-semibold text-slate-100">{achievement.title}</span>
+                        <span className="flex shrink-0 items-center gap-1.5">
+                          <span className={cn('rounded-full border px-2 py-0.5 text-[10px] font-medium', rarity.badgeClass)}>
+                            {rarity.label}{achievement.points > 0 ? ` · +${achievement.points}分` : ''}
+                          </span>
+                          {isSelected && <CheckCircle2 className="h-4 w-4 text-amber-300" aria-hidden="true" />}
+                        </span>
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-400">
+                        {achievement.description}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="mt-5 space-y-2">
-            {teacherMedals.map((achievement) => (
-              <button
-                key={achievement.id}
-                type="button"
-                onClick={() => {
-                  if (actionInFlightRef.current || awardControlsLocked) return;
-                  setSelectedMedalId(achievement.id);
+          <div className="flex flex-col justify-between rounded-lg border border-white/[0.08] bg-white/[0.03] p-4">
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-300">表彰理由</span>
+                <span className="text-[11px] text-slate-500">可点选常用评语或手动修改</span>
+              </div>
+              <div className="mb-2.5 flex flex-wrap gap-1.5">
+                {QUICK_AWARD_REASONS.map((presetReason) => (
+                  <button
+                    key={presetReason}
+                    type="button"
+                    disabled={!selectedStudent?.id || awardControlsLocked}
+                    onClick={() => {
+                      if (!selectedStudent?.id || actionInFlightRef.current || awardControlsLocked) return;
+                      setAwardReasonsByStudent((current) => ({ ...current, [selectedStudent.id!]: presetReason }));
+                    }}
+                    className="rounded-md border border-white/[0.08] bg-black/25 px-2.5 py-1 text-[11px] text-slate-300 transition hover:border-cyan-300/40 hover:text-cyan-100 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {presetReason}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                aria-label="表彰理由"
+                value={selectedAwardReason}
+                onChange={(event) => {
+                  if (!selectedStudent?.id || actionInFlightRef.current || awardControlsLocked) return;
+                  const value = event.target.value;
+                  setAwardReasonsByStudent((current) => ({ ...current, [selectedStudent.id!]: value }));
                 }}
-                disabled={awardControlsLocked}
-                className={cn(
-                  'flex min-h-11 w-full items-center gap-3 rounded-md border px-3 py-2 text-left transition hover:border-cyan-300/40 disabled:cursor-not-allowed disabled:opacity-55',
-                  selectedMedal?.id === achievement.id ? 'border-cyan-300/60 bg-cyan-300/[0.08]' : 'border-white/[0.08] bg-black/20',
-                )}
-              >
-                <div className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.08]" style={{ color: achievementColor(achievement) }}>
-                  <Award className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-semibold text-slate-100">{achievement.title}</div>
-                  <div className="truncate font-mono text-[10px] text-slate-500">{achievement.id}</div>
-                </div>
-              </button>
-            ))}
-          </div>
-
-          <textarea
-            aria-label="表彰理由"
-            value={selectedAwardReason}
-            onChange={(event) => {
-              if (!selectedStudent?.id || actionInFlightRef.current || awardControlsLocked) return;
-              const value = event.target.value;
-              setAwardReasonsByStudent((current) => ({ ...current, [selectedStudent.id!]: value }));
-            }}
-            disabled={!selectedStudent?.id || awardControlsLocked}
-            maxLength={500}
-            rows={4}
-            placeholder="记录课堂表现、实验报告或答疑依据..."
-            className="mt-4 w-full resize-none rounded-md border border-white/[0.09] bg-black/25 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-cyan-300/50 disabled:cursor-not-allowed disabled:opacity-55"
-          />
-          <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-500">
-            <span>理由按当前学生单独保存，提交前还需确认。</span>
-            <span className="font-mono">{selectedAwardReason.length}/500</span>
-          </div>
-
-          <div className="mt-5 rounded-md border border-amber-300/20 bg-amber-300/[0.08] p-4 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-amber-300/30 bg-amber-300/[0.08] text-amber-100">
-              <Medal className="h-7 w-7" />
+                disabled={!selectedStudent?.id || awardControlsLocked}
+                maxLength={500}
+                rows={3}
+                placeholder="记录课堂表现、实验调试或阶段测验依据..."
+                className="w-full resize-none rounded-md border border-white/[0.09] bg-black/25 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-cyan-300/50 disabled:cursor-not-allowed disabled:opacity-55"
+              />
+              <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                <span>理由按当前学生独立暂存，提交前需二次核对。</span>
+                <span className="font-mono">{selectedAwardReason.length}/500</span>
+              </div>
             </div>
-            <div className="mt-3 text-base font-semibold text-slate-50">{selectedMedal?.title ?? '课堂表彰'}</div>
-            <div className="mt-1 font-mono text-[10px] text-slate-500">{selectedMedal?.id ?? 'ACHIEVEMENT'} · 预览</div>
-            <p className="mt-3 text-xs leading-5 text-slate-400">{selectedAwardReason.length > 0 ? selectedAwardReason : selectedMedal?.description ?? '填写理由后用于课堂记录。'}</p>
-          </div>
 
-          <button
-            ref={awardTriggerRef}
-            type="button"
-            onClick={prepareAwardConfirmation}
-            disabled={awardControlsLocked || !selectedStudent?.id || selectedAwardReason.trim().length === 0}
-            title={!selectedStudent?.id ? '请先在左侧选择一名学生' : selectedAwardReason.trim().length === 0 ? '请填写具体表彰理由' : undefined}
-            className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-amber-300 px-4 text-sm font-semibold text-[#1b1300] hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Medal className="h-4 w-4" />}
-            核对并授予徽章
-          </button>
-          {!selectedStudent?.id && (
-            <p className="mt-2 text-center text-[11px] text-slate-500">请先在左侧学生列表中选择一名学生再授予徽章</p>
-          )}
+            <div className="mt-4 space-y-3 border-t border-white/[0.07] pt-4">
+              <div className="flex items-center justify-between gap-3 rounded-md border border-amber-300/25 bg-amber-300/[0.07] px-3 py-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="text-lg leading-none" aria-hidden="true">{selectedMedal?.icon || '🏅'}</span>
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold text-amber-100">
+                      即将授予：{selectedStudent?.name ?? '未选择学生'} · {selectedMedal?.title ?? '课堂表彰'}
+                    </div>
+                    <div className="truncate text-[11px] text-slate-400">
+                      {selectedAwardReason.trim().length > 0 ? selectedAwardReason.trim() : selectedMedal?.description ?? '请填写具体表彰理由'}
+                    </div>
+                  </div>
+                </div>
+                {selectedMedal && selectedMedal.points > 0 && (
+                  <span className="shrink-0 rounded-full border border-amber-300/35 bg-amber-300/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
+                    +{selectedMedal.points} 积分
+                  </span>
+                )}
+              </div>
+
+              <button
+                ref={awardTriggerRef}
+                type="button"
+                onClick={prepareAwardConfirmation}
+                disabled={awardControlsLocked || !selectedStudent?.id || selectedAwardReason.trim().length === 0}
+                title={!selectedStudent?.id ? '请先在左侧选择一名学生' : selectedAwardReason.trim().length === 0 ? '请填写具体表彰理由' : undefined}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-amber-300 px-4 text-sm font-semibold text-[#1b1300] hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Medal className="h-4 w-4" />}
+                核对并授予徽章
+              </button>
+              {!selectedStudent?.id && (
+                <p className="text-center text-[11px] text-slate-500">请先在左侧学生列表中选择一名学生再授予徽章</p>
+              )}
+            </div>
+          </div>
         </div>
       </aside>
 

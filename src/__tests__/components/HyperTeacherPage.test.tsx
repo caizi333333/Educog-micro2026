@@ -2091,6 +2091,9 @@ describe('HyperTeacherPage recovery states', () => {
 
     render(<HyperTeacherPage />);
     await screen.findByText('教师工作台');
+    expect(screen.getByText('精益求精')).toBeInTheDocument();
+    expect(screen.queryByText('first_login')).not.toBeInTheDocument();
+    expect(screen.queryByText('modules_completed_silver')).not.toBeInTheDocument();
     const reason = screen.getByRole('textbox', { name: '表彰理由' });
     const firstStudent = screen.getByRole('button', { name: /样板学生 S001 82/ });
     const secondStudent = screen.getByRole('button', { name: /学生乙 S002 76/ });
