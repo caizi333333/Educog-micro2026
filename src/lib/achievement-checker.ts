@@ -40,6 +40,9 @@ export async function checkAndUpdateAchievements(
       validFeedbackCount,
       practiceClearRows,
       assignmentsSubmittedCount,
+      distinctExperimentRows,
+      assignmentHighScoreCount,
+      resourceOpenedRows,
     ] = await Promise.all([
       prisma.learningProgress.aggregate({
         where: { userId },
@@ -48,7 +51,7 @@ export async function checkAndUpdateAchievements(
       }),
       prisma.quizAttempt.findMany({
         where: { userId },
-        select: { quizId: true, score: true, answers: true }
+        select: { quizId: true, score: true, answers: true, completedAt: true }
       }),
       prisma.userExperiment.aggregate({
         where: { userId, status: 'COMPLETED' },
@@ -74,15 +77,53 @@ export async function checkAndUpdateAchievements(
       prisma.assignmentSubmission
         ? prisma.assignmentSubmission.count({ where: { userId } })
         : Promise.resolve(0),
+      prisma.userExperiment.findMany({
+        where: { userId, status: 'COMPLETED' },
+        select: { experimentId: true },
+        distinct: ['experimentId'],
+      }),
+      prisma.assignmentSubmission
+        ? prisma.assignmentSubmission.count({
+            where: { userId, status: 'GRADED', totalScore: { gte: 90 } },
+          })
+        : Promise.resolve(0),
+      prisma.learningEvent.findMany({
+        where: { userId, eventType: 'RESOURCE_OPENED' },
+        select: { targetId: true },
+        distinct: ['targetId'],
+      }),
     ]);
 
     const learningStreak = await calculateLearningStreak(userId);
     const gameAttempts = allQuizAttempts.filter((q) => typeof q.quizId === 'string' && q.quizId.startsWith('game:'));
     const regularQuizAttempts = allQuizAttempts.filter((q) => !(typeof q.quizId === 'string' && q.quizId.startsWith('game:')));
     const perfectScores = regularQuizAttempts.filter((q) => q.score === 100).length;
-    const quizAverage = regularQuizAttempts.length > 0
+    // 平均分样本量门槛：少于 3 次测评不计入，避免一次满分直接拿到"成绩优异"。
+    const quizAverage = regularQuizAttempts.length >= 3
       ? regularQuizAttempts.reduce((sum, q) => sum + q.score, 0) / regularQuizAttempts.length
       : 0;
+    // 知错能改：同一 quizId 最早一次与之后最高分之差的最大值。
+    const quizImprovement = ((): number => {
+      const byQuiz = new Map<string, { first: number; firstAt: number; bestLater: number }>();
+      const sorted = [...regularQuizAttempts].sort((a, b) =>
+        new Date(a.completedAt ?? 0).getTime() - new Date(b.completedAt ?? 0).getTime(),
+      );
+      for (const q of sorted) {
+        const at = new Date(q.completedAt ?? 0).getTime();
+        const entry = byQuiz.get(q.quizId);
+        if (!entry) {
+          byQuiz.set(q.quizId, { first: q.score, firstAt: at, bestLater: q.score });
+        } else if (at > entry.firstAt) {
+          entry.bestLater = Math.max(entry.bestLater, q.score);
+        }
+      }
+      let best = 0;
+      for (const entry of byQuiz.values()) {
+        best = Math.max(best, entry.bestLater - entry.first);
+      }
+      return best;
+    })();
+    const quizVariety = new Set(regularQuizAttempts.map((q) => q.quizId)).size;
 
     const currentValues: Record<string, number> = {
       learning_time: learningStats._sum.timeSpent || 0,
@@ -92,12 +133,17 @@ export async function checkAndUpdateAchievements(
       perfect_scores: perfectScores,
       quiz_average: quizAverage,
       assignments_submitted: assignmentsSubmittedCount,
-      experiments_completed: experimentStats._count._all || 0,
+      // 实验完成按不同实验去重：反复刷同一个实验不再累计勋章进度。
+      experiments_completed: distinctExperimentRows.length,
       experiment_time: experimentStats._sum.timeSpent || 0,
       total_points: user?.totalPoints || 0,
       achievements_unlocked: existingAchievements.length,
       daily_streak: learningStreak,
       perfect_quiz: perfectScores,
+      quiz_improvement: quizImprovement,
+      quiz_variety: quizVariety,
+      resources_opened: resourceOpenedRows.length,
+      assignment_high_scores: assignmentHighScoreCount,
       [VALID_FEEDBACK_STAT]: validFeedbackCount,
       ...summarizePracticeClears(practiceClearRows, new Date()),
       ...summarizeGameAttempts(gameAttempts),

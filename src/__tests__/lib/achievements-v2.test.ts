@@ -17,13 +17,13 @@ describe('成就系统 V2', () => {
       expect(ACHIEVEMENTS_V2.length).toBeGreaterThan(0);
     });
 
-    it('keeps 41 real, deduplicated, non-hidden rules including 5 games medals, 2 assignment medals, and 3 feedback medals', () => {
-      expect(ACHIEVEMENTS_V2).toHaveLength(41);
+    it('keeps 48 real, deduplicated, non-hidden rules including 5 games medals, 2 assignment medals, and 3 feedback medals', () => {
+      expect(ACHIEVEMENTS_V2).toHaveLength(48);
       expect(ACHIEVEMENTS_V2.filter((achievement) => achievement.hidden)).toHaveLength(0);
       expect(ACHIEVEMENTS_V2.filter((achievement) => achievement.category === 'games')).toHaveLength(5);
       expect(ACHIEVEMENTS_V2.filter((achievement) => achievement.criteria.type === 'assignments_submitted')).toHaveLength(2);
       expect(ACHIEVEMENTS_V2.filter((achievement) => achievement.criteria.type === 'valid_feedbacks')).toHaveLength(3);
-      expect(new Set(ACHIEVEMENTS_V2.map((achievement) => achievement.id)).size).toBe(41);
+      expect(new Set(ACHIEVEMENTS_V2.map((achievement) => achievement.id)).size).toBe(48);
     });
 
     it('unlocks the interrupt-flag medal from that board’s clear count', () => {
