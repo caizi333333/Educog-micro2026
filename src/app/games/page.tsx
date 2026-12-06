@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { ExternalLink, Gamepad2, Maximize2, Minimize2, Sparkles, Star, Trophy } from 'lucide-react';
 import { GAME_CATEGORY_META, GAMES_CATALOG, type GameCategory, type GameEntry } from '@/lib/games-catalog';
+import { gameScope, visibilityFor, type CourseCode } from '@/lib/course-scope';
 import { cn } from '@/lib/utils';
 
 type ProgressRecord = {
@@ -23,6 +24,23 @@ const SERIES_BADGE: Readonly<Record<GameCategory, string>> = {
 
 export default function GamesHubPage(): React.JSX.Element {
   const [filter, setFilter] = useState<'all' | GameCategory>('all');
+  const [courseCode, setCourseCode] = useState<CourseCode | null>(null);
+  useEffect(() => {
+    let active = true;
+    void fetch('/api/course-scope', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        const code = json?.data?.courseCode;
+        if (active && (code === '0872' || code === '3084')) setCourseCode(code);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+  // 课程视角：另一门课大纲外的闯关实验对本课程学生隔离。
+  const visibleGames = useMemo(
+    () => GAMES_CATALOG.filter((g) => visibilityFor(gameScope(g.slug), courseCode) !== 'other-course'),
+    [courseCode],
+  );
   const [activeSlug, setActiveSlug] = useState<string>(GAMES_CATALOG[0]!.slug);
   const [progress, setProgress] = useState<Record<string, ProgressRecord>>({});
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -44,13 +62,13 @@ export default function GamesHubPage(): React.JSX.Element {
   useEffect(() => {
     const paramSlug = new URLSearchParams(window.location.search).get('game');
     if (paramSlug) {
-      const matched = GAMES_CATALOG.find((g) => g.slug === paramSlug);
+      const matched = visibleGames.find((g) => g.slug === paramSlug);
       if (matched) {
         setActiveSlug(matched.slug);
       }
     }
     void fetchProgress();
-  }, [fetchProgress]);
+  }, [fetchProgress, visibleGames]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -91,25 +109,25 @@ export default function GamesHubPage(): React.JSX.Element {
   }, []);
 
   const filteredGames = useMemo(
-    () => (filter === 'all' ? GAMES_CATALOG : GAMES_CATALOG.filter((g) => g.category === filter)),
-    [filter],
+    () => (filter === 'all' ? visibleGames : visibleGames.filter((g) => g.category === filter)),
+    [filter, visibleGames],
   );
 
   const activeGame: GameEntry = useMemo(
-    () => GAMES_CATALOG.find((g) => g.slug === activeSlug) ?? GAMES_CATALOG[0]!,
-    [activeSlug],
+    () => visibleGames.find((g) => g.slug === activeSlug) ?? visibleGames[0] ?? GAMES_CATALOG[0]!,
+    [activeSlug, visibleGames],
   );
 
   const stats = useMemo(() => {
     let clearedGames = 0;
     let totalStars = 0;
-    for (const g of GAMES_CATALOG) {
+    for (const g of visibleGames) {
       const rec = progress[g.slug];
       if (rec && rec.bestStars > 0) clearedGames += 1;
       if (rec) totalStars += rec.bestStars;
     }
     return {
-      totalGames: GAMES_CATALOG.length,
+      totalGames: visibleGames.length,
       clearedGames,
       totalStars,
       maxStars: GAMES_CATALOG.length * 3,

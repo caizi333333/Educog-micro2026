@@ -222,6 +222,18 @@ export function experimentScope(id: string): ExperimentScope | null {
   return EXPERIMENT_SCOPE.find((e) => e.id === id) ?? null;
 }
 
+
+/** 闯关游戏归属：模拟通道/ADC 属 3084，总线译码(并行扩展)属 0872，其余共享。 */
+const GAME_SCOPE: Readonly<Record<string, ContentScope>> = {
+  'u8-cd4051-wiring-game': 'c3084',
+  'u8-adc0809-wiring-game': 'c3084',
+  'u7-bus-decoder-game': 'c0872',
+};
+
+export function gameScope(slug: string): ContentScope {
+  return GAME_SCOPE[slug] ?? 'shared';
+}
+
 /** 单元归属徽标文案 */
 export function scopeBadge(scope: ContentScope, course: CourseCode | null): string | null {
   if (scope === 'extension') return '拓展';
