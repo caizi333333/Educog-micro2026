@@ -21,6 +21,8 @@ export interface WorkshopProfile {
   role: string;
   classId: string | null;
   className: string | null;
+  /** 课程归属（0872/3084），工坊侧按此隔离另一门课大纲外实验；无归属为 null。 */
+  courseCode?: string | null;
 }
 
 interface WorkshopTokenPayload {
@@ -30,6 +32,7 @@ interface WorkshopTokenPayload {
   role: string;
   classId: string | null;
   className: string | null;
+  courseCode?: string | null;
   aud: string;
   typ: 'launch' | 'session';
   iat?: number;
@@ -51,6 +54,7 @@ export function signWorkshopLaunchToken(profile: WorkshopProfile): { token: stri
       role: profile.role,
       classId: profile.classId,
       className: profile.className,
+      courseCode: profile.courseCode ?? null,
       typ: 'launch',
     },
     getWorkshopSecret(),
@@ -68,6 +72,7 @@ export function signWorkshopSessionToken(profile: WorkshopProfile): { token: str
       role: profile.role,
       classId: profile.classId,
       className: profile.className,
+      courseCode: profile.courseCode ?? null,
       typ: 'session',
     },
     getWorkshopSecret(),

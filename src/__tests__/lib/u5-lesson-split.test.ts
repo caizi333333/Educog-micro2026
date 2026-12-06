@@ -42,7 +42,8 @@ describe('unit 5 lesson split', () => {
   const runtime = read('lib/u5-interrupt-classroom.js');
   const overview = read('u5-overview.html');
   const knowledge = read('u5-knowledge.html');
-  const notes = readFileSync(join(ROOT, 'src/app/lesson-notes/page.tsx'), 'utf8');
+  // 数据在台账、渲染在页面：合并为受测系统整体。
+  const notes = readFileSync(join(ROOT, 'src/lib/lesson-notes-catalog.ts'), 'utf8') + '\n' + readFileSync(join(ROOT, 'src/app/lesson-notes/page.tsx'), 'utf8');
 
   it('keeps every classroom pane on a lesson page and the hex-split anchor', () => {
     for (let pane = 1; pane <= 20; pane += 1) {

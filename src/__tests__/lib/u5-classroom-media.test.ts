@@ -22,17 +22,22 @@ const FEATURE_FILM_LINK = 'https://www.bilibili.com/video/BV1Hd4y1t7ub/';
 const FEATURE_FILM_LABEL = '中断系统正片 · 不内嵌播放器';
 const FEATURE_FILM_NOTE = '需要正片时用上方「打开 B 站视频页」（BV1Hd4y1t7ub）。';
 
-const lessonNotesSource = readFileSync(LESSON_NOTES_PAGE, 'utf8');
+// 数据在台账、单元 base 在页面：合并读取保持原有提取语义。
+const lessonNotesSource = readFileSync(LESSON_NOTES_PAGE, 'utf8') + '\n' + readFileSync(join(REPO_ROOT, 'src/lib/lesson-notes-catalog.ts'), 'utf8');
 
 function lessonNoteHtmlPaths(): string[] {
-  const files = [...lessonNotesSource.matchAll(/file:\s*'([^']+)'/g)].map((match) => match[1]);
+  // 按条目对象块解析：条目自带 base 优先（跨目录/中文文件名），否则按 uN- 前缀推断单元目录。
+  const entries = [...lessonNotesSource.matchAll(/\{ file:\s*'([^']+)'([\s\S]*?)\}/g)].map((match) => ({
+    file: match[1],
+    ownBase: /base:\s*'([^']+)'/.exec(match[2])?.[1] ?? null,
+  }));
   const bases = [...lessonNotesSource.matchAll(/base:\s*'([^']+)'/g)].map((match) => match[1]);
-  if (files.length === 0 || bases.length === 0) {
+  if (entries.length === 0 || bases.length === 0) {
     throw new Error('lesson-notes page no longer lists courseware files');
   }
-  return files.map((file) => {
+  return entries.map(({ file, ownBase }) => {
     const unit = file?.split('-')[0] ?? '';
-    const base = bases.find((item) => item.endsWith(`/${unit}`));
+    const base = ownBase ?? bases.find((item) => item.endsWith(`/${unit}`));
     if (!base || !file) throw new Error(`no courseware base for lesson note ${file}`);
     return join(REPO_ROOT, 'public', base.replace(/^\//, ''), `${file}.html`);
   });

@@ -64,12 +64,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const classId = await getActiveClassIdForUser(dbUser.id);
     let className: string | null = null;
+    let courseCode: string | null = null;
     if (classId) {
       const cls = await prisma.classGroup.findUnique({
         where: { id: classId },
-        select: { name: true },
+        select: { name: true, courseCode: true },
       });
       className = cls?.name ? officialClassLabel(cls.name) : null;
+      courseCode = cls?.courseCode ?? null;
     }
 
     const profile: WorkshopProfile = {
@@ -79,6 +81,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       role: dbUser.role,
       classId,
       className,
+      courseCode,
     };
 
     const { token, expiresIn } = signWorkshopSessionToken(profile);
@@ -93,6 +96,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           role: profile.role,
           classId: profile.classId,
           className: profile.className,
+          courseCode: profile.courseCode ?? null,
         },
       },
       { headers: cors },

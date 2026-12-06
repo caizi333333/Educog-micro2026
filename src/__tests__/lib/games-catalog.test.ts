@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { GAMES_CATALOG } from '@/lib/games-catalog';
 
 const PUBLIC_ROOT = join(__dirname, '../../../public');
-const LESSON_NOTES_PAGE = join(__dirname, '../../app/lesson-notes/page.tsx');
+const LESSON_NOTES_PAGE = join(__dirname, '../../../src/lib/lesson-notes-catalog.ts');
 
 describe('games catalog integrity', () => {
   it('every game entry points to an existing deployed html file', () => {

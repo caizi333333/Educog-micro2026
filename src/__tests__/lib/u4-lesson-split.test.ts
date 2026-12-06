@@ -7,7 +7,7 @@ import { lessonFileForSection, resolveLessonDeepLink, resolveLessonVisit } from 
  * A session picker shows one interaction at a time, at most eight subtabs.
  */
 const CLASSROOM = join(__dirname, '../../../public/resources/course/courseware/u4/u4-classroom.html');
-const NOTES = join(__dirname, '../../../src/app/lesson-notes/page.tsx');
+const NOTES = join(__dirname, '../../../src/lib/lesson-notes-catalog.ts');
 
 const EXPECTED: Record<string, readonly string[]> = {
   a: ['judge', 'mode', 'map'],
@@ -25,7 +25,8 @@ function readLessons(html: string): Record<string, string[]> {
 
 describe('unit 4 classroom sessions', () => {
   const html = readFileSync(CLASSROOM, 'utf8');
-  const notes = readFileSync(NOTES, 'utf8');
+  let notes = readFileSync(NOTES, 'utf8');
+  notes = notes + '\n' + readFileSync(join(__dirname, '../../../src/app/lesson-notes/page.tsx'), 'utf8');
 
   it('keeps the three panes, the homework, and the 80C51 examples', () => {
     expect(html).toContain('id="p-rev"');

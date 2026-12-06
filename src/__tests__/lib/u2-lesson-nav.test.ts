@@ -14,7 +14,7 @@ import { U2_LESSONS, u2FileForLesson, u2LessonForFile } from '@/lib/u2-lessons';
  */
 const ROOT = join(__dirname, '../../..');
 const COURSEWARE = join(ROOT, 'public/resources/course/courseware/u2');
-const NOTES = join(ROOT, 'src/app/lesson-notes/page.tsx');
+const NOTES = join(ROOT, 'src/lib/lesson-notes-catalog.ts');
 
 const U2_FILES = U2_LESSONS.flatMap((lesson) => lesson.pages.map((page) => page.file));
 
@@ -23,7 +23,8 @@ function read(name: string): string {
 }
 
 describe('chapter 2 lesson navigation', () => {
-  const notes = readFileSync(NOTES, 'utf8');
+  // 数据在台账、渲染在页面：两者合并为本测试的受测系统整体。
+  const notes = readFileSync(NOTES, 'utf8') + '\n' + readFileSync(join(ROOT, 'src/app/lesson-notes/page.tsx'), 'utf8');
   // 独立趣味闯关页（如 u2-chip-memory-lab.html）归属 /games 与 Unit 12 专区，不属第 2 章三课讲义。
   const pages = readdirSync(COURSEWARE).filter(
     (name) => name.endsWith('.html') && !name.endsWith('-lab.html') && !name.endsWith('-game.html'),

@@ -52,11 +52,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const classId = await getActiveClassIdForUser(user.id);
     let className: string | null = null;
+    let courseCode: string | null = null;
     if (classId) {
       const cls = await prisma.classGroup.findUnique({
         where: { id: classId },
-        select: { name: true },
+        select: { name: true, courseCode: true },
       });
+      courseCode = cls?.courseCode ?? null;
       // 与教师端口径一致：0872→「智工 0872-00x」，其他班按班号显示。
       className = cls?.name ? officialClassLabel(cls.name) : null;
     }
@@ -68,6 +70,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       role: user.role,
       classId,
       className,
+      courseCode,
     };
 
     const { token, expiresIn } = signWorkshopLaunchToken(profile);
@@ -82,6 +85,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         role: profile.role,
         classId: profile.classId,
         className: profile.className,
+        courseCode: profile.courseCode ?? null,
       },
     });
   } catch (error) {
