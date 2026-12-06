@@ -97,41 +97,44 @@ describe('GamesHubPage', () => {
   });
 
   it('re-fetches progress on same-origin edu-game:attempt message and updates stars', async () => {
-    const fetchMock = jest
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          progress: {
-            'u8-cd4051-wiring-game': {
-              bestScore: 95,
-              bestStars: 3,
-              attempts: 2,
-              lastPlayedAt: '2026-12-03T00:00:00.000Z',
-            },
-          },
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          progress: {
-            'u8-cd4051-wiring-game': {
-              bestScore: 95,
-              bestStars: 3,
-              attempts: 2,
-              lastPlayedAt: '2026-12-03T00:00:00.000Z',
-            },
-            'u7-bus-decoder-game': {
-              bestScore: 100,
-              bestStars: 3,
-              attempts: 1,
-              lastPlayedAt: '2026-12-03T00:05:00.000Z',
-            },
-          },
-        }),
-      });
-    global.fetch = fetchMock as jest.Mock;
+    let progressCalls = 0;
+    const firstProgress = {
+      'u8-cd4051-wiring-game': {
+        bestScore: 95,
+        bestStars: 3,
+        attempts: 2,
+        lastPlayedAt: '2026-12-03T00:00:00.000Z',
+      },
+    };
+    const secondProgress = {
+      ...firstProgress,
+      'u7-bus-decoder-game': {
+        bestScore: 100,
+        bestStars: 3,
+        attempts: 1,
+        lastPlayedAt: '2026-12-03T00:05:00.000Z',
+      },
+    };
+    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/course-scope')) {
+        return {
+          ok: true,
+          json: async () => ({ data: { courseCode: null } }),
+        };
+      }
+      if (url.includes('/api/games/progress')) {
+        progressCalls += 1;
+        return {
+          ok: true,
+          json: async () => ({
+            progress: progressCalls === 1 ? firstProgress : secondProgress,
+          }),
+        };
+      }
+      return { ok: false, json: async () => ({}) };
+    });
+    global.fetch = fetchMock as unknown as jest.Mock;
 
     render(<GamesHubPage />);
 
@@ -154,7 +157,7 @@ describe('GamesHubPage', () => {
     });
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(progressCalls).toBe(2);
       expect(screen.getByText('2/7')).toBeInTheDocument();
       expect(screen.getByText('★ 6/21')).toBeInTheDocument();
       expect(screen.getByText(/最高 100 分/)).toBeInTheDocument();

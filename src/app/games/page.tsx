@@ -67,8 +67,11 @@ export default function GamesHubPage(): React.JSX.Element {
         setActiveSlug(matched.slug);
       }
     }
+  }, [visibleGames]);
+
+  useEffect(() => {
     void fetchProgress();
-  }, [fetchProgress, visibleGames]);
+  }, [fetchProgress]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -130,9 +133,9 @@ export default function GamesHubPage(): React.JSX.Element {
       totalGames: visibleGames.length,
       clearedGames,
       totalStars,
-      maxStars: GAMES_CATALOG.length * 3,
+      maxStars: visibleGames.length * 3,
     };
-  }, [progress]);
+  }, [progress, visibleGames]);
 
   const toggleFullscreen = () => {
     const el = stageRef.current;
