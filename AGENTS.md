@@ -156,7 +156,10 @@ Key models:
 
 1. **改本地源**：在 `备课/` 侧改 HTML 源文件（测验页同一份文件两态，不要改线上拷贝）
 2. **跑部署脚本**：`node scripts/deploy-courseware.mjs` 重新生成线上版（自动剥 course-ui/剥 `__QUIZ_PDF_FONTS__` 字体块/exportPdf→print/横幅注入/路径重写）；`node scripts/deploy-courseware.mjs --check` 只做漂移检查不写文件，CI 口径为 `16 一致 / 0 漂移 / 0 缺失`
-3. **注册+测试**：新条目在 `src/lib/lesson-notes.ts` NOTES 数组补一条（quiz 用 `kind:'quiz'`），跑 `npx jest src/__tests__/lib/lesson-notes-catalog.test.ts`（落盘自检）+ `vlayout-courseware-density`（自包含页须先列入豁免集并注明理由）
+3. **注册+测试**：新条目在 `src/lib/lesson-notes-catalog.ts`（台账单一事实源）对应单元数组补一条（quiz 用 `kind:'quiz'`；跨目录/非 uN- 前缀文件名必须写显式 `base`）。两件配套防线必跑：
+   - `npx jest src/__tests__/lib/lesson-notes-catalog.test.ts`（登记条目落盘自检）
+   - `npx jest src/__tests__/lib/lesson-notes-inventory.test.ts`（磁盘全量对账：任何 html 未登记且未声明为子资源/应用直达即失败；被登记页内部链接的子页进 `COURSEWARE_SUB_RESOURCES` 并注明父页，应用内其他入口直达的进 `COURSEWARE_APP_LINKED`）
+   外加 `vlayout-courseware-density`（自包含页须先列入豁免集并注明理由）
 
 测验页成绩落库：页内身份桥已含 `POST /api/quiz/static-attempt` 钩子，提交后自动回写 `QuizAttempt`（`quizId` = `static:<文件名>`），无需页面侧额外接线。
 
