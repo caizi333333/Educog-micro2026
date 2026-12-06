@@ -139,20 +139,23 @@ export default function SimulationPage(): React.JSX.Element {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [experiments, setExperiments] = useState<ExperimentConfig[]>(staticExperiments);
   const [courseCode, setCourseCode] = useState<CourseCode | null>(null);
+  const [scopeResolved, setScopeResolved] = useState(false);
 
   // 课程视角：0872/3084 按班隔离另一门课的专属实验（拓展项目保留并标注）
   useEffect(() => {
     let active = true;
     async function loadScope(): Promise<void> {
       const token = getStoredAccessToken();
-      if (!token) return;
+      if (!token) { if (active) setScopeResolved(true); return; }
       try {
         const res = await fetch('/api/course-scope', { headers: { Authorization: `Bearer ${token}` } });
-        if (!res.ok) return;
+        if (!res.ok) { if (active) setScopeResolved(true); return; }
         const json = await res.json();
         const code = json?.data?.courseCode;
         if (active && (code === '0872' || code === '3084')) setCourseCode(code);
-      } catch { /* 保持不隔离 */ }
+      } catch { /* 保持不隔离 */ } finally {
+        if (active) setScopeResolved(true);
+      }
     }
     void loadScope();
     return (): void => { active = false; };
@@ -277,6 +280,15 @@ export default function SimulationPage(): React.JSX.Element {
         setLocalSelectedExperiment(null);
         return;
       }
+      // 课程视角守卫：另一门课大纲外的实验不允许经深链绕过列表隔离。
+      // scopeResolved 之前不做判定（effect 依赖含 scopeResolved/courseCode，解析完成后会重跑）。
+      if (!scopeResolved) return;
+      const tag = experimentScope(expId);
+      if (tag && visibilityFor(tag.scope, courseCode) === 'other-course') {
+        setExperimentLoadError('该实验不属于你所在课程的大纲范围，已在实验列表中隔离。');
+        setLocalSelectedExperiment(null);
+        return;
+      }
       setExperimentLoadError(null);
       loadExperiment(expId);
       // 默认切到教学指南，让用户先看到课前测试
@@ -295,7 +307,7 @@ export default function SimulationPage(): React.JSX.Element {
         void loadExperimentDraft(expId);
       }
     }
-  }, [confirmPreclassStart, loadExperiment, loadExperimentDraft]);
+  }, [confirmPreclassStart, loadExperiment, loadExperimentDraft, scopeResolved, courseCode]);
 
   // Compute changed memory addresses from last trace entry
   const lastTrace = traceLog.length > 0 ? traceLog[traceLog.length - 1] : null;
