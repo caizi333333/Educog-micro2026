@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {
   ArrowLeft, Plus, Trash2, Loader2, ClipboardList, Users, Clock,
   ChevronDown, ChevronUp, Sparkles, PenSquare, Printer, BookOpenCheck,
-  Download, Eye, EyeOff, FileArchive, CheckCircle2, XCircle, FlaskConical,
+  Download, Eye, EyeOff, FileArchive, CheckCircle2, XCircle, FlaskConical, Copy, Check,
 } from 'lucide-react';
 import { getStoredAccessToken } from '@/lib/auth-storage';
 import { useAuth } from '@/contexts/AuthContext';
@@ -883,8 +883,36 @@ function DetailView({
   const [metaNotice, setMetaNotice] = useState('');
   const [paperForm, setPaperForm] = useState<{ userId: string; score: string; feedback: string }>({ userId: '', score: '', feedback: '' });
   const [paperSaving, setPaperSaving] = useState(false);
+  const [copiedMissing, setCopiedMissing] = useState(false);
   const subjectiveItems = detail.items.filter((it) => it.type === 'subjective');
   const hasSubjective = subjectiveItems.length > 0;
+
+  const copyMissingStudents = async () => {
+    if (detail.missingStudents.length === 0) return;
+    const lines = detail.missingStudents.map(
+      (s, index) => `${index + 1}. ${s.name ?? s.username}${s.studentId ? `（${s.studentId}）` : ''}`,
+    );
+    const text = `【${detail.title}（${detail.className}）未提交名单（${detail.missingStudents.length}人）】\n${lines.join('\n')}`;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      setCopiedMissing(true);
+      setTimeout(() => setCopiedMissing(false), 2000);
+    } catch {
+      setExportError('复制未交名单失败，请手动选中名单复制');
+    }
+  };
 
   useEffect(() => {
     setDeadlineDraft(toLocalDatetimeInput(detail.deadline));
@@ -1511,11 +1539,21 @@ function DetailView({
 
       {detail.missingStudents.length > 0 && (
         <div className="mt-6 rounded-xl border border-dashed border-border p-4">
-          <div className="mb-2 text-sm font-medium text-muted-foreground">未提交（{detail.missingStudents.length}人）</div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-sm font-medium text-muted-foreground">未提交（{detail.missingStudents.length}人）</div>
+            <button
+              type="button"
+              onClick={() => void copyMissingStudents()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted"
+            >
+              {copiedMissing ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+              {copiedMissing ? '已复制未交名单' : '复制未交名单'}
+            </button>
+          </div>
           <div className="flex flex-wrap gap-2">
             {detail.missingStudents.map((s) => (
               <span key={s.id} className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
-                {s.name ?? s.username}
+                {s.name ?? s.username}{s.studentId ? ` · ${s.studentId}` : ''}
               </span>
             ))}
           </div>

@@ -2526,6 +2526,39 @@ describe('HyperTeacherPage recovery states', () => {
     fireEvent.click(sidebarStudentButton);
     expect(screen.getByRole('tab', { name: /学生个案与表彰/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('textbox', { name: '表彰理由' })).toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole('tab', { name: /学生个案与表彰/ }), { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: /班级总览/ })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(screen.getByRole('tab', { name: /班级总览/ }), { key: 'End' });
+    expect(screen.getByRole('tab', { name: /导出与自检/ })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(screen.getByRole('tab', { name: /导出与自检/ }), { key: 'Home' });
+    expect(screen.getByRole('tab', { name: /学生个案与表彰/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('restores the active workspace tab across unmount in the same session', async () => {
+    mockUseAuth.mockReturnValue({ user: teacher } as ReturnType<typeof useAuth>);
+    mockFetch.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/teacher/dashboard') return jsonResponse(200, dashboard);
+      if (url === '/api/teacher/teaching-cycle') return jsonResponse(503, { error: '教学周期暂不可用' });
+      if (url === '/api/teacher/intervention-effect') {
+        return jsonResponse(200, {
+          interventions: [],
+          summary: { batchId: null, totalStudents: 0, withBothScores: 0, improved: 0, improvementRate: 0, avgGain: 0 },
+        });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    const firstView = render(<HyperTeacherPage />);
+    fireEvent.click(await screen.findByRole('tab', { name: /班级总览/ }));
+    expect(screen.getByRole('tab', { name: /班级总览/ })).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(window.sessionStorage.setItem).toHaveBeenCalled());
+    firstView.unmount();
+
+    render(<HyperTeacherPage />);
+    expect(await screen.findByRole('tab', { name: /班级总览/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('实验完成分布')).toBeInTheDocument();
   });
 });
 

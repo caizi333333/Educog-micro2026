@@ -58,6 +58,7 @@ const teacherWorkspaceStateSchema = z.object({
   teacherId: z.string().min(1).max(128),
   query: z.string().max(120),
   selectedStudentId: z.string().min(1).max(128).nullable(),
+  activeTab: z.enum(['student', 'overview', 'cycle', 'tools']).optional(),
 });
 
 type TeacherWorkspaceState = z.infer<typeof teacherWorkspaceStateSchema>;
@@ -1061,6 +1062,9 @@ export function HyperTeacherPage(): JSX.Element {
       const restored = readTeacherWorkspaceState(user.id);
       setWorkspaceStateOwner(user.id);
       setQuery(restored?.query ?? '');
+      if (!requestedBatchId && restored?.activeTab) {
+        setActiveTab(restored.activeTab);
+      }
       const restoredStudentExists = restored?.selectedStudentId
         ? availableStudents.some((student) => (
           (student.id ?? student.studentId ?? student.name) === restored.selectedStudentId
@@ -1085,7 +1089,7 @@ export function HyperTeacherPage(): JSX.Element {
       const firstStudent = availableStudents[0];
       setSelectedStudentId(firstStudent?.id ?? firstStudent?.studentId ?? firstStudent?.name ?? null);
     }
-  }, [data, requestedStudentId, selectedStudentId, user?.id, workspaceStateOwner]);
+  }, [data, requestedBatchId, requestedStudentId, selectedStudentId, user?.id, workspaceStateOwner]);
 
   useEffect(() => {
     if (!user?.id || !data || requestedStudentId || workspaceStateOwner !== user.id) return;
@@ -1093,8 +1097,9 @@ export function HyperTeacherPage(): JSX.Element {
       teacherId: user.id,
       query,
       selectedStudentId,
+      activeTab,
     });
-  }, [data, query, requestedStudentId, selectedStudentId, user?.id, workspaceStateOwner]);
+  }, [activeTab, data, query, requestedStudentId, selectedStudentId, user?.id, workspaceStateOwner]);
 
   const selectedStudent = (data?.students ?? []).find(
     (student) => (student.id ?? student.studentId ?? student.name) === selectedStudentId,
@@ -1850,6 +1855,19 @@ export function HyperTeacherPage(): JSX.Element {
     { id: 'tools', label: '导出与自检', Icon: FileDown },
   ];
 
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number): void => {
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % workspaceTabs.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + workspaceTabs.length) % workspaceTabs.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = workspaceTabs.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextTab = workspaceTabs[nextIndex]!;
+    setActiveTab(nextTab.id);
+    window.requestAnimationFrame(() => document.getElementById(`teacher-tab-${nextTab.id}`)?.focus());
+  };
+
   return (
     <div className="-m-4 grid min-h-[calc(100vh-3.5rem)] animate-fade-in bg-[#070a0d] text-slate-100 sm:-m-6 xl:grid-cols-[272px_minmax(0,1fr)]">
       <aside aria-label="学生列表" className="order-2 hidden border-b border-white/[0.08] bg-[#0c1117] xl:sticky xl:top-0 xl:order-1 xl:flex xl:h-[calc(100dvh-3.5rem)] xl:flex-col xl:self-start xl:overflow-hidden xl:border-b-0 xl:border-r">
@@ -2191,7 +2209,7 @@ export function HyperTeacherPage(): JSX.Element {
 
         {selectedStudent && (
           <section aria-label="当前复核对象" className="mb-5 overflow-hidden rounded-md border border-cyan-300/20 bg-gradient-to-r from-cyan-300/[0.08] via-white/[0.035] to-transparent">
-            <div className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-4 p-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-300 to-amber-200 font-semibold text-[#061014]">
                   {initialOf(selectedStudent.name)}
@@ -2215,7 +2233,7 @@ export function HyperTeacherPage(): JSX.Element {
                   </div>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2 lg:justify-end">
+              <div className="flex flex-wrap gap-2 2xl:justify-end">
                 <a
                   href="#selected-student-evidence"
                   onClick={(event) => {
@@ -2324,7 +2342,7 @@ export function HyperTeacherPage(): JSX.Element {
           aria-label="教师工作台视图"
           className="mb-5 flex flex-wrap gap-2 border-b border-white/[0.08] pb-3"
         >
-          {workspaceTabs.map(({ id, label, Icon, badge }) => {
+          {workspaceTabs.map(({ id, label, Icon, badge }, index) => {
             const active = activeTab === id;
             return (
               <button
@@ -2332,9 +2350,11 @@ export function HyperTeacherPage(): JSX.Element {
                 id={`teacher-tab-${id}`}
                 type="button"
                 role="tab"
+                tabIndex={active ? 0 : -1}
                 aria-selected={active}
                 aria-controls={`teacher-panel-${id}`}
                 onClick={() => setActiveTab(id)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
                 className={cn(
                   'inline-flex min-h-11 items-center gap-2 rounded-md border px-3.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70',
                   active
@@ -2361,7 +2381,7 @@ export function HyperTeacherPage(): JSX.Element {
         >
           {activeTab === 'overview' && (
             <>
-              <section className="stagger-children mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+              <section className="stagger-children mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
                 {([
                   ['学生总数', data?.overview?.totalStudents ?? 0, Users],
                   ['24小时内有学习事件', data?.overview?.activeToday ?? 0, CheckCircle2],
@@ -2395,7 +2415,7 @@ export function HyperTeacherPage(): JSX.Element {
                 action={{ label: '去班级管理', href: '/teacher/classes' }}
               />
             ) : (
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
               {/* Pre-class */}
               <div className="glass-hover transition-all rounded-md border border-cyan-300/20 bg-cyan-300/[0.04]">
                 <div className="border-b border-cyan-300/15 p-4">
@@ -2913,7 +2933,7 @@ export function HyperTeacherPage(): JSX.Element {
                 </span>
               </h2>
             </div>
-            <div className="grid gap-4 p-4 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-4 p-4 sm:grid-cols-2 2xl:grid-cols-4">
               <div className="glass-hover transition-all rounded-md border border-white/[0.06] bg-black/20 p-3">
                 <div className="text-[10px] uppercase tracking-wider text-slate-500">平均测验</div>
                 <div className="mt-1 font-mono text-xl text-cyan-100">
@@ -2947,7 +2967,7 @@ export function HyperTeacherPage(): JSX.Element {
               <div className="border-t border-white/[0.06] p-4">
                 <div className="mb-1 text-xs font-semibold text-slate-400">单元学习进度</div>
                 <p className="mb-3 text-xs leading-5 text-slate-500">按已保存的学习进度显示；100%表示进度完成，知识掌握情况仍需结合测验与教师评价判断。</p>
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                   {Object.entries(selectedStudent.chapterMastery ?? {}).map(([ch, progress]) => (
                     <div key={ch} className="rounded-md border border-white/[0.06] bg-black/20 px-3 py-2">
                       <div className="text-[10px] text-slate-500">{chapterLabel(ch)}</div>
@@ -3005,7 +3025,7 @@ export function HyperTeacherPage(): JSX.Element {
             </div>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-[1.25fr_0.95fr]">
+          <div className="grid gap-5 2xl:grid-cols-[1.25fr_0.95fr]">
             <div>
               <div className="mb-2 text-xs font-medium text-slate-400">选择课堂徽章</div>
               <div className="grid gap-2.5 sm:grid-cols-2">
