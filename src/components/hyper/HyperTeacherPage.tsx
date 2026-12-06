@@ -1811,11 +1811,20 @@ export function HyperTeacherPage(): JSX.Element {
     );
   }
 
+  const focusTeacherAwardPanel = () => {
+    const panel = document.getElementById('teacher-award-panel');
+    panel?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    requestAnimationFrame(() => panel?.focus({ preventScroll: true }));
+  };
+
   return (
-    <div className="-m-4 grid min-h-[calc(100vh-3.5rem)] animate-fade-in bg-[#070a0d] text-slate-100 sm:-m-6 xl:grid-cols-[240px_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,1fr)_360px]">
-      <aside aria-label="学生列表" className="order-2 hidden border-b border-white/[0.08] bg-[#0c1117] xl:sticky xl:top-0 xl:order-1 xl:block xl:h-[calc(100dvh-3.5rem)] xl:self-start xl:overflow-hidden xl:border-b-0 xl:border-r">
+    <div className="-m-4 grid min-h-[calc(100vh-3.5rem)] animate-fade-in bg-[#070a0d] text-slate-100 sm:-m-6 xl:grid-cols-[272px_minmax(0,1fr)]">
+      <aside aria-label="学生列表" className="order-2 hidden border-b border-white/[0.08] bg-[#0c1117] xl:sticky xl:top-0 xl:order-1 xl:flex xl:h-[calc(100dvh-3.5rem)] xl:flex-col xl:self-start xl:overflow-hidden xl:border-b-0 xl:border-r">
         <div className="border-b border-white/[0.08] p-4">
-          <div className="mb-3 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500">学生</div>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-400">学生</span>
+            <span className="font-mono text-[11px] text-slate-500">共 {students.length} 人</span>
+          </div>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <Input
@@ -1826,11 +1835,25 @@ export function HyperTeacherPage(): JSX.Element {
               }}
               disabled={teacherSelectionLocked}
               placeholder="搜索学生..."
-              className="h-10 border-white/[0.09] bg-black/25 pl-10 text-slate-100 placeholder:text-slate-500 focus-visible:ring-cyan-300/70"
+              className="h-10 border-white/[0.09] bg-black/25 pl-10 pr-8 text-slate-100 placeholder:text-slate-500 focus-visible:ring-cyan-300/70"
             />
+            {query.trim().length > 0 && (
+              <button
+                type="button"
+                aria-label="清空搜索"
+                disabled={teacherSelectionLocked}
+                onClick={() => {
+                  if (actionInFlightRef.current || teacherSelectionLocked) return;
+                  setQuery('');
+                }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:bg-white/[0.08] hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         </div>
-        <div className="max-h-[320px] overflow-auto xl:max-h-[calc(100vh-8rem)]">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {students.length ? students.map((student) => {
             const key = student.id ?? student.studentId ?? student.name;
             const active = selectedStudent === student;
@@ -1858,7 +1881,7 @@ export function HyperTeacherPage(): JSX.Element {
                     <div className="truncate text-sm font-semibold text-slate-100">{student.name}</div>
                     {student.isSmokeTest ? <span className="shrink-0 rounded bg-amber-300/15 px-1 text-[10px] leading-4 text-amber-100">自测</span> : null}
                   </div>
-                  <div className="truncate font-mono text-[10px] text-slate-500">{student.studentId ?? student.class ?? '未登记'}</div>
+                  <div className="mt-0.5 truncate font-mono text-[11px] text-slate-400">{student.studentId ?? student.class ?? '未登记'}</div>
                 </div>
                 <div
                   className={cn('shrink-0 font-mono', hasQuizRecord(student) ? 'text-sm text-cyan-100' : 'text-[10px] text-slate-500')}
@@ -1874,7 +1897,7 @@ export function HyperTeacherPage(): JSX.Element {
         </div>
       </aside>
 
-      <section aria-labelledby="teacher-workspace-title" className="order-1 min-w-0 overflow-auto p-5 md:p-7 xl:order-2">
+      <section aria-labelledby="teacher-workspace-title" className="order-1 min-w-0 overflow-x-hidden p-5 md:p-7 xl:order-2">
         <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-md border border-cyan-300/20 bg-cyan-300/[0.08] px-3 py-1 text-xs text-cyan-100">
@@ -2005,7 +2028,7 @@ export function HyperTeacherPage(): JSX.Element {
                             <div className="truncate text-sm font-semibold text-slate-100">{student.name}</div>
                             {student.isSmokeTest ? <span className="shrink-0 rounded bg-amber-300/15 px-1 text-[10px] leading-4 text-amber-100">自测</span> : null}
                           </div>
-                          <div className="truncate font-mono text-[10px] text-slate-500">{student.studentId ?? student.class ?? '未登记'}</div>
+                          <div className="mt-0.5 truncate font-mono text-[11px] text-slate-400">{student.studentId ?? student.class ?? '未登记'}</div>
                         </div>
                         <div className={cn('shrink-0 font-mono', hasQuizRecord(student) ? 'text-sm text-cyan-100' : 'text-[10px] text-slate-500')}>
                           {studentQuizLabel(student, true)}
@@ -2061,8 +2084,8 @@ export function HyperTeacherPage(): JSX.Element {
             </button>
             <a
               href="#teacher-award-panel"
-              onClick={() => requestAnimationFrame(() => document.getElementById('teacher-award-panel')?.focus())}
-              className="inline-flex min-h-11 items-center gap-2 rounded-md border border-amber-200/25 bg-amber-200/[0.06] px-3 text-sm text-amber-100 hover:bg-amber-200/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/70 2xl:hidden"
+              onClick={focusTeacherAwardPanel}
+              className="inline-flex min-h-11 items-center gap-2 rounded-md border border-amber-200/25 bg-amber-200/[0.06] px-3 text-sm text-amber-100 hover:bg-amber-200/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/70"
             >
               <Award className="h-4 w-4" />
               课堂表彰
@@ -2163,6 +2186,14 @@ export function HyperTeacherPage(): JSX.Element {
               <div className="flex flex-wrap gap-2 lg:justify-end">
                 <a href="#selected-student-evidence" className="inline-flex min-h-11 items-center justify-center rounded-md border border-white/[0.1] bg-black/20 px-3 text-xs text-slate-200 hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/60">
                   查看完整证据
+                </a>
+                <a
+                  href="#teacher-award-panel"
+                  onClick={focusTeacherAwardPanel}
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-amber-300/35 bg-amber-300/10 px-3 text-xs font-medium text-amber-100 hover:bg-amber-300/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/70"
+                >
+                  <Medal className="h-3.5 w-3.5" />
+                  授予徽章
                 </a>
                 <button
                   type="button"
@@ -2852,161 +2883,161 @@ export function HyperTeacherPage(): JSX.Element {
             )}
           </section>
         )}
-      </section>
 
-      <aside id="teacher-award-panel" tabIndex={-1} className="order-3 scroll-mt-20 border-t border-white/[0.08] bg-[#0c1117] p-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-200/60 xl:col-span-2 2xl:col-span-1 2xl:border-l 2xl:border-t-0">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-slate-100">课堂表彰</h2>
-            <p className="mt-0.5 text-xs text-slate-400">选择徽章并填写依据，核对后写入该生档案</p>
-          </div>
-          <div className="flex items-center gap-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-cyan-300/35 bg-cyan-300/10 text-sm font-semibold text-cyan-100">
-              {initialOf(selectedStudent?.name)}
-            </div>
-            <div className="min-w-0">
-              <div className="truncate text-sm font-medium text-slate-100">{selectedStudent?.name ?? '未选择学生'}</div>
-              <div className="truncate font-mono text-[11px] text-slate-400">
-                {selectedStudent?.studentId?.trim() || '未登记学号'}
-                {selectedStudentClasses ? ` · ${selectedStudentClasses}` : ''}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-5 xl:grid-cols-[1.25fr_0.95fr] 2xl:grid-cols-1">
-          <div>
-            <div className="mb-2 text-xs font-medium text-slate-400">选择课堂徽章</div>
-            <div className="grid gap-2.5 sm:grid-cols-2 2xl:grid-cols-1">
-              {teacherMedals.map((achievement) => {
-                const isSelected = selectedMedal?.id === achievement.id;
-                const rarity = rarityBadgeMeta(achievement.rarity);
-                return (
-                  <button
-                    key={achievement.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => {
-                      if (actionInFlightRef.current || awardControlsLocked) return;
-                      setSelectedMedalId(achievement.id);
-                    }}
-                    disabled={awardControlsLocked}
-                    className={cn(
-                      'flex min-h-11 w-full items-start gap-3 rounded-lg border p-3 text-left transition hover:border-amber-300/45 disabled:cursor-not-allowed disabled:opacity-55',
-                      isSelected
-                        ? 'border-amber-300/60 bg-amber-300/[0.08] ring-1 ring-amber-300/30'
-                        : 'border-white/[0.08] bg-white/[0.025]',
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-lg',
-                        rarity.iconRingClass,
-                      )}
-                      aria-hidden="true"
-                    >
-                      {achievement.icon || '🏅'}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-sm font-semibold text-slate-100">{achievement.title}</span>
-                        <span className="flex shrink-0 items-center gap-1.5">
-                          <span className={cn('rounded-full border px-2 py-0.5 text-[10px] font-medium', rarity.badgeClass)}>
-                            {rarity.label}{achievement.points > 0 ? ` · +${achievement.points}分` : ''}
-                          </span>
-                          {isSelected && <CheckCircle2 className="h-4 w-4 text-amber-300" aria-hidden="true" />}
-                        </span>
-                      </div>
-                      <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-400">
-                        {achievement.description}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex flex-col justify-between rounded-lg border border-white/[0.08] bg-white/[0.03] p-4">
+        <section id="teacher-award-panel" tabIndex={-1} aria-label="课堂表彰" className="mt-6 scroll-mt-20 rounded-xl border border-white/[0.09] bg-[#0c1117] p-5 outline-none focus-visible:ring-2 focus-visible:ring-amber-200/60">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-slate-300">表彰理由</span>
-                <span className="text-[11px] text-slate-500">可点选常用评语或手动修改</span>
+              <h2 className="text-base font-semibold text-slate-100">课堂表彰</h2>
+              <p className="mt-0.5 text-xs text-slate-400">选择徽章并填写依据，核对后写入该生档案</p>
+            </div>
+            <div className="flex items-center gap-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-cyan-300/35 bg-cyan-300/10 text-sm font-semibold text-cyan-100">
+                {initialOf(selectedStudent?.name)}
               </div>
-              <div className="mb-2.5 flex flex-wrap gap-1.5">
-                {QUICK_AWARD_REASONS.map((presetReason) => (
-                  <button
-                    key={presetReason}
-                    type="button"
-                    disabled={!selectedStudent?.id || awardControlsLocked}
-                    onClick={() => {
-                      if (!selectedStudent?.id || actionInFlightRef.current || awardControlsLocked) return;
-                      setAwardReasonsByStudent((current) => ({ ...current, [selectedStudent.id!]: presetReason }));
-                    }}
-                    className="rounded-md border border-white/[0.08] bg-black/25 px-2.5 py-1 text-[11px] text-slate-300 transition hover:border-cyan-300/40 hover:text-cyan-100 disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    {presetReason}
-                  </button>
-                ))}
+              <div className="min-w-0">
+                <div className="break-words text-sm font-medium text-slate-100">{selectedStudent?.name ?? '未选择学生'}</div>
+                <div className="break-words font-mono text-[11px] text-slate-400">
+                  {selectedStudent?.studentId?.trim() || '未登记学号'}
+                  {selectedStudentClasses ? ` · ${selectedStudentClasses}` : ''}
+                </div>
               </div>
-              <textarea
-                aria-label="表彰理由"
-                value={selectedAwardReason}
-                onChange={(event) => {
-                  if (!selectedStudent?.id || actionInFlightRef.current || awardControlsLocked) return;
-                  const value = event.target.value;
-                  setAwardReasonsByStudent((current) => ({ ...current, [selectedStudent.id!]: value }));
-                }}
-                disabled={!selectedStudent?.id || awardControlsLocked}
-                maxLength={500}
-                rows={3}
-                placeholder="记录课堂表现、实验调试或阶段测验依据..."
-                className="w-full resize-none rounded-md border border-white/[0.09] bg-black/25 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-cyan-300/50 disabled:cursor-not-allowed disabled:opacity-55"
-              />
-              <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                <span>理由按当前学生独立暂存，提交前需二次核对。</span>
-                <span className="font-mono">{selectedAwardReason.length}/500</span>
+            </div>
+          </div>
+
+          <div className="grid gap-5 lg:grid-cols-[1.25fr_0.95fr]">
+            <div>
+              <div className="mb-2 text-xs font-medium text-slate-400">选择课堂徽章</div>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {teacherMedals.map((achievement) => {
+                  const isSelected = selectedMedal?.id === achievement.id;
+                  const rarity = rarityBadgeMeta(achievement.rarity);
+                  return (
+                    <button
+                      key={achievement.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        if (actionInFlightRef.current || awardControlsLocked) return;
+                        setSelectedMedalId(achievement.id);
+                      }}
+                      disabled={awardControlsLocked}
+                      className={cn(
+                        'flex min-h-11 w-full items-start gap-3 rounded-lg border p-3 text-left transition hover:border-amber-300/45 disabled:cursor-not-allowed disabled:opacity-55',
+                        isSelected
+                          ? 'border-amber-300/60 bg-amber-300/[0.08] ring-1 ring-amber-300/30'
+                          : 'border-white/[0.08] bg-white/[0.025]',
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-lg',
+                          rarity.iconRingClass,
+                        )}
+                        aria-hidden="true"
+                      >
+                        {achievement.icon || '🏅'}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <span className="text-sm font-semibold leading-5 text-slate-100">{achievement.title}</span>
+                          <span className="flex shrink-0 items-center gap-1.5">
+                            <span className={cn('rounded-full border px-2 py-0.5 text-[10px] font-medium', rarity.badgeClass)}>
+                              {rarity.label}{achievement.points > 0 ? ` · +${achievement.points}分` : ''}
+                            </span>
+                            {isSelected && <CheckCircle2 className="h-4 w-4 text-amber-300" aria-hidden="true" />}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs leading-5 text-slate-400">
+                          {achievement.description}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="mt-4 space-y-3 border-t border-white/[0.07] pt-4">
-              <div className="flex items-center justify-between gap-3 rounded-md border border-amber-300/25 bg-amber-300/[0.07] px-3 py-2.5">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="text-lg leading-none" aria-hidden="true">{selectedMedal?.icon || '🏅'}</span>
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-semibold text-amber-100">
-                      即将授予：{selectedStudent?.name ?? '未选择学生'} · {selectedMedal?.title ?? '课堂表彰'}
-                    </div>
-                    <div className="truncate text-[11px] text-slate-400">
-                      {selectedAwardReason.trim().length > 0 ? selectedAwardReason.trim() : selectedMedal?.description ?? '请填写具体表彰理由'}
+            <div className="flex flex-col justify-between rounded-lg border border-white/[0.08] bg-white/[0.03] p-4">
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-slate-300">表彰理由</span>
+                  <span className="text-[11px] text-slate-500">可点选常用评语或手动修改</span>
+                </div>
+                <div className="mb-2.5 flex flex-wrap gap-1.5">
+                  {QUICK_AWARD_REASONS.map((presetReason) => (
+                    <button
+                      key={presetReason}
+                      type="button"
+                      disabled={!selectedStudent?.id || awardControlsLocked}
+                      onClick={() => {
+                        if (!selectedStudent?.id || actionInFlightRef.current || awardControlsLocked) return;
+                        setAwardReasonsByStudent((current) => ({ ...current, [selectedStudent.id!]: presetReason }));
+                      }}
+                      className="rounded-md border border-white/[0.08] bg-black/25 px-2.5 py-1 text-[11px] text-slate-300 transition hover:border-cyan-300/40 hover:text-cyan-100 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      {presetReason}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  aria-label="表彰理由"
+                  value={selectedAwardReason}
+                  onChange={(event) => {
+                    if (!selectedStudent?.id || actionInFlightRef.current || awardControlsLocked) return;
+                    const value = event.target.value;
+                    setAwardReasonsByStudent((current) => ({ ...current, [selectedStudent.id!]: value }));
+                  }}
+                  disabled={!selectedStudent?.id || awardControlsLocked}
+                  maxLength={500}
+                  rows={3}
+                  placeholder="记录课堂表现、实验调试或阶段测验依据..."
+                  className="w-full resize-none rounded-md border border-white/[0.09] bg-black/25 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-cyan-300/50 disabled:cursor-not-allowed disabled:opacity-55"
+                />
+                <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                  <span>理由按当前学生独立暂存，提交前需二次核对。</span>
+                  <span className="font-mono">{selectedAwardReason.length}/500</span>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-3 border-t border-white/[0.07] pt-4">
+                <div className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-amber-300/25 bg-amber-300/[0.07] px-3 py-2.5">
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                    <span className="mt-0.5 text-lg leading-none" aria-hidden="true">{selectedMedal?.icon || '🏅'}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="break-words text-xs font-semibold text-amber-100">
+                        即将授予：{selectedStudent?.name ?? '未选择学生'} · {selectedMedal?.title ?? '课堂表彰'}
+                      </div>
+                      <div className="mt-0.5 break-words text-[11px] leading-relaxed text-slate-400">
+                        {selectedAwardReason.trim().length > 0 ? selectedAwardReason.trim() : selectedMedal?.description ?? '请填写具体表彰理由'}
+                      </div>
                     </div>
                   </div>
+                  {selectedMedal && selectedMedal.points > 0 && (
+                    <span className="shrink-0 rounded-full border border-amber-300/35 bg-amber-300/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
+                      +{selectedMedal.points} 积分
+                    </span>
+                  )}
                 </div>
-                {selectedMedal && selectedMedal.points > 0 && (
-                  <span className="shrink-0 rounded-full border border-amber-300/35 bg-amber-300/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
-                    +{selectedMedal.points} 积分
-                  </span>
+
+                <button
+                  ref={awardTriggerRef}
+                  type="button"
+                  onClick={prepareAwardConfirmation}
+                  disabled={awardControlsLocked || !selectedStudent?.id || selectedAwardReason.trim().length === 0}
+                  title={!selectedStudent?.id ? '请先在左侧选择一名学生' : selectedAwardReason.trim().length === 0 ? '请填写具体表彰理由' : undefined}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-amber-300 px-4 text-sm font-semibold text-[#1b1300] hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Medal className="h-4 w-4" />}
+                  核对并授予徽章
+                </button>
+                {!selectedStudent?.id && (
+                  <p className="text-center text-[11px] text-slate-500">请先在左侧学生列表中选择一名学生再授予徽章</p>
                 )}
               </div>
-
-              <button
-                ref={awardTriggerRef}
-                type="button"
-                onClick={prepareAwardConfirmation}
-                disabled={awardControlsLocked || !selectedStudent?.id || selectedAwardReason.trim().length === 0}
-                title={!selectedStudent?.id ? '请先在左侧选择一名学生' : selectedAwardReason.trim().length === 0 ? '请填写具体表彰理由' : undefined}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-amber-300 px-4 text-sm font-semibold text-[#1b1300] hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Medal className="h-4 w-4" />}
-                核对并授予徽章
-              </button>
-              {!selectedStudent?.id && (
-                <p className="text-center text-[11px] text-slate-500">请先在左侧学生列表中选择一名学生再授予徽章</p>
-              )}
             </div>
           </div>
-        </div>
-      </aside>
+        </section>
+      </section>
 
       {awardConfirmation && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4" role="presentation">
