@@ -1405,6 +1405,7 @@ describe('HyperTeacherPage recovery states', () => {
     const currentStudent = screen.getByRole('region', { name: '当前复核对象' });
     expect(currentStudent).toHaveTextContent('样板学生');
     expect(within(currentStudent).getByRole('button', { name: '为样板学生布置 3.1 专项' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('tab', { name: /导出与自检/ }));
     expect(await screen.findByText('过程已记录')).toBeInTheDocument();
     expect(screen.getByText('成效证据不足')).toBeInTheDocument();
     expect(screen.getByText('待真实采集')).toBeInTheDocument();
@@ -1451,6 +1452,7 @@ describe('HyperTeacherPage recovery states', () => {
 
     render(<HyperTeacherPage />);
 
+    fireEvent.click(await screen.findByRole('button', { name: '选择用途并导出' }));
     const initialButton = await screen.findByRole('button', { name: '请先选择数据用途' });
     expect(initialButton).toBeDisabled();
     expect(screen.getByRole('note', { name: '数据用途说明' })).toHaveTextContent('实名教学管理文件包含直接身份信息');
@@ -1489,6 +1491,7 @@ describe('HyperTeacherPage recovery states', () => {
 
     render(<HyperTeacherPage />);
 
+    fireEvent.click(await screen.findByRole('tab', { name: /导出与自检/ }));
     const purpose = await screen.findByRole('combobox', { name: '数据用途' });
     fireEvent.keyDown(purpose, { key: 'Enter' });
     fireEvent.click(await screen.findByRole('option', { name: '研究匿名' }));
@@ -2198,6 +2201,7 @@ describe('HyperTeacherPage recovery states', () => {
     render(<HyperTeacherPage />);
 
     expect((await screen.findAllByText('样板学生')).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('tab', { name: /班级总览/ }));
     expect(screen.getByText('平均变化（可比较）')).toBeInTheDocument();
     const retryButton = await screen.findByRole('button', { name: '重新读取教学周期' });
 
@@ -2427,9 +2431,13 @@ describe('HyperTeacherPage recovery states', () => {
     const emptyDetail = screen.getByRole('heading', { name: /未作答学生/ }).closest('section');
     expect(emptyDetail).not.toBeNull();
     expect(within(emptyDetail as HTMLElement).getAllByText('暂无记录')).toHaveLength(3);
+
+    fireEvent.click(screen.getByRole('tab', { name: /教学闭环/ }));
     expect(screen.getByText('暂无可比较的分阶段作答记录。每名学生至少完成 2 次测验后，才计算较早与较晚记录变化。')).toBeInTheDocument();
     expect(screen.getByText(/已作答学生排名/)).toHaveTextContent('按全部作答均分');
     expect(screen.getAllByText('0% · 1次').length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('tab', { name: /班级总览/ }));
     expect(screen.getByText('实验 0/1')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '选择学生，当前为未作答学生' }));
@@ -2476,9 +2484,48 @@ describe('HyperTeacherPage recovery states', () => {
 
     render(<HyperTeacherPage />);
 
+    expect(await screen.findByRole('button', { name: /样板学生 S001 未作答/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /班级总览/ }));
     expect(await screen.findByText('暂无测验作答记录，当前无法判断低分预警')).toBeInTheDocument();
     expect(screen.queryByText('全班成绩良好，暂无预警')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /样板学生 S001 未作答/ })).toBeInTheDocument();
+  });
+
+  it('defaults to the student profile and award workspace, switches tabs, and returns to student view on selection', async () => {
+    mockUseAuth.mockReturnValue({ user: teacher } as ReturnType<typeof useAuth>);
+    mockFetch.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/teacher/dashboard') return jsonResponse(200, dashboard);
+      if (url === '/api/teacher/teaching-cycle') return jsonResponse(503, { error: '教学周期暂不可用' });
+      if (url === '/api/teacher/intervention-effect') {
+        return jsonResponse(200, {
+          interventions: [],
+          summary: { batchId: null, totalStudents: 0, withBothScores: 0, improved: 0, improvementRate: 0, avgGain: 0 },
+        });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    render(<HyperTeacherPage />);
+
+    const studentTab = await screen.findByRole('tab', { name: /学生个案与表彰/ });
+    expect(studentTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('textbox', { name: '表彰理由' })).toBeInTheDocument();
+    expect(screen.queryByText('实验完成分布')).not.toBeInTheDocument();
+    expect(screen.queryByText('技术状态复核')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /班级总览/ }));
+    expect(screen.getByRole('tab', { name: /班级总览/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('实验完成分布')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: '表彰理由' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /导出与自检/ }));
+    expect(screen.getByText('技术状态复核')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: '数据用途' })).toBeInTheDocument();
+
+    const sidebarStudentButton = within(screen.getByRole('complementary', { name: '学生列表' })).getByRole('button', { name: /样板学生/ });
+    fireEvent.click(sidebarStudentButton);
+    expect(screen.getByRole('tab', { name: /学生个案与表彰/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('textbox', { name: '表彰理由' })).toBeInTheDocument();
   });
 });
 

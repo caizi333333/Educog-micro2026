@@ -543,6 +543,7 @@ const EXPORT_MODES = [
 ] as const;
 
 type ExportMode = (typeof EXPORT_MODES)[number]['value'];
+type TeacherWorkspaceTab = 'student' | 'overview' | 'cycle' | 'tools';
 
 const TEACHER_MEDAL_IDS = [
   'assignment_excellent',
@@ -700,6 +701,14 @@ export function HyperTeacherPage(): JSX.Element {
   const [cycleReloadToken, setCycleReloadToken] = useState(0);
   const [query, setQuery] = useState('');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<TeacherWorkspaceTab>(() => (
+    requestedBatchId && !requestedStudentId ? 'overview' : 'student'
+  ));
+  useEffect(() => {
+    if (requestedBatchId && !requestedStudentId) {
+      setActiveTab('overview');
+    }
+  }, [requestedBatchId, requestedStudentId]);
   const [studentPickerOpen, setStudentPickerOpen] = useState(false);
   const [workspaceStateOwner, setWorkspaceStateOwner] = useState<string | null>(null);
   const [studentSelectionError, setStudentSelectionError] = useState<string | null>(null);
@@ -1811,11 +1820,35 @@ export function HyperTeacherPage(): JSX.Element {
     );
   }
 
-  const focusTeacherAwardPanel = () => {
-    const panel = document.getElementById('teacher-award-panel');
-    panel?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-    requestAnimationFrame(() => panel?.focus({ preventScroll: true }));
+  const selectStudent = (key: string, closeSheet = false): void => {
+    if (actionInFlightRef.current || teacherSelectionLocked) return;
+    setSelectedStudentId(key);
+    setActiveTab('student');
+    if (closeSheet) setStudentPickerOpen(false);
   };
+
+  const switchTabAndScroll = (tab: TeacherWorkspaceTab, targetId: string, focusTarget = false): void => {
+    setActiveTab(tab);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const target = document.getElementById(targetId);
+        target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        if (focusTarget) target?.focus({ preventScroll: true });
+      });
+    });
+  };
+
+  const workspaceTabs: ReadonlyArray<{
+    id: TeacherWorkspaceTab;
+    label: string;
+    Icon: typeof Award;
+    badge?: number;
+  }> = [
+    { id: 'student', label: '学生个案与表彰', Icon: Award },
+    { id: 'overview', label: '班级总览', Icon: BarChart3, badge: data?.alertStudents?.length ?? 0 },
+    { id: 'cycle', label: '教学闭环', Icon: GraduationCap },
+    { id: 'tools', label: '导出与自检', Icon: FileDown },
+  ];
 
   return (
     <div className="-m-4 grid min-h-[calc(100vh-3.5rem)] animate-fade-in bg-[#070a0d] text-slate-100 sm:-m-6 xl:grid-cols-[272px_minmax(0,1fr)]">
@@ -1861,10 +1894,7 @@ export function HyperTeacherPage(): JSX.Element {
               <button
                 key={key}
                 type="button"
-                onClick={() => {
-                  if (actionInFlightRef.current || teacherSelectionLocked) return;
-                  setSelectedStudentId(key);
-                }}
+                onClick={() => selectStudent(key)}
                 disabled={teacherSelectionLocked}
                 aria-pressed={active}
                 aria-label={`${student.name} ${student.studentId ?? student.class ?? '未登记'} ${hasQuizRecord(student) ? studentQuizLabel(student) : '未作答'}，平均测验`}
@@ -2007,11 +2037,7 @@ export function HyperTeacherPage(): JSX.Element {
                       <button
                         key={`mobile-${key}`}
                         type="button"
-                        onClick={() => {
-                          if (actionInFlightRef.current || teacherSelectionLocked) return;
-                          setSelectedStudentId(key);
-                          setStudentPickerOpen(false);
-                        }}
+                        onClick={() => selectStudent(key, true)}
                         disabled={teacherSelectionLocked}
                         aria-pressed={active}
                         aria-label={`${student.name} ${student.studentId ?? student.class ?? '未登记'} ${hasQuizRecord(student) ? studentQuizLabel(student) : '未作答'}，平均测验`}
@@ -2043,7 +2069,7 @@ export function HyperTeacherPage(): JSX.Element {
             </Sheet>
             <button
               type="button"
-              onClick={() => document.getElementById('teacher-data-export')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+              onClick={() => switchTabAndScroll('tools', 'teacher-data-export')}
               className="inline-flex min-h-11 items-center gap-2 rounded-md border border-white/[0.1] bg-white/[0.04] px-3 text-sm text-slate-200 hover:bg-white/[0.08]"
             >
               <FileDown className="h-4 w-4" />
@@ -2084,34 +2110,40 @@ export function HyperTeacherPage(): JSX.Element {
             </button>
             <a
               href="#teacher-award-panel"
-              onClick={focusTeacherAwardPanel}
+              onClick={(event) => {
+                event.preventDefault();
+                switchTabAndScroll('student', 'teacher-award-panel', true);
+              }}
               className="inline-flex min-h-11 items-center gap-2 rounded-md border border-amber-200/25 bg-amber-200/[0.06] px-3 text-sm text-amber-100 hover:bg-amber-200/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/70"
             >
               <Award className="h-4 w-4" />
               课堂表彰
             </a>
-            <Link href="/teacher/daily" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-white/[0.1] bg-white/[0.04] px-3 text-sm text-slate-200 hover:bg-white/[0.08]">
-              <Activity className="h-4 w-4" />
-              今日动态
-            </Link>
-            <Link href="/teacher/classes" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-white/[0.1] bg-white/[0.04] px-3 text-sm text-slate-200 hover:bg-white/[0.08]">
-              <Users className="h-4 w-4" />
-              班级管理
-            </Link>
-            <Link href="/teacher/pushed" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-white/[0.1] bg-white/[0.04] px-3 text-sm text-slate-200 hover:bg-white/[0.08]">
-              <BarChart3 className="h-4 w-4" />
-              推送回查
-            </Link>
-            <Link href="/teacher/report" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-cyan-300/30 bg-cyan-300/[0.08] px-3 text-sm text-cyan-100 hover:bg-cyan-300/[0.14]">
-              <FileText className="h-4 w-4" />
-              教学报告
-            </Link>
-            <Link href="/admin/knowledge-graph" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-cyan-300/30 bg-cyan-300/[0.08] px-3 text-sm text-cyan-100 hover:bg-cyan-300/[0.14]">
-              <GitBranch className="h-4 w-4" />
-              维护图谱
-            </Link>
           </div>
         </div>
+
+        <nav aria-label="教师子页面导航" className="mb-5 flex flex-wrap items-center gap-2 border-b border-white/[0.07] pb-4">
+          <Link href="/teacher/daily" className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-3 text-xs text-slate-300 hover:bg-white/[0.07] hover:text-slate-100">
+            <Activity className="h-3.5 w-3.5" />
+            今日动态
+          </Link>
+          <Link href="/teacher/classes" className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-3 text-xs text-slate-300 hover:bg-white/[0.07] hover:text-slate-100">
+            <Users className="h-3.5 w-3.5" />
+            班级管理
+          </Link>
+          <Link href="/teacher/pushed" className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-3 text-xs text-slate-300 hover:bg-white/[0.07] hover:text-slate-100">
+            <BarChart3 className="h-3.5 w-3.5" />
+            推送回查
+          </Link>
+          <Link href="/teacher/report" className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-cyan-300/25 bg-cyan-300/[0.06] px-3 text-xs text-cyan-100 hover:bg-cyan-300/[0.12]">
+            <FileText className="h-3.5 w-3.5" />
+            教学报告
+          </Link>
+          <Link href="/admin/knowledge-graph" className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-cyan-300/25 bg-cyan-300/[0.06] px-3 text-xs text-cyan-100 hover:bg-cyan-300/[0.12]">
+            <GitBranch className="h-3.5 w-3.5" />
+            维护图谱
+          </Link>
+        </nav>
 
         {SHOW_DATA_PROVENANCE_NOTICE && (
         <div
@@ -2184,12 +2216,22 @@ export function HyperTeacherPage(): JSX.Element {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2 lg:justify-end">
-                <a href="#selected-student-evidence" className="inline-flex min-h-11 items-center justify-center rounded-md border border-white/[0.1] bg-black/20 px-3 text-xs text-slate-200 hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/60">
+                <a
+                  href="#selected-student-evidence"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    switchTabAndScroll('student', 'selected-student-evidence');
+                  }}
+                  className="inline-flex min-h-11 items-center justify-center rounded-md border border-white/[0.1] bg-black/20 px-3 text-xs text-slate-200 hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/60"
+                >
                   查看完整证据
                 </a>
                 <a
                   href="#teacher-award-panel"
-                  onClick={focusTeacherAwardPanel}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    switchTabAndScroll('student', 'teacher-award-panel', true);
+                  }}
                   className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-amber-300/35 bg-amber-300/10 px-3 text-xs font-medium text-amber-100 hover:bg-amber-300/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/70"
                 >
                   <Medal className="h-3.5 w-3.5" />
@@ -2218,8 +2260,6 @@ export function HyperTeacherPage(): JSX.Element {
             </div>
           </section>
         )}
-
-        <EvidenceReadiness mode={data.dataProvenance.mode} className="mb-5" />
 
         {error && (
           <StatusBanner variant="warning" className="mb-5 items-center py-2 text-xs">
@@ -2279,25 +2319,69 @@ export function HyperTeacherPage(): JSX.Element {
           </StatusBanner>
         )}
 
-        <section className="stagger-children mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-          {([
-            ['学生总数', data?.overview?.totalStudents ?? 0, Users],
-            ['24小时内有学习事件', data?.overview?.activeToday ?? 0, CheckCircle2],
-            ['平均测验', overviewHasQuizRecords ? `${Math.round(data?.overview?.avgQuizScore ?? 0)}%` : '暂无记录', BarChart3],
-            ['实验完成', overviewHasExperimentRecords ? `${Math.round(data?.overview?.avgExpCompletion ?? 0)}%` : '暂无记录', Target],
-            ['平均时长', overviewHasLearningTimeRecords ? formatSecondsAsHours(data?.overview?.avgTimeSpent) : '暂无记录', Clock],
-          ] satisfies StatItem[]).map(([label, value, Icon]) => (
-            <div key={label} className="glass-hover transition-all rounded-md border border-white/[0.08] bg-white/[0.035] p-4">
-              <div className="chip-mark flex h-8 w-8 items-center justify-center rounded-md"><Icon className="h-4 w-4 text-cyan-100" /></div>
-              <div className="mt-3 font-mono text-2xl font-semibold text-slate-50 stat-glow">{value}</div>
-              <div className="text-xs text-slate-400">{label}</div>
-            </div>
-          ))}
-        </section>
+        <div
+          role="tablist"
+          aria-label="教师工作台视图"
+          className="mb-5 flex flex-wrap gap-2 border-b border-white/[0.08] pb-3"
+        >
+          {workspaceTabs.map(({ id, label, Icon, badge }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                id={`teacher-tab-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={`teacher-panel-${id}`}
+                onClick={() => setActiveTab(id)}
+                className={cn(
+                  'inline-flex min-h-11 items-center gap-2 rounded-md border px-3.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70',
+                  active
+                    ? 'border-cyan-300/45 bg-cyan-300/15 text-cyan-100'
+                    : 'border-white/[0.08] bg-white/[0.025] text-slate-300 hover:border-white/[0.16] hover:bg-white/[0.06] hover:text-slate-100',
+                )}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                <span>{label}</span>
+                {typeof badge === 'number' && badge > 0 && (
+                  <span className="rounded-full border border-red-300/35 bg-red-400/15 px-1.5 py-0.5 font-mono text-[10px] leading-none text-red-100">
+                    {badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
 
-        {/* Teaching Cycle: Pre-class → In-class → Post-class */}
-        {cycleData && (
-          <section className="mb-6">
+        <div
+          role="tabpanel"
+          id={`teacher-panel-${activeTab}`}
+          aria-labelledby={`teacher-tab-${activeTab}`}
+        >
+          {activeTab === 'overview' && (
+            <>
+              <section className="stagger-children mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+                {([
+                  ['学生总数', data?.overview?.totalStudents ?? 0, Users],
+                  ['24小时内有学习事件', data?.overview?.activeToday ?? 0, CheckCircle2],
+                  ['平均测验', overviewHasQuizRecords ? `${Math.round(data?.overview?.avgQuizScore ?? 0)}%` : '暂无记录', BarChart3],
+                  ['实验完成', overviewHasExperimentRecords ? `${Math.round(data?.overview?.avgExpCompletion ?? 0)}%` : '暂无记录', Target],
+                  ['平均时长', overviewHasLearningTimeRecords ? formatSecondsAsHours(data?.overview?.avgTimeSpent) : '暂无记录', Clock],
+                ] satisfies StatItem[]).map(([label, value, Icon]) => (
+                  <div key={label} className="glass-hover transition-all rounded-md border border-white/[0.08] bg-white/[0.035] p-4">
+                    <div className="chip-mark flex h-8 w-8 items-center justify-center rounded-md"><Icon className="h-4 w-4 text-cyan-100" /></div>
+                    <div className="mt-3 font-mono text-2xl font-semibold text-slate-50 stat-glow">{value}</div>
+                    <div className="text-xs text-slate-400">{label}</div>
+                  </div>
+                ))}
+              </section>
+            </>
+          )}
+
+          {activeTab === 'cycle' && (
+            cycleData ? (
+              <section className="mb-6">
             <div className="mb-4 flex items-center gap-2">
               <GraduationCap className="h-5 w-5 text-cyan-200" />
               <h2 className="text-lg font-semibold text-slate-50">教学周期闭环</h2>
@@ -2469,10 +2553,21 @@ export function HyperTeacherPage(): JSX.Element {
               </div>
             </div>
             )}
-          </section>
-        )}
+              </section>
+            ) : !cycleLoading && !cycleError ? (
+              <EmptyState
+                icon={GraduationCap}
+                title="暂无教学周期数据"
+                description="完成班级布置或刷新后即可查看课前、课中与课后闭环情况。"
+                className="mb-6"
+              />
+            ) : null
+          )}
 
-        <section id="teacher-data-export" className="mb-6 scroll-mt-20 glass-hover transition-all rounded-md border border-white/[0.08] bg-white/[0.035]">
+          {activeTab === 'tools' && (
+            <>
+              <EvidenceReadiness mode={data.dataProvenance.mode} className="mb-5" />
+              <section id="teacher-data-export" className="mb-6 scroll-mt-20 glass-hover transition-all rounded-md border border-white/[0.08] bg-white/[0.035]">
           <div className="border-b border-white/[0.08] p-4">
             <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-50">
               <FileDown className="h-5 w-5 text-cyan-200" />
@@ -2580,8 +2675,11 @@ export function HyperTeacherPage(): JSX.Element {
           </div>
           <DatabaseStatus />
         </section>
+            </>
+          )}
 
-        <section className="grid gap-5 2xl:grid-cols-[1fr_0.9fr]">
+          {activeTab === 'overview' && (
+            <section className="grid gap-5 2xl:grid-cols-[1fr_0.9fr]">
           <div className="glass-hover transition-all rounded-md border border-white/[0.08] bg-white/[0.035]">
             <div className="border-b border-white/[0.08] p-4">
               <h2 className="text-lg font-semibold text-slate-50">实验完成分布</h2>
@@ -2736,10 +2834,7 @@ export function HyperTeacherPage(): JSX.Element {
                       <button
                         type="button"
                         key={iv.studentId}
-                        onClick={() => {
-                          if (actionInFlightRef.current || teacherSelectionLocked) return;
-                          setSelectedStudentId(iv.studentId);
-                        }}
+                        onClick={() => selectStudent(iv.studentId)}
                         disabled={teacherSelectionLocked}
                         className="grid min-h-11 w-full gap-2 rounded-md border border-white/[0.06] bg-white/[0.02] px-3 py-3 text-left transition-colors hover:border-cyan-300/25 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/60 disabled:cursor-not-allowed disabled:opacity-55 md:grid-cols-[120px_minmax(180px,1fr)_auto] md:items-center"
                       >
@@ -2784,10 +2879,7 @@ export function HyperTeacherPage(): JSX.Element {
                           <button
                             type="button"
                             key={`insufficient-${iv.studentId}`}
-                            onClick={() => {
-                              if (actionInFlightRef.current || teacherSelectionLocked) return;
-                              setSelectedStudentId(iv.studentId);
-                            }}
+                            onClick={() => selectStudent(iv.studentId)}
                             disabled={teacherSelectionLocked}
                             className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-white/[0.06] bg-black/15 px-3 py-2 text-left transition-colors hover:border-amber-200/25 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/60 disabled:cursor-not-allowed disabled:opacity-55"
                           >
@@ -2805,11 +2897,13 @@ export function HyperTeacherPage(): JSX.Element {
               </div>
             </div>
           )}
-        </section>
+            </section>
+          )}
 
-        {/* Selected Student Detail */}
-        {selectedStudent && (
-          <section id="selected-student-evidence" className="mt-5 scroll-mt-20 glass-hover transition-all rounded-md border border-white/[0.08] bg-white/[0.035]">
+          {activeTab === 'student' && (
+            <>
+              {selectedStudent ? (
+                <section id="selected-student-evidence" className="mt-0 scroll-mt-20 glass-hover transition-all rounded-md border border-white/[0.08] bg-white/[0.035]">
             <div className="border-b border-white/[0.08] p-4">
               <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-50">
                 <Users className="h-5 w-5 text-cyan-200" />
@@ -2881,8 +2975,15 @@ export function HyperTeacherPage(): JSX.Element {
                 </div>
               </div>
             )}
-          </section>
-        )}
+                </section>
+              ) : (
+                <EmptyState
+                  icon={Users}
+                  title="尚未选择学生"
+                  description="请在左侧学生列表中选择一名学生，查看其测验、实验与单元进度证据。"
+                  className="mb-6"
+                />
+              )}
 
         <section id="teacher-award-panel" tabIndex={-1} aria-label="课堂表彰" className="mt-6 scroll-mt-20 rounded-xl border border-white/[0.09] bg-[#0c1117] p-5 outline-none focus-visible:ring-2 focus-visible:ring-amber-200/60">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -3037,6 +3138,9 @@ export function HyperTeacherPage(): JSX.Element {
             </div>
           </div>
         </section>
+            </>
+          )}
+        </div>
       </section>
 
       {awardConfirmation && (
