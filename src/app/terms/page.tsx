@@ -13,7 +13,7 @@ export default function TermsPage() {
         <section className="mt-8 space-y-3">
           <h2 className="text-xl font-semibold text-cyan-100">1. 服务范围</h2>
           <p className="leading-relaxed">
-            芯智育才用于8051微控制器课程的知识学习、测验、仿真实验、学习任务和教师复核，由桂林航天工业学院机电工程学院主办。
+            芯智育才为微控制器课程个人教学辅助站点，用于8051微控制器课程的知识学习、测验、仿真实验、学习任务和课内教学复核，面向授课班级学生免费提供，不涉及收费服务。
           </p>
         </section>
 
