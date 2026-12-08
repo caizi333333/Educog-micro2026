@@ -161,6 +161,84 @@ describe('/api/teacher/dashboard', () => {
     });
   });
 
+  it('汇总学生在线作业提交、均分、累计积分与已获徽章记录', async () => {
+    const prisma = (globalThis as any).__mockPrisma;
+    prisma.classEnrollment.findMany.mockResolvedValue([{
+      userId: 'student-1',
+      classId: 'class-1',
+      classGroup: {
+        id: 'class-1',
+        name: '微控制2401',
+        courseName: '微控制器应用技术',
+        semester: '2026-2027-1',
+      },
+      user: {
+        id: 'student-1',
+        name: '廖国运',
+        username: '2024030250235',
+        studentId: '2024030250235',
+        class: '微控制2401',
+        totalPoints: 185,
+        lastLoginAt: null,
+      },
+    }]);
+    const prevAssignment = prisma.assignment;
+    const prevSubmission = prisma.assignmentSubmission;
+    prisma.assignment = {
+      findMany: jest.fn().mockResolvedValue([
+        { id: 'assign-1', classId: 'class-1' },
+        { id: 'assign-2', classId: 'class-1' },
+        { id: 'assign-3', classId: 'class-1' },
+      ]),
+    };
+    prisma.assignmentSubmission = {
+      findMany: jest.fn().mockResolvedValue([
+        { userId: 'student-1', assignmentId: 'assign-1', totalScore: 95, objectiveScore: 95 },
+        { userId: 'student-1', assignmentId: 'assign-2', totalScore: null, objectiveScore: 89 },
+      ]),
+    };
+    prisma.userAchievement.findMany.mockResolvedValue([
+      {
+        userId: 'student-1',
+        achievementId: 'assignment_excellent',
+        name: '精益求精',
+        icon: '💎',
+        points: 90,
+        source: 'TEACHER',
+        unlockedAt: new Date('2026-12-06T08:00:00.000Z'),
+      },
+    ]);
+
+    try {
+      const request = {
+        headers: new Headers({ authorization: 'Bearer valid-token' }),
+        url: 'http://localhost/api/teacher/dashboard',
+      } as NextRequest;
+      const response = await GET(request);
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(data.students[0]).toMatchObject({
+        id: 'student-1',
+        assignmentsSubmitted: 2,
+        assignmentsTotal: 3,
+        avgAssignmentScore: 92,
+        totalPoints: 185,
+        earnedAchievements: [
+          expect.objectContaining({
+            achievementId: 'assignment_excellent',
+            name: '精益求精',
+            points: 90,
+            source: 'TEACHER',
+          }),
+        ],
+      });
+    } finally {
+      prisma.assignment = prevAssignment;
+      prisma.assignmentSubmission = prevSubmission;
+    }
+  });
+
   it('保留真实0分测验并与无测验记录区分', async () => {
     const prisma = (globalThis as any).__mockPrisma;
     prisma.quizAttempt.findMany.mockResolvedValue([{

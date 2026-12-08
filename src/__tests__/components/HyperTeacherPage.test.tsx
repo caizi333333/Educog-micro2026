@@ -2560,6 +2560,74 @@ describe('HyperTeacherPage recovery states', () => {
     expect(await screen.findByRole('tab', { name: /班级总览/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('实验完成分布')).toBeInTheDocument();
   });
+
+  it('displays online assignments, points, and earned medals and blocks duplicate awards before updating state', async () => {
+    mockUseAuth.mockReturnValue({ user: teacher } as ReturnType<typeof useAuth>);
+    const dashboardWithAssignmentsAndBadges = {
+      ...dashboard,
+      students: [{
+        ...dashboard.students[0],
+        assignmentsSubmitted: 2,
+        assignmentsTotal: 3,
+        avgAssignmentScore: 92,
+        totalPoints: 120,
+        earnedAchievements: [{
+          achievementId: 'assignment_excellent',
+          name: '精益求精',
+          icon: '💎',
+          points: 90,
+          source: 'TEACHER',
+          unlockedAt: '2026-12-06T08:00:00.000Z',
+        }],
+      }],
+    };
+
+    mockFetch.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/teacher/dashboard') return jsonResponse(200, dashboardWithAssignmentsAndBadges);
+      if (url === '/api/teacher/teaching-cycle') return jsonResponse(503, { error: '教学周期暂不可用' });
+      if (url === '/api/teacher/intervention-effect') {
+        return jsonResponse(200, {
+          interventions: [],
+          summary: { batchId: null, totalStudents: 0, withBothScores: 0, improved: 0, improvementRate: 0, avgGain: 0 },
+        });
+      }
+      if (url === '/api/achievements') return jsonResponse(200, { success: true, message: '成就已授予' });
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    render(<HyperTeacherPage />);
+
+    const evidenceRegion = await screen.findByRole('heading', { name: /样板学生/ });
+    const evidenceSection = evidenceRegion.closest('section') as HTMLElement;
+    expect(within(evidenceSection).getByText('2/3 份')).toBeInTheDocument();
+    expect(within(evidenceSection).getByText('均分 92 分')).toBeInTheDocument();
+    expect(within(evidenceSection).getByText('120 分')).toBeInTheDocument();
+    expect(within(evidenceSection).getByText('已获徽章记录')).toBeInTheDocument();
+    expect(within(evidenceSection).getByText('精益求精')).toBeInTheDocument();
+
+    const awardPanel = document.getElementById('teacher-award-panel') as HTMLElement;
+    expect(within(awardPanel).getByText('已获得')).toBeInTheDocument();
+    expect(within(awardPanel).getByText(/无需重复授予/)).toBeInTheDocument();
+    expect(within(awardPanel).getByRole('button', { name: '核对并授予徽章' })).toBeDisabled();
+
+    fireEvent.click(within(awardPanel).getByRole('button', { name: /实验骨干/ }));
+    expect(within(awardPanel).queryByText(/无需重复授予/)).not.toBeInTheDocument();
+
+    fireEvent.change(within(awardPanel).getByRole('textbox', { name: '表彰理由' }), {
+      target: { value: '独立完成四个仿真实验并写出完整分析' },
+    });
+    const confirmButton = within(awardPanel).getByRole('button', { name: '核对并授予徽章' });
+    expect(confirmButton).toBeEnabled();
+    fireEvent.click(confirmButton);
+
+    const dialog = await screen.findByRole('alertdialog', { name: '确认课堂表彰' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '确认授予' }));
+
+    await waitFor(() => expect(within(evidenceSection).getByText('实验骨干')).toBeInTheDocument());
+    expect(within(evidenceSection).getByText('220 分')).toBeInTheDocument();
+    expect(within(awardPanel).getByText(/该生已获得“实验骨干”，无需重复授予/)).toBeInTheDocument();
+  });
 });
 
 describe('OBE objective administration recovery states', () => {

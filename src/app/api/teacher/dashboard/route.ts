@@ -23,6 +23,7 @@ type DashboardStudent = {
   username: string;
   studentId: string | null;
   class: string | null;
+  totalPoints?: number;
   lastLoginAt: Date | null;
   classId: string | null;
   classGroup: ClassSummary | null;
@@ -73,7 +74,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         where: classEnrollmentWhere,
         include: {
           classGroup: { select: { id: true, name: true, courseName: true, semester: true } },
-          user: { select: { id: true, name: true, username: true, studentId: true, class: true, lastLoginAt: true } },
+          user: { select: { id: true, name: true, username: true, studentId: true, class: true, totalPoints: true, lastLoginAt: true } },
         },
         orderBy: { joinedAt: 'desc' },
       });
@@ -94,7 +95,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (payload.role === 'ADMIN' && !requestedClassId && accessibleClassIds.length === 0 && classEnrollments.length === 0) {
       const unassignedStudents = await prisma.user.findMany({
         where: { role: 'STUDENT', status: 'ACTIVE' },
-        select: { id: true, name: true, username: true, studentId: true, class: true, lastLoginAt: true },
+        select: { id: true, name: true, username: true, studentId: true, class: true, totalPoints: true, lastLoginAt: true },
         orderBy: { name: 'asc' },
       });
       students = unassignedStudents.map((student) => ({
@@ -167,6 +168,84 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       },
       select: { userId: true, eventType: true },
     });
+    const publishedAssignments = (studentIds.length > 0 && activeClassIds.length > 0 && prisma.assignment?.findMany
+      ? await prisma.assignment.findMany({
+        where: { classId: { in: activeClassIds }, status: 'PUBLISHED', createdAt: { lte: asOf } },
+        select: { id: true, classId: true },
+      })
+      : []) ?? [];
+    const publishedAssignmentIds = publishedAssignments.map((assignment) => assignment.id);
+    const shouldQuerySubmissions = studentIds.length > 0
+      && Boolean(prisma.assignmentSubmission?.findMany)
+      && (activeClassIds.length === 0 || publishedAssignmentIds.length > 0);
+    const assignmentSubmissions = (shouldQuerySubmissions
+      ? await prisma.assignmentSubmission.findMany({
+        where: {
+          userId: { in: studentIds },
+          submittedAt: { lte: asOf },
+          ...(publishedAssignmentIds.length > 0
+            ? { assignmentId: { in: publishedAssignmentIds } }
+            : { assignment: { status: 'PUBLISHED' } }),
+        },
+        select: { userId: true, assignmentId: true, totalScore: true, objectiveScore: true },
+      })
+      : []) ?? [];
+    const userAchievements = (studentIds.length > 0 && prisma.userAchievement?.findMany
+      ? await prisma.userAchievement.findMany({
+        where: { userId: { in: studentIds }, unlockedAt: { lte: asOf } },
+        select: { userId: true, achievementId: true, name: true, icon: true, points: true, source: true, unlockedAt: true },
+        orderBy: { unlockedAt: 'desc' },
+      })
+      : []) ?? [];
+
+    const assignmentsByClass: Record<string, string[]> = {};
+    for (const assignment of publishedAssignments) {
+      if (!assignmentsByClass[assignment.classId]) assignmentsByClass[assignment.classId] = [];
+      assignmentsByClass[assignment.classId].push(assignment.id);
+    }
+
+    const studentScopedClassIds: Record<string, Set<string>> = {};
+    for (const enrollment of classEnrollments) {
+      if (!studentScopedClassIds[enrollment.user.id]) studentScopedClassIds[enrollment.user.id] = new Set();
+      studentScopedClassIds[enrollment.user.id].add(enrollment.classId);
+    }
+
+    const studentAssignmentStats: Record<string, { submittedIds: Set<string>; scoreSum: number; scoreCount: number }> = {};
+    for (const sub of assignmentSubmissions) {
+      if (!studentAssignmentStats[sub.userId]) {
+        studentAssignmentStats[sub.userId] = { submittedIds: new Set(), scoreSum: 0, scoreCount: 0 };
+      }
+      const stat = studentAssignmentStats[sub.userId];
+      if (!stat.submittedIds.has(sub.assignmentId)) {
+        stat.submittedIds.add(sub.assignmentId);
+        const numericScore = sub.totalScore ?? sub.objectiveScore;
+        if (typeof numericScore === 'number') {
+          stat.scoreSum += numericScore;
+          stat.scoreCount += 1;
+        }
+      }
+    }
+
+    type EarnedBadgeRow = {
+      achievementId: string;
+      name: string;
+      icon: string | null;
+      points: number;
+      source: string | null;
+      unlockedAt: string;
+    };
+    const studentEarnedAchievements: Record<string, EarnedBadgeRow[]> = {};
+    for (const ua of userAchievements) {
+      if (!studentEarnedAchievements[ua.userId]) studentEarnedAchievements[ua.userId] = [];
+      studentEarnedAchievements[ua.userId].push({
+        achievementId: ua.achievementId,
+        name: ua.name,
+        icon: ua.icon ?? null,
+        points: ua.points ?? 0,
+        source: ua.source ?? null,
+        unlockedAt: ua.unlockedAt instanceof Date ? ua.unlockedAt.toISOString() : String(ua.unlockedAt),
+      });
+    }
 
     // 按学生聚合测验分数（按 chapterId / quizId 分组）
     const studentQuizScores: Record<string, Record<string, number>> = {};
@@ -236,6 +315,17 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       const expData = studentExperiments[student.id] ?? { completed: 0, total: 0 };
       const chapterMastery = studentChapterMastery[student.id] ?? {};
       const activityCount = learningEvents.filter((event) => event.userId === student.id).length;
+      const scopedIdsForStudent = studentScopedClassIds[student.id] ?? new Set(student.classId ? [student.classId] : []);
+      const assignedIdsForStudent = new Set<string>();
+      for (const cid of scopedIdsForStudent) {
+        for (const aid of assignmentsByClass[cid] ?? []) assignedIdsForStudent.add(aid);
+      }
+      const assignmentStat = studentAssignmentStats[student.id];
+      const assignmentsSubmitted = assignmentStat?.submittedIds.size ?? 0;
+      const assignmentsTotal = assignedIdsForStudent.size;
+      const avgAssignmentScore = assignmentStat && assignmentStat.scoreCount > 0
+        ? Math.round(assignmentStat.scoreSum / assignmentStat.scoreCount)
+        : null;
 
       return {
         id: student.id,
@@ -255,6 +345,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         totalTimeSpent: studentTimeSpent[student.id] ?? 0,
         learningProgressCount: studentLearningProgressCount[student.id] ?? 0,
         activityCount,
+        assignmentsSubmitted,
+        assignmentsTotal,
+        avgAssignmentScore,
+        totalPoints: student.totalPoints ?? 0,
+        earnedAchievements: studentEarnedAchievements[student.id] ?? [],
         lastActive: student.lastLoginAt,
       };
     });

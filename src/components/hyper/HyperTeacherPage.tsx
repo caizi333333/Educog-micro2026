@@ -292,6 +292,18 @@ const teacherStudentSchema = z.object({
   classes: z.array(classSummarySchema.pick({ id: true, name: true })).optional(),
   analysisEligible: z.boolean().optional(),
   isSmokeTest: z.boolean().optional(),
+  assignmentsSubmitted: z.number().int().nonnegative().optional(),
+  assignmentsTotal: z.number().int().nonnegative().optional(),
+  avgAssignmentScore: z.number().nullable().optional(),
+  totalPoints: z.number().int().nonnegative().optional(),
+  earnedAchievements: z.array(z.object({
+    achievementId: z.string(),
+    name: z.string(),
+    icon: z.string().nullable().optional(),
+    points: z.number().optional(),
+    source: z.string().nullable().optional(),
+    unlockedAt: z.string().optional(),
+  })).optional(),
 });
 const dashboardSchema = z.object({
   dataProvenance: dataProvenanceSchema,
@@ -1196,6 +1208,11 @@ export function HyperTeacherPage(): JSX.Element {
   const interventionsWithBoth = (interventionData?.interventions ?? []).filter((iv) => iv.preCount > 0 && iv.postCount > 0);
   const interventionsInsufficient = (interventionData?.interventions ?? []).filter((iv) => iv.preCount === 0 || iv.postCount === 0);
   const selectedMedal = ACHIEVEMENTS_V2.find((achievement) => achievement.id === selectedMedalId) ?? teacherMedals[0] ?? ACHIEVEMENTS_V2[0];
+  const earnedMedalIds = useMemo(
+    () => new Set((selectedStudent?.earnedAchievements ?? []).map((item) => item.achievementId)),
+    [selectedStudent?.earnedAchievements],
+  );
+  const selectedMedalAlreadyEarned = Boolean(selectedMedal && earnedMedalIds.has(selectedMedal.id));
   const selectedAwardReason = selectedStudent?.id ? awardReasonsByStudent[selectedStudent.id] ?? '' : '';
   const overviewHasQuizRecords = (data?.overview.quizAttemptCount ?? 0) > 0;
   const overviewHasExperimentRecords = (data?.overview.experimentRecordCount ?? 0) > 0;
@@ -1691,6 +1708,36 @@ export function HyperTeacherPage(): JSX.Element {
       }
       setPendingAwardRequest(null);
       setAwardConfirmation(null);
+      const grantedMedal = ACHIEVEMENTS_V2.find((achievement) => achievement.id === snapshot.achievementId);
+      const awardedPoints = result.success !== false ? (grantedMedal?.points ?? 0) : 0;
+      setData((current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          students: current.students.map((student) => {
+            if (student.id !== snapshot.studentId) return student;
+            const existing = student.earnedAchievements ?? [];
+            const alreadyPresent = existing.some((item) => item.achievementId === snapshot.achievementId);
+            return {
+              ...student,
+              totalPoints: (student.totalPoints ?? 0) + awardedPoints,
+              earnedAchievements: alreadyPresent
+                ? existing
+                : [
+                    {
+                      achievementId: snapshot.achievementId,
+                      name: snapshot.achievementTitle,
+                      icon: grantedMedal?.icon ?? '🏅',
+                      points: grantedMedal?.points ?? 0,
+                      source: user?.role === 'ADMIN' ? 'ADMIN' : 'TEACHER',
+                      unlockedAt: new Date().toISOString(),
+                    },
+                    ...existing,
+                  ],
+            };
+          }),
+        };
+      });
       toast({
         title: result.success === false ? '已核对授予结果' : '已授予徽章',
         description: result.success === false
@@ -2963,6 +3010,41 @@ export function HyperTeacherPage(): JSX.Element {
                 </div>
               </div>
             </div>
+            <div className="grid gap-4 border-t border-white/[0.06] p-4 sm:grid-cols-2">
+              <div className="rounded-md border border-white/[0.06] bg-black/20 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-500">在线作业</span>
+                  <Link href="/teacher/assignments" className="text-xs text-cyan-300 hover:text-cyan-200 hover:underline">
+                    作业详情
+                  </Link>
+                </div>
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="font-mono text-xl text-cyan-100">
+                    {(selectedStudent.assignmentsTotal ?? 0) > 0
+                      ? `${selectedStudent.assignmentsSubmitted ?? 0}/${selectedStudent.assignmentsTotal} 份`
+                      : (selectedStudent.assignmentsSubmitted ?? 0) > 0
+                        ? `已交 ${selectedStudent.assignmentsSubmitted} 份`
+                        : '未布置'}
+                  </span>
+                  <span className="text-xs text-slate-400">
+                    {typeof selectedStudent.avgAssignmentScore === 'number'
+                      ? `均分 ${Math.round(selectedStudent.avgAssignmentScore)} 分`
+                      : (selectedStudent.assignmentsSubmitted ?? 0) > 0
+                        ? '待评定'
+                        : '—'}
+                  </span>
+                </div>
+              </div>
+              <div className="rounded-md border border-white/[0.06] bg-black/20 p-3">
+                <div className="text-[10px] uppercase tracking-wider text-slate-500">积分与勋章</div>
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="font-mono text-xl text-amber-100">{selectedStudent.totalPoints ?? 0} 分</span>
+                  <span className="text-xs text-slate-400">
+                    已获 {(selectedStudent.earnedAchievements ?? []).length} 枚徽章
+                  </span>
+                </div>
+              </div>
+            </div>
             {Object.keys(selectedStudent.chapterMastery ?? {}).length > 0 && (
               <div className="border-t border-white/[0.06] p-4">
                 <div className="mb-1 text-xs font-semibold text-slate-400">单元学习进度</div>
@@ -2985,6 +3067,45 @@ export function HyperTeacherPage(): JSX.Element {
                 </div>
               </div>
             )}
+            <div className="border-t border-white/[0.06] p-4">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-400">已获徽章记录</span>
+                <span className="font-mono text-[11px] text-slate-500">
+                  {(selectedStudent.earnedAchievements ?? []).length} 枚
+                </span>
+              </div>
+              {(selectedStudent.earnedAchievements ?? []).length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {(selectedStudent.earnedAchievements ?? []).map((badge) => {
+                    const isTeacherAward = badge.source === 'TEACHER' || badge.source === 'ADMIN';
+                    return (
+                      <div
+                        key={badge.achievementId}
+                        className="inline-flex items-center gap-2 rounded-md border border-white/[0.08] bg-black/25 px-2.5 py-1.5 text-xs"
+                      >
+                        <span aria-hidden="true">{badge.icon || '🏅'}</span>
+                        <span className="font-medium text-slate-100">{badge.name}</span>
+                        {(badge.points ?? 0) > 0 && (
+                          <span className="font-mono text-[11px] text-amber-200">+{badge.points}分</span>
+                        )}
+                        <span
+                          className={cn(
+                            'rounded px-1.5 py-0.5 text-[10px]',
+                            isTeacherAward
+                              ? 'bg-amber-300/15 text-amber-200'
+                              : 'bg-cyan-300/10 text-cyan-200',
+                          )}
+                        >
+                          {isTeacherAward ? '教师授予' : '自动解锁'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">暂未获得徽章，可在下方课堂表彰中授予。</p>
+              )}
+            </div>
             {(selectedStudent.classes ?? []).length > 0 && (
               <div className="border-t border-white/[0.06] p-4">
                 <div className="mb-1 text-xs text-slate-500">所属班级</div>
@@ -3031,6 +3152,7 @@ export function HyperTeacherPage(): JSX.Element {
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {teacherMedals.map((achievement) => {
                   const isSelected = selectedMedal?.id === achievement.id;
+                  const isEarned = earnedMedalIds.has(achievement.id);
                   const rarity = rarityBadgeMeta(achievement.rarity);
                   return (
                     <button
@@ -3065,6 +3187,11 @@ export function HyperTeacherPage(): JSX.Element {
                             <span className={cn('rounded-full border px-2 py-0.5 text-[10px] font-medium', rarity.badgeClass)}>
                               {rarity.label}{achievement.points > 0 ? ` · +${achievement.points}分` : ''}
                             </span>
+                            {isEarned && (
+                              <span className="rounded-full border border-emerald-300/35 bg-emerald-300/15 px-2 py-0.5 text-[10px] font-medium text-emerald-200">
+                                已获得
+                              </span>
+                            )}
                             {isSelected && <CheckCircle2 className="h-4 w-4 text-amber-300" aria-hidden="true" />}
                           </span>
                         </div>
@@ -3140,12 +3267,18 @@ export function HyperTeacherPage(): JSX.Element {
                   )}
                 </div>
 
+                {selectedMedalAlreadyEarned && selectedMedal && (
+                  <p className="rounded-md border border-emerald-300/25 bg-emerald-300/[0.07] px-3 py-2 text-xs text-emerald-100">
+                    该生已获得“{selectedMedal.title}”，无需重复授予，可切换其他徽章。
+                  </p>
+                )}
+
                 <button
                   ref={awardTriggerRef}
                   type="button"
                   onClick={prepareAwardConfirmation}
-                  disabled={awardControlsLocked || !selectedStudent?.id || selectedAwardReason.trim().length === 0}
-                  title={!selectedStudent?.id ? '请先在左侧选择一名学生' : selectedAwardReason.trim().length === 0 ? '请填写具体表彰理由' : undefined}
+                  disabled={awardControlsLocked || !selectedStudent?.id || selectedMedalAlreadyEarned || selectedAwardReason.trim().length === 0}
+                  title={!selectedStudent?.id ? '请先在左侧选择一名学生' : selectedMedalAlreadyEarned ? '该生已获得该徽章，无需重复授予' : selectedAwardReason.trim().length === 0 ? '请填写具体表彰理由' : undefined}
                   className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-amber-300 px-4 text-sm font-semibold text-[#1b1300] hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Medal className="h-4 w-4" />}
