@@ -6,7 +6,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://placehold.co",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  "connect-src 'self' blob: data:",
   // Chapter 5 classroom clips play from the R2 custom domain. The kept
   // CodeBrick and Bilibili players are iframed on that same page.
   "media-src 'self' data: blob: https://videos.sunyancai.top",
