@@ -896,6 +896,8 @@ export default function SimulationPage(): React.JSX.Element {
               onReset={resetSimulation}
               onStop={stop}
               selectedExperiment={selectedExperiment || null}
+              referenceCode={currentExp?.code}
+              experimentTitle={currentExp?.title}
               readOnly={identityBlocked || isCompletingExperiment || draftState.status === 'READ_ONLY'}
             />
           </div>
