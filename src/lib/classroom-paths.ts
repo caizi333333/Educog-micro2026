@@ -27,6 +27,10 @@ export function isUngatedStaticPath(pathname: string): boolean {
     || pathname === '/favicon.ico'
     || pathname.startsWith('/public')
     || pathname.startsWith('/prinx')
+    || pathname.startsWith('/workshop-app/')
+    || pathname.startsWith('/assets/')
+    || pathname.startsWith('/static/')
+    || pathname === '/firmware_bundle.json'
   ) {
     return true;
   }
