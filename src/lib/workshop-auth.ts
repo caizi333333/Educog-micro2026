@@ -114,13 +114,18 @@ export function verifyWorkshopSessionToken(token: string): WorkshopTokenPayload 
   return payload && payload.typ === 'session' ? payload : null;
 }
 
-/** 心智工坊站点基地址（登录跳转目标），如 https://51孙延才.com 或 http://localhost:8098 */
+/** 心智工坊站点基地址（同源挂载在 /workshop-app/index.html，不依赖外部域名） */
 export function getWorkshopSiteUrl(): string {
   const raw = process.env.WORKSHOP_SITE_URL?.trim();
-  return (raw || 'https://51.sunyancai.com').replace(/\/+$/, '');
+  if (!raw || /^https?:\/\/(www\.)?51\.sunyancai\.com\/?$/i.test(raw)) {
+    return '/workshop-app/index.html';
+  }
+  return raw.replace(/\/+$/, '');
 }
 
 const DEFAULT_ALLOWED_ORIGINS = [
+  'https://sunyancai.top',
+  'https://www.sunyancai.top',
   'https://51.sunyancai.com',
   'https://www.51.sunyancai.com',
   'https://xn--51-s70d20lf8e.com',

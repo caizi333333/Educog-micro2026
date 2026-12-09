@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"/>
+<title>Mac-51 Studio · 80C51 3D 实板接线与仿真实验室</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121519'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='monospace' font-weight='900' font-size='15' fill='%23ff8c1a'%3E51%3C/text%3E%3C/svg%3E"/>
+<style>
+:root{
+  --bg:#0e1013;--panel:#16191d;--panel2:#1e2228;--recess:#090b0d;
+  --line:#2b313a;--ink:#e2e7ed;--muted:#8894a3;
+  --accent:#ff8c1a;--accent2:#ff6b00;--sky:#38bdf8;--ok:#00e676;--bad:#ff2e43;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"PingFang SC","SF Pro Text",-apple-system,BlinkMacSystemFont,sans-serif;font-size:13px;-webkit-font-smoothing:antialiased}
+.mono,code,pre{font-family:"SF Mono","IBM Plex Mono",Menlo,Consolas,monospace}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:#090b0d}
+::-webkit-scrollbar-thumb{background:#323943;border-radius:2px}
+input[type="checkbox"]{
+  -webkit-appearance:none;appearance:none;width:28px;height:14px;border-radius:2px;
+  background:#090b0d;border:1px solid #39414d;position:relative;cursor:pointer;
+  vertical-align:middle;margin:0 4px 0 0;transition:all .15s;
+}
+input[type="checkbox"]::after{
+  content:"";position:absolute;top:1px;left:1px;width:10px;height:10px;border-radius:1px;
+  background:#7c8796;transition:transform .14s;
+}
+input[type="checkbox"]:checked{background:#2c190a;border-color:#ff6b00}
+input[type="checkbox"]:checked::after{transform:translateX(14px);background:#ff9436}
+
+.app{display:flex;flex-direction:column;height:100dvh;height:100vh}
+.hazard{height:3px;flex-shrink:0;background:repeating-linear-gradient(-45deg,#ff6b00 0 8px,#171a1f 8px 16px)}
+.topbar{
+  display:flex;align-items:center;gap:8px;padding:6px 10px;flex-shrink:0;
+  background:linear-gradient(180deg,#1c2026,#121519);border-bottom:1px solid var(--line);
+}
+.brand{font-weight:900;font-size:13px;color:var(--accent);letter-spacing:.4px;white-space:nowrap}
+.lab-pill{
+  flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:12px;color:#cbd5e1;font-weight:700;
+}
+.tbtn{
+  border:1px solid #3c4450;background:#1e232a;color:#e2e8f0;border-radius:3px;
+  padding:5px 10px;font-size:11.6px;font-weight:800;cursor:pointer;white-space:nowrap;
+  font-family:"SF Mono","PingFang SC",monospace;
+}
+.tbtn:hover{border-color:#ff8c1a}
+.tbtn.pri{background:linear-gradient(180deg,#ff8c1a,#d45800);border-color:#ffb066;color:#140900}
+.tbtn.run{background:linear-gradient(180deg,#1ec977,#0b8a4e);border-color:#5ef2a8;color:#041a0f}
+.tbtn.stop{background:linear-gradient(180deg,#ff3b4e,#b81425);border-color:#f87171;color:#fff}
+.tbtn.act{background:#2a1b0e;border-color:#ff6b00;color:#ffb066}
+select{
+  background:#0c0f13;color:#e2e8f0;border:1px solid #38414e;border-radius:3px;
+  padding:4px 6px;font-size:11.5px;
+}
+
+.main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 390px;gap:0;overflow:hidden}
+.stage{
+  position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;
+  background:#090d14;border-right:1px solid var(--line);
+}
+.stage-bar{
+  display:flex;align-items:center;gap:5px;padding:5px 8px;flex-shrink:0;
+  background:#11151b;border-bottom:1px solid #222934;overflow-x:auto;
+}
+.seg-grp{display:inline-flex;border:1px solid #36404d;border-radius:3px;overflow:hidden;flex-shrink:0}
+.seg-grp button{
+  border:none;border-right:1px solid #36404d;background:#181c23;color:#cbd5e1;
+  padding:4px 8px;font-size:11.2px;font-weight:800;cursor:pointer;white-space:nowrap;
+}
+.seg-grp button:last-child{border-right:none}
+.seg-grp button.act{background:#ff6b00;color:#140900}
+#twinCanvasWrap{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none}
+#twinCanvasWrap canvas{display:block;width:100%!important;height:100%!important}
+.twin-hud{
+  position:absolute;left:8px;bottom:8px;z-index:4;pointer-events:none;
+  background:rgba(9,12,18,.88);border:1px solid #2e3745;border-left:3px solid #ff6b00;
+  color:#e2e8f0;padding:4px 9px;border-radius:2px;font-size:11px;max-width:calc(100% - 16px);
+}
+#twinPinTip{
+  display:none;position:fixed;z-index:10050;pointer-events:none;
+  background:rgba(15,23,42,.95);color:#f8fafc;border:1px solid #38bdf8;
+  border-radius:4px;padding:3px 8px;font-size:11.3px;white-space:nowrap;
+  box-shadow:0 4px 12px rgba(0,0,0,.45);
+}
+#schematicDrawer{
+  display:none;position:absolute;inset:0;background:#0f172a;z-index:10;flex-direction:column;
+}
+
+.dock{display:flex;flex-direction:column;min-height:0;background:#12151a;overflow:hidden}
+.dock-tabs{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:6px 6px;
+  background:#0e1116;border-bottom:1px solid var(--line);flex-shrink:0;
+}
+.dtab{
+  border:1px solid #2d3540;background:#171b22;color:#94a3b8;border-radius:3px;
+  padding:7px 2px;font-size:11.2px;font-weight:800;text-align:center;cursor:pointer;white-space:nowrap;
+}
+.dtab.on{background:#25180d;border-color:#ff6b00;color:#ffb066}
+.dock-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px}
+.pane{display:none;flex-direction:column;gap:8px}
+.pane.on{display:flex}
+
+.card{
+  background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:8px 9px;
+  display:flex;flex-direction:column;gap:6px;
+}
+.card-title{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  font-size:11.6px;font-weight:800;color:#f1f5f9;border-bottom:1px solid #242a33;padding-bottom:5px;
+}
+.grp-tag{font-size:11px;font-weight:800;color:#94a3b8;margin-top:4px;letter-spacing:.3px}
+.lab-list{display:flex;flex-direction:column;gap:5px}
+.lab-row{display:flex;align-items:stretch;gap:5px;width:100%}
+.lab-btn{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;min-width:0;
+  padding:8px 9px;border:1px solid #2c3440;border-radius:3px;background:#11151b;
+  color:#e2e8f0;text-align:left;cursor:pointer;
+}
+.lab-btn:hover{border-color:#536173}
+.lab-btn.on{border-color:#ff6b00;background:#24180d}
+.lab-btn .lt{font-size:12.2px;font-weight:700;color:#f8fafc}
+.lab-btn .ls{font-size:10.5px;color:#7dd3fc;white-space:nowrap;font-family:"SF Mono",Menlo,monospace}
+.lab-guide-chip{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;gap:3px;
+  padding:0 9px;border-radius:3px;border:1px solid rgba(245,158,11,.55);
+  background:linear-gradient(180deg,rgba(245,158,11,.22),rgba(217,119,6,.16));
+  color:#fcd34d;font-size:11.2px;font-weight:800;cursor:pointer;white-space:nowrap;
+}
+.lab-guide-chip:hover{background:linear-gradient(180deg,#f59e0b,#d97706);color:#0f172a;border-color:#fbbf24}
+
+.wgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.wcard{
+  border:1px solid #2f3845;background:#11151b;color:#e2e8f0;border-radius:3px;
+  padding:6px 7px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:2px;
+}
+.wcard:hover{border-color:#64748b}
+.wcard.on{border-color:#ff6b00;background:#24180d}
+.wc-t{font-size:11.4px;font-weight:800;color:#f1f5f9}
+.wc-s{font-size:10.2px;color:#7dd3fc;font-family:"SF Mono",Menlo,monospace}
+
+.opts-row{display:flex;flex-wrap:wrap;gap:8px 12px;font-size:11.5px;color:#cbd5e1}
+.key-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.key-pill{
+  border:1px solid #3c4654;background:linear-gradient(180deg,#252b34,#181c22);color:#f1f5f9;
+  border-radius:3px;padding:10px 4px;font-size:12.5px;font-weight:800;cursor:pointer;
+  font-family:"SF Mono","PingFang SC",monospace;
+}
+.key-pill.down{background:linear-gradient(180deg,#ff8c1a,#c94f00);border-color:#ffd0a1;color:#140900}
+
+.wire-list{display:flex;flex-wrap:wrap;gap:4px;max-height:110px;overflow-y:auto}
+.wtag{
+  display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:2px;
+  background:#0d1117;border:1px solid #334155;font-size:10.6px;color:#cbd5e1;cursor:pointer;
+}
+.wtag:hover{border-color:#ef4444;color:#fca5a5}
+.diag-item{font-size:11.4px;line-height:1.45;padding:5px 7px;border-radius:2px;border-left:3px solid #64748b;background:#0e1218}
+.diag-item.ok{border-left-color:#00e676;color:#bbf7d0}
+.diag-item.warn{border-left-color:#f59e0b;color:#fde68a}
+.diag-item.info{border-left-color:#38bdf8;color:#bae6fd}
+
+.port-row{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.pbox{background:#0b0e13;border:1px solid #2c3440;border-radius:2px;padding:5px 6px;text-align:center}
+.pbox .pk{font-size:10.5px;color:#94a3b8}
+.pbox .pv{font-size:12.8px;font-weight:800;color:#7dd3fc}
+.code-view{
+  background:#090c10;border:1px solid #262e38;border-radius:3px;padding:8px;
+  font-size:11px;line-height:1.45;color:#cbd5e1;max-height:220px;overflow:auto;
+  white-space:pre;margin:0;user-select:none;-webkit-user-select:none;
+}
+.tp-modal{position:fixed;inset:0;z-index:9999;display:none;flex-direction:column;background:#0d1117;color:#e2e8f0}
+.tp-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#131820;border-bottom:1px solid #262e38;flex-wrap:wrap}
+.tp-split{flex:1;min-height:0;display:flex;overflow:hidden}
+.tp-ref{width:48%;min-width:220px;display:flex;flex-direction:column;border-right:1px solid #262e38;background:#090c10;user-select:none;-webkit-user-select:none}
+.tp-ref-hd{display:flex;justify-content:space-between;align-items:center;padding:5px 10px;background:#11161d;border-bottom:1px solid #222934;font-size:11.5px;color:#93c5fd}
+.tp-ref-body{flex:1;overflow:auto;padding:10px;font-size:13px;line-height:1.62;white-space:pre}
+.tp-line{display:flex;gap:8px;padding:0 6px;border-radius:3px;align-items:baseline}
+.tp-line.cur{background:rgba(56,189,248,.13)}
+.tp-line.ok{background:rgba(16,185,129,.09)}
+.tp-line.err{background:rgba(248,113,113,.11)}
+.tp-ed-wrap{flex:1;display:flex;flex-direction:column;min-width:220px;background:#0d1117}
+.tp-ed{flex:1;width:100%;border:none;outline:none;resize:none;padding:10px 14px;background:transparent;color:#e6edf3;caret-color:#ff8c1a;font-size:13px;line-height:1.62;tab-size:4}
+
+/* Mobile Portrait & Narrow Tablet Auto-Layout */
+@media(max-width:860px){
+  .main{display:flex;flex-direction:column}
+  .stage{flex:0 0 54%;min-height:240px;border-right:none;border-bottom:1px solid var(--line)}
+  .dock{flex:1 1 auto;min-height:0}
+  .hide-mob{display:none!important}
+}
+/* Fullscreen stage */
+.stage.is-full{position:fixed!important;inset:0!important;z-index:9999!important;width:100vw!important;height:100vh!important;flex:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hazard"></div>
+  <header class="topbar">
+    <span class="brand mono">MAC-51 STUDIO</span>
+    <span class="lab-pill" id="curLabTitle">HC6800-EM3 V2.2 3D 实板实验室</span>
+    <select id="selSpeed" title="仿真倍速" style="width:74px">
+      <option value="25" selected>1× 实时</option>
+      <option value="5">0.2× 慢</option>
+      <option value="0.2">0.01× 扫</option>
+      <option value="80">3× 快</option>
+    </select>
+    <button class="tbtn run" id="btnRun">▶ 运行</button>
+    <button class="tbtn" id="btnReset" title="复位 CPU 至 0x0000">↺</button>
+  </header>
+
+  <div class="main">
+    <section class="stage" id="twinStage">
+      <div class="stage-bar">
+        <div class="seg-grp">
+          <button id="btnCamIso" class="act">3D</button>
+          <button id="btnCamTop">俯拍</button>
+          <button id="btnCamPeriph">特写</button>
+        </div>
+        <button class="tbtn" id="btnWireMode" title="桌面按住拖拽，手机两步点选排针">布线编辑</button>
+        <button class="tbtn" id="btnUndoWire">↩ 撤销</button>
+        <button class="tbtn" id="btnSchematic">原理图</button>
+        <button class="tbtn" id="btnFull">⛶ 全屏</button>
+        <button class="tbtn" id="btnGuidePlay" style="display:none;background:linear-gradient(180deg,#f59e0b,#d97706);border-color:#fbbf24;color:#0f172a;font-weight:800" title="观看 3084 课堂自动讲解（动态插线+同步字幕+主播配音）">🎬 自动讲解</button>
+        <a class="tbtn" id="btnLanShare" href="/lan" target="_blank" style="display:none;border-color:#38bdf8;color:#7dd3fc;text-decoration:none" title="打开局域网离线扫码投屏页（手机/平板/电脑免联网同屏接入）">📡 局域网扫码</a>
+        <span id="audioBadge" class="mono hide-mob" style="margin-left:auto;font-size:10.5px;color:#94a3b8">JS-8051 纯前端引擎</span>
+      </div>
+      <div id="twinCanvasWrap">
+        <div id="twinPinTip" class="mono"></div>
+        <div class="twin-hud mono" id="twinHud">正在加载 HC6800-EM3 V2.2 3D 教学实板...</div>
+        <div id="schematicDrawer">
+          <div style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:#1e293b;color:#f8fafc;font-size:12px">
+            <b>HC6800-EM3 教学实板原理图</b>
+            <button class="tbtn pri" id="btnCloseSch" style="margin-left:auto">✕ 返回 3D</button>
+          </div>
+          <div style="flex:1;overflow:auto;background:#fff;padding:6px">
+            <img src="/assets/em3_schematic.jpg" alt="HC6800-EM3 原理图" style="width:100%;height:auto;display:block"/>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="dock">
+      <nav class="dock-tabs">
+        <button class="dtab on" data-tab="labs">🧪 实验</button>
+        <button class="dtab" data-tab="wiki">📚 科普</button>
+        <button class="dtab" data-tab="wire">🔌 接线</button>
+        <button class="dtab" data-tab="keys">🎛 按键</button>
+        <button class="dtab" data-tab="info">🩺 体检</button>
+      </nav>
+      <div class="dock-body">
+        <!-- Tab 1: 19 Labs -->
+        <div class="pane on" id="pane-labs">
+          <div class="card">
+            <div class="card-title">
+              <span>内置 33 套实板实验（含 3084 实验一～八全拆分子项）</span>
+              <label class="tbtn" style="padding:3px 7px;font-size:10.8px;cursor:pointer">📂 载入 .hex<input type="file" id="hexFileInp" accept=".hex,.ihx" style="display:none"/></label>
+            </div>
+            <div class="lab-list" id="labListMount"></div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Wiring -->
+        <div class="pane" id="pane-wire">
+          <div class="card">
+            <div class="card-title">
+              <span>① 一键实验接线预设</span>
+              <button class="tbtn" id="btnWireClear" style="padding:2px 7px;font-size:10.8px">🧹 清空跳线</button>
+            </div>
+            <div class="wgrid" id="wireCardsMount"></div>
+            <div class="opts-row">
+              <label><input type="checkbox" id="chkLedHi" checked/> D11~18高电平亮</label>
+              <label><input type="checkbox" id="chkJ21" checked/> 短接J21</label>
+              <label><input type="checkbox" id="chkAudio" checked/> 🔊 实板声效</label>
+              <label><input type="checkbox" id="chkAutoWire" checked/> 🔗 双向联动</label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>② 8P 扁平排线 & 单根杜邦线</span>
+              <span class="mono" id="wireCount" style="font-size:11px;color:#7dd3fc">0 组</span>
+            </div>
+            <div style="font-size:11px;color:var(--muted)">手机点上方「布线编辑」后可两步点选排针连线；单击下方标签或 3D 导线直接拔除。</div>
+            <div style="display:flex;gap:4px;align-items:center">
+              <select id="selRibFrom" style="flex:1;min-width:0">
+                <option value="JP10">JP10 (P0 8P)</option>
+                <option value="JP8">JP8 (P1 8P)</option>
+                <option value="JP9">JP9 (P3 8P)</option>
+                <option value="JP11">JP11 (P2 8P)</option>
+              </select>
+              <span>▶</span>
+              <select id="selRibTo" style="flex:1.25;min-width:0">
+                <option value="JP3">JP3 (静态数码管)</option>
+                <option value="J12">J12 (573段选/LED)</option>
+                <option value="J16">J16 (动态位选)</option>
+                <option value="J20">J20 (8×8点阵红行)</option>
+                <option value="J19">J19 (8×8点阵绿列)</option>
+                <option value="JP5">JP5 (独立按键)</option>
+                <option value="JP4">JP4 (4×4矩阵键)</option>
+                <option value="JP1">JP1 (交通灯8P)</option>
+                <option value="J1602">J1602 (LCD1602 8P)</option>
+              </select>
+              <button class="tbtn pri" id="btnRibToggle" style="padding:4px 8px">插/拔</button>
+            </div>
+            <div style="display:flex;gap:4px;align-items:center">
+              <select id="selWireA" style="flex:1;min-width:0"></select>
+              <span>↔</span>
+              <select id="selWireB" style="flex:1.25;min-width:0"></select>
+              <button class="tbtn" id="btnWireToggle" style="padding:4px 8px">连/拔</button>
+            </div>
+            <div class="wire-list mono" id="wireListMount"></div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Touch Keys -->
+        <div class="pane" id="pane-keys">
+          <div class="card">
+            <div class="card-title"><span>独立按键 K1~K8（接 JP5，按下拉低 GND）</span></div>
+            <div class="key-strip" id="indKeyMount"></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><span>4×4 矩阵键盘 S1~S16（接 JP4，无源交叉开关）</span></div>
+            <div class="key-strip" id="matKeyMount"></div>
+          </div>
+        </div>
+
+        <!-- Tab 1B: 16 Hardware & Plugin Popularization Wiki -->
+        <div class="pane" id="pane-wiki">
+          <div class="card">
+            <div class="card-title">
+              <span>📚 板载 16 类器件 / 按键 / 插件独立科普</span>
+              <span class="mono" style="font-size:10.4px;color:#fbbf24">语音 + 3D 特写</span>
+            </div>
+            <div id="wikiCatalogMount"></div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Diagnostics + Ports + Source -->
+        <div class="pane" id="pane-info">
+          <div class="card">
+            <div class="card-title"><span>实时端口引脚电平 & UART</span><span id="simMeta" class="mono" style="font-size:10.5px;color:#7dd3fc">待运行</span></div>
+            <div class="port-row mono">
+              <div class="pbox"><div class="pk">P0</div><div class="pv" id="pvP0">0xFF</div></div>
+              <div class="pbox"><div class="pk">P1</div><div class="pv" id="pvP1">0xFF</div></div>
+              <div class="pbox"><div class="pk">P2</div><div class="pv" id="pvP2">0xFF</div></div>
+              <div class="pbox"><div class="pk">P3</div><div class="pv" id="pvP3">0xFF</div></div>
+            </div>
+            <div id="uartBox" class="mono" style="font-size:11px;background:#090c10;border:1px solid #262e38;border-radius:2px;padding:6px;color:#86efac;max-height:64px;overflow:auto">UART TX: （运行串口例程后在此实时显示）</div>
+          </div>
+          <div class="card">
+            <div class="card-title"><span>HC6800-EM3 电路逻辑体检</span></div>
+            <div id="diagMount" style="display:flex;flex-direction:column;gap:5px"></div>
+          </div>
+          <div class="card">
+            <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
+              <span id="srcTitle">当前实验源码（禁止复制）</span>
+              <span style="display:inline-flex;gap:4px">
+                <button class="tbtn pri" id="btnOpenTypeModal" style="padding:2px 7px;font-size:10.8px" title="打开全屏对照手敲工作区">⌨ 全屏对照手敲</button>
+                <button class="tbtn" id="btnPrintStaticCode" style="padding:2px 7px;font-size:10.8px" title="打印带行号的参考代码单">🖨 打印</button>
+              </span>
+            </div>
+            <pre class="code-view mono" id="srcMount"></pre>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- 全屏对照手敲浮层（防复制 + 逐行校验 + 打印） -->
+<div class="tp-modal" id="typePracticeModal">
+  <div class="tp-hd">
+    <div style="display:flex;align-items:center;gap:10px">
+      <strong id="tpLabTitle" style="color:#ff8c1a;font-size:13.5px">全量对照手敲实训</strong>
+      <span id="tpProgBadge" class="mono" style="color:#34d399;font-size:12px;font-weight:700">0/0 行</span>
+      <span id="tpAlert" style="color:#fbbf24;font-size:11.5px"></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button class="tbtn" id="btnTpPrint">🖨 打印代码</button>
+      <button class="tbtn" id="btnTpClear">清空重敲</button>
+      <button class="tbtn stop" id="btnTpClose">✕ 退出全屏 (Esc)</button>
+    </div>
+  </div>
+  <div class="tp-split">
+    <div class="tp-ref" id="tpRefPane">
+      <div class="tp-ref-hd"><span>📋 标准参考代码（只读 · 禁止复制）</span><span class="mono">✓ 正确 · ✗ 差异</span></div>
+      <div class="tp-ref-body mono" id="tpRefBody"></div>
+    </div>
+    <div class="tp-ed-wrap">
+      <div class="tp-ref-hd" style="color:#fcd34d"><span>⌨ 手敲输入区（已拦截粘贴 · 支持 Tab 缩进）</span><span class="mono" id="tpCurPos">第 1 行</span></div>
+      <textarea class="tp-ed mono" id="tpEditor" spellcheck="false" placeholder="对照左侧代码逐行手动输入（已禁用复制粘贴）..."></textarea>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"/static/three/three.module.min.js"}}
+</script>
+<script type="module">
+import { DigitalTwinBoard } from '/static/board_twin.js?v=81d4f75a';
+import { Sim8051JS } from '/static/sim8051_js.js?v=971ab59f';
+import { LabGuidePlayer } from '/static/lab_guide_player.js?v=5fecbbe3';
+import { BoardWikiManager } from '/static/board_wiki_panel.js?v=ee4771f5';
+import { WorkbenchAssemblyTray } from '/static/workbench_tray.js?v=d9ef8d7c';
+
+const $ = id => document.getElementById(id);
+const hex2 = v => Number(v || 0).toString(16).toUpperCase().padStart(2, '0');
+const hex4 = v => Number(v || 0).toString(16).toUpperCase().padStart(4, '0');
+
+const WIRE_CARDS = [
+  { id: 'static_seg',     title: '实验一 · 例1 查表MOVC',   sub: 'JP10→JP3 · 例1~4拆', ledHi: false, lab: '25_lab1_ex1_movc_asm' },
+  { id: 'led_p2',         title: '实验二 · 项目一 流水灯',   sub: 'JP11→J12',           ledHi: true,  lab: '12_lab2_lsd1_asm' },
+  { id: 'led_traffic_p2', title: '实验二(替) · 交通灯跑流水', sub: 'JP11→JP1(无贴片板)', ledHi: true,  lab: '12_lab2_lsd1_asm' },
+  { id: 'led_flow',       title: '实验三 · T0定时方波',    sub: 'JP10→J12 · J21',    ledHi: true,  lab: '03_timer_asm' },
+  { id: 'int0_seg',       title: '实验四 · 项目二 INT0→数码', sub: 'JP10→JP3 · K1',    ledHi: false, lab: '31_lab4_p2_int0_seg_asm' },
+  { id: 'dyn_direct',   title: '实验五 · E5_2视觉暂留', sub: 'JP10→J12 · JP8→J16', ledHi: true,  lab: '13_lab5_pov_accel_asm' },
+  { id: 'buzzer_only',  title: '实验六 · E6_2救护车',   sub: 'P1.5→J8',            ledHi: true,  lab: '14_lab6_ambulance_asm' },
+  { id: 'clock_3084',   title: '实验七 · 7-2时钟+报警', sub: 'JP10→J12·JP8→J16·P2.0→J8', ledHi: true,  lab: '23_lab7_clock_3084_asm' },
+  { id: 'led_p1',       title: '实验八 · 项目一PWM直流', sub: 'JP8→J12 · P1.0→D11',   ledHi: true,  lab: '35_lab8_pwm_dc_asm' },
+  { id: 'stepper_p1',   title: '实验八 · 项目二四拍步进', sub: 'P1.0~3→步进 · J12',  ledHi: true,  lab: '36_lab8_stepper_bipolar_asm' },
+  { id: 'buzzer_relay', title: '拓展一/四 · 乐曲+继电器', sub: 'JP10→J12 · J8/J2', ledHi: true,  lab: '15_anthem_buzzer_asm' },
+  { id: 'led_flow',     title: '拓展二 · P0流水灯',     sub: 'JP10→J12',           ledHi: true,  lab: '09_em3_marquee_asm' },
+  { id: 'dyn_seg',      title: '拓展三 · 138动态8051',  sub: 'JP10→J12 · J6',      ledHi: true,  lab: '10_em3_dyn_seg_asm' },
+  { id: 'dot_matrix',   title: '拓展五 · 8×8双色点阵',  sub: 'JP10→J20 · JP8→J19', ledHi: true,  lab: '16_dot_matrix_asm' },
+  { id: 'matrix_key',   title: '拓展六 · 4×4矩阵键盘',  sub: 'JP8→JP4 · JP10→JP3', ledHi: true,  lab: '17_matrix_key_asm' },
+  { id: 'traffic_p2',   title: '拓展八 · 10灯交通灯',   sub: 'JP11→JP1 + J22+JP3', ledHi: true,  lab: '19_traffic_light_asm' },
+  { id: 'lcd1602',      title: '拓展九 · LCD1602液晶',  sub: 'JP10→J1602 + RS/E',  ledHi: true,  lab: '20_lcd1602_demo_asm' },
+];
+
+const sim = new Sim8051JS();
+let labs = [];
+let curLab = null;
+let twin = null;
+let guidePlayer = null;
+let running = false;
+let rafTimer = null;
+let lastWallTs = 0;
+let lastDbg = null;
+
+const CA_DIG_MAP = { 0xC0:'0', 0xF9:'1', 0xA4:'2', 0xB0:'3', 0x99:'4', 0x92:'5', 0x82:'6', 0xF8:'7', 0x80:'8', 0x90:'9' };
+
+function setRunUi(on) {
+  running = !!on;
+  const b = $('btnRun');
+  b.textContent = running ? '⏸ 暂停' : '▶ 运行';
+  b.className = 'tbtn ' + (running ? 'stop' : 'run');
+  if (twin) twin.setSimulationRunning(running);
+}
+
+function getHwPayload() {
+  if (!twin) return { extPins: { 0: 0xFF, 1: 0xFF, 2: 0xFF, 3: 0xFF }, crossbars: [], uartLink: { txLinked: true, rxLinked: true } };
+  return {
+    extPins: twin.computeExtPins(),
+    crossbars: twin.computeCrossbars(),
+    uartLink: twin.computeUartLinkState(),
+  };
+}
+
+function updateInfoPanels(dbg) {
+  if (!dbg) return;
+  const pins = dbg.pins || {};
+  $('pvP0').textContent = '0x' + hex2(pins.P0 ?? 0xFF);
+  $('pvP1').textContent = '0x' + hex2(pins.P1 ?? 0xFF);
+  $('pvP2').textContent = '0x' + hex2(pins.P2 ?? 0xFF);
+  $('pvP3').textContent = '0x' + hex2(pins.P3 ?? 0xFF);
+  const st = dbg.state || {};
+  $('simMeta').textContent = `t=${((st.sim_sec || 0) * 1000).toFixed(1)}ms · PC=0x${hex4(st.pc || 0)} · ${st.wall_ms || 0}ms/tick`;
+  if (!dbg.uart_wired) {
+    $('uartBox').textContent = 'UART TX: [未接通] P3.1(TXD) 未连至 CH340 RXD';
+  } else if (dbg.uart_tx_bytes && dbg.uart_tx_bytes.length) {
+    $('uartBox').textContent = `UART TX (${dbg.uart_tx_bytes.length} B): ` + dbg.uart_tx_text;
+  } else {
+    $('uartBox').textContent = 'UART TX: 待发送 (0 B)';
+  }
+  const dig = CA_DIG_MAP[pins.P0] !== undefined ? ` · 数码管=${CA_DIG_MAP[pins.P0]}` : '';
+  $('twinHud').textContent = `${running ? '● 运行中' : '⏸ 已暂停'} · ${curLab ? curLab.title : ''} · t=${((st.sim_sec || 0) * 1000).toFixed(0)}ms${dig} · P0=0x${hex2(pins.P0)} · P2=0x${hex2(pins.P2)}`;
+}
+
+function refreshDiagAndWires() {
+  if (!twin) return;
+  $('wireCount').textContent = `${twin.ribbons.length} 排线 · ${twin.looseSingles.length} 单线`;
+  const mount = $('wireListMount');
+  const items = [
+    ...(twin.ribbons || []).map(r => `<span class="wtag" data-rib="${r.fromGroup}|${r.toGroup}">═ ${r.fromGroup}→${r.toGroup} ×</span>`),
+    ...(twin.looseSingles || []).map(w => `<span class="wtag" data-single="${w.from}|${w.to}">─ ${w.from}↔${w.to} ×</span>`),
+  ];
+  mount.innerHTML = items.length ? items.join('') : '<span style="color:#64748b">当前空板（无连接线）</span>';
+  mount.querySelectorAll('[data-rib]').forEach(el => {
+    el.onclick = () => { const [a, b] = el.dataset.rib.split('|'); twin.toggleRibbon(a, b); };
+  });
+  mount.querySelectorAll('[data-single]').forEach(el => {
+    el.onclick = () => { const [a, b] = el.dataset.single.split('|'); twin.removeLooseWire(a, b); };
+  });
+  const diags = twin.diagnoseWiring(lastDbg, curLab ? curLab.chip : 'stc90c516');
+  $('diagMount').innerHTML = diags.map(d => `<div class="diag-item ${d.level}">${d.text}</div>`).join('');
+}
+
+function syncKeyButtons() {
+  if (!twin) return;
+  document.querySelectorAll('#indKeyMount .key-pill').forEach(b => {
+    b.classList.toggle('down', !!twin.pressedKeys[Number(b.dataset.k)]);
+  });
+  document.querySelectorAll('#matKeyMount .key-pill').forEach(b => {
+    b.classList.toggle('down', !!twin.pressedMat[Number(b.dataset.r)][Number(b.dataset.c)]);
+  });
+}
+
+function tickLoop() {
+  if (!running) return;
+  const now = performance.now();
+  const speedScale = (Number($('selSpeed').value) || 25) / 25.0;
+  const elapsed = lastWallTs > 0 ? Math.min(60, Math.max(8, now - lastWallTs)) : 25;
+  lastWallTs = now;
+  // True wall-clock real-time pacing: 1x speed advances 1.000s sim time per 1.000s real stopwatch time!
+  const dtMs = Math.max(0.15, elapsed * speedScale);
+  const hw = getHwPayload();
+  const sub = dtMs <= 1 ? 16 : 32;
+  const dbg = sim.tickMs(dtMs, sub, hw.extPins, hw.crossbars, hw.uartLink);
+  lastDbg = dbg;
+  if (twin) twin.applyDebugSnapshot(dbg);
+  updateInfoPanels(dbg);
+  rafTimer = setTimeout(tickLoop, 24);
+}
+
+function startRun() {
+  if (!sim.loaded && curLab) loadLab(curLab, { autoRun: false });
+  if (twin && !twin.powerOn) twin.togglePower();
+  if (running) return;
+  lastWallTs = performance.now();
+  setRunUi(true);
+  tickLoop();
+}
+
+function pauseRun() {
+  setRunUi(false);
+  if (rafTimer) { clearTimeout(rafTimer); rafTimer = null; }
+  if (lastDbg) updateInfoPanels(lastDbg);
+}
+
+function loadLab(lab, opts = {}) {
+  if (guidePlayer && guidePlayer.active && !opts.fromGuide) {
+    guidePlayer.stop({ keepWiring: true });
+  }
+  pauseRun();
+  curLab = lab;
+  $('curLabTitle').textContent = lab.title;
+  $('srcTitle').textContent = `${lab.filename} (${lab.chip.toUpperCase()} · ${lab.xtal / 1e6}MHz · 禁止复制)`;
+  $('srcMount').textContent = lab.code || '';
+  if (window.__syncTypePracticeLab) window.__syncTypePracticeLab(lab);
+  document.querySelectorAll('#labListMount .lab-btn').forEach(b => b.classList.toggle('on', b.dataset.id === lab.id));
+  if ($('btnGuidePlay')) {
+    $('btnGuidePlay').style.display = (guidePlayer && guidePlayer.hasGuide(lab.id)) ? 'inline-flex' : 'none';
+  }
+
+  if (twin && (opts.fromGuide || ($('chkAutoWire').checked && !opts.keepWires))) {
+    if (!opts.skipWirePreset && !opts.fromGuide) twin.loadPreset(lab.twinPreset || 'default');
+    twin.ledHighActive = !!lab.ledHighActive;
+    $('chkLedHi').checked = twin.ledHighActive;
+    document.querySelectorAll('#wireCardsMount .wcard').forEach(c => c.classList.toggle('on', c.dataset.preset === lab.twinPreset));
+  }
+  const hw = getHwPayload();
+  lastDbg = sim.loadHex(lab.hex, {
+    chip: lab.chip,
+    xtal: lab.xtal,
+    extPins: hw.extPins,
+    crossbars: hw.crossbars,
+    uartLink: hw.uartLink,
+  });
+  if (twin) twin.applyDebugSnapshot(lastDbg);
+  updateInfoPanels(lastDbg);
+  refreshDiagAndWires();
+  if (opts.autoRun !== false) startRun();
+}
+
+async function boot() {
+  // Tabs
+  document.querySelectorAll('.dtab').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.dtab').forEach(x => x.classList.toggle('on', x === btn));
+      document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + btn.dataset.tab));
+    };
+  });
+
+  // Render touch keys
+  $('indKeyMount').innerHTML = Array.from({ length: 8 }, (_, i) =>
+    `<button class="key-pill" data-k="${i}">K${i + 1}</button>`
+  ).join('');
+  const matLabels = ['0','1','2','3','4','5','6','7','8','9','A','b','C','d','E','F'];
+  $('matKeyMount').innerHTML = Array.from({ length: 16 }, (_, i) => {
+    const r = Math.floor(i / 4), c = i % 4;
+    return `<button class="key-pill" data-r="${r}" data-c="${c}">S${i + 1} (${matLabels[i]})</button>`;
+  }).join('');
+
+  // Render wiring cards
+  $('wireCardsMount').innerHTML = WIRE_CARDS.map(w =>
+    `<button class="wcard" data-preset="${w.id}" data-lab="${w.lab}" data-hi="${w.ledHi ? 1 : 0}">` +
+    `<span class="wc-t">${w.title}</span><span class="wc-s">${w.sub}</span></button>`
+  ).join('');
+
+  // Load 33 precompiled firmwares + 3084 guide manifest
+  guidePlayer = new LabGuidePlayer({
+    mountEl: $('twinCanvasWrap'),
+    guidesUrl: '/static/lab_guides_3084.json?v=b4ddf1ee',
+    getTwin: () => twin,
+    getSourceCode: (labId) => {
+      const found = labs.find(x => x.id === labId);
+      return (found && found.code) || (curLab && curLab.code) || '';
+    },
+    onLoadLab: async (labId) => {
+      const lab = labs.find(x => x.id === labId);
+      if (lab) loadLab(lab, { autoRun: false, fromGuide: true, skipWirePreset: true });
+    },
+    onStartSim: () => startRun(),
+    onPauseSim: () => pauseRun(),
+    onStateChange: st => {
+      if (window.__workbenchTray) window.__workbenchTray.setHiddenForGuide(!!st.active);
+    },
+  });
+  window.__labGuidePlayer = guidePlayer;
+
+  const boardWiki = new BoardWikiManager({
+    wikiUrl: '/static/board_modules_wiki.json?v=a01ff9cd',
+    onFocus3D: (mod) => {
+      if (twin && mod.camera && twin.flyToCamera) twin.flyToCamera(mod.camera.pos, mod.camera.target, 700);
+      if (twin && twin.setGuideHighlightPins) twin.setGuideHighlightPins(mod.highlightPins || []);
+      $('twinHud').textContent = `🔍 科普定位：${mod.icon} ${mod.name}（${mod.model}）`;
+    },
+    onRunLab: (fid) => {
+      const lab = labs.find(x => x.id === fid);
+      if (lab) loadLab(lab, { autoRun: true });
+    },
+  });
+  window.__boardWiki = boardWiki;
+
+  const [bundleResp] = await Promise.all([
+    fetch('/firmware_bundle.json?v=6e24fdb2'),
+    guidePlayer.loadManifest(),
+    boardWiki.load(),
+  ]);
+  const bundle = await bundleResp.json();
+  labs = bundle.labs || [];
+  if ($('wikiCatalogMount')) boardWiki.renderSidebarCatalog($('wikiCatalogMount'));
+
+  // Group labs
+  const groups = [];
+  const gmap = new Map();
+  labs.forEach(l => {
+    if (!gmap.has(l.group)) { gmap.set(l.group, []); groups.push(l.group); }
+    gmap.get(l.group).push(l);
+  });
+  $('labListMount').innerHTML = groups.map(g =>
+    `<div class="grp-tag">${g}</div>` +
+    gmap.get(g).map(l => {
+      const gbtn = guidePlayer.hasGuide(l.id)
+        ? `<button class="lab-guide-chip" data-guide-id="${l.id}" title="播放本实验自动讲解（动态插线+字幕+配音）">🎬 讲解</button>`
+        : '';
+      return `<div class="lab-row"><button class="lab-btn" data-id="${l.id}"><span class="lt">${l.title}</span><span class="ls">${l.wireBadge}</span></button>${gbtn}</div>`;
+    }).join('')
+  ).join('');
+
+  $('labListMount').querySelectorAll('.lab-btn').forEach(btn => {
+    btn.onclick = () => {
+      const lab = labs.find(x => x.id === btn.dataset.id);
+      if (lab) loadLab(lab, { autoRun: true });
+    };
+  });
+  $('labListMount').querySelectorAll('.lab-guide-chip').forEach(btn => {
+    btn.onclick = () => guidePlayer.start(btn.dataset.guideId);
+  });
+  if ($('btnGuidePlay')) {
+    $('btnGuidePlay').onclick = () => {
+      if (curLab && guidePlayer.hasGuide(curLab.id)) guidePlayer.start(curLab.id);
+    };
+  }
+
+  // Boot 3D Twin
+  const tip = $('twinPinTip');
+  twin = new DigitalTwinBoard({
+    mountEl: $('twinCanvasWrap'),
+    modelUrl: '/assets/8051_dev_board.glb?v=90994e30',
+    anchorsUrl: '/assets/board_anchors.json?v=90bcc58d',
+    onPinHover: (info, x, y) => {
+      if (!info) { tip.style.display = 'none'; return; }
+      tip.textContent = `${info.id} · ${info.label || ''}`;
+      tip.style.left = Math.min(window.innerWidth - 220, x + 12) + 'px';
+      tip.style.top = Math.max(8, y - 28) + 'px';
+      tip.style.display = 'block';
+    },
+    onPinSelect: info => {
+      if (info) $('twinHud').textContent = `📌 已选起点 ${info.id} · 请点击目标排针完成连线（再点取消）`;
+    },
+    onWiresChanged: () => {
+      refreshDiagAndWires();
+      if (sim.loaded) {
+        const hw = getHwPayload();
+        sim.setExternalHw(hw.extPins, hw.crossbars, hw.uartLink);
+      }
+    },
+    onButtonToggled: () => {
+      syncKeyButtons();
+      if (sim.loaded) {
+        const hw = getHwPayload();
+        sim.setExternalHw(hw.extPins, hw.crossbars, hw.uartLink);
+      }
+    },
+    onMatrixToggled: () => {
+      syncKeyButtons();
+      if (sim.loaded) {
+        const hw = getHwPayload();
+        sim.setExternalHw(hw.extPins, hw.crossbars, hw.uartLink);
+      }
+    },
+    onPowerToggled: on => {
+      if (!on) { pauseRun(); $('twinHud').textContent = '⚫ 板载电源已关闭 · 点击电源开关或「▶ 运行」上电'; }
+      else startRun();
+    },
+    onResetClicked: () => {
+      const hw = getHwPayload();
+      lastDbg = sim.reset(hw);
+      twin.applyDebugSnapshot(lastDbg);
+      updateInfoPanels(lastDbg);
+    },
+    onJ21Toggled: on => { $('chkJ21').checked = !!on; refreshDiagAndWires(); },
+    onJumpersChanged: (states, ev) => {
+      if (window.__workbenchTray) window.__workbenchTray.syncJumpers();
+      refreshDiagAndWires();
+      if (ev && ev.id) $('twinHud').textContent = `🟨 短路帽 ${ev.id}：${ev.enabled ? '已扣合短接' : '已拔出断开'}`;
+    },
+  });
+  window.__twinBoard = twin;
+  window.__sim8051 = sim;
+
+  await twin.init();
+  const workbenchTray = new WorkbenchAssemblyTray({
+    mountEl: $('twinCanvasWrap'),
+    getTwin: () => twin,
+    onToast: msg => { $('twinHud').textContent = msg; },
+  });
+  window.__workbenchTray = workbenchTray;
+
+  // Populate single wire pin selectors
+  const allPins = Object.keys(twin.anchors);
+  const mcuPins = allPins.filter(k => /^P[0-3]\.[0-7]$/.test(k)).sort();
+  const periphPins = allPins.filter(k => !/^P[0-3]\.[0-7]$/.test(k)).sort();
+  $('selWireA').innerHTML = mcuPins.map(k => `<option value="${k}">${k}</option>`).join('');
+  $('selWireB').innerHTML = periphPins.map(k => `<option value="${k}">${k} (${twin.anchors[k].label || ''})</option>`).join('');
+
+  // Bind controls
+  $('btnRun').onclick = () => running ? pauseRun() : startRun();
+  $('btnReset').onclick = () => {
+    const hw = getHwPayload();
+    lastDbg = sim.reset(hw);
+    twin.applyDebugSnapshot(lastDbg);
+    updateInfoPanels(lastDbg);
+  };
+  [['btnCamIso', 'iso'], ['btnCamTop', 'top'], ['btnCamPeriph', 'periph']].forEach(([id, mode]) => {
+    $(id).onclick = () => {
+      ['btnCamIso', 'btnCamTop', 'btnCamPeriph'].forEach(x => $(x).classList.toggle('act', x === id));
+      twin.setCameraPreset(mode);
+    };
+  });
+  $('btnWireMode').onclick = () => {
+    const next = !twin.wireEditMode;
+    twin.setWireEditMode(next);
+    $('btnWireMode').classList.toggle('act', next);
+    $('twinHud').textContent = next ? '🔌 布线编辑已开启：依次点两个排针连线，点导线拔除' : '✅ 已退出布线编辑模式';
+  };
+  $('btnUndoWire').onclick = () => twin.undoWire();
+  $('btnSchematic').onclick = () => { $('schematicDrawer').style.display = 'flex'; };
+  $('btnCloseSch').onclick = () => { $('schematicDrawer').style.display = 'none'; };
+  $('btnFull').onclick = () => {
+    const st = $('twinStage');
+    st.classList.toggle('is-full');
+    $('btnFull').textContent = st.classList.contains('is-full') ? '✕ 退出' : '⛶ 全屏';
+    requestAnimationFrame(() => twin.resize());
+  };
+  // Anti-copy on #srcMount + Fullscreen Side-by-Side Typing Practice Modal & Print
+  let tpLastVal = '';
+  const escHtml = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const normAsm = s => String(s || '').replace(/;.*$/, '').replace(/\s+/g, ' ').trim().toUpperCase();
+  const blockCopyEvents = (el, msgFn) => {
+    if (!el) return;
+    ['copy', 'cut', 'contextmenu', 'dragstart', 'selectstart'].forEach(ev => {
+      el.addEventListener(ev, e => { e.preventDefault(); if (msgFn) msgFn(); });
+    });
+  };
+  blockCopyEvents($('srcMount'), () => { $('twinHud').textContent = '⚠ 源码区已禁用复制，请点击「⌨ 全屏对照手敲」或「🖨 打印」'; });
+  blockCopyEvents($('tpRefPane'), () => { if ($('tpAlert')) $('tpAlert').textContent = '⚠ 参考区已禁用复制，请手动逐行输入'; });
+
+  function renderTpRef() {
+    const body = $('tpRefBody'), badge = $('tpProgBadge'), ed = $('tpEditor');
+    if (!body || !badge || !ed) return;
+    const refLines = ((curLab && curLab.code) || '').replace(/\r\n/g, '\n').split('\n');
+    const usrLines = ed.value.replace(/\r\n/g, '\n').split('\n');
+    const curLn = ed.value.substring(0, ed.selectionStart || 0).split('\n').length;
+    if ($('tpCurPos')) $('tpCurPos').textContent = `第 ${curLn} 行`;
+    let total = 0, matched = 0;
+    body.innerHTML = refLines.map((ln, i) => {
+      const nr = normAsm(ln), nu = normAsm(usrLines[i] || '');
+      let cls = 'tp-line', mark = ' ', col = '#64748b';
+      if (nr) {
+        total++;
+        if (nu === nr) { matched++; cls += ' ok'; mark = '✓'; col = '#34d399'; }
+        else if (nu.length > 0) { cls += ' err'; mark = '✗'; col = '#f87171'; }
+      }
+      if (i + 1 === curLn) cls += ' cur';
+      return `<div class="${cls}"><span style="min-width:26px;text-align:right;color:#556170;font-size:12px">${i + 1}</span><span style="min-width:14px;font-weight:700;color:${col}">${mark}</span><span>${escHtml(ln || ' ')}</span></div>`;
+    }).join('');
+    const pct = total > 0 ? Math.round((matched * 100) / total) : 0;
+    badge.textContent = `已敲对 ${matched}/${total} 行 (${pct}%)`;
+  }
+  function printCurLabCode() {
+    const src = ((curLab && curLab.code) || '').replace(/\r\n/g, '\n');
+    const title = (curLab && curLab.title) || '8051 汇编参考程序';
+    const rows = src.split('\n').map((ln, idx) =>
+      `<tr><td style="width:36px;text-align:right;color:#666;padding-right:10px;border-right:1px solid #ddd">${idx + 1}</td><td style="padding-left:10px;white-space:pre">${escHtml(ln)}</td></tr>`
+    ).join('');
+    const w = window.open('', '_blank', 'width=900,height=720');
+    if (!w) { $('twinHud').textContent = '⚠ 浏览器拦截了打印窗口，请允许弹窗后重试'; return; }
+    w.document.open();
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escHtml(title)}</title><style>body{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.5;margin:18mm;color:#111}h2{font-family:sans-serif;font-size:15px;margin:0 0 10px}table{border-collapse:collapse;width:100%}</style></head><body><h2>${escHtml(title)}（手敲对照打印单）</h2><table>${rows}</table></` + `body></` + `html>`);
+    w.document.close();
+    setTimeout(() => { try { w.focus(); w.print(); } catch (_) {} }, 120);
+  }
+  window.__syncTypePracticeLab = lab => {
+    if ($('tpLabTitle')) $('tpLabTitle').textContent = `全量对照手敲 · ${lab.title || lab.filename}`;
+    if ($('tpEditor')) { $('tpEditor').value = ''; tpLastVal = ''; }
+    if ($('tpAlert')) $('tpAlert').textContent = '';
+    if ($('typePracticeModal') && $('typePracticeModal').style.display === 'flex') renderTpRef();
+  };
+  if ($('btnOpenTypeModal')) {
+    $('btnOpenTypeModal').onclick = () => {
+      $('typePracticeModal').style.display = 'flex';
+      if ($('tpLabTitle') && curLab) $('tpLabTitle').textContent = `全量对照手敲 · ${curLab.title || curLab.filename}`;
+      if ($('tpAlert')) $('tpAlert').textContent = '';
+      renderTpRef();
+      $('tpEditor').focus();
+    };
+  }
+  if ($('btnPrintStaticCode')) $('btnPrintStaticCode').onclick = printCurLabCode;
+  if ($('btnTpPrint')) $('btnTpPrint').onclick = printCurLabCode;
+  if ($('btnTpClear')) $('btnTpClear').onclick = () => { $('tpEditor').value = ''; tpLastVal = ''; $('tpAlert').textContent = ''; renderTpRef(); $('tpEditor').focus(); };
+  if ($('btnTpClose')) $('btnTpClose').onclick = () => { $('typePracticeModal').style.display = 'none'; };
+  if ($('tpEditor')) {
+    ['paste', 'drop', 'contextmenu'].forEach(ev => {
+      $('tpEditor').addEventListener(ev, e => { e.preventDefault(); $('tpAlert').textContent = '⚠ 已禁用粘贴与拖放，请逐行手敲'; });
+    });
+    $('tpEditor').addEventListener('input', () => {
+      const ed = $('tpEditor');
+      if (ed.value.length - tpLastVal.length > 8) {
+        ed.value = tpLastVal;
+        $('tpAlert').textContent = '⚠ 检测到异常大段插入，请手动逐行输入';
+        renderTpRef();
+        return;
+      }
+      tpLastVal = ed.value;
+      $('tpAlert').textContent = '';
+      renderTpRef();
+    });
+    $('tpEditor').addEventListener('click', renderTpRef);
+    $('tpEditor').addEventListener('keyup', renderTpRef);
+    $('tpEditor').addEventListener('scroll', () => { if ($('tpRefBody')) $('tpRefBody').scrollTop = $('tpEditor').scrollTop; });
+    $('tpEditor').addEventListener('keydown', e => {
+      if (e.key === 'Escape') { $('typePracticeModal').style.display = 'none'; return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        $('tpAlert').textContent = '⚠ 已禁用 Ctrl/Cmd+V 粘贴';
+        return;
+      }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const ed = $('tpEditor'), s = ed.selectionStart, end = ed.selectionEnd;
+        ed.value = ed.value.substring(0, s) + '    ' + ed.value.substring(end);
+        ed.selectionStart = ed.selectionEnd = s + 4;
+        tpLastVal = ed.value;
+        renderTpRef();
+      }
+    });
+  }
+
+  $('btnWireClear').onclick = () => twin.loadPreset('clear');
+  $('btnRibToggle').onclick = () => twin.toggleRibbon($('selRibFrom').value, $('selRibTo').value);
+  $('btnWireToggle').onclick = () => twin.addOrToggleWire($('selWireA').value, $('selWireB').value);
+  $('chkLedHi').onchange = () => { twin.ledHighActive = $('chkLedHi').checked; twin._refreshVisualStates(); };
+  $('chkJ21').onchange = () => { twin.setJ21Latch($('chkJ21').checked); refreshDiagAndWires(); };
+  $('chkAudio').onchange = () => twin.setAudioEnabled($('chkAudio').checked);
+
+  $('wireCardsMount').querySelectorAll('.wcard').forEach(btn => {
+    btn.onclick = () => {
+      twin.loadPreset(btn.dataset.preset);
+      twin.ledHighActive = btn.dataset.hi === '1';
+      $('chkLedHi').checked = twin.ledHighActive;
+      document.querySelectorAll('#wireCardsMount .wcard').forEach(c => c.classList.toggle('on', c === btn));
+      if ($('chkAutoWire').checked) {
+        const lab = labs.find(x => x.id === btn.dataset.lab);
+        if (lab) loadLab(lab, { autoRun: true, keepWires: true });
+      }
+      refreshDiagAndWires();
+    };
+  });
+
+  $('indKeyMount').querySelectorAll('.key-pill').forEach(btn => {
+    btn.onclick = () => twin.toggleKey(Number(btn.dataset.k));
+  });
+  $('matKeyMount').querySelectorAll('.key-pill').forEach(btn => {
+    btn.onclick = () => twin.toggleMatrixKey(Number(btn.dataset.r), Number(btn.dataset.c));
+  });
+
+  // External custom .hex upload right in browser!
+  $('hexFileInp').onchange = async e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const txt = await f.text();
+    loadLab({
+      id: 'custom_hex',
+      title: `外部固件 · ${f.name}`,
+      filename: f.name,
+      chip: 'stc90c516',
+      xtal: 12000000,
+      twinPreset: 'default',
+      ledHighActive: $('chkLedHi').checked,
+      hex: txt,
+      code: `; 已直接载入外部 Intel HEX 固件: ${f.name} (${txt.length} 字符)\n`,
+    }, { autoRun: true, keepWires: true });
+    e.target.value = '';
+  };
+
+  // Start immediately on Lab 19 (V2.2 10-LED Traffic Light) unless user already launched a Guide
+  const firstLab = labs.find(x => x.id === '19_traffic_light_asm') || labs[0];
+  if (firstLab && !(guidePlayer && guidePlayer.active)) loadLab(firstLab, { autoRun: true });
+
+  // Reveal 📡 局域网扫码 button automatically when hosted by local offline portable server
+  const hn = location.hostname || '';
+  if (hn === '127.0.0.1' || hn === 'localhost' || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hn)) {
+    fetch('/health', { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d && d.app === 'mac51-studio' && $('btnLanShare')) {
+          $('btnLanShare').style.display = 'inline-flex';
+        }
+      })
+      .catch(() => {});
+  }
+}
+
+boot().catch(err => {
+  $('twinHud').textContent = '初始化失败: ' + (err && err.message ? err.message : String(err));
+});
+</script>
+<script src="/static/workshop-bridge.js?v=bbba367a" defer></script>
+</body>
+</html>

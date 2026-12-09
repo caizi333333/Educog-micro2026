@@ -74,7 +74,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     };
 
     const { token, expiresIn } = signWorkshopLaunchToken(profile);
-    const launchUrl = `${getWorkshopSiteUrl()}/?t=${encodeURIComponent(token)}`;
+    const base = getWorkshopSiteUrl();
+    const launchUrl = base.endsWith('.html')
+      ? `${base}?t=${encodeURIComponent(token)}`
+      : `${base}/?t=${encodeURIComponent(token)}`;
 
     return NextResponse.json({
       launchToken: token,
