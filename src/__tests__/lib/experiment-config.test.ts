@@ -110,7 +110,7 @@ describe('Original experiment programs with available canvas inputs', () => {
   it.each([1, -1])('exp08 produces the expected half-step order for direction %i', direction => {
     const simulator = new Simulator(getExperimentConfig('exp08')!.code);
     simulator.stepBatch(1000);
-    expect(simulator.getState().ram[0x26]).toBe(0xf6);
+    expect(simulator.getState().ram[0x26]).toBe(0xf2);
     expect(simulator.getState().ram[0x27]).toBe(0);
     if (direction === -1) {
       simulator.pulsePortBit('P3', 3);
@@ -141,7 +141,7 @@ describe('Original experiment programs with available canvas inputs', () => {
     const press = (bit: number): void => { simulator.pulsePortBit('P3', bit); simulator.stepBatch(10000); };
     for (let index = 0; index < 6; index++) press(4);
     expect(simulator.getState().ram[0x23]).toBe(9);
-    expect(simulator.getState().ram[0x26]).toBe(0xfe);
+    expect(simulator.getState().ram[0x26]).toBe(0xf8);
     for (let index = 0; index < 10; index++) press(5);
     expect(simulator.getState().ram[0x23]).toBe(1);
     expect(simulator.getState().ram[0x26]).toBe(0xe0);

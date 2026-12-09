@@ -1351,7 +1351,7 @@ function CourseChaptersView({
               </p>
             </div>
             <Link
-              href="/lesson-notes?unit=6"
+              href="/lesson-notes?unit=8"
               className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 self-start rounded-md bg-cyan-300 px-4 text-sm font-semibold text-[#001014] transition hover:bg-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-100"
             >
               直达互动台

@@ -169,29 +169,29 @@ function MultiSegmentDisplay({ segValue, selValue, cfg, active }: {
 }
 
 // ─────────────────────────── 步进电机（四相） ───────────────────────────
-// 相序表低4位（A/B/C/D=bit0..bit3，置1为该相通电），与实验代码 STEP_TAB_CW/CCW 一致
+// 高4位 P1.4..P1.7（A/B/C/D=bit0..bit3，10,30,20,60,40,C0,80,90，置1为该相励磁），
+// 与 exp08 源码 STEP_TAB 一致；正反转通过步序索引递增/递减查同一相序表实现。
 const STEP_PHASE_CW = [0x1, 0x3, 0x2, 0x6, 0x4, 0xc, 0x8, 0x9];
-const STEP_PHASE_CCW = [0x9, 0x8, 0xc, 0x4, 0x6, 0x2, 0x3, 0x1];
 
 /**
- * 配置驱动的步进电机视图：转子/方向/运行取程序自身变量（20H 步序、21H.0 方向、
- * 22H.0 运行，地址在实验配置中声明并与代码注释一致），相当于调试器 Watch，
- * 相位灯按代码相序表由步序还原（即中断服务程序 MOVC 查到的同一字节）。
+ * 步进电机视图：直接解码实时输出口 P1 高 4 位（P1.4..P1.7）真实相序，与旁侧 P1=0x.. 读数完全同步；
+ * 方向/运行徽章仍由配置地址（21H.0 / 22H.0）读取。
  */
 function StepperRig({ state, cfg }: {
   state: SimulatorState | null;
   cfg: NonNullable<PeripheralConfig['stepper']>;
 }) {
   const ram = state?.ram;
-  const step = (ram?.[cfg.stepAddr] ?? 0) & 0x07;
   const cw = ((ram?.[cfg.dirAddr] ?? 1) & 1) === 1;
   const running = ((ram?.[cfg.runAddr] ?? 0) & 1) === 1;
-  const pattern = running ? (cw ? STEP_PHASE_CW : STEP_PHASE_CCW)[step] : 0;
+  const p1 = portValue(state, 'P1');
+  const nib = (p1 >> 4) & 0xf;
+  const idx = STEP_PHASE_CW.indexOf(nib);
+  const pattern = running && idx >= 0 ? nib : 0;
   const phases = ['A', 'B', 'C', 'D'].map((name, i) => ({ name, active: ((pattern >> i) & 1) === 1 }));
   // 八拍 = 每拍 45°
-  const angle = step * 45;
+  const angle = (idx >= 0 ? idx : 0) * 45;
   const pos = [{ x: 90, y: 24 }, { x: 156, y: 90 }, { x: 90, y: 156 }, { x: 24, y: 90 }];
-  const p1 = portValue(state, 'P1');
 
   return (
     <div className="flex flex-col items-center gap-3">
@@ -202,7 +202,7 @@ function StepperRig({ state, cfg }: {
             key={i}
             x1={90 + 64 * Math.sin(i * Math.PI / 4)} y1={90 - 64 * Math.cos(i * Math.PI / 4)}
             x2={90 + 70 * Math.sin(i * Math.PI / 4)} y2={90 - 70 * Math.cos(i * Math.PI / 4)}
-            stroke={i === step && running ? '#22d3ee' : '#28414a'} strokeWidth="2"
+            stroke={i === idx && running ? '#22d3ee' : '#28414a'} strokeWidth="2"
           />
         ))}
         {phases.map((p, i) => (
@@ -223,18 +223,36 @@ function StepperRig({ state, cfg }: {
         )}>
           {running ? (cw ? '顺时针' : '逆时针') : '停止'}
         </span>
-        <span>步序 {step}</span>
+        <span>步序 {idx >= 0 ? idx : '-'}</span>
         <span>P1 = 0x{p1.toString(16).toUpperCase().padStart(2, '0')}</span>
       </div>
     </div>
   );
 }
 
-/** 回落版步进电机（无实验声明的自定义代码）：沿用 P1 高4位低电平有效的旧判据 */
+/** 回落版步进电机（无实验声明的自定义代码）：优先匹配高/低 4 位高有效八拍，均不匹配时沿用旧低有效判据 */
 function StepperFallback({ p1 }: { p1: number }) {
-  const phases = ['A', 'B', 'C', 'D'].map((name, i) => ({ name, active: ((p1 >> (7 - i)) & 1) === 0 }));
-  const activeIdx = phases.findIndex(p => p.active);
-  const angle = activeIdx >= 0 ? activeIdx * 90 : 0;
+  const hiNib = (p1 >> 4) & 0xf;
+  const loNib = p1 & 0xf;
+  const hiIdx = STEP_PHASE_CW.indexOf(hiNib);
+  const loIdx = hiIdx < 0 ? STEP_PHASE_CW.indexOf(loNib) : -1;
+  let phases: { name: string; active: boolean }[];
+  let angle = 0;
+  let label = '—';
+  let portSlice = 'P1[7:4]';
+  if (hiIdx >= 0 || loIdx >= 0) {
+    const nib = hiIdx >= 0 ? hiNib : loNib;
+    const idx = hiIdx >= 0 ? hiIdx : loIdx;
+    portSlice = hiIdx >= 0 ? 'P1[7:4]' : 'P1[3:0]';
+    phases = ['A', 'B', 'C', 'D'].map((name, i) => ({ name, active: ((nib >> i) & 1) === 1 }));
+    angle = idx * 45;
+    label = phases.filter(p => p.active).map(p => p.name).join('') + ' 相';
+  } else {
+    phases = ['A', 'B', 'C', 'D'].map((name, i) => ({ name, active: ((p1 >> (7 - i)) & 1) === 0 }));
+    const activeIdx = phases.findIndex(p => p.active);
+    angle = activeIdx >= 0 ? activeIdx * 90 : 0;
+    label = activeIdx >= 0 ? `${phases[activeIdx].name} 相` : '—';
+  }
   const pos = [{ x: 90, y: 24 }, { x: 156, y: 90 }, { x: 90, y: 156 }, { x: 24, y: 90 }];
   return (
     <div className="flex flex-col items-center gap-3">
@@ -251,7 +269,7 @@ function StepperFallback({ p1 }: { p1: number }) {
           <circle cx="90" cy="90" r="7" fill="#22d3ee" />
         </g>
       </svg>
-      <span className="font-mono text-[11px] text-slate-400">当前相：{activeIdx >= 0 ? `${phases[activeIdx].name} 相` : '—'} · P1[7:4]</span>
+      <span className="font-mono text-[11px] text-slate-400">当前相：{label} · {portSlice}</span>
     </div>
   );
 }

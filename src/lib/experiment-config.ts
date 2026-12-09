@@ -1020,7 +1020,7 @@ END`,
   },
   {
     id: 'exp06',
-    title: '实验六：定时器中断与计时功能',
+    title: '实验六：定时器中断与计时功能（3084 实验七 电子时钟基础）',
     description: '双定时器中断协同实现数字时钟：T0负责1秒计时，T1负责数码管动态扫描，支持按键设置时间与显示模式切换。',
     category: '定时器应用',
     difficulty: 'intermediate',
@@ -1109,11 +1109,13 @@ MAIN_LOOP:
 
 SET_MODE:
     ACALL KEY_DELAY
+    JNB P3.2, $      ; 等待按键松手，防止长按连跳
     CPL 24H.0        ; 切换显示模式
     SJMP MAIN_LOOP
 
 SET_HOUR:
     ACALL KEY_DELAY
+    JNB P3.3, $      ; 等待按键松手
     MOV A, 20H
     INC A
     CJNE A, #24, HOUR_OK
@@ -1124,6 +1126,7 @@ HOUR_OK:
 
 SET_MIN:
     ACALL KEY_DELAY
+    JNB P3.4, $      ; 等待按键松手
     MOV A, 21H
     INC A
     CJNE A, #60, MIN_OK
@@ -1181,8 +1184,8 @@ T1_INT:
     MOV TH1, #0F8H
     MOV TL1, #30H
     
-    ; 关闭所有显示
-    MOV P2, #0F0H
+    ; 关闭所有显示（保持低 4 位高电平，防止拉低 P2.0 导通蜂鸣器）
+    MOV P2, #0FFH
     
     ; 选择显示内容
     JB 24H.0, DISPLAY_MIN_SEC
@@ -1347,7 +1350,7 @@ END`,
   },
   {
     id: 'exp07',
-    title: '实验七：蜂鸣器音频控制',
+    title: '实验七：蜂鸣器音频控制（3084 实验六 蜂鸣器）',
     description: '通过定时器产生不同频率方波驱动蜂鸣器，实现简单音乐播放功能。',
     category: '音频控制',
     difficulty: 'intermediate',
@@ -1567,7 +1570,7 @@ END`,
   },
   {
     id: 'exp08',
-    title: '实验八：步进电机控制实验',
+    title: '实验八：步进电机控制实验（3084 实验八）',
     description: '以四相五线步进电机模型练习正反转、半步相序与调速；课程四线双极型实物实验另需双H桥驱动。',
     category: '电机控制',
     difficulty: 'intermediate',
@@ -1669,19 +1672,21 @@ MAIN_LOOP:
 
 START_STOP:
     ACALL KEY_DELAY
+    JNB P3.2, $      ; 等待按键松手，防止反复切换
     CPL 22H.0        ; 切换运行状态
     JB 22H.0, START_MOTOR
     ; 停止电机
     CLR TR0
     ANL P1, #0FH     ; 高4位清零=关断所有相
-    SJMP MAIN_LOOP
+    LJMP MAIN_LOOP
     
 START_MOTOR:
     SETB TR0         ; 启动定时器
-    SJMP MAIN_LOOP
+    LJMP MAIN_LOOP
 
 CHANGE_DIR:
     ACALL KEY_DELAY
+    JNB P3.3, $      ; 等待按键松手
     CLR ET0          ; 原子更新方向与下一拍，避免中断读到一半状态
     CPL 21H.0        ; 切换方向
     JNB 22H.0, DIR_READY ; 未运行时保留初始/停机步序
@@ -1697,36 +1702,39 @@ DIR_WRAP:
     MOV 20H, A
 DIR_READY:
     SETB ET0
-    SJMP MAIN_LOOP
+    LJMP MAIN_LOOP
 
 SPEED_UP:
     ACALL KEY_DELAY
+    JNB P3.4, $      ; 等待按键松手
     MOV A, 23H
     CJNE A, #9, SPEED_UP_OK
-    SJMP MAIN_LOOP   ; 已经最快
+    LJMP MAIN_LOOP   ; 已经最快
 SPEED_UP_OK:
     INC 23H
     ACALL UPDATE_SPEED
-    SJMP MAIN_LOOP
+    LJMP MAIN_LOOP
 
 SPEED_DOWN:
     ACALL KEY_DELAY
+    JNB P3.5, $      ; 等待按键松手
     MOV A, 23H
     CJNE A, #1, SPEED_DOWN_OK
-    SJMP MAIN_LOOP   ; 已经最慢
+    LJMP MAIN_LOOP   ; 已经最慢
 SPEED_DOWN_OK:
     DEC 23H
     ACALL UPDATE_SPEED
-    SJMP MAIN_LOOP
+    LJMP MAIN_LOOP
 
 STEP_MODE:
     ACALL KEY_DELAY
+    JNB P3.6, $      ; 等待按键松手
     ; 设置步进模式 - 运行100步然后停止
     MOV 24H, #100
     MOV 25H, #0
     MOV 22H, #1      ; 启动运行
     SETB TR0
-    SJMP MAIN_LOOP
+    LJMP MAIN_LOOP
 
 ; 更新速度设置
 UPDATE_SPEED:
@@ -1761,10 +1769,10 @@ UPDATE_SPEED_END:
     POP ACC
     RET
 
-; 速度表 (定时器初值，数值越大、溢出间隔越短、速度越快)
+; 速度表 (定时器初值，数值越大、溢出间隔越短、速度越快；最快 0F800H = 2.048ms 适配 28BYJ-48)
 SPEED_TAB:
-    DW 0E000H, 0E800H, 0F000H, 0F400H, 0F600H  ; 速度1-5
-    DW 0F800H, 0FA00H, 0FC00H, 0FE00H          ; 速度6-9
+    DW 0E000H, 0E800H, 0EC00H, 0F000H, 0F200H  ; 速度1-5
+    DW 0F400H, 0F600H, 0F700H, 0F800H          ; 速度6-9
 
 ; 定时器T0中断 - 步进电机控制
 T0_INT:
@@ -1825,6 +1833,7 @@ CHECK_STEP_COUNT:
     ; 达到目标步数，停止
     CLR 22H.0        ; 停止标志
     CLR TR0          ; 停止定时器
+    ANL P1, #0FH     ; 关断高4位绕组，防止停机持续发热
     MOV 24H, #0      ; 清除步数限制
     MOV 25H, #0      ; 清除计数器
     

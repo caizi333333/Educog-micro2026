@@ -433,3 +433,62 @@ describe('金标准：getState() 快照中 ram 保持 Uint8Array（内存面板�
     expect(sim.state.ram[0x30]).toBe(0x5a);
   });
 });
+
+describe('金标准：HIGH/LOW 表达式求值与绝对/EQU 跳转目标', () => {
+  it('MOV TH0,#HIGH(65536-50000) / TL0,#LOW(65536-50000) 得 3CH / B0H', () => {
+    const sim = new Simulator();
+    sim.updateCode(`
+      ORG 0000H
+      MOV TH0, #HIGH(65536-50000)
+      MOV TL0, #LOW(65536-50000)
+      NOP
+    `);
+    expect(sim.state.assemblyErrors).toEqual([]);
+    sim.stepBatch(5);
+    expect(sim.state.timers.TH0).toBe(0x3c);
+    expect(sim.state.timers.TL0).toBe(0xb0);
+  });
+
+  it('MOV TH0,#HIGH(65536-3000) / TL0,#LOW(65536-3000) 得 F4H / 48H', () => {
+    const sim = new Simulator();
+    sim.updateCode(`
+      ORG 0000H
+      MOV TH0, #HIGH(65536-3000)
+      MOV TL0, #LOW(65536-3000)
+      NOP
+    `);
+    expect(sim.state.assemblyErrors).toEqual([]);
+    sim.stepBatch(5);
+    expect(sim.state.timers.TH0).toBe(0xf4);
+    expect(sim.state.timers.TL0).toBe(0x48);
+  });
+
+  it('EQU 符号跳转 (LJMP TGT) 与纯数字跳转 (LJMP 0030H) 均正常命中目标', () => {
+    const sim1 = new Simulator();
+    sim1.updateCode(`
+      TGT EQU 0030H
+      ORG 0000H
+      LJMP TGT
+      MOV A, #11H
+      ORG 0030H
+      MOV A, #22H
+      SJMP $
+    `);
+    expect(sim1.state.assemblyErrors).toEqual([]);
+    sim1.stepBatch(10);
+    expect(sim1.state.registers.A).toBe(0x22);
+
+    const sim2 = new Simulator();
+    sim2.updateCode(`
+      ORG 0000H
+      LJMP 0030H
+      MOV A, #11H
+      ORG 0030H
+      MOV A, #22H
+      SJMP $
+    `);
+    expect(sim2.state.assemblyErrors).toEqual([]);
+    sim2.stepBatch(10);
+    expect(sim2.state.registers.A).toBe(0x22);
+  });
+});

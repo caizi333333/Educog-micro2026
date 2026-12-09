@@ -80,6 +80,27 @@ function trackBadgeMeta(track: CourseTrackTag): { label: string; className: stri
   return null;
 }
 
+function renderInlineMarkdown(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code key={idx} className="rounded bg-white/10 px-1 py-0.5 font-mono text-[11px] text-cyan-200">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part;
+  });
+}
+
 function priorityBadgeClass(priority: CoreMindmapNode['examPriority']): string {
   if (priority === '高频大题') return 'border-rose-400/45 bg-rose-500/15 text-rose-200';
   if (priority === '核心必考') return 'border-sky-400/40 bg-sky-500/15 text-sky-200';
@@ -771,7 +792,7 @@ export function CoreCourseMindmapView({
               </span>
             </div>
             <h3 className="mt-2 text-base font-bold text-white">{selectedNode.title}</h3>
-            <p className="mt-1 text-xs leading-5 text-cyan-100/90">{selectedNode.tagline}</p>
+            <p className="mt-1 text-xs leading-5 text-cyan-100/90">{renderInlineMarkdown(selectedNode.tagline)}</p>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
               <span>阶段：{selectedStage?.title}</span>
               <span>·</span>
@@ -861,7 +882,7 @@ export function CoreCourseMindmapView({
                 {selectedNode.keyPoints.map((pt) => (
                   <li key={pt} className="flex items-start gap-1.5">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-300" />
-                    <span>{pt}</span>
+                    <span>{renderInlineMarkdown(pt)}</span>
                   </li>
                 ))}
               </ul>
@@ -884,7 +905,7 @@ export function CoreCourseMindmapView({
                 {selectedNode.difficulties.map((diff) => (
                   <li key={diff} className="flex items-start gap-1.5">
                     <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
-                    <span>{diff}</span>
+                    <span>{renderInlineMarkdown(diff)}</span>
                   </li>
                 ))}
               </ul>
@@ -912,7 +933,7 @@ export function CoreCourseMindmapView({
                 {selectedNode.examPoints.map((ex) => (
                   <li key={ex} className="flex items-start gap-1.5">
                     <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-300" />
-                    <span>{ex}</span>
+                    <span>{renderInlineMarkdown(ex)}</span>
                   </li>
                 ))}
               </ul>
@@ -942,14 +963,14 @@ export function CoreCourseMindmapView({
                 </div>
                 <div>
                   <span className="text-slate-400">课堂案例：</span>
-                  {selectedNode.ideology.caseTitle}
+                  {renderInlineMarkdown(selectedNode.ideology.caseTitle)}
                 </div>
                 <blockquote className="rounded border-l-2 border-emerald-300 bg-black/25 px-2.5 py-1.5 italic text-emerald-50">
-                  “{selectedNode.ideology.quote}”
+                  “{renderInlineMarkdown(selectedNode.ideology.quote)}”
                 </blockquote>
                 <div className="text-[11px] text-slate-300">
                   <span className="text-slate-400">育人目标：</span>
-                  {selectedNode.ideology.outcome}
+                  {renderInlineMarkdown(selectedNode.ideology.outcome)}
                 </div>
               </div>
             </div>

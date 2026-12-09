@@ -232,6 +232,7 @@ export function checkOperandLegality(
       }
       if (/^'.'$/.test(inner)) continue;              // 字符字面量 #'A'
       if (/^(LOW|HIGH)\s*\(/i.test(inner)) continue;  // 表达式（宽松放行）
+      if (/[+\-*/()]/.test(inner)) continue;          // 通用算术/括号表达式（运行期 evalExpr 求值）
       if (/^[A-Z_]\w*$/i.test(inner)) {
         if (!(ctx?.isDefinedSymbol?.(inner))) return `未定义的符号 "${inner}"`;
         continue;

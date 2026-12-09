@@ -403,9 +403,13 @@ export class Simulator {
     this.labels.set(name.toUpperCase(), addr);
   }
 
-  /** 标号查询：先按原文找，找不到再按大写找 */
+  /** 标号查询：先按原文/大写找标号，找不到再回退到 EQU/数值地址（支持 LJMP 0030H / EQU 目标） */
   private labelAddr(name: string): number | undefined {
-    return this.labels.get(name) ?? this.labels.get(name.toUpperCase());
+    const direct = this.labels.get(name) ?? this.labels.get(name.toUpperCase());
+    if (direct !== undefined) return direct;
+    const resolved = this.resolveSymbol(name);
+    const n = this.parseNumber(resolved);
+    return Number.isNaN(n) ? undefined : n;
   }
 
   private isWorkingRegisterName(operand: string): boolean {
@@ -1968,6 +1972,118 @@ export class Simulator {
     return Number.NaN;
   }
 
+  /** 递归下降算术表达式求值（支持数值、EQU符号、标号、$、+ - * /、括号、HIGH/LOW） */
+  private evalExpr(s: string, depth: number = 0): number {
+    if (depth > 8) return Number.NaN;
+    const src = s.trim();
+    if (!src) return Number.NaN;
+    let pos = 0;
+    const skipWs = () => {
+      while (pos < src.length && /\s/.test(src[pos])) pos++;
+    };
+    const parseAddSub = (): number => {
+      let left = parseMulDiv();
+      if (Number.isNaN(left)) return Number.NaN;
+      while (true) {
+        skipWs();
+        const ch = src[pos];
+        if (ch !== '+' && ch !== '-') break;
+        pos++;
+        const right = parseMulDiv();
+        if (Number.isNaN(right)) return Number.NaN;
+        left = ch === '+' ? left + right : left - right;
+      }
+      return left;
+    };
+    const parseMulDiv = (): number => {
+      let left = parseUnary();
+      if (Number.isNaN(left)) return Number.NaN;
+      while (true) {
+        skipWs();
+        const ch = src[pos];
+        if (ch !== '*' && ch !== '/') break;
+        pos++;
+        const right = parseUnary();
+        if (Number.isNaN(right)) return Number.NaN;
+        if (ch === '*') {
+          left = left * right;
+        } else {
+          if (right === 0) return Number.NaN;
+          left = Math.trunc(left / right);
+        }
+      }
+      return left;
+    };
+    const parseUnary = (): number => {
+      skipWs();
+      if (src[pos] === '+') {
+        pos++;
+        return parseUnary();
+      }
+      if (src[pos] === '-') {
+        pos++;
+        const v = parseUnary();
+        return Number.isNaN(v) ? Number.NaN : -v;
+      }
+      return parsePrimary();
+    };
+    const parsePrimary = (): number => {
+      skipWs();
+      if (pos >= src.length) return Number.NaN;
+      if (src[pos] === '(') {
+        pos++;
+        const v = parseAddSub();
+        skipWs();
+        if (src[pos] !== ')') return Number.NaN;
+        pos++;
+        return v;
+      }
+      if (src[pos] === '$') {
+        pos++;
+        return Number.isInteger(this.state.pc) ? this.state.pc : Number.NaN;
+      }
+      if (src[pos] === "'" && pos + 2 < src.length && src[pos + 2] === "'") {
+        const code = src.charCodeAt(pos + 1);
+        pos += 3;
+        return code;
+      }
+      const rest = src.slice(pos);
+      const numMatch = rest.match(/^(?:0x[0-9A-Fa-f]+|[0-9][0-9A-Fa-f]*[Hh]|[01]+[Bb](?![A-Za-z0-9_])|\d+)/);
+      if (numMatch) {
+        pos += numMatch[0].length;
+        return this.parseNumber(numMatch[0]);
+      }
+      const idMatch = rest.match(/^[A-Za-z_][A-Za-z0-9_]*/);
+      if (idMatch) {
+        const ident = idMatch[0];
+        const upper = ident.toUpperCase();
+        pos += ident.length;
+        skipWs();
+        if ((upper === 'HIGH' || upper === 'LOW') && src[pos] === '(') {
+          pos++;
+          const innerVal = parseAddSub();
+          skipWs();
+          if (src[pos] !== ')' || Number.isNaN(innerVal)) return Number.NaN;
+          pos++;
+          return upper === 'HIGH' ? (innerVal >> 8) & 0xFF : innerVal & 0xFF;
+        }
+        const symVal = this.symbols.get(ident) ?? this.symbols.get(upper);
+        if (symVal !== undefined) {
+          return this.evalExpr(symVal, depth + 1);
+        }
+        const lbl = this.labels.get(ident) ?? this.labels.get(upper);
+        if (lbl !== undefined) return lbl;
+        return Number.NaN;
+      }
+      return Number.NaN;
+    };
+
+    const result = parseAddSub();
+    skipWs();
+    if (pos !== src.length || Number.isNaN(result)) return Number.NaN;
+    return result;
+  }
+
   private getValue(operand: string | undefined): number {
     if (!operand) return 0;
 
@@ -1982,6 +2098,8 @@ export class Simulator {
         if (charVal !== null) return charVal;
         const parsed = this.parseNumber(inner);
         if (!Number.isNaN(parsed)) return parsed;
+        const exprVal = this.evalExpr(inner);
+        if (!Number.isNaN(exprVal)) return exprVal & 0xFF;
         // #LABEL：A51 取标号地址低字节（此前未解析标号，静默得 0）
         const lab = this.labelAddr(inner);
         if (lab !== undefined) return lab & 0xFF;
@@ -2209,17 +2327,22 @@ export class Simulator {
 
     // Special case: MOV DPTR, #data16 — 16-bit immediate to DPTR
     if (destUpper === 'DPTR' && src.startsWith('#')) {
-      let inner = src.substring(1);
+      const rawInner = src.substring(1);
       // Resolve symbol (e.g., #TAB → label address)
-      const labelAddr = this.labelAddr(inner);
+      const labelAddr = this.labelAddr(rawInner);
       let val16: number;
       if (labelAddr !== undefined) {
-        val16 = labelAddr;
+        val16 = labelAddr & 0xFFFF;
       } else {
-        inner = this.resolveSymbol(inner);
+        const inner = this.resolveSymbol(rawInner);
         const charVal = this.parseCharLiteral(inner);
         const parsed = charVal !== null ? charVal : this.parseNumber(inner);
-        val16 = Number.isNaN(parsed) ? 0 : parsed;
+        if (!Number.isNaN(parsed)) {
+          val16 = parsed & 0xFFFF;
+        } else {
+          const exprVal = this.evalExpr(rawInner);
+          val16 = Number.isNaN(exprVal) ? 0 : (exprVal & 0xFFFF);
+        }
       }
       this.state.registers.DPH = (val16 >> 8) & 0xFF;
       this.state.registers.DPL = val16 & 0xFF;

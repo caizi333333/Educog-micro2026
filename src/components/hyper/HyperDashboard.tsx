@@ -967,10 +967,10 @@ export function HyperDashboard() {
               <div className="mt-0.5 text-base font-semibold text-slate-50">{CURRENT_TEACHING_FOCUS.title}</div>
             </div>
             <Link
-              href="/lesson-notes?unit=6"
+              href="/lesson-notes?unit=8"
               className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-cyan-300 px-3.5 text-xs font-semibold text-[#001014] hover:bg-cyan-200"
             >
-              进入串口互动台 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              进入第 8 章互动台 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
