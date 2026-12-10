@@ -2247,7 +2247,8 @@ export function QuizClient(): React.JSX.Element {
     router.push(`/quiz?topic=${FINAL_OBJECTIVE_TOPIC_ID}`);
   };
   const isComprehensiveMode = !chapterFilter && !topicFilter;
-  const canEarlySubmit = supportsFlexibleMode && !hasPendingSubmission && answeredCount > 0 && answeredCount < shuffledQuestions.length;
+  // 自测卷与固定卷都允许提前交卷：模拟考试也允许提前交卷，按已作答评分并在报告中注明。
+  const canEarlySubmit = !hasPendingSubmission && answeredCount > 0 && answeredCount < shuffledQuestions.length;
   const encouragementText = hasPendingSubmission
     ? '正在等待确认上一次交卷回执，请直接重试核对'
     : answeredCount === 0
