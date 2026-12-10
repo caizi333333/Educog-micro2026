@@ -632,6 +632,7 @@ export const QUESTION_TYPE_STRATEGIES: readonly QuestionTypeStrategy[] = [
     what: '电路原理图/接线图：CD4051 多路开关扩展、ADC0809 接口、按键与数码管。',
     how: '先在草稿纸上标引脚名再连线；本页 D 节有通道定位计算器与三张点击自查清单，对照评分要点逐项打勾。',
     links: [
+      { label: '交互连线作图（净表判分）', href: '/wiring-exam' },
       { label: '下方作图10分特训', href: '#drawings' },
       { label: 'CD4051 连线闯关', href: '/resources/course/courseware/u8/u8-cd4051-wiring-game.html' },
       { label: 'ADC0809 连线闯关', href: '/resources/course/courseware/u8/u8-adc0809-wiring-game.html' },
