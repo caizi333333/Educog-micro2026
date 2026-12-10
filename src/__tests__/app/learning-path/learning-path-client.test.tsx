@@ -317,6 +317,21 @@ describe('LearningPathClient weak-area evidence priority', () => {
     expect(screen.getByRole('button', { name: '重新读取测评记录' })).toBeEnabled();
   });
 
+  it('keeps extension-chapter weak areas out of the final-exam revision path with a deferred notice', async () => {
+    configureFetch(['5.3', '9.1', '8.1.4']);
+
+    render(<LearningPathClient />);
+
+    // 考纲内第5章薄弱点正常生成路径步骤
+    expect(await screen.findByText('5.3概念校准')).toBeInTheDocument();
+    // 平台 9 章(系统设计)与 ch8 LCD 节点(8.1.4 LCD12864,命中拓展关键词)不生成路径步骤
+    expect(screen.queryByText('9.1概念校准')).not.toBeInTheDocument();
+    expect(screen.queryByText('8.1.4概念校准')).not.toBeInTheDocument();
+    // 页面上给出暂缓说明与标注
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('已暂缓进入默认复习路径'));
+    expect(document.body.textContent ?? '').toContain('拓展 · 期末暂缓');
+  });
+
   it('does not recover cached assessment data while authentication is hydrating', () => {
     storage.set('assessment-results-test-user-id', JSON.stringify({
       timestamp: new Date().toISOString(),

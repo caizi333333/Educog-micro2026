@@ -25,6 +25,8 @@ export function quizExamScope(chapter: number, questionText: string): ExamScope 
   return EXAM_OUT_PATTERN.test(questionText) ? 'extension' : 'exam';
 }
 
+
+
 /**
  * 主观题（3084 大纲章号口径）期末范围判定。
  * ch10 电机控制、ch11 系统设计不在 2026 秋红线内；其余按题面关键词判定。

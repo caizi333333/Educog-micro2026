@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { SHOW_DATA_PROVENANCE_NOTICE } from '@/lib/env';
 import { useEffect, useMemo, useState, type ComponentType, type JSX, type ReactNode } from 'react';
 import { z } from 'zod';
+import { quizExamScope } from '@/lib/exam-scope';
 import { getStoredAccessToken } from '@/lib/auth-storage';
 import { WORKSHOP_PRIMARY } from '@/lib/workshop-rollout';
 import {
@@ -462,17 +463,23 @@ function AssessmentRecoveryErrorState({ message, onRetry }: { message: string; o
   );
 }
 
-function AreaCard({ profile }: { profile: AreaProfile }): JSX.Element {
+function AreaCard({ profile, extension = false }: { profile: AreaProfile; extension?: boolean }): JSX.Element {
   return (
-    <div className="rounded-md border border-white/[0.08] bg-black/20 p-3">
+    <div className={extension ? 'rounded-md border border-white/[0.06] bg-black/10 p-3 opacity-70' : 'rounded-md border border-white/[0.08] bg-black/20 p-3'}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="font-medium text-slate-100">{profile.area}</div>
           <div className="mt-1 text-xs text-slate-400">CH{profile.chapter} · {profile.chapterTitle}</div>
         </div>
-        <span className="rounded border border-amber-300/25 bg-amber-300/[0.08] px-2 py-1 font-mono text-[10px] text-amber-100">
-          待补强
-        </span>
+        {extension ? (
+          <span className="rounded border border-slate-400/25 bg-slate-400/[0.08] px-2 py-1 font-mono text-[10px] text-slate-300">
+            拓展 · 期末暂缓
+          </span>
+        ) : (
+          <span className="rounded border border-amber-300/25 bg-amber-300/[0.08] px-2 py-1 font-mono text-[10px] text-amber-100">
+            待补强
+          </span>
+        )}
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
         <div className="rounded border border-white/[0.08] bg-white/[0.035] p-2">
@@ -835,7 +842,14 @@ export function LearningPathClient({
   useEffect(() => {
     if (accessErrorStatus || dataStatus !== 'ready' || !weakAreas || plan || isGenerating) return;
 
-    if (weakAreas.length === 0) {
+    // 期末口径：只用考纲内薄弱点驱动复习路径；拓展方向（4/9/10 章及超纲关键词）期末暂缓。
+    const examWeakAreas = weakAreas.filter((area) => {
+      const profile = buildAreaProfile(area, progress, experiments, knowledgePoints);
+      const text = `${area} ${profile.primaryPoint?.name ?? ''} ${profile.chapterTitle ?? ''}`;
+      return quizExamScope(profile.chapter, text) === 'exam';
+    });
+
+    if (examWeakAreas.length === 0) {
       setPlan(buildAdvancedPlan());
       return;
     }
@@ -843,7 +857,7 @@ export function LearningPathClient({
     async function fetchPlan(): Promise<void> {
       if (!weakAreas) return;
       setIsGenerating(true);
-      const cacheKey = `learningPlan_${user?.id ?? 'anonymous'}_${focusQuizId ?? 'default'}_${weakAreas.join('_')}`;
+      const cacheKey = `learningPlan_${user?.id ?? 'anonymous'}_${focusQuizId ?? 'default'}_${examWeakAreas.join('_')}`;
 
       try {
         const cachedPlan = localStorage.getItem(cacheKey);
@@ -860,24 +874,37 @@ export function LearningPathClient({
           localStorage.removeItem(`${cacheKey}_time`);
         }
 
-        const fallbackPlan = buildFallbackPlan(weakAreas, experiments, knowledgePoints, focusQuizId);
+        const fallbackPlan = buildFallbackPlan(examWeakAreas, experiments, knowledgePoints, focusQuizId);
         setPlan(fallbackPlan);
         localStorage.setItem(cacheKey, JSON.stringify(fallbackPlan));
         localStorage.setItem(`${cacheKey}_time`, Date.now().toString());
       } catch (error) {
         console.error('Failed to generate learning plan:', error);
-        setPlan(buildFallbackPlan(weakAreas, experiments, knowledgePoints, focusQuizId));
+        setPlan(buildFallbackPlan(examWeakAreas, experiments, knowledgePoints, focusQuizId));
       } finally {
         setIsGenerating(false);
       }
     }
 
     fetchPlan();
-  }, [accessErrorStatus, dataStatus, focusQuizId, weakAreas, plan, isGenerating, experiments, knowledgePoints, user?.id]);
+  }, [accessErrorStatus, dataStatus, focusQuizId, weakAreas, plan, isGenerating, experiments, knowledgePoints, progress, user?.id]);
 
   const areaProfiles = useMemo(() => {
     return (weakAreas ?? []).map((area) => buildAreaProfile(area, progress, experiments, knowledgePoints));
   }, [progress, weakAreas, experiments, knowledgePoints]);
+
+  // 期末口径二分：平台 4/9/10 章（C语言/系统设计/前沿）与命中拓展关键词的薄弱点
+  // 期末不考，不驱动默认复习路径；保留清单在页面上标注「拓展 · 期末暂缓」。
+  const scopedWeakAreas = useMemo(() => {
+    const exam: string[] = [];
+    const deferred: { area: string; chapter: number; chapterTitle: string }[] = [];
+    areaProfiles.forEach((profile) => {
+      const text = `${profile.area} ${profile.primaryPoint?.name ?? ''} ${profile.chapterTitle ?? ''}`;
+      if (quizExamScope(profile.chapter, text) === 'exam') exam.push(profile.area);
+      else deferred.push({ area: profile.area, chapter: profile.chapter, chapterTitle: profile.chapterTitle });
+    });
+    return { exam, deferred };
+  }, [areaProfiles]);
 
   const filteredSteps = useMemo(() => {
     const steps = plan?.plan ?? [];
@@ -998,6 +1025,14 @@ export function LearningPathClient({
         </Link>
       </div>
 
+      {scopedWeakAreas.deferred.length > 0 && (
+        <div role="note" className="mx-4 mt-4 rounded-md border border-slate-400/20 bg-slate-400/[0.06] px-4 py-3 text-sm leading-6 text-slate-300 md:mx-6">
+          按 2026 秋期末口径，{scopedWeakAreas.deferred.length} 个薄弱方向属于拓展内容（期末不考），已暂缓进入默认复习路径：
+          {scopedWeakAreas.deferred.map((d) => `${d.area}（第${d.chapter}章）`).join('、')}。
+          期末后仍可在知识图谱与实验仿真中继续学习。
+        </div>
+      )}
+
       {unverifiedHintCount > 0 && recoverySource === null && (
         <div role="status" className="mx-4 mt-4 rounded-md border border-amber-300/25 bg-amber-300/[0.07] px-4 py-3 text-sm leading-6 text-amber-50 md:mx-6">
           收到 {unverifiedHintCount} 个网址或本机恢复线索，但尚未与服务端测评记录核验，因此不作为正式薄弱点，也不会据此生成诊断路径。请重新读取或完成一次测评。
@@ -1069,7 +1104,13 @@ export function LearningPathClient({
 
               <div className="mt-4 space-y-2">
                 {areaProfiles.length > 0 ? (
-                  areaProfiles.map((profile) => <AreaCard key={profile.area} profile={profile} />)
+                  areaProfiles.map((profile) => (
+                    <AreaCard
+                      key={profile.area}
+                      profile={profile}
+                      extension={scopedWeakAreas.deferred.some((d) => d.area === profile.area)}
+                    />
+                  ))
                 ) : (
                   <div className="rounded-md border border-emerald-300/20 bg-emerald-300/[0.06] p-3 text-sm leading-6 text-emerald-100">
                     <p>没有薄弱点，建议进入综合项目训练。</p>
