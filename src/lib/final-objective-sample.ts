@@ -46,6 +46,21 @@ import {
 } from '@/lib/comprehensive-sample';
 
 export const FINAL_OBJECTIVE_TOPIC_ID = 'final-objective';
+
+/**
+ * 一键组卷种子格式：字母数字开头，可含连字符，最长 64。
+ * 客户端每次「换一套卷」生成新种子；服务端按同一种子重推同一卷面判分。
+ */
+export const FINAL_OBJECTIVE_SEED_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/i;
+
+/** 合法则原样返回，空值返回 null，非法抛错——调用方按需要转 400。 */
+export function normalizeFinalObjectiveSeed(raw: string | null | undefined): string | null {
+  if (raw === null || raw === undefined || raw === '') return null;
+  if (!FINAL_OBJECTIVE_SEED_PATTERN.test(raw)) {
+    throw new Error('期末客观模拟种子格式无效');
+  }
+  return raw;
+}
 export const FINAL_OBJECTIVE_QUIZ_ID = 'quiz-final-objective';
 export const FINAL_OBJECTIVE_SAMPLE_SEED = 'final-objective-v4';
 

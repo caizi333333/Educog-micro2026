@@ -20,6 +20,7 @@ import {
 import {
   FINAL_OBJECTIVE_CHOICE_COUNT,
   FINAL_OBJECTIVE_QUIZ_ID,
+  FINAL_OBJECTIVE_SEED_PATTERN,
   FINAL_OBJECTIVE_TOPIC_ID,
 } from '@/lib/final-objective-sample';
 import { examTagFor } from '@/lib/exam-scope';
@@ -509,6 +510,7 @@ export function QuizClient(): React.JSX.Element {
   const rawTopicFilter = searchParams?.get('topic') ?? null;
   const rawModeFilter = searchParams?.get('mode') ?? null;
   const rawChapterFilter = searchParams?.get('chapter') ?? null;
+  const rawSeedFilter = searchParams?.get('seed') ?? null;
   const requestedAttemptId = searchParams?.get('attemptId') ?? null;
   const filterValidationError = useMemo((): string | null => {
     if (requestedAttemptId !== null && (requestedAttemptId.trim().length === 0 || requestedAttemptId.length > 128)) {
@@ -532,8 +534,21 @@ export function QuizClient(): React.JSX.Element {
         return '测评链接中的章节编号无效，请返回课程页重新进入。';
       }
     }
+    if (rawSeedFilter !== null && rawTopicFilter !== FINAL_OBJECTIVE_TOPIC_ID) {
+      return '组卷编号只能与期末客观模拟同时使用。';
+    }
+    if (rawSeedFilter !== null && !FINAL_OBJECTIVE_SEED_PATTERN.test(rawSeedFilter)) {
+      return '测评链接中的组卷编号无效，请重新组卷。';
+    }
     return null;
-  }, [rawChapterFilter, rawModeFilter, rawTopicFilter, requestedAttemptId]);
+  }, [rawChapterFilter, rawModeFilter, rawTopicFilter, rawSeedFilter, requestedAttemptId]);
+
+  // 一键组卷：仅期末客观模拟使用；非法/缺失时回落 null（发布种子标准卷）。
+  const finalObjectiveSeed = useMemo(() => {
+    if (rawTopicFilter !== FINAL_OBJECTIVE_TOPIC_ID) return null;
+    if (!rawSeedFilter || !FINAL_OBJECTIVE_SEED_PATTERN.test(rawSeedFilter)) return null;
+    return rawSeedFilter;
+  }, [rawSeedFilter, rawTopicFilter]);
 
   const chapterFilter = useMemo((): number | null => {
     const raw = rawChapterFilter;
@@ -577,9 +592,10 @@ export function QuizClient(): React.JSX.Element {
   );
 
   // 首测、再次测评和其他试卷分别保存草稿，刷新后可恢复且不会串卷。
+  // 期末客观模拟带组卷种子时按种子分卷存草稿：换卷互不影响，回旧链接可续答。
   const quizSessionKey = taskPathId
     ? `${resolvedQuizId}-${assessmentMode}-task-${taskPathId}`
-    : `${resolvedQuizId}-${assessmentMode}`;
+    : `${resolvedQuizId}-${assessmentMode}${finalObjectiveSeed ? `-seed-${finalObjectiveSeed}` : ''}`;
   const currentQuizContext = `${user?.id ?? 'anonymous'}:${quizSessionKey}:${requestedAttemptId ?? 'active'}`;
   const currentQuizContextRef = useRef(currentQuizContext);
   currentQuizContextRef.current = currentQuizContext;
@@ -712,6 +728,7 @@ export function QuizClient(): React.JSX.Element {
         if (topicFilter) params.set('topic', topicFilter);
         if (chapterFilter !== null) params.set('chapter', String(chapterFilter));
         if (topicFilter === ADDRESSING_TOPIC_ID) params.set('mode', assessmentMode);
+        if (topicFilter === FINAL_OBJECTIVE_TOPIC_ID && finalObjectiveSeed) params.set('seed', finalObjectiveSeed);
         if (showExtension) params.set('ext', '1');
         const query = params.toString();
         const res = await fetchQuizRequest(
@@ -751,7 +768,7 @@ export function QuizClient(): React.JSX.Element {
     setQuizQuestions([]);
     void loadQuestions();
     return (): void => { active = false; };
-  }, [assessmentMode, chapterFilter, filterValidationError, requestedAttemptId, showExtension, topicFilter]);
+  }, [assessmentMode, chapterFilter, filterValidationError, finalObjectiveSeed, requestedAttemptId, showExtension, topicFilter]);
 
   useEffect(() => {
     let active = true;
@@ -1259,6 +1276,7 @@ export function QuizClient(): React.JSX.Element {
             quizId: resolvedQuizId,
             assessmentMode,
             topicId: topicFilter,
+            questionSetSeed: topicFilter === FINAL_OBJECTIVE_TOPIC_ID && finalObjectiveSeed ? finalObjectiveSeed : undefined,
             moduleId: topicFilter === ADDRESSING_TOPIC_ID
               ? 'module-1'
               : topicFilter === AI_LITERACY_TOPIC_ID
@@ -2212,6 +2230,22 @@ export function QuizClient(): React.JSX.Element {
 
 
   const totalFinalObjectiveCount = FINAL_OBJECTIVE_CHOICE_COUNT;
+
+  // 一键组卷：时间戳+随机尾部生成新种子，push 进历史（后退可回上一套卷续答）。
+  const regenerateFinalObjectivePaper = (): void => {
+    if (submissionResult) {
+      // 已交卷的卷面随时可换，无需确认
+    } else if (answeredCount > 0) {
+      const ok = window.confirm('换一套卷会生成全新题目。当前卷的作答已按卷面编号自动保存，浏览器后退即可回到本卷续答。确认换卷？');
+      if (!ok) return;
+    }
+    const serial = Date.now().toString(36);
+    const rand = Math.random().toString(36).slice(2, 8);
+    router.push(`/quiz?topic=${FINAL_OBJECTIVE_TOPIC_ID}&seed=s${serial}-${rand}`);
+  };
+  const backToFinalObjectiveStandard = (): void => {
+    router.push(`/quiz?topic=${FINAL_OBJECTIVE_TOPIC_ID}`);
+  };
   const isComprehensiveMode = !chapterFilter && !topicFilter;
   const canEarlySubmit = supportsFlexibleMode && !hasPendingSubmission && answeredCount > 0 && answeredCount < shuffledQuestions.length;
   const encouragementText = hasPendingSubmission
@@ -2435,9 +2469,28 @@ export function QuizClient(): React.JSX.Element {
           </div>
 
           {topicFilter === FINAL_OBJECTIVE_TOPIC_ID && (
-            <p className="mt-1.5 text-xs text-slate-400">
-              {FINAL_OBJECTIVE_CHOICE_COUNT} 道单选，80C51 口径、不计时。
-            </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-400">
+              <span>
+                {FINAL_OBJECTIVE_CHOICE_COUNT} 道单选，80C51 口径、不计时。
+                {finalObjectiveSeed ? `本卷编号 ${finalObjectiveSeed}` : '本卷为标准卷'}
+              </span>
+              <button
+                type="button"
+                onClick={regenerateFinalObjectivePaper}
+                className="rounded-full border border-cyan-300/40 bg-cyan-300/10 px-2.5 py-0.5 font-medium text-cyan-200 transition hover:border-cyan-200/60 hover:bg-cyan-300/20"
+              >
+                换一套卷
+              </button>
+              {finalObjectiveSeed && (
+                <button
+                  type="button"
+                  onClick={backToFinalObjectiveStandard}
+                  className="rounded-full border border-white/[0.12] px-2.5 py-0.5 text-slate-400 transition hover:border-white/25 hover:text-slate-200"
+                >
+                  回标准卷
+                </button>
+              )}
+            </div>
           )}
 
           {/* Interactive Segmented Progress Rail */}

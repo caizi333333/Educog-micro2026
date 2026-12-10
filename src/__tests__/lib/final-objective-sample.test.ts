@@ -217,6 +217,53 @@ describe('期末客观模拟蓝图抽样', () => {
     expect(answer(626)).toBe(byte(0x08 | 0x10));
   });
 
+  it('一键组卷种子横扫：50 组种子卷面全部合规，零低级错误', () => {
+    // 学生看不到低级错误是底线：任意种子生成的卷子必须满员、题型合法、
+    // 答案在选项内、解析齐全、题干族不重复、且在考纲内。
+    const seeds = Array.from({ length: 50 }, (_, index) => `sweep-test-seed-${index + 1}`);
+    const papers = seeds.map((seed) => selectFinalObjectivePaper(quizQuestions, { seed }));
+    const compositions = new Set<string>();
+    for (const paper of papers) {
+      expect(paper).toHaveLength(FINAL_OBJECTIVE_PAPER_LENGTH);
+      const ids = paper.map((pick) => pick.question.id);
+      expect(new Set(ids).size).toBe(FINAL_OBJECTIVE_PAPER_LENGTH);
+      expect(new Set(paper.map((pick) => comprehensiveStemFamily(pick.question))).size).toBe(FINAL_OBJECTIVE_PAPER_LENGTH);
+      for (const pick of paper) {
+        expect(pick.question.type).toBe('multiple-choice');
+        if (pick.question.type !== 'multiple-choice') continue;
+        expect(isJudgmentOptionPair(pick.question.options)).toBe(false);
+        expect(pick.question.options?.length ?? 0).toBeGreaterThanOrEqual(3);
+        expect(pick.question.options).toContain(pick.question.correctAnswer);
+        expect(typeof pick.question.correctAnswer).toBe('string');
+        expect((pick.question.correctAnswer ?? '').trim().length).toBeGreaterThan(0);
+        expect((pick.question.explanation ?? '').trim().length).toBeGreaterThan(10);
+      }
+      compositions.add(ids.join(','));
+    }
+    // 50 组种子里至少出现 45 种不同卷面——组卷熵足够，学生不会总是撞见同一套。
+    expect(compositions.size).toBeGreaterThanOrEqual(45);
+  });
+
+  it('同一种子卷面逐题一致（判分闭环的前提）', () => {
+    for (const seed of ['sabc1234-x1y2z3', 's9z8y7x6-qwerty']) {
+      const first = selectFinalObjectivePaper(quizQuestions, { seed }).map((pick) => pick.question.id);
+      const second = selectFinalObjectivePaper(quizQuestions, { seed }).map((pick) => pick.question.id);
+      expect(first).toEqual(second);
+    }
+    // 缺省种子即发布卷
+    expect(selectFinalObjectivePaper(quizQuestions).map((pick) => pick.question.id)).toEqual(PUBLISHED_FINAL_OBJECTIVE_IDS);
+  });
+
+  it('组卷种子校验：合法放行、空值回落、非法抛错', async () => {
+    const { normalizeFinalObjectiveSeed } = await import('@/lib/final-objective-sample');
+    expect(normalizeFinalObjectiveSeed(null)).toBeNull();
+    expect(normalizeFinalObjectiveSeed('')).toBeNull();
+    expect(normalizeFinalObjectiveSeed('sabc-def123')).toBe('sabc-def123');
+    expect(() => normalizeFinalObjectiveSeed('bad seed!')).toThrow();
+    expect(() => normalizeFinalObjectiveSeed('-leading-hyphen')).toThrow();
+    expect(() => normalizeFinalObjectiveSeed('x'.repeat(65))).toThrow();
+  });
+
   it('题库抽空或新座位没有变体时明确报出缺题座位，而不是交一张短卷', () => {
     expect(() => selectFinalObjectivePaper([])).toThrow(/choice-dac|没有可抽题目/);
     const withoutNewVariants = quizQuestions.filter((question) => question.id < 605);

@@ -582,10 +582,10 @@ export const QUESTION_TYPE_STRATEGIES: readonly QuestionTypeStrategy[] = [
     title: '单选题',
     score: '30 题 × 1 分 = 30 分',
     what: '覆盖第 1~9 章全部考点：数制编码、结构、指令合法性、中断向量、定时初值、串口波特率、CD4051/DAC0832/ADC0809、LED/按键。',
-    how: '题量最大、考点密、陷阱多：「下列说法正确/错误的是」类题要逐字读选项；片选地址、波特率、初值计算要动手算一遍，不能凭印象。',
+    how: '题量最大、考点密、陷阱多：「下列说法正确/错误的是」类题要逐字读选项；片选地址、波特率、初值计算要动手算一遍，不能凭印象。期末客观模拟支持无限换卷，一套练熟换一套，把 26 个考点座位逐个吃透。',
     links: [
       { label: '综合测评（抽样卷）', href: '/quiz' },
-      { label: '期末客观模拟 26 题', href: '/quiz?topic=final-objective' },
+      { label: '期末客观模拟（26 题 · 可无限换卷）', href: '/quiz?topic=final-objective' },
       { label: '按章刷题', href: '/quiz?chapter=8' },
     ],
   },

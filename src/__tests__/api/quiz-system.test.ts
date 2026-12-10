@@ -13,7 +13,7 @@ import { calculateQuizPoints } from '@/lib/points-system';
 import { checkAchievementsForQuiz } from '@/lib/achievement-checker';
 import { getComprehensiveQuestions, getFinalObjectiveQuestions, quizQuestions, type Question } from '@/lib/quiz-data';
 import { quizExamScope } from '@/lib/exam-scope';
-import { FINAL_OBJECTIVE_PAPER_LENGTH, FINAL_OBJECTIVE_SAMPLE_SEED } from '@/lib/final-objective-sample';
+import { FINAL_OBJECTIVE_PAPER_LENGTH, FINAL_OBJECTIVE_SAMPLE_SEED, selectFinalObjectivePaper } from '@/lib/final-objective-sample';
 import {
   ADDRESSING_TASK_PRESET,
   AI_LITERACY_QUESTION_IDS,
@@ -190,6 +190,23 @@ describe('Quiz System API Tests', () => {
       expect(body.data.filter((question: { options?: string[] }) => question.options?.join('|') === '正确|错误')).toHaveLength(0);
     });
 
+    it('期末客观模拟支持自定义组卷种子：卷面与回显随种子而变', async () => {
+      const seed = 'stest1234-abcd56';
+      const expected = selectFinalObjectivePaper(quizQuestions, { seed }).map((pick) => pick.question);
+      const response = await getQuizQuestions(classroomQuestionRequest(`http://localhost/api/quiz/questions?topic=final-objective&seed=${seed}`));
+      const body = await response.json();
+      expect(response.status).toBe(200);
+      expect(body.questionSetVersion).toBe(seed);
+      expect(body.sampleSize).toEqual({ questions: FINAL_OBJECTIVE_PAPER_LENGTH });
+      expect(body.data.map((question: { id: number }) => question.id)).toEqual(expected.map((question) => question.id));
+      // 与发布卷不全相同（大概率事件，本种子已实测不同）
+      expect(body.data.map((question: { id: number }) => question.id)).not.toEqual(getFinalObjectiveQuestions().map((question) => question.id));
+      // 无种子时回退发布卷（向后兼容）
+      const fallback = await getQuizQuestions(classroomQuestionRequest('http://localhost/api/quiz/questions?topic=final-objective'));
+      const fallbackBody = await fallback.json();
+      expect(fallbackBody.questionSetVersion).toBe(FINAL_OBJECTIVE_SAMPLE_SEED);
+    });
+
     it('AI素养情境测评应只返回五个10.5子节点题且不泄露答案', async () => {
       const response = await getQuizQuestions(classroomQuestionRequest('http://localhost/api/quiz/questions?topic=ai-literacy'));
       const data = (await response.json()).data;
@@ -204,6 +221,8 @@ describe('Quiz System API Tests', () => {
       ['http://localhost/api/quiz/questions?mode=retest', '测评阶段必须与专项主题同时使用'],
       ['http://localhost/api/quiz/questions?mode=final-objective', '测评阶段无效'],
       ['http://localhost/api/quiz/questions?topic=final-objective&chapter=2', '专项测评与章节测评不能同时指定'],
+      ['http://localhost/api/quiz/questions?topic=final-objective&seed=bad%20seed!', '组卷种子格式无效'],
+      ['http://localhost/api/quiz/questions?chapter=3&seed=sabc-def1', '组卷种子只能与期末客观模拟同时使用'],
       ['http://localhost/api/quiz/questions?chapter=11', '章节编号必须为 1-10'],
       ['http://localhost/api/quiz/questions?topic=addressing-modes&chapter=3', '专项测评与章节测评不能同时指定'],
     ])('无效题卷参数应明确拒绝：%s', async (url, expectedError) => {
@@ -546,6 +565,85 @@ describe('Quiz System API Tests', () => {
         score: 100,
       });
       expect(mockPrisma.learningProgress.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('一键组卷提交：服务端按种子重推卷面判分，版本号落库', async () => {
+      const seed = 'ssubmit99-z9y8x7';
+      const official = selectFinalObjectivePaper(quizQuestions, { seed }).map((pick) => pick.question);
+      const answers = Object.fromEntries(official.map((question) => [String(question.id), question.correctAnswer]));
+      setupPrismaMock(mockPrisma, 'quizAttempt', 'create', { id: 'seeded-attempt' } as any);
+      setupPrismaMock(mockPrisma, 'userActivity', 'create', {} as any);
+      setupPrismaMock(mockPrisma, 'userPointsTransaction', 'create', {} as any);
+      setupPrismaMock(mockPrisma, 'user', 'update', {} as any);
+      setupPrismaMock(mockPrisma, 'learningProgress', 'findUnique', null);
+      const response = await submitQuiz(new NextRequest('http://localhost/api/quiz/submit', {
+        method: 'POST',
+        headers: { authorization: 'Bearer valid-token', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          expectedUserId: 'test-user-id',
+          quizId: 'quiz-final-objective',
+          topicId: 'final-objective',
+          assessmentMode: 'initial',
+          score: 0,
+          questionSetSeed: seed,
+          questionOrderIds: official.map((question) => question.id),
+          answers,
+        }),
+      }));
+      const body = await response.json();
+      expect(response.status).toBe(200);
+      expect(body.score).toBe(100);
+      const activityDetails = JSON.parse((mockPrisma.userActivity.create as jest.Mock).mock.calls[0][0].data.details);
+      expect(activityDetails).toMatchObject({ questionSetVersion: seed, score: 100 });
+    });
+
+    it('一键组卷种子错配与非法格式的提交均被拒绝', async () => {
+      // 答的是发布卷，却按自定义种子提交：重推卷面不同，必有题未作答 → 400
+      const publishedAnswers = Object.fromEntries(
+        getFinalObjectiveQuestions().map((question) => [String(question.id), question.correctAnswer]),
+      );
+      const mismatched = await submitQuiz(new NextRequest('http://localhost/api/quiz/submit', {
+        method: 'POST',
+        headers: { authorization: 'Bearer valid-token', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          expectedUserId: 'test-user-id',
+          quizId: 'quiz-final-objective',
+          topicId: 'final-objective',
+          score: 0,
+          questionSetSeed: 'ssubmit99-z9y8x7',
+          answers: publishedAnswers,
+        }),
+      }));
+      expect(mismatched.status).toBe(400);
+
+      const badSeed = await submitQuiz(new NextRequest('http://localhost/api/quiz/submit', {
+        method: 'POST',
+        headers: { authorization: 'Bearer valid-token', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          expectedUserId: 'test-user-id',
+          quizId: 'quiz-final-objective',
+          topicId: 'final-objective',
+          score: 0,
+          questionSetSeed: 'bad seed!',
+          answers: publishedAnswers,
+        }),
+      }));
+      expect(badSeed.status).toBe(400);
+
+      const wrongTopic = await submitQuiz(new NextRequest('http://localhost/api/quiz/submit', {
+        method: 'POST',
+        headers: { authorization: 'Bearer valid-token', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          expectedUserId: 'test-user-id',
+          quizId: 'quiz-ch3',
+          moduleId: 'module-2',
+          chapterId: 'ch3',
+          score: 0,
+          questionSetSeed: 'sabc-def1',
+          answers: { '1': 'x' },
+        }),
+      }));
+      expect(wrongTopic.status).toBe(400);
     });
 
     it('寻址方式专项测评应由服务端按正式题库重新判分', async () => {

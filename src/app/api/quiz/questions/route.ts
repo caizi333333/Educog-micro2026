@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getComprehensiveQuestions, getFinalObjectiveQuestions, quizQuestions, toPublicQuestion, type Question } from '@/lib/quiz-data';
-import { FINAL_OBJECTIVE_SAMPLE_SEED, FINAL_OBJECTIVE_TOPIC_ID } from '@/lib/final-objective-sample';
+import { getComprehensiveQuestions, quizQuestions, toPublicQuestion, type Question } from '@/lib/quiz-data';
+import { FINAL_OBJECTIVE_SAMPLE_SEED, FINAL_OBJECTIVE_TOPIC_ID, normalizeFinalObjectiveSeed, selectFinalObjectivePaper } from '@/lib/final-objective-sample';
 import {
   ADDRESSING_QUESTION_SET_VERSION,
   ADDRESSING_TOPIC_ID,
@@ -50,6 +50,20 @@ export async function GET(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: '章节编号必须为 1-10' }, { status: 400 });
   }
 
+  // 一键组卷：seed 仅允许与期末客观模拟同用；缺省回退发布种子（首张卷全班一致）。
+  const seedRaw = searchParams.get('seed');
+  if (seedRaw !== null && topic !== FINAL_OBJECTIVE_TOPIC_ID) {
+    return NextResponse.json({ error: '组卷种子只能与期末客观模拟同时使用' }, { status: 400 });
+  }
+  let finalObjectiveSeed = FINAL_OBJECTIVE_SAMPLE_SEED;
+  if (topic === FINAL_OBJECTIVE_TOPIC_ID) {
+    try {
+      finalObjectiveSeed = normalizeFinalObjectiveSeed(seedRaw) ?? FINAL_OBJECTIVE_SAMPLE_SEED;
+    } catch {
+      return NextResponse.json({ error: '组卷种子格式无效' }, { status: 400 });
+    }
+  }
+
   // 期末范围过滤只作用于综合卷与按章练习；固定题集原样下发。
   const examFilterable = topic === null;
 
@@ -62,7 +76,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     const allowedIds = new Set(getAiLiteracyQuestionIds());
     selected = quizQuestions.filter((question) => allowedIds.has(question.id));
   } else if (topic === FINAL_OBJECTIVE_TOPIC_ID) {
-    selected = getFinalObjectiveQuestions();
+    selected = selectFinalObjectivePaper(quizQuestions, { seed: finalObjectiveSeed }).map((pick) => pick.question);
   } else if (chapter !== null) {
     selected = quizQuestions.filter((question) => question.chapter === chapter);
   }
@@ -82,7 +96,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       questionSetVersion: topic === ADDRESSING_TOPIC_ID
         ? ADDRESSING_QUESTION_SET_VERSION
         : topic === FINAL_OBJECTIVE_TOPIC_ID
-          ? FINAL_OBJECTIVE_SAMPLE_SEED
+          ? finalObjectiveSeed
           : null,
       data: selected.map(toPublicQuestion),
     },

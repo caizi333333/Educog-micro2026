@@ -5,8 +5,8 @@ import { prisma } from '@/lib/prisma';
 import { calculateQuizPoints } from '@/lib/points-system';
 import { checkAchievementsForQuiz } from '@/lib/achievement-checker';
 import { getActiveClassIdForUser, normalizeLearningEventInput } from '@/lib/classroom';
-import { getComprehensiveQuestions, getFinalObjectiveQuestions, quizQuestions, toPublicQuestion, type QuestionSource } from '@/lib/quiz-data';
-import { FINAL_OBJECTIVE_QUIZ_ID, FINAL_OBJECTIVE_SAMPLE_SEED, FINAL_OBJECTIVE_TOPIC_ID } from '@/lib/final-objective-sample';
+import { getComprehensiveQuestions, quizQuestions, toPublicQuestion, type QuestionSource } from '@/lib/quiz-data';
+import { FINAL_OBJECTIVE_QUIZ_ID, FINAL_OBJECTIVE_SAMPLE_SEED, FINAL_OBJECTIVE_TOPIC_ID, normalizeFinalObjectiveSeed, selectFinalObjectivePaper } from '@/lib/final-objective-sample';
 import { createHash } from 'node:crypto';
 import { getDataProvenance } from '@/lib/env';
 import {
@@ -49,6 +49,7 @@ const quizSubmitSchema = z.object({
   attemptId: optionalTrimmedString(128),
   pathId: optionalTrimmedString(128),
   questionOrderIds: z.array(z.number().int().positive()).min(1).max(2_000).optional(),
+  questionSetSeed: optionalTrimmedString(80),
   allowPartial: z.boolean().optional(),
 });
 
@@ -191,6 +192,18 @@ export async function POST(request: Request): Promise<NextResponse> {
     } = parsedData.data;
     const assessmentMode = parsedData.data.assessmentMode === 'retest' ? 'retest' : 'initial';
     const requestedTopicId = parsedData.data.topicId ?? null;
+    // 一键组卷种子：仅期末客观模拟使用，非法格式直接拒绝；缺省回退发布种子兼容在途试卷。
+    let finalObjectiveSeed = FINAL_OBJECTIVE_SAMPLE_SEED;
+    if (parsedData.data.questionSetSeed) {
+      try {
+        finalObjectiveSeed = normalizeFinalObjectiveSeed(parsedData.data.questionSetSeed) ?? FINAL_OBJECTIVE_SAMPLE_SEED;
+      } catch {
+        return NextResponse.json({ error: '组卷种子格式无效' }, { status: 400 });
+      }
+      if (requestedTopicId !== FINAL_OBJECTIVE_TOPIC_ID) {
+        return NextResponse.json({ error: '组卷种子只能与期末客观模拟同时使用' }, { status: 400 });
+      }
+    }
     if (requestedTopicId && requestedTopicId !== ADDRESSING_TOPIC_ID && requestedTopicId !== AI_LITERACY_TOPIC_ID && requestedTopicId !== FINAL_OBJECTIVE_TOPIC_ID) {
       return NextResponse.json({ error: '不支持的测评主题' }, { status: 400 });
     }
@@ -346,7 +359,8 @@ export async function POST(request: Request): Promise<NextResponse> {
       if (topicId !== FINAL_OBJECTIVE_TOPIC_ID || moduleId || chapterId) {
         return NextResponse.json({ error: '期末客观模拟不按单章记录' }, { status: 400 });
       }
-      const officialQuestions = getFinalObjectiveQuestions();
+      // 按学生卷面种子重推同一套题判分；缺省（旧客户端/在途卷）回退发布种子。
+      const officialQuestions = selectFinalObjectivePaper(quizQuestions, { seed: finalObjectiveSeed }).map((pick) => pick.question);
       const missingCount = officialQuestions.filter((question) => !normalizeAnswer(normalizedAnswers[String(question.id)])).length;
       if (missingCount > 0) {
         return NextResponse.json({ error: `还有 ${missingCount} 道期末客观题未作答` }, { status: 400 });
@@ -523,7 +537,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         questionSetVersion: resolvedQuizId === ADDRESSING_QUIZ_ID
           ? ADDRESSING_QUESTION_SET_VERSION
           : resolvedQuizId === FINAL_OBJECTIVE_QUIZ_ID
-            ? FINAL_OBJECTIVE_SAMPLE_SEED
+            ? finalObjectiveSeed
             : undefined,
         attemptId: attemptKey.length > 0 ? attemptKey : undefined,
         pathId: canAdvanceTask ? activePath?.id : undefined,
@@ -564,7 +578,7 @@ export async function POST(request: Request): Promise<NextResponse> {
             ...(resolvedQuizId === ADDRESSING_QUIZ_ID
               ? { questionSetVersion: ADDRESSING_QUESTION_SET_VERSION }
               : resolvedQuizId === FINAL_OBJECTIVE_QUIZ_ID
-                ? { questionSetVersion: FINAL_OBJECTIVE_SAMPLE_SEED }
+                ? { questionSetVersion: finalObjectiveSeed }
                 : {}),
             chapterId,
             ...(attemptKey ? { attemptKey } : {}),
