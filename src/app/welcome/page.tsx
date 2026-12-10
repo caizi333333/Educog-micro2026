@@ -205,6 +205,23 @@ export default function WelcomePage() {
             >
               黑ICP备2026016064号-1
             </a>
+            <span className="h-3 w-px bg-slate-700" aria-hidden="true" />
+            <a
+              href="https://beian.mps.gov.cn/#/query/webSearch?code=23011002000815"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-11 items-center gap-1 rounded px-1 transition-colors hover:text-cyan-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
+            >
+              <img
+                src="/images/mps-beian-badge.png"
+                alt=""
+                aria-hidden="true"
+                width={14}
+                height={15}
+                className="h-[15px] w-[14px] shrink-0"
+              />
+              黑公网安备23011002000815号
+            </a>
           </p>
         </div>
       </footer>

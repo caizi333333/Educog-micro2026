@@ -27,6 +27,7 @@
 
 # 本地截图/临时资源
 *.png
+!public/images/mps-beian-badge.png
 
 # production
 /build

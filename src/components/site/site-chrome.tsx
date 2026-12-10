@@ -58,6 +58,8 @@ export function SiteVersionTrigger({
 }
 
 const SITE_ICP_NUMBER = process.env.NEXT_PUBLIC_SITE_ICP_NUMBER ?? '黑ICP备2026016064号-1';
+const SITE_MPS_RECORD_NUMBER = process.env.NEXT_PUBLIC_SITE_MPS_RECORD_NUMBER ?? '黑公网安备23011002000815号';
+const SITE_MPS_RECORD_CODE = process.env.NEXT_PUBLIC_SITE_MPS_RECORD_CODE ?? '23011002000815';
 
 function VersionFooterBar({ className, style }: { className?: string; style?: CSSProperties }): JSX.Element {
   return (
@@ -77,6 +79,27 @@ function VersionFooterBar({ className, style }: { className?: string; style?: CS
               className="inline-flex min-h-11 items-center rounded-md px-2 text-xs text-muted-foreground transition-colors hover:text-foreground hover:underline"
             >
               {SITE_ICP_NUMBER}
+            </a>
+          </>
+        ) : null}
+        {SITE_MPS_RECORD_NUMBER && SITE_MPS_RECORD_CODE ? (
+          <>
+            <span aria-hidden="true" className="text-xs text-muted-foreground/40">·</span>
+            <a
+              href={`https://beian.mps.gov.cn/#/query/webSearch?code=${SITE_MPS_RECORD_CODE}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:text-foreground hover:underline"
+            >
+              <img
+                src="/images/mps-beian-badge.png"
+                alt=""
+                aria-hidden="true"
+                width={14}
+                height={15}
+                className="h-[15px] w-[14px] shrink-0"
+              />
+              {SITE_MPS_RECORD_NUMBER}
             </a>
           </>
         ) : null}
