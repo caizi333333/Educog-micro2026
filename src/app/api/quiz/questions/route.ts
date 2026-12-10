@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getComprehensiveQuestions, getFinalObjectiveQuestions, quizQuestions, toPublicQuestion } from '@/lib/quiz-data';
+import { getComprehensiveQuestions, getFinalObjectiveQuestions, quizQuestions, toPublicQuestion, type Question } from '@/lib/quiz-data';
 import { FINAL_OBJECTIVE_SAMPLE_SEED, FINAL_OBJECTIVE_TOPIC_ID } from '@/lib/final-objective-sample';
 import {
   ADDRESSING_QUESTION_SET_VERSION,
@@ -10,9 +10,18 @@ import {
 } from '@/lib/lesson-tasks';
 import { getDataProvenance } from '@/lib/env';
 import { requireClassroomApiAccess } from '@/lib/classroom-access';
-import { verifyToken } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { questionScope, visibilityFor, type CourseCode } from '@/lib/course-scope';
+import { quizExamScope } from '@/lib/exam-scope';
+
+// 期末直通口径：2026 秋红线对 0872/3084 一致（第1~6章核心+串口+CD4051/DAC0832/ADC0809+LED/按键），
+// 不再按课程隔离；平台单元4/9/10与题面命中拓展词的题默认隐藏，?ext=1 时放行。
+// 固定题集（专项/期末样板/AI素养）按课程情境手工命制，不做二次过滤。
+function quizScopeText(question: Question): string {
+  return question.type === 'code-completion' ? `${question.questionText}\n${question.code}` : question.questionText;
+}
+
+function isExamQuestion(question: Question): boolean {
+  return quizExamScope(question.chapter, quizScopeText(question)) === 'exam';
+}
 
 export async function GET(request: Request): Promise<NextResponse> {
   const denied = await requireClassroomApiAccess(request);
@@ -23,6 +32,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   const mode = searchParams.get('mode');
   const chapterRaw = searchParams.get('chapter');
   const chapter = chapterRaw === null ? null : Number(chapterRaw);
+  const includeExtension = searchParams.get('ext') === '1';
 
   if (topic !== null && topic !== ADDRESSING_TOPIC_ID && topic !== AI_LITERACY_TOPIC_ID && topic !== FINAL_OBJECTIVE_TOPIC_ID) {
     return NextResponse.json({ error: '测评主题不存在' }, { status: 400 });
@@ -40,27 +50,11 @@ export async function GET(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: '章节编号必须为 1-10' }, { status: 400 });
   }
 
-  // 课程视角：按学生所在班级 courseCode 过滤另一门课大纲外的题目。
-  // 固定题集（专项/期末样板/AI素养）按课程情境手工命制，不做二次过滤。
-  let scopeCourse: CourseCode | null = null;
-  const authorization = request.headers.get('authorization');
-  if (authorization?.startsWith('Bearer ')) {
-    const payload = await verifyToken(authorization.substring(7));
-    if (payload) {
-      const enrollment = await prisma.classEnrollment.findFirst({
-        where: { userId: payload.userId, status: 'ACTIVE', classGroup: { courseCode: { not: null } } },
-        select: { classGroup: { select: { courseCode: true } } },
-      });
-      const code = enrollment?.classGroup.courseCode;
-      if (code === '0872' || code === '3084') scopeCourse = code;
-    }
-  }
-  const inScope = (q: { chapter: number; questionText: string }): boolean => {
-    if (!scopeCourse) return true;
-    return visibilityFor(questionScope(q.chapter, q.questionText), scopeCourse) !== 'other-course';
-  };
+  // 期末范围过滤只作用于综合卷与按章练习；固定题集原样下发。
+  const examFilterable = topic === null;
 
-  let selected = getComprehensiveQuestions().filter(inScope);
+  let selected = getComprehensiveQuestions();
+  let extensionHidden = 0;
   if (topic === ADDRESSING_TOPIC_ID) {
     const allowedIds = new Set(getAddressingQuestionIds(mode));
     selected = quizQuestions.filter((question) => allowedIds.has(question.id));
@@ -70,7 +64,12 @@ export async function GET(request: Request): Promise<NextResponse> {
   } else if (topic === FINAL_OBJECTIVE_TOPIC_ID) {
     selected = getFinalObjectiveQuestions();
   } else if (chapter !== null) {
-    selected = quizQuestions.filter((question) => question.chapter === chapter).filter(inScope);
+    selected = quizQuestions.filter((question) => question.chapter === chapter);
+  }
+  if (examFilterable && !includeExtension) {
+    const before = selected.length;
+    selected = selected.filter(isExamQuestion);
+    extensionHidden = before - selected.length;
   }
 
   return NextResponse.json(
@@ -79,6 +78,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       dataProvenance: getDataProvenance(),
       asOf: new Date().toISOString(),
       sampleSize: { questions: selected.length },
+      extensionHidden,
       questionSetVersion: topic === ADDRESSING_TOPIC_ID
         ? ADDRESSING_QUESTION_SET_VERSION
         : topic === FINAL_OBJECTIVE_TOPIC_ID

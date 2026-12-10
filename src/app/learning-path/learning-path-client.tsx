@@ -16,6 +16,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Cpu,
+  Flag,
   Gauge,
   GitBranch,
   GraduationCap,
@@ -981,6 +982,20 @@ export function LearningPathClient({
             </Link>
           </div>
         </div>
+      </div>
+
+      <div className="px-4 pt-4 md:px-6">
+        <Link
+          href="/final-prep"
+          className="group flex items-center gap-3 rounded-xl border border-amber-300/25 bg-gradient-to-r from-amber-300/[0.08] to-transparent px-4 py-2.5 transition-colors hover:border-amber-300/45"
+        >
+          <Flag aria-hidden="true" className="h-4 w-4 shrink-0 text-amber-200" />
+          <span className="min-w-0 flex-1 text-sm text-slate-200">
+            <span className="font-semibold text-slate-100">期末直通</span>
+            <span className="ml-2 text-xs text-slate-400">2026 秋考前总入口：考试结构 · 六题型攻略 · 综合/作图特训 · 期末串讲</span>
+          </span>
+          <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-cyan-200" />
+        </Link>
       </div>
 
       {unverifiedHintCount > 0 && recoverySource === null && (

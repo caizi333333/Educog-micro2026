@@ -40,6 +40,7 @@ jest.mock('lucide-react', () => {
     ChevronRight: Icon,
     ClipboardCheck: Icon,
     Cpu: Icon,
+    Flag: Icon,
     Gauge: Icon,
     GitBranch: Icon,
     GraduationCap: Icon,

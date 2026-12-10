@@ -24,6 +24,8 @@ import {
   FINAL_OBJECTIVE_TOPIC_ID,
   isJudgmentOptionPair,
 } from '@/lib/final-objective-sample';
+import { examTagFor } from '@/lib/exam-scope';
+import type { CourseCode } from '@/lib/course-scope';
 import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
@@ -223,6 +225,7 @@ const quizEvidenceSchema = z.object({
 
 const questionsResponseSchema = quizEvidenceSchema.extend({
   data: z.array(publicQuestionSchema),
+  extensionHidden: z.number().int().nonnegative().optional(),
 });
 
 const scorePerKaSchema = z.record(z.string(), z.object({
@@ -481,6 +484,9 @@ export function QuizClient(): React.JSX.Element {
   const [receiptVerificationAttempt, setReceiptVerificationAttempt] = useState(0);
   const [questionLoadError, setQuestionLoadError] = useState<string | null>(null);
   const [quizEvidence, setQuizEvidence] = useState<QuizEvidence | null>(null);
+  const [courseCode, setCourseCode] = useState<CourseCode | null>(null);
+  const [showExtension, setShowExtension] = useState(false);
+  const [extensionHiddenCount, setExtensionHiddenCount] = useState(0);
   const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
   const [isSavingResults, setIsSavingResults] = useState(false);
   const [hasPendingSubmission, setHasPendingSubmission] = useState(false);
@@ -673,12 +679,30 @@ export function QuizClient(): React.JSX.Element {
     user,
   ]);
 
+  // 课程视角只用于考试标签的分值区间；未归属时回退 0872/3084 合并区间。
+  // 回执只读回看不发额外请求；未登录时 /api/course-scope 必然 401，直接跳过。
+  useEffect(() => {
+    if (requestedAttemptId !== null || !user?.id) return;
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/course-scope', { cache: 'no-store' });
+        if (!res.ok) return;
+        const payload = (await res.json()) as { data?: { courseCode?: string | null } };
+        const code = payload.data?.courseCode;
+        if (active && (code === '0872' || code === '3084')) setCourseCode(code);
+      } catch { /* 标签回退合并区间 */ }
+    })();
+    return (): void => { active = false; };
+  }, [requestedAttemptId, user?.id]);
+
   // 题目接口只返回学生作答所需字段；正确答案仅在交卷成功后随本次结果返回。
   useEffect(() => {
     let active = true;
     async function loadQuestions(): Promise<void> {
       setQuestionLoadError(null);
       setQuizEvidence(null);
+      setExtensionHiddenCount(0);
       if (filterValidationError) {
         setQuizQuestions([]);
         setQuestionLoadError(filterValidationError);
@@ -690,6 +714,7 @@ export function QuizClient(): React.JSX.Element {
         if (topicFilter) params.set('topic', topicFilter);
         if (chapterFilter !== null) params.set('chapter', String(chapterFilter));
         if (topicFilter === ADDRESSING_TOPIC_ID) params.set('mode', assessmentMode);
+        if (showExtension) params.set('ext', '1');
         const query = params.toString();
         const res = await fetchQuizRequest(
           `/api/quiz/questions${query ? `?${query}` : ''}`,
@@ -699,14 +724,23 @@ export function QuizClient(): React.JSX.Element {
         if (res.ok) {
           const rawJson: unknown = await res.json();
           const parsedJson = questionsResponseSchema.safeParse(rawJson);
-          if (active && parsedJson.success && parsedJson.data.data.length > 0) {
-            setQuizQuestions(parsedJson.data.data);
-            setQuizEvidence({
-              dataProvenance: parsedJson.data.dataProvenance,
-              asOf: parsedJson.data.asOf,
-              sampleSize: parsedJson.data.sampleSize,
-            });
-            return;
+          if (active && parsedJson.success) {
+            const hidden = parsedJson.data.extensionHidden ?? 0;
+            setExtensionHiddenCount(hidden);
+            if (parsedJson.data.data.length > 0) {
+              setQuizQuestions(parsedJson.data.data);
+              setQuizEvidence({
+                dataProvenance: parsedJson.data.dataProvenance,
+                asOf: parsedJson.data.asOf,
+                sampleSize: parsedJson.data.sampleSize,
+              });
+              return;
+            }
+            // 本章节全部为拓展题：不报错，交给页面提示「显示拓展题」。
+            if (hidden > 0) {
+              setQuizQuestions([]);
+              return;
+            }
           }
         }
         if (active) setQuestionLoadError('题目加载失败，请刷新后重试。');
@@ -719,7 +753,7 @@ export function QuizClient(): React.JSX.Element {
     setQuizQuestions([]);
     void loadQuestions();
     return (): void => { active = false; };
-  }, [assessmentMode, chapterFilter, filterValidationError, requestedAttemptId, topicFilter]);
+  }, [assessmentMode, chapterFilter, filterValidationError, requestedAttemptId, showExtension, topicFilter]);
 
   useEffect(() => {
     let active = true;
@@ -1153,7 +1187,9 @@ export function QuizClient(): React.JSX.Element {
     const gradedQuestions = allowEarly
       ? shuffledQuestions.filter((question) => (answers[question.id] ?? '').trim() !== '')
       : shuffledQuestions;
-    const isPartialSubmission = supportsFlexibleMode && gradedQuestions.length < sourceQuestions.length;
+    // 服务端正式题集包含被隐藏的拓展题时，即使展示题全部答完也按部分提交判分。
+    const isPartialSubmission = supportsFlexibleMode
+      && (gradedQuestions.length < sourceQuestions.length || extensionHiddenCount > 0);
 
     if (!isRetryingPendingSubmission && gradedQuestions.length === 0) {
       toast({
@@ -1605,6 +1641,28 @@ export function QuizClient(): React.JSX.Element {
     );
   }
 
+
+  // 本章节/本卷全部为期末拓展题：不进入答题流程，给出「显示拓展题」入口。
+  if (!submittedReceipt && quizQuestions.length === 0 && extensionHiddenCount > 0 && !showExtension) {
+    return (
+      <div className="-m-4 flex min-h-[calc(100vh-3.5rem)] flex-col items-center justify-center gap-4 bg-[#070a0d] px-4 text-center text-slate-100 sm:-m-6" role="status">
+        <p className="max-w-md text-sm leading-6 text-slate-300">
+          {chapterFilter !== null
+            ? `第 ${chapterFilter} 章内容均为拓展单元，2026 秋期末不考。`
+            : '本次题集均为拓展内容，2026 秋期末不考。'}
+        </p>
+        <p className="text-xs text-slate-500">已隐藏 {extensionHiddenCount} 道拓展题。</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button type="button" onClick={() => setShowExtension(true)} className="min-h-11 bg-cyan-300 text-[#001014] hover:bg-cyan-200">
+            显示拓展题
+          </Button>
+          <Button asChild variant="outline" className="min-h-11 border-white/[0.12] bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]">
+            <Link href="/quiz">返回综合测评</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (shuffledQuestions.length === 0) {
     return (
@@ -2217,21 +2275,28 @@ export function QuizClient(): React.JSX.Element {
                     <div className="absolute left-0 z-30 mt-2 w-[272px] rounded-2xl border border-white/[0.12] bg-[#0d141c]/95 p-3 shadow-2xl shadow-black/70 backdrop-blur-xl sm:w-[310px]">
                       <div className="mb-2 text-[11px] font-medium text-slate-400">选择章节直接开练</div>
                       <div className="grid grid-cols-5 gap-1.5">
-                        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((ch) => (
-                          <Link
-                            key={ch}
-                            href={`/quiz?chapter=${ch}`}
-                            className={cn(
-                              'flex min-h-9 items-center justify-center rounded-lg border text-xs transition',
-                              chapterFilter === ch
-                                ? 'border-cyan-300/60 bg-cyan-300/[0.18] font-semibold text-cyan-50'
-                                : 'border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-cyan-300/35 hover:text-cyan-100',
-                            )}
-                          >
-                            {ch}章
-                          </Link>
-                        ))}
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((ch) => {
+                          const isExtensionUnit = ch === 4 || ch === 9 || ch === 10;
+                          return (
+                            <Link
+                              key={ch}
+                              href={`/quiz?chapter=${ch}`}
+                              className={cn(
+                                'flex min-h-9 flex-col items-center justify-center rounded-lg border text-xs transition',
+                                chapterFilter === ch
+                                  ? 'border-cyan-300/60 bg-cyan-300/[0.18] font-semibold text-cyan-50'
+                                  : 'border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-cyan-300/35 hover:text-cyan-100',
+                              )}
+                            >
+                              <span>{ch}章</span>
+                              {isExtensionUnit && (
+                                <span className="text-[9px] font-normal leading-3 text-amber-300/90">拓展·不考</span>
+                              )}
+                            </Link>
+                          );
+                        })}
                       </div>
+                      <div className="mt-1.5 text-[10px] leading-4 text-slate-500">4/9/10 章为拓展单元，2026 秋期末不考；其余章节默认隐藏电机、并行扩展等拓展题。</div>
                       <div className="mt-2.5 border-t border-white/[0.08] pt-2">
                         <div className="mb-1.5 text-[11px] text-slate-500">第 8 章讲义随堂测</div>
                         <div className="flex flex-wrap gap-1.5">
@@ -2247,6 +2312,22 @@ export function QuizClient(): React.JSX.Element {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {topicFilter === null && (extensionHiddenCount > 0 || showExtension) && (
+                <button
+                  type="button"
+                  aria-pressed={showExtension}
+                  disabled={isSavingResults || hasPendingSubmission}
+                  onClick={() => setShowExtension((value) => !value)}
+                  className={cn(
+                    'inline-flex min-h-9 items-center rounded-full border px-3 py-1 text-xs font-medium transition disabled:opacity-50',
+                    showExtension
+                      ? 'border-amber-300/50 bg-amber-300/[0.14] text-amber-100'
+                      : 'border-white/[0.1] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-slate-100',
+                  )}
+                >
+                  {showExtension ? '收起拓展题' : `显示拓展题（${extensionHiddenCount} 题期末不考）`}
+                </button>
+              )}
               {supportsFlexibleMode && sourceQuestions.length > 5 && (
                 <div className="inline-flex items-center rounded-full border border-white/[0.1] bg-white/[0.03] p-0.5 text-xs" role="group" aria-label="练习题量">
                   {([5, 10, 'all'] as const).map((limit) => {
@@ -2430,6 +2511,24 @@ export function QuizClient(): React.JSX.Element {
                     ? '判断 · A正确/B错误'
                     : '单选题'}
               </span>
+              {topicFilter === null && (() => {
+                const tag = examTagFor(currentQuestion, courseCode);
+                return (
+                  <span
+                    className={cn(
+                      'rounded-full border px-2.5 py-1 text-[11px]',
+                      tag.stars === 0
+                        ? 'border-amber-300/30 bg-amber-300/[0.08] text-amber-200'
+                        : 'border-white/[0.08] bg-white/[0.03] text-slate-400',
+                    )}
+                    title="2026 秋期末考查口径"
+                  >
+                    {tag.stars > 0
+                      ? `${tag.chapterLabel} ${'★'.repeat(tag.stars)} 约${tag.pointsRange}分 · ${tag.typeLabel}`
+                      : `${tag.chapterLabel} · ${tag.typeLabel}`}
+                  </span>
+                );
+              })()}
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">

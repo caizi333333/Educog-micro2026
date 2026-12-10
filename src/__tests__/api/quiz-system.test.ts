@@ -11,7 +11,8 @@ import {
 } from '../utils/test-mocks';
 import { calculateQuizPoints } from '@/lib/points-system';
 import { checkAchievementsForQuiz } from '@/lib/achievement-checker';
-import { getComprehensiveQuestions, getFinalObjectiveQuestions, quizQuestions } from '@/lib/quiz-data';
+import { getComprehensiveQuestions, getFinalObjectiveQuestions, quizQuestions, type Question } from '@/lib/quiz-data';
+import { quizExamScope } from '@/lib/exam-scope';
 import { FINAL_OBJECTIVE_JUDGMENT_COUNT, FINAL_OBJECTIVE_PAPER_LENGTH, FINAL_OBJECTIVE_SAMPLE_SEED } from '@/lib/final-objective-sample';
 import {
   ADDRESSING_TASK_PRESET,
@@ -123,17 +124,48 @@ describe('Quiz System API Tests', () => {
       expect(initialData.some((question: { id: number }) => retestIds.has(question.id))).toBe(false);
     });
 
-    it('综合测评应返回固定章节抽样卷，而不是整套题库', async () => {
+    it('综合测评默认隐藏期末拓展题，ext=1 返回完整抽样卷', async () => {
+      const scopeText = (question: Question): string =>
+        question.type === 'code-completion' ? `${question.questionText}\n${question.code}` : question.questionText;
+      const isExam = (question: Question): boolean => quizExamScope(question.chapter, scopeText(question)) === 'exam';
+
       const response = await getQuizQuestions(classroomQuestionRequest('http://localhost/api/quiz/questions'));
-      const data = (await response.json()).data;
+      const body = await response.json();
       const expected = getComprehensiveQuestions();
-      expect(data.map((question: { id: number }) => question.id)).toEqual(expected.map((question) => question.id));
-      expect(data.length).toBeLessThan(quizQuestions.length);
-      expect(data.some((question: { id: number }) => question.id >= 510)).toBe(true);
-      const chapterNumbers: number[] = data.map((question: { chapter: number }) => question.chapter);
-      const coveredChapters = Array.from(new Set(chapterNumbers)).sort((left, right) => left - right);
-      expect(coveredChapters).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-      expect(data.every((question: Record<string, unknown>) => !('correctAnswer' in question))).toBe(true);
+      const examExpected = expected.filter(isExam);
+      expect(body.data.map((question: { id: number }) => question.id)).toEqual(examExpected.map((question) => question.id));
+      expect(body.extensionHidden).toBe(expected.length - examExpected.length);
+      expect(body.data.length).toBeLessThan(quizQuestions.length);
+      expect(body.data.every((question: Record<string, unknown>) => !('correctAnswer' in question))).toBe(true);
+
+      const extResponse = await getQuizQuestions(classroomQuestionRequest('http://localhost/api/quiz/questions?ext=1'));
+      const extBody = await extResponse.json();
+      expect(extBody.data.map((question: { id: number }) => question.id)).toEqual(expected.map((question) => question.id));
+      expect(extBody.extensionHidden).toBe(0);
+    });
+
+    it('按章练习默认隐藏期末拓展题，全拓展章节给出 extensionHidden', async () => {
+      const scopeText = (question: Question): string =>
+        question.type === 'code-completion' ? `${question.questionText}\n${question.code}` : question.questionText;
+      const isExam = (question: Question): boolean => quizExamScope(question.chapter, scopeText(question)) === 'exam';
+
+      const response = await getQuizQuestions(classroomQuestionRequest('http://localhost/api/quiz/questions?chapter=8'));
+      const body = await response.json();
+      const expected = quizQuestions.filter((question) => question.chapter === 8);
+      const examExpected = expected.filter(isExam);
+      expect(body.data.map((question: { id: number }) => question.id)).toEqual(examExpected.map((question) => question.id));
+      expect(body.extensionHidden).toBe(expected.length - examExpected.length);
+      expect(body.extensionHidden).toBeGreaterThan(0);
+
+      // 单元 4 整章为拓展：默认空集 + extensionHidden>0；ext=1 全量返回
+      const ch4 = await getQuizQuestions(classroomQuestionRequest('http://localhost/api/quiz/questions?chapter=4'));
+      const ch4Body = await ch4.json();
+      expect(ch4Body.data).toHaveLength(0);
+      expect(ch4Body.extensionHidden).toBe(quizQuestions.filter((question) => question.chapter === 4).length);
+      const ch4Ext = await getQuizQuestions(classroomQuestionRequest('http://localhost/api/quiz/questions?chapter=4&ext=1'));
+      const ch4ExtBody = await ch4Ext.json();
+      expect(ch4ExtBody.data).toHaveLength(quizQuestions.filter((question) => question.chapter === 4).length);
+      expect(ch4ExtBody.extensionHidden).toBe(0);
     });
 
     it('按章练习仍返回该章全部题目，不走综合抽样', async () => {

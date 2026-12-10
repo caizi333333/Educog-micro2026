@@ -196,7 +196,7 @@ export const DUAL_TRACK_PROFILES: Readonly<Record<CourseTrackId, CourseTrackProf
     audience: '智能制造工程（智工 1/2 班 · 周二 / 周五）',
     creditsAndHours: '3 学分 · 48 学时（理论 40 + 实验 8）',
     assessment: '作业 15% + 实验 15%（4 项）+ 期末闭卷 70%',
-    examBoundary: '重点含第 8 章「并行系统扩展」；不考 A/D-D/A、步进电机与 PID；人机接口仅考键盘与 LED 显示（2 学时）。',
+    examBoundary: '2026秋期末考查：第1~6章核心 + 串行通信 + CD4051/DAC0832/ADC0809 模拟通道 + LED/按键人机接口；不考并行存储器扩展、步进/直流电机（平台内标注为「拓展」）。',
     items: [
       { chapterLabel: '第 1–4 章', title: '绪论 · 80C51 结构 · 指令系统 · 汇编程序设计', hours: '22 学时', platformUnit: 3, status: 'done', href: '/lesson-notes?unit=3', note: '已完成理论与实验一/二、第 1–4 章摸底' },
       { chapterLabel: '第 5–6 章', title: '中断系统（2h）与 定时器/计数器（4h）', hours: '6 学时', platformUnit: 5, status: 'done', href: '/lesson-notes?unit=5', note: '已完成中断、TMOD、方式 1/2 初值与随堂小测' },
@@ -211,7 +211,7 @@ export const DUAL_TRACK_PROFILES: Readonly<Record<CourseTrackId, CourseTrackProf
     audience: '机械电子工程（机电班 · 周一晚 / 周四）',
     creditsAndHours: '4 学分 · 64 学时（理论 48 + 实验 16）',
     assessment: '作业 9% + 测试 9% + 实验 12%（8 项）+ 期末闭卷 70%',
-    examBoundary: '包含第 8 章 A/D-D/A 模拟量接口、第 9 章加厚人机接口（含蜂鸣器）与第 10 章电机控制；不含并行存储器扩展。',
+    examBoundary: '2026秋期末考查：第1~6章核心 + 串行通信 + CD4051/DAC0832/ADC0809 模拟通道 + LED/按键人机接口；不考并行存储器扩展、步进/直流电机（平台内标注为「拓展」）。',
     items: [
       { chapterLabel: '第 1–5 章', title: '绪论 · 结构 · 指令 · 汇编 · 中断与定时合章', hours: '24 学时', platformUnit: 5, status: 'done', href: '/lesson-notes?unit=5', note: '已完成基础理论与实验一～四' },
       { chapterLabel: '第 6 章', title: '微控制器的串行通信技术（与 0872 同源）', hours: '4 学时', platformUnit: 7, status: 'current', href: '/lesson-notes?unit=6', note: '期末高频必考章！已同步一页通与 QS08/09/76/77' },

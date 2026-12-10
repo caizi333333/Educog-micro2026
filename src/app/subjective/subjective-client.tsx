@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { PublicSubjectiveQuestion } from '@/lib/subjective-data';
+import { subjectiveExamScope } from '@/lib/exam-scope';
 import { Button } from '@/components/ui/button';
 import {
   BookOpen,
@@ -52,6 +53,10 @@ function statusOf(progress: ProgressMap, id: number): Verdict | undefined {
   return progress[String(id)]?.verdict;
 }
 
+function isExtensionQuestion(question: Pick<PublicSubjectiveQuestion, 'chapter' | 'title' | 'questionText'>): boolean {
+  return subjectiveExamScope(question.chapter, `${question.title ?? ''}|${question.questionText ?? ''}`) === 'extension';
+}
+
 export function SubjectiveClient() {
   const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
@@ -75,6 +80,8 @@ export function SubjectiveClient() {
   const [revealing, setRevealing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [showExtension, setShowExtension] = useState(false);
+  const [extensionHiddenCount, setExtensionHiddenCount] = useState(0);
 
   const authHeaders = useCallback((): Record<string, string> => {
     const token = getStoredAccessToken();
@@ -83,13 +90,15 @@ export function SubjectiveClient() {
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
     (async () => {
       try {
-        const response = await fetch('/api/subjective/questions');
+        const response = await fetch(`/api/subjective/questions${showExtension ? '?ext=1' : ''}`);
         if (!response.ok) throw new Error('题库加载失败');
-        const payload = (await response.json()) as { data: PublicSubjectiveQuestion[] };
+        const payload = (await response.json()) as { data: PublicSubjectiveQuestion[]; extensionHidden?: number };
         if (cancelled) return;
         setQuestions(payload.data);
+        setExtensionHiddenCount(payload.extensionHidden ?? 0);
         const firstMatch = typeof initialChapterFilter === 'number'
           ? payload.data.find((q) => q.chapter === initialChapterFilter)
           : undefined;
@@ -101,7 +110,7 @@ export function SubjectiveClient() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [showExtension]);
 
   useEffect(() => {
     if (!user) { setProgress({}); return; }
@@ -285,6 +294,21 @@ export function SubjectiveClient() {
             第{chapter}章 {CHAPTER_NAMES[chapter] ?? ''}{chapter === 6 ? ' ★' : ''}
           </Button>
         ))}
+        {(extensionHiddenCount > 0 || showExtension) && (
+          <Button
+            type="button"
+            aria-pressed={showExtension}
+            onClick={() => setShowExtension((value) => !value)}
+            className={cn(
+              'min-h-9 border px-3 text-xs transition',
+              showExtension
+                ? 'border-amber-300/50 bg-amber-300/[0.14] text-amber-100 hover:bg-amber-300/[0.2]'
+                : 'border-white/[0.12] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]',
+            )}
+          >
+            {showExtension ? '收起拓展题' : `显示拓展题（${extensionHiddenCount} 题期末不考）`}
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] print:hidden">
@@ -323,6 +347,9 @@ export function SubjectiveClient() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={cn('rounded-full border px-2.5 py-0.5 text-xs', typeTint(question.type))}>{question.type}</span>
                   <span className="rounded-full border border-white/[0.12] bg-white/[0.04] px-2.5 py-0.5 text-xs text-slate-300">{question.points} 分</span>
+                  {isExtensionQuestion(question) && (
+                    <span className="rounded-full border border-amber-300/40 bg-amber-300/[0.12] px-2.5 py-0.5 text-xs text-amber-200">拓展 · 期末不考</span>
+                  )}
                   <span className="rounded-full border border-white/[0.12] bg-white/[0.04] px-2.5 py-0.5 text-xs text-slate-400">第{question.chapter}章 · {question.section} · {question.level}</span>
                   <Link
                     href={`/lesson-notes?unit=${question.chapter}`}

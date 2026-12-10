@@ -18,30 +18,55 @@ import {
 } from '@/lib/final-objective-sample';
 
 /**
- * 发布种子 final-objective-v2 在当前题库上的卷面。
+ * 发布种子 final-objective-v3 在当前题库上的卷面。
  * 改种子、蓝图或变体题时同步更新。顺序是蓝图顺序：先单项选择，再判断。
+ * v3 按 2026 秋期末红线换下 7 个超纲座位，卷面 100% 在考纲内。
  */
 const PUBLISHED_FINAL_OBJECTIVE_IDS = [
-  510, 521, 529, 549, 524, 32, 540, 522, 556, 579, 584, 587, 466, 604, 95,
-  605, 608, 610, 611, 614, 616, 617, 620, 621, 623, 625,
-  589, 592, 593, 594, 595, 596, 598, 599, 600, 601, 602, 603,
+  518, 521, 638, 549, 524, 138, 540, 522, 556, 578, 583, 639, 466, 604, 390,
+  606, 641, 644, 645, 613, 615, 618, 620, 622, 623, 648,
+  589, 592, 593, 594, 595, 596, 598, 649, 600, 601, 602, 603,
 ];
 
 /** v2 为简答/写指令/综合切片让出的重复判断。题目仍在库里，组卷不再抽。 */
 const RETIRED_JUDGMENT_SEAT_IDS = ['judge-reset-psw', 'judge-ram-zones', 'judge-led-polarity'] as const;
 
-const NEW_OBJECTIVE_SEAT_IDS = [
-  'choice-sa1-display',
+/** v3 按期末红线撤下的超纲座位（电机/并行扩展/光电隔离）。变体仍在库里，组卷不再抽。 */
+const RETIRED_OUT_OF_SCOPE_SEAT_IDS = [
+  'choice-memory-extend',
+  'choice-address-range',
   'choice-sa2-dc',
   'choice-sa3-pwm',
   'choice-sa4-stepper',
+  'choice-ca3-step',
+  'judge-opto',
+] as const;
+
+/** v3 换入的在纲座位（全部为标签座位）。 */
+const V3_OBJECTIVE_SEAT_IDS = [
+  'choice-cd4051-sel',
+  'choice-adc0809-quant',
+  'choice-sa2-serial',
+  'choice-sa3-adc-ctrl',
+  'choice-sa4-key',
+  'choice-ca3-segcode',
+  'judge-cd4051-inh',
+] as const;
+
+const NEW_OBJECTIVE_SEAT_IDS = [
+  'choice-sa1-display',
+  'choice-sa2-serial',
+  'choice-sa3-adc-ctrl',
+  'choice-sa4-key',
   'choice-wi1-swap',
   'choice-wi2-movc',
   'choice-wi3-movx',
   'choice-wi4-arith',
   'choice-ca1-tmod',
   'choice-ca2-reload',
-  'choice-ca3-step',
+  'choice-ca3-segcode',
+  'choice-cd4051-sel',
+  'choice-adc0809-quant',
 ] as const;
 
 const JUDGMENT_ANSWERS: Record<number, '正确' | '错误'> = {
@@ -52,7 +77,7 @@ const JUDGMENT_ANSWERS: Record<number, '正确' | '错误'> = {
   595: '正确',
   596: '错误',
   598: '错误',
-  599: '正确',
+  649: '正确',
   600: '错误',
   601: '正确',
   602: '正确',
@@ -61,7 +86,7 @@ const JUDGMENT_ANSWERS: Record<number, '正确' | '错误'> = {
 
 describe('期末客观模拟蓝图抽样', () => {
   it('座位配额合计 38，单项选择 26、判断 12', () => {
-    expect(FINAL_OBJECTIVE_SAMPLE_SEED).toBe('final-objective-v2');
+    expect(FINAL_OBJECTIVE_SAMPLE_SEED).toBe('final-objective-v3');
     expect(FINAL_OBJECTIVE_BLUEPRINT).toHaveLength(38);
     expect(new Set(FINAL_OBJECTIVE_BLUEPRINT.map((seat) => seat.id)).size).toBe(38);
     expect(FINAL_OBJECTIVE_BLUEPRINT.reduce((sum, seat) => sum + seat.quota, 0)).toBe(38);
@@ -73,6 +98,8 @@ describe('期末客观模拟蓝图抽样', () => {
     expect(FINAL_OBJECTIVE_BLUEPRINT.slice(0, 26).every((seat) => seat.section === 'single-choice')).toBe(true);
     expect(FINAL_OBJECTIVE_BLUEPRINT.slice(26).every((seat) => seat.section === 'judgment')).toBe(true);
     expect(RETIRED_JUDGMENT_SEAT_IDS.every((seatId) => !FINAL_OBJECTIVE_BLUEPRINT.some((seat) => seat.id === seatId))).toBe(true);
+    expect(RETIRED_OUT_OF_SCOPE_SEAT_IDS.every((seatId) => !FINAL_OBJECTIVE_BLUEPRINT.some((seat) => seat.id === seatId))).toBe(true);
+    expect(V3_OBJECTIVE_SEAT_IDS.every((seatId) => FINAL_OBJECTIVE_BLUEPRINT.some((seat) => seat.id === seatId && seat.tagOnly))).toBe(true);
     expect(NEW_OBJECTIVE_SEAT_IDS.every((seatId) => FINAL_OBJECTIVE_BLUEPRINT.some((seat) => seat.id === seatId && seat.tagOnly))).toBe(true);
     expect(isFinalObjectiveVariantExplanation(`${FINAL_OBJECTIVE_VARIANT_MARK} · 判断座位 judge-harvard]`)).toBe(true);
   });
@@ -114,18 +141,17 @@ describe('期末客观模拟蓝图抽样', () => {
     };
     expect(classifyObjectiveSource(paper.find((pick) => pick.seat.id === 'choice-timer-reload')?.question.explanation)).toBe('numeric-slice');
     expect(classifyObjectiveSource(paper.find((pick) => pick.seat.id === 'choice-baud')?.question.explanation)).toBe('numeric-slice');
-    expect(classifyObjectiveSource(paper.find((pick) => pick.seat.id === 'choice-address-range')?.question.explanation)).toBe('numeric-slice');
     expect(homeworkOf('choice-timer-reload')).toBe('作业5');
     expect(homeworkOf('choice-baud')).toBe('作业6');
-    expect(homeworkOf('choice-address-range')).toBe('作业7');
     expect(paper.find((pick) => pick.seat.id === 'choice-dac')?.question.id).toBe(604);
     expect(paper.find((pick) => pick.seat.id === 'choice-dac')?.question.correctAnswer).toBe('2.5V');
     expect(5 * 0x80 / 256).toBe(2.5);
-    expect(paper.find((pick) => pick.seat.id === 'choice-sa1-display')?.question.id).toBe(605);
-    expect(paper.find((pick) => pick.seat.id === 'choice-wi1-swap')?.question.id).toBe(614);
-    expect(paper.find((pick) => pick.seat.id === 'choice-ca1-tmod')?.question.id).toBe(621);
+    expect(paper.find((pick) => pick.seat.id === 'choice-sa1-display')?.question.id).toBe(606);
+    expect(paper.find((pick) => pick.seat.id === 'choice-wi1-swap')?.question.id).toBe(613);
+    expect(paper.find((pick) => pick.seat.id === 'choice-ca1-tmod')?.question.id).toBe(622);
     expect(paper.find((pick) => pick.seat.id === 'choice-ca2-reload')?.question.id).toBe(623);
-    expect(paper.find((pick) => pick.seat.id === 'choice-ca3-step')?.question.id).toBe(625);
+    expect(paper.find((pick) => pick.seat.id === 'choice-ca3-segcode')?.question.id).toBe(648);
+    expect(paper.find((pick) => pick.seat.id === 'judge-cd4051-inh')?.question.id).toBe(649);
     expect(ids).not.toContain(590);
     expect(ids).not.toContain(591);
     expect(ids).not.toContain(597);
@@ -160,12 +186,15 @@ describe('期末客观模拟蓝图抽样', () => {
       }
     }
     const seatIds = new Set(FINAL_OBJECTIVE_BLUEPRINT.map((seat) => seat.id));
-    const variants = quizQuestions.filter((question) => question.id >= 589 && question.id <= 626);
-    expect(variants.map((question) => question.id)).toEqual(Array.from({ length: 38 }, (_, index) => 589 + index));
+    const variants = quizQuestions.filter((question) => readFinalObjectiveSeatTag(question.explanation) !== null);
+    expect(variants.length).toBeGreaterThanOrEqual(38);
+    expect(variants.filter((question) => question.id >= 589 && question.id <= 626).map((question) => question.id))
+      .toEqual(Array.from({ length: 38 }, (_, index) => 589 + index));
     for (const question of variants) {
       const tag = readFinalObjectiveSeatTag(question.explanation);
       expect(tag).not.toBeNull();
-      const retired = RETIRED_JUDGMENT_SEAT_IDS.includes(tag!.seatId as typeof RETIRED_JUDGMENT_SEAT_IDS[number]);
+      const retired = RETIRED_JUDGMENT_SEAT_IDS.includes(tag!.seatId as typeof RETIRED_JUDGMENT_SEAT_IDS[number])
+        || RETIRED_OUT_OF_SCOPE_SEAT_IDS.includes(tag!.seatId as typeof RETIRED_OUT_OF_SCOPE_SEAT_IDS[number]);
       expect(seatIds.has(tag!.seatId) || retired).toBe(true);
       expect(question.type).toBe('multiple-choice');
       if (question.type !== 'multiple-choice') continue;

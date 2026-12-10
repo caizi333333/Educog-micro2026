@@ -9,7 +9,11 @@
  * 不含手写简答、整段编程和作图。芯片口径按 80C51 写新题干。变体只改数字、寄存器、
  * 地址和场景，不复用原卷题干。
  *
- * 发布种子 `final-objective-v2`。v1 是 30 题；v2 把卷长调到 38，并换了种子，
+ * 发布种子 `final-objective-v3`。v1 是 30 题；v2 把卷长调到 38；
+ * v3 按 2026 秋期末红线（不考并行存储器扩展、步进/直流电机）换下 7 个超纲座位
+ * （存储器扩展、作业7地址范围、直流电机、PWM、步进×2、光电隔离），换入 CD4051 通道选择、
+ * ADC0809 量化与控制信号、串口帧格式、按键消抖、段码计算、CD4051 多片并联判断，
+ * 并在抽题入口全局过滤「拓展」题，保证卷面 100% 落在考纲内。v2 换了种子，
  * 所以不带座位标签的单选也可能换题。同一 Node 主版本、同一题库、同一种子得到同一 id 集合。
  * 每个座位用 `FNV-1a(seed + "\\0" + seatId)` 起一个 mulberry32，座位之间不共用随机流；
  * 已抽中的题号和题干族仍全卷共享，所以某一座位的候选变了，可能让后面的座位改抽另一题。
@@ -29,6 +33,7 @@
  * ```
  */
 
+import { quizExamScope } from '@/lib/exam-scope';
 import {
   classifyObjectiveSource,
   comprehensiveQuestionWeight,
@@ -40,7 +45,7 @@ import {
 
 export const FINAL_OBJECTIVE_TOPIC_ID = 'final-objective';
 export const FINAL_OBJECTIVE_QUIZ_ID = 'quiz-final-objective';
-export const FINAL_OBJECTIVE_SAMPLE_SEED = 'final-objective-v2';
+export const FINAL_OBJECTIVE_SAMPLE_SEED = 'final-objective-v3';
 
 /** 与 `isFinalObjectiveVariantExplanation` 识别的前缀一致。 */
 export const FINAL_OBJECTIVE_VARIANT_MARK = '[source: 期末客观模拟变体';
@@ -98,11 +103,11 @@ export const FINAL_OBJECTIVE_BLUEPRINT: readonly FinalObjectiveSeat[] = [
     bankIds: [75, 262, 521],
   },
   {
-    id: 'choice-memory-extend',
+    id: 'choice-cd4051-sel',
     section: 'single-choice',
-    title: '存储器扩展',
+    title: 'CD4051 通道选择',
     quota: 1,
-    kaPrefixes: ['2.2.5'],
+    tagOnly: true,
   },
   {
     id: 'choice-interrupt-entry',
@@ -166,11 +171,11 @@ export const FINAL_OBJECTIVE_BLUEPRINT: readonly FinalObjectiveSeat[] = [
     numericHomework: '作业6',
   },
   {
-    id: 'choice-address-range',
+    id: 'choice-adc0809-quant',
     section: 'single-choice',
-    title: '地址范围计算',
+    title: 'ADC0809 量化计算',
     quota: 1,
-    numericHomework: '作业7',
+    tagOnly: true,
   },
   {
     id: 'choice-led-polarity',
@@ -202,23 +207,23 @@ export const FINAL_OBJECTIVE_BLUEPRINT: readonly FinalObjectiveSeat[] = [
     tagOnly: true,
   },
   {
-    id: 'choice-sa2-dc',
+    id: 'choice-sa2-serial',
     section: 'single-choice',
-    title: '直流电机调速',
+    title: '串口方式与帧格式',
     quota: 1,
     tagOnly: true,
   },
   {
-    id: 'choice-sa3-pwm',
+    id: 'choice-sa3-adc-ctrl',
     section: 'single-choice',
-    title: 'PWM 占空比与调速',
+    title: 'ADC0809 控制信号',
     quota: 1,
     tagOnly: true,
   },
   {
-    id: 'choice-sa4-stepper',
+    id: 'choice-sa4-key',
     section: 'single-choice',
-    title: '步进电机与直流电机',
+    title: '按键消抖与触发',
     quota: 1,
     tagOnly: true,
   },
@@ -265,9 +270,9 @@ export const FINAL_OBJECTIVE_BLUEPRINT: readonly FinalObjectiveSeat[] = [
     tagOnly: true,
   },
   {
-    id: 'choice-ca3-step',
+    id: 'choice-ca3-segcode',
     section: 'single-choice',
-    title: '步进通电控制码',
+    title: '数码管段码计算',
     quota: 1,
     tagOnly: true,
   },
@@ -321,9 +326,9 @@ export const FINAL_OBJECTIVE_BLUEPRINT: readonly FinalObjectiveSeat[] = [
     tagOnly: true,
   },
   {
-    id: 'judge-opto',
+    id: 'judge-cd4051-inh',
     section: 'judgment',
-    title: '光电隔离',
+    title: 'CD4051 多片并联',
     quota: 1,
     tagOnly: true,
   },
@@ -426,6 +431,11 @@ export function selectFinalObjectivePaper<T extends FinalObjectiveSampleQuestion
   options?: FinalObjectiveSampleOptions,
 ): FinalObjectivePick<T>[] {
   const seed = options?.seed ?? FINAL_OBJECTIVE_SAMPLE_SEED;
+  // 期末红线全局过滤：命中「拓展」关键词（电机/并行扩展/非考纲芯片）的题不进任何座位。
+  const examPool = questions.filter((question) => {
+    const text = `${question.questionText ?? ''}\n${(question as { code?: string }).code ?? ''}`;
+    return quizExamScope(question.chapter, text) === 'exam';
+  });
   const usedIds = new Set<number>();
   const usedFamilies = new Set<string>();
   const pickedBySeat = new Map<string, T>();
@@ -435,10 +445,10 @@ export function selectFinalObjectivePaper<T extends FinalObjectiveSampleQuestion
 
   for (const seat of drawOrder) {
     const random = mulberry32(fnv1a32(`${seed}\0${seat.id}`));
-    const strictPool = candidatesForSeat(seat, questions, usedIds, usedFamilies, false);
+    const strictPool = candidatesForSeat(seat, examPool, usedIds, usedFamilies, false);
     const pool = strictPool.length > 0
       ? strictPool
-      : candidatesForSeat(seat, questions, usedIds, usedFamilies, true);
+      : candidatesForSeat(seat, examPool, usedIds, usedFamilies, true);
     if (pool.length === 0) {
       throw new Error(`期末客观模拟座位 ${seat.id}（${seat.title}）没有可抽题目`);
     }

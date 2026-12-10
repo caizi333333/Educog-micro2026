@@ -254,7 +254,7 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
       {
         id: 'q1',
         type: 'mcq',
-        question: 'MCS-51 查表指令「MOVC A, @A+DPTR」中，源操作数采用的寻址方式是（ ）。',
+        question: 'MCS-51 查表指令「MOVC A, @A+DPTR」的源操作数属于哪种寻址方式？',
         options: [
           '基址寄存器加变址寄存器间接寻址',
           '寄存器间接寻址',

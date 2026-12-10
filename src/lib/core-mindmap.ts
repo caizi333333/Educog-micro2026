@@ -7,7 +7,7 @@
 // ============================================================================
 
 export type CourseTrackTag = 'shared' | '0872' | '3084';
-export type ExamPriority = '高频大题' | '核心必考' | '常考客观';
+export type ExamPriority = '高频大题' | '核心必考' | '常考客观' | '拓展';
 export type IdeologyDimension = '价值观念' | '品格素养' | '家国情怀';
 
 export interface MindmapPlatformLink {
@@ -112,7 +112,7 @@ export const CORE_MINDMAP_STAGES: readonly CoreMindmapStage[] = [
     order: 4,
     shortTag: '通',
     title: '阶段四 · 互联扩容',
-    subtitle: '第 7 章串行通信 + 并行扩展（0872重点）',
+    subtitle: '第 7 章串行通信 + 并行扩展（期末拓展）',
     engineeringRole: '打通单片机对外“对话”（串口）与“扩房间”（片选三总线）能力',
     color: '#7c3aed',
     moduleIds: ['M6', 'M7'],
@@ -1154,8 +1154,8 @@ export const CORE_MINDMAP_NODES: readonly CoreMindmapNode[] = [
     track: '0872',
     hours: '1.5h',
     labs: [],
-    examPriority: '核心必考',
-    examScoreHint: '0872 专属必考 6–10 分（也是第 8 章 ADC0809 图 8-17 的硬件基础！）',
+    examPriority: '拓展',
+    examScoreHint: '期末拓展（2026秋两班均不考并行扩展）；为第 8 章总线与口地址理解打基础',
     prereqs: ['2.1', '2.2'],
     keyPoints: [
       '外部三总线构成：地址总线 AB（16 位 = P2 出 A15~A8 + P0 经 **74LS373 锁存**出 A7~A0）、数据总线 DB（P0 直接双向传输 D7~D0）、控制总线 CB（`ALE` 锁地址、`/PSEN` 读外 ROM、`/RD` 读外 RAM、`/WR` 写外 RAM）。',
@@ -1189,8 +1189,8 @@ export const CORE_MINDMAP_NODES: readonly CoreMindmapNode[] = [
     track: '0872',
     hours: '1h',
     labs: [],
-    examPriority: '高频大题',
-    examScoreHint: '0872 地址扩展 + 第 8 章 64 路扩展共用核心芯片！',
+    examPriority: '拓展',
+    examScoreHint: '期末拓展；74LS138 译码思路与第 8 章 CD4051 多片扩展同源',
     prereqs: ['7.5'],
     keyPoints: [
       '线选法：直接用一根高位地址线（如 P2.7=0 选通）接芯片 `/CS`，电路极简但存在大量地址重叠（如 7FF8H、3FF8H 都能选中），仅适合外设很少时（如单颗 DAC0832/ADC0809）。',
@@ -1224,8 +1224,8 @@ export const CORE_MINDMAP_NODES: readonly CoreMindmapNode[] = [
     track: '0872',
     hours: '1.5h',
     labs: [],
-    examPriority: '高频大题',
-    examScoreHint: '0872 作业 7 & 期末计算必考 8–10 分',
+    examPriority: '拓展',
+    examScoreHint: '期末拓展；作业 7 口径，16 位地址格子法可迁移到第 8 章口地址推导',
     prereqs: ['7.5', '7.6'],
     keyPoints: [
       '容量 → 低位地址线速查表：`2KB (6116) → 11根 A10~A0`、`8KB (6264) → 13根 A12~A0`、`32KB (62256) → 15根 A14~A0`。',
@@ -1301,8 +1301,8 @@ export const CORE_MINDMAP_NODES: readonly CoreMindmapNode[] = [
     track: 'shared',
     hours: '0.5h',
     labs: [],
-    examPriority: '常考客观',
-    examScoreHint: '单选/简答 2–4 分',
+    examPriority: '拓展',
+    examScoreHint: '期末拓展（采样保持 LF198 不在 2026 秋红线）',
     prereqs: ['8.1'],
     keyPoints: [
       '工作原理：采样期逻辑开关 S 闭合，`VOUT` 紧跟 `Vin` 给保持电容 `CH` 充电；进入 A/D 转换期开关 S 断开，由高输入阻抗缓冲器 + 低漏电电容 `CH` 冻住瞬时电压。',
@@ -1312,7 +1312,7 @@ export const CORE_MINDMAP_NODES: readonly CoreMindmapNode[] = [
       '为什么转换只花 100 微秒还要定格？→ 破冰类比：【拿天平称一块正在晃动的豆腐，如果中途豆腐还在变重变轻，前 4 步放的大砝码和后 4 步放的小砝码根本不是同一时刻的重量，必然称歪！】',
     ],
     examPoints: [
-      '选择/简答必考：“A/D 转换器前加采样-保持器（S/H）的作用是什么？”→ 转换期间保持模拟输入电压恒定，消除动态变化引起的量化失真。',
+      '拓展题型：“A/D 转换器前加采样-保持器（S/H）的作用是什么？”→ 转换期间保持模拟输入电压恒定，消除动态变化引起的量化失真。',
     ],
     ideology: {
       code: 'S6.1 / SZ-YJ-01',
@@ -1458,7 +1458,7 @@ export const CORE_MINDMAP_NODES: readonly CoreMindmapNode[] = [
     hours: '4h',
     labs: ['实验六', '实验七'],
     examPriority: '核心必考',
-    examScoreHint: '单选/判断/实验六必做（0872 仅考键盘与 LED）',
+    examScoreHint: '按键消抖属期末范围；蜂鸣器、LCD1602 为拓展（2026秋两班人机接口仅 LED/按键）',
     prereqs: ['2.2', '4.2', '9.1'],
     keyPoints: [
       '机械按键抖动（5~20ms）：软件检测到低电平 → 延时 10~20ms → 再次复核确认为低电平才执行，并等待松手防连发！4×4 矩阵键盘用**行扫描法或行列反转法**（8 根线管 16 键）。',
@@ -1493,8 +1493,8 @@ export const CORE_MINDMAP_NODES: readonly CoreMindmapNode[] = [
     track: '3084',
     hours: '6h',
     labs: ['实验八'],
-    examPriority: '高频大题',
-    examScoreHint: '3084 期末简答 10 分 + 综合大题 15 分（共 25 分大户！）',
+    examPriority: '拓展',
+    examScoreHint: '期末拓展（2026秋两班均不考电机/步进）',
     prereqs: ['3.4', '6.1', '9.2'],
     keyPoints: [
       '直流电机 vs 步进电机：直流电机靠 **PWM 占空比**（高电平时间 / 周期）改变平均电压调速，适合连续调速、效率高；步进电机将电脉冲直接变成精确角位移，无累积误差，适合**开环精确定位**！',
@@ -1505,7 +1505,7 @@ export const CORE_MINDMAP_NODES: readonly CoreMindmapNode[] = [
       '最易错点：把 ULN2003A 的反相逻辑搞反！→ 记住 **“公共端接 VCC + ULN2003A 反相驱动”** = 单片机对应引脚写 **`1`** 该相就通电吸合，写 **`0`** 就断电！（一定要先核清题干给出的通电顺序，如模拟卷给的是 `A-B-AB-C-BC-D-CD-A` 需严格按题表填！）',
     ],
     examPoints: [
-      '2024 模拟卷判断 14 + 简答 1 & 2（10 分：步进 vs 直流区别、PWM 原理与应用）+ 综合大题第 2 题（15 分原题：ULN2003A 驱动四相步进电机填控制码表！）—— **3084 必背 25 分！**',
+      '拓展内容：步进 vs 直流区别、PWM 原理与 ULN2003A 控制码表——2026 秋期末两班均不考，供学有余力者拓展。',
     ],
     ideology: {
       code: 'S1.2 / SZ-CY-04 / SZ-SH-02',

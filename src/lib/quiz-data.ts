@@ -8735,6 +8735,166 @@ RET`,
     "chapter": 7,
     "explanation": "传满 8 位二进制数时不能占用最高位 ACC.7（例 6-3 仅适用于 7 位 ASCII），必须用方式 2/3 的第 9 位 TB8；且执行 MOV SBUF,A 瞬间硬件即刻锁存 TB8 启动发送，故必须先写 MOV TB8,C 再写 MOV SBUF,A。"
   },
+  {
+    "id": 637,
+    "type": "multiple-choice",
+    "questionText": "用 4 片 CD4051 配合 74LS139 扩展 32 路模拟开关，地址线 A4~A0 选通第 27 路（IN27）时，被选中的芯片与该片片内通道分别是？",
+    "options": [
+      "第 4 片（译码输出 Y3）· 片内 IN3",
+      "第 3 片（译码输出 Y2）· 片内 IN3",
+      "第 4 片（译码输出 Y3）· 片内 IN4",
+      "第 3 片（译码输出 Y2）· 片内 IN4"
+    ],
+    "correctAnswer": "第 4 片（译码输出 Y3）· 片内 IN3",
+    "ka": "8.3.3",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-cd4051-sel]\n27 = 11011B：高 2 位 A4A3=11 送 74LS139 译出 Y3（第 4 片 INH 接地有效导通），低 3 位 A2A1A0=011 送各片 C/B/A，片内选中 IN3。片号 = 27÷8 取整 = 3（从 0 起），片内 = 27 mod 8 = 3。"
+  },
+  {
+    "id": 638,
+    "type": "multiple-choice",
+    "questionText": "CD4051 的禁止端 INH 接高电平时，该芯片各模拟通道的状态是？",
+    "options": [
+      "全部通道断开（输出呈高阻）",
+      "由 C/B/A 指定的通道照常导通",
+      "8 个通道同时导通",
+      "仅 IN0 通道导通"
+    ],
+    "correctAnswer": "全部通道断开（输出呈高阻）",
+    "ka": "8.3.3",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-cd4051-sel]\nINH 高电平禁止：无论 C/B/A 是什么，内部 8 路开关全部断开。多片扩展正是靠这一点把各片 COM 直接并联——只有被译码器选中（INH=0）的那一片会接通。"
+  },
+  {
+    "id": 639,
+    "type": "multiple-choice",
+    "questionText": "ADC0809 在 VREF(+)=5.12V、VREF(−)=0V 的基准下，1 个 LSB 对应的输入电压是？",
+    "options": ["20mV", "10mV", "40mV", "5mV"],
+    "correctAnswer": "20mV",
+    "ka": "8.3.3",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-adc0809-quant]\n8 位 ADC 共 256 个量化级：5.12V ÷ 256 = 0.02V = 20mV。选 5.12V 基准正是为了让 1LSB 凑成整齐的 20mV，便于口算电压与数字量互换。"
+  },
+  {
+    "id": 640,
+    "type": "multiple-choice",
+    "questionText": "ADC0809 在 VREF(+)=5.12V、VREF(−)=0V 时，输入电压 1.00V 对应的数字量（十六进制）最接近？",
+    "options": ["32H", "64H", "19H", "40H"],
+    "correctAnswer": "32H",
+    "ka": "8.3.3",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-adc0809-quant]\n1LSB=20mV，D = 1000mV ÷ 20mV = 50 = 32H。反算校验：50 × 20mV = 1.00V。64H=100 对应 2.00V，19H=25 对应 0.50V。"
+  },
+  {
+    "id": 641,
+    "type": "multiple-choice",
+    "questionText": "80C51 串行口工作在方式 1 时，一帧数据的组成是？",
+    "options": [
+      "1 位起始位 + 8 位数据位 + 1 位停止位，共 10 位",
+      "1 位起始位 + 8 位数据位 + 1 位校验位 + 1 位停止位，共 11 位",
+      "8 位数据位 + 1 位停止位，共 9 位",
+      "1 位起始位 + 9 位数据位 + 1 位停止位，共 11 位"
+    ],
+    "correctAnswer": "1 位起始位 + 8 位数据位 + 1 位停止位，共 10 位",
+    "ka": "7.1.2",
+    "chapter": 7,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-sa2-serial]\n方式 1 是 10 位异步帧：起始位（低）+ D0~D7 + 停止位（高），波特率由 T1 方式 2 产生。带第 9 位（TB8/RB8）的 11 位帧是方式 2/3；方式 0 是同步移位寄存器，无起始停止位。"
+  },
+  {
+    "id": 642,
+    "type": "multiple-choice",
+    "questionText": "80C51 串口方式 1 发送完一帧数据后，发送中断标志 TI 的清零方式是？",
+    "options": [
+      "必须由软件清零（如 CLR TI）",
+      "硬件在下一帧启动时自动清零",
+      "读一次 SBUF 自动清零",
+      "写一次 SBUF 自动清零"
+    ],
+    "correctAnswer": "必须由软件清零（如 CLR TI）",
+    "ka": "7.3.2",
+    "chapter": 7,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-sa2-serial]\nTI/RI 都由硬件置 1、软件清 0，80C51 没有任何自动清零机制。查询方式发送的典型结构：JNB TI,$ 等置位 → CLR TI → 再写下一个 SBUF。忘记清零会让程序永远卡在等待循环。"
+  },
+  {
+    "id": 643,
+    "type": "multiple-choice",
+    "questionText": "ADC0809 转换结束信号 EOC 在一次转换过程中的电平变化规律是？",
+    "options": [
+      "启动转换后变低，转换结束后回到高电平（EOC=1 表示转换结束）",
+      "启动转换后变高，转换结束后回到低电平",
+      "整个转换期间保持高电平不变",
+      "转换结束时输出一个固定宽度的负脉冲"
+    ],
+    "correctAnswer": "启动转换后变低，转换结束后回到高电平（EOC=1 表示转换结束）",
+    "ka": "8.3.3",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-sa3-adc-ctrl]\nSTART 启动后 EOC 很快被拉低，逐次逼近完成后 EOC 回到高电平。查询法就是等 EOC=1；中断法利用这个上升沿——但 80C51 外中断是下降沿/低电平触发，所以 EOC 要经 74LS04 反相后再接 /INT1。"
+  },
+  {
+    "id": 644,
+    "type": "multiple-choice",
+    "questionText": "转换结束后，要把 ADC0809 的 8 位数字量读到数据总线上，必须使哪个引脚有效？",
+    "options": ["OE（输出允许，高电平有效）", "START（启动）", "ALE（地址锁存）", "EOC（转换结束）"],
+    "correctAnswer": "OE（输出允许，高电平有效）",
+    "ka": "8.3.3",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-sa3-adc-ctrl]\nOE 高电平打开内部三态输出锁存器，D0~D7 才能驱动总线；OE=0 时输出高阻。接口电路里 OE 由 /RD 与片选（如 P2.7）经或非门合成，执行 MOVX A,@DPTR 读操作时自动有效。"
+  },
+  {
+    "id": 645,
+    "type": "multiple-choice",
+    "questionText": "独立按键接 /INT0 用中断方式检测时，针对机械按键抖动（约 5~10ms）常用的软件处理方法是？",
+    "options": [
+      "进入中断后先延时约 10ms 再确认按键仍闭合，并等待按键释放后再退出",
+      "把中断优先级设为最高",
+      "改用更低频率的晶振",
+      "在中断服务程序里循环清零 IE0"
+    ],
+    "correctAnswer": "进入中断后先延时约 10ms 再确认按键仍闭合，并等待按键释放后再退出",
+    "ka": "8.2",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-sa4-key]\n机械触点抖动持续 5~10ms，一次按下会产生一连串边沿。软件消抖的标准做法：中断（或查询）首次检测到闭合 → 延时 10ms 左右复核仍为闭合才认账 → 等松手后再返回，防止一次按键被计数多次。"
+  },
+  {
+    "id": 646,
+    "type": "multiple-choice",
+    "questionText": "80C51 要使外部中断 INT0 按下降沿触发，应如何设置？",
+    "options": ["置 IT0 = 1", "置 IT0 = 0", "置 IE0 = 1", "置 EX0 = 1"],
+    "correctAnswer": "置 IT0 = 1",
+    "ka": "5.3.2",
+    "chapter": 5,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-sa4-key]\nTCON 中的 IT0 选触发方式：IT0=1 下降沿触发，IT0=0 低电平触发。IE0 是中断请求标志（硬件置位）、EX0 是中断允许位，都不是触发方式选择。电平触发在按键一直按住时会反复进中断，按键应用普遍用下降沿。"
+  },
+  {
+    "id": 647,
+    "type": "multiple-choice",
+    "questionText": "共阴极 LED 数码管（段码位序 D7~D0 = dp g f e d c b a）显示数字 5 的段码是？",
+    "options": ["6DH", "92H", "5BH", "7DH"],
+    "correctAnswer": "6DH",
+    "ka": "8.1",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-ca3-segcode]\n数字 5 点亮 a、f、g、c、d 五段：位序 dp g f e d c b a 对应 0 1 1 0 1 1 0 1 B = 6DH。92H 是共阳极（取反）的 5，5BH 是数字 2，7DH 是数字 6。"
+  },
+  {
+    "id": 648,
+    "type": "multiple-choice",
+    "questionText": "段码位序 D7~D0 = dp g f e d c b a 时，共阳极 LED 数码管显示数字 2 的段码是？",
+    "options": ["A4H", "5BH", "A5H", "B0H"],
+    "correctAnswer": "A4H",
+    "ka": "8.1",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 单选座位 choice-ca3-segcode]\n数字 2 点亮 a、b、g、e、d：共阴码 0101 1011B = 5BH；共阳与共阴按位取反 → 1010 0100B = A4H。B0H 是共阳的数字 3。记法：先背共阴表，共阳直接取反。"
+  },
+  {
+    "id": 649,
+    "type": "multiple-choice",
+    "questionText": "多片 CD4051 扩展模拟开关时，未被译码器选中的芯片因 INH=1 而全部通道断开（高阻），因此各片的公共输出端 COM 可以直接并联。",
+    "options": ["正确", "错误"],
+    "correctAnswer": "正确",
+    "ka": "8.3.3",
+    "chapter": 8,
+    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-cd4051-inh]\nINH=1 的芯片内部开关全断、COM 呈高阻，任一时刻只有 INH=0 的那一片驱动总线，互不冲突，所以多片 COM 可以并联作为统一输出送 ADC。"
+  },
 ];
 
 export {

@@ -104,6 +104,7 @@ function renderInlineMarkdown(text: string): React.ReactNode {
 function priorityBadgeClass(priority: CoreMindmapNode['examPriority']): string {
   if (priority === '高频大题') return 'border-rose-400/45 bg-rose-500/15 text-rose-200';
   if (priority === '核心必考') return 'border-sky-400/40 bg-sky-500/15 text-sky-200';
+  if (priority === '拓展') return 'border-amber-400/40 bg-amber-500/15 text-amber-200';
   return 'border-slate-400/30 bg-slate-500/15 text-slate-200';
 }
 

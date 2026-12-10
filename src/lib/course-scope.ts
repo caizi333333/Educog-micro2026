@@ -5,7 +5,8 @@
  *  - 共享主链：绪论/结构/指令/汇编/中断/定时/串行（章号两课不同）
  *  - 0872 专属：并行扩展（第8章）、人机 2 学时删减版（仅键盘+LED）、第10章系统开发
  *  - 3084 专属：A/D·D/A（第8章）、加厚人机（第9章8学时含蜂鸣器）、电机/步进（第10章）、系统设计（第11章）
- *  - 0872 明确不考：A/D、电机、PID
+ *  - 0872 大纲明确不考：A/D、电机、PID（注：2026 秋期末考查口径两班一致，
+ *    A/D 模拟通道已进入两班红线，题目/游戏的期末过滤见 exam-scope.ts，不再走本文件的按课隔离）
  */
 
 export type CourseCode = '0872' | '3084';
@@ -115,7 +116,7 @@ export const PLATFORM_UNIT_SCOPE: readonly UnitScope[] = [
       '0872': '0872 大纲第8章「单片机系统的并行扩展」（4学时）+第9章「人机接口」（2学时，仅键盘+LED）。',
       '3084': '3084 大纲第8章「模拟量输入/输出通道接口」（4学时）+第9章「人机接口」（8学时，含蜂鸣器）+第10章「外部电路控制」（6学时，电机）。',
     },
-    mixedNote: '本单元为混装单元：并行扩展部分仅 0872；A/D·D/A、蜂鸣器、电机部分仅 3084；键盘/LED 接口为两课共享。学生端已按课隔离。',
+    mixedNote: '期末口径（2026秋，两班一致）：CD4051/DAC0832/ADC0809 模拟通道与键盘/LED/数码管属考纲；并行扩展、蜂鸣器、电机等按题面关键词标「拓展」。题库/游戏不再按课隔离，统一走 exam-scope.ts。',
   },
   {
     unit: 9, scope: 'shared',
@@ -223,11 +224,11 @@ export function experimentScope(id: string): ExperimentScope | null {
 }
 
 
-/** 闯关游戏归属：模拟通道/ADC 属 3084，总线译码(并行扩展)属 0872，其余共享。 */
+/** 闯关游戏归属：2026 秋期末两班同一考查口径，原按课隔离的模拟通道/总线译码游戏全部共享。 */
 const GAME_SCOPE: Readonly<Record<string, ContentScope>> = {
-  'u8-cd4051-wiring-game': 'c3084',
-  'u8-adc0809-wiring-game': 'c3084',
-  'u7-bus-decoder-game': 'c0872',
+  'u8-cd4051-wiring-game': 'shared',
+  'u8-adc0809-wiring-game': 'shared',
+  'u7-bus-decoder-game': 'shared',
 };
 
 export function gameScope(slug: string): ContentScope {
@@ -250,10 +251,11 @@ const C3084_QUESTION_PATTERN = /电机|步进|H桥|PWM|脉宽|占空比|A\/D|D\/
 const C0872_QUESTION_PATTERN = /并行扩展|并行口扩展|8255|存储器扩展|片选|地址范围|地址空间|ALE|总线扩展|I\/O口扩展/;
 
 /**
- * 判定一道题的大纲归属：
+ * 判定一道题的大纲归属（大纲口径，非期末考查口径）：
  *  - 平台单元4（C51）与单元10（前沿）的题目为拓展
  *  - 单元8混装区按题面关键词分流（电机/AD/蜂鸣→3084；并行扩展→0872；键盘/LED/数码管→共享）
  *  - 其余单元均为共享主链
+ * 期末复习/测评的「拓展」判定请用 exam-scope.ts 的 quizExamScope（两班同一红线）。
  */
 export function questionScope(chapter: number, questionText: string): ContentScope {
   if (chapter === 4 || chapter === 10) return 'extension';

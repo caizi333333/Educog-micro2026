@@ -47,6 +47,7 @@ import {
   NotebookPen,
   Activity,
   MessageSquare,
+  Flag,
   X,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -74,6 +75,8 @@ import { AppSiteVersionFooter, SiteVersionFooter, StudentFeedbackLauncher } from
 // Navigation groups. Personal learning records are student-only; teachers get
 // task review at the same visual position so the next action matches the role.
 const sharedCourseItems = [
+  // 期末直通：2026 秋考前总入口，所有角色第一项
+  { href: '/final-prep', label: '期末直通', icon: Flag },
   { href: '/hyper', label: '总览工作台', icon: Sparkles },
   { href: '/knowledge-graph', label: '知识图谱', icon: Share2 },
   { href: '/course-map', label: '核心导图', icon: BookOpen },
@@ -82,12 +85,13 @@ const sharedCourseItems = [
 ];
 
 const sharedPracticeItems = [
-  { href: '/games', label: '趣味闯关', icon: Gamepad2 },
   // WORKSHOP_PRIMARY 开启时主入口直达嵌入式数字孪生工坊；旧 /simulation 保留不删
   { href: WORKSHOP_PRIMARY ? '/workshop' : '/simulation', label: '实验仿真', icon: Cpu },
   { href: '/assignments', label: '我的作业', icon: ClipboardList },
   { href: '/quiz', label: '在线测评', icon: ClipboardCheck },
   { href: '/subjective', label: '大题特训', icon: FileText },
+  // 期末季趣味闯关退居练习组末尾，让位给考前直通链路
+  { href: '/games', label: '趣味闯关', icon: Gamepad2 },
 ];
 
 const studentPersonalReviewItems = [
