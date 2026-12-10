@@ -378,7 +378,7 @@ export function dacCode(voltage: number, vref = -5): number {
   return Math.max(0, Math.min(255, d));
 }
 
-export const DAC_TRIANGLE_PROGRAM = `        MOV   DPTR, #7FFFH   ; DAC0832 单缓冲，地址线全 1
+export const DAC_TRIANGLE_PROGRAM = `        MOV   DPTR, #7FFFH   ; DAC0832 单缓冲：CS 接 P2.7，无关位取 1
         CLR   A
 UP:     MOVX  @DPTR, A
         INC   A
