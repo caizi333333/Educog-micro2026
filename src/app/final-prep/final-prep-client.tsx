@@ -70,6 +70,7 @@ type ChapterRecap = {
   /** EXAM_WEIGHTS 行的 key，用于按当前班级合计分值区间 */
   weightKeys: readonly string[];
   stars: 1 | 2 | 3;
+  objective: string;
   examTypes: string;
   points: readonly string[];
   links: readonly RecapLink[];
@@ -86,10 +87,12 @@ const CHAPTER_RECAPS: readonly ChapterRecap[] = [
     chapterLabel: '第1~2章 · 数制与结构',
     weightKeys: ['ch1', 'ch2'],
     stars: 1,
+    objective: 'CO1',
     examTypes: '单选 / 判断为主，穿插在综合题里',
     points: [
-      '第1章：补码 = 256−|x|（负数）；压缩 BCD 每位十进制占 4 位；十进制↔十六进制换算；ASCII \'0\'=30H、\'A\'=41H。',
-      '第2章：复位后 PC=0000H、SP=07H、P0~P3=FFH、其余 SFR 多为 00H；哈佛结构；工作寄存器区 00H–1FH 由 RS1RS0 选组；位寻址区 20H–2FH；P0 作 I/O 需外接上拉、兼作低 8 位地址/数据；/EA=1 先用片内 ROM；机器周期 = 12 个振荡周期（12MHz→1μs）。',
+      '第1章：单片机 = CPU+存储器+I/O 集成在一片的定义（区别于 MPU）；二进制↔十进制↔十六进制互转；补码 = 256−|x|（负数）；压缩 BCD 每位十进制占 4 位；ASCII \'0\'=30H、\'A\'=41H、\'a\'=61H。',
+      '第2章：内部五大部件（CPU/ROM/RAM/定时计数/中断串口）；40 引脚 VCC、20 引脚 GND；哈佛结构程序与数据空间分立；复位后 PC=0000H、SP=07H、P0~P3=FFH、其余 SFR 多为 00H。',
+      '存储器组织必背：工作寄存器区 00H–1FH 分 4 组由 RS1RS0 选组（复位默认第 0 组）；位寻址区 20H–2FH 共 128 位；SFR 在 80H–FFH、地址能被 8 整除的才可位寻址；P0 作 I/O 需外接上拉、兼作低 8 位地址/数据复用；P2 输出高 8 位地址；P3 各引脚第二功能（P3.0 RXD、P3.1 TXD、P3.2 /INT0、P3.3 /INT1、P3.4 T0、P3.5 T1、P3.6 /WR、P3.7 /RD）；准双向口读引脚前先写 1；/EA=1 先用片内 ROM；机器周期 = 12 个振荡周期（12MHz→1μs）。',
     ],
     links: [
       { label: '第1章刷题', href: '/quiz?chapter=1' },
@@ -102,9 +105,13 @@ const CHAPTER_RECAPS: readonly ChapterRecap[] = [
     chapterLabel: '第3章 · 指令系统',
     weightKeys: ['ch3'],
     stars: 3,
+    objective: 'CO2',
     examTypes: '单选 / 判断 / 写指令 / 读程分析',
     points: [
-      '合法性口诀——寄存器之间不能直传（MOV R1,R2 非法）；间址只用 @R0/@R1；片外数据只能 MOVX 经 A（@DPTR/@Ri）；查表只用 MOVC A,@A+DPTR / @A+PC；立即数不能做目的；XCH 必有 A；PUSH/POP 用直接地址（PUSH ACC，不写 PUSH A）；没有 DEC DPTR；ANL 清零、ORL 置 1、XRL 取反；PUSH 先 SP+1 再存、POP 先取再 SP−1；七种寻址方式要默写。',
+      '七种寻址方式逐个会辨认：立即（#data）、直接（30H）、寄存器（Rn）、寄存器间接（@R0/@R1）、变址（@A+DPTR 查表）、相对（SJMP 偏移）、位寻址（SETB P1.0）。',
+      '五类指令的功能与标志影响：传送类（MOV/MOVX/MOVC/PUSH/POP/XCH/SWAP）、算术类（ADD/ADDC/SUBB 带不带进位要分清、INC/DEC、MUL AB 积在 B·A、DIV AB 商 A 余 B、DA A 十进制调整）、逻辑类（ANL 清零、ORL 置 1、XRL 取反、RL/RLC/RR/RRC 循环方向与是否过 CY）、转移类（AJMP 2K/LJMP 64K/SJMP −128~+127、JZ/JNZ、CJNE 比较不等跳转且影响 CY、DJNZ 减 1 非零跳、ACALL/LCALL/RET/RETI）、位操作类（SETB/CLR/CPL/JB/JNB/JBC）。',
+      '合法性口诀——寄存器之间不能直传（MOV R1,R2 非法）；间址只用 @R0/@R1；片外数据只能 MOVX 经 A（@DPTR/@Ri）；查表只用 MOVC A,@A+DPTR / @A+PC；立即数不能做目的；XCH 必有 A；PUSH/POP 用直接地址（PUSH ACC，不写 PUSH A）；没有 DEC DPTR；PUSH 先 SP+1 再存、POP 先取再 SP−1。',
+      '读程分析是 20 分大题的基本功：逐条跟踪 A、Rn、内存单元和 CY 的变化，循环次数用 DJNZ 初值直接读。',
     ],
     links: [
       { label: '第3章刷题', href: '/quiz?chapter=3' },
@@ -117,9 +124,11 @@ const CHAPTER_RECAPS: readonly ChapterRecap[] = [
     chapterLabel: '第4章 · 汇编程序',
     weightKeys: ['ch4'],
     stars: 1,
+    objective: 'CO2',
     examTypes: '读程 / 简答偶考',
     points: [
-      '伪指令 ORG/DB/DW/EQU；延时计算 DJNZ 为 2 个机器周期。',
+      '伪指令 ORG/END/DB/DW/EQU 各自作用（DB/DW 在程序存储器造表）；顺序、分支、循环、子程序四种基本结构的识读。',
+      '延时计算：DJNZ 一条 2 个机器周期，单层循环 ≈ 2×初值 个机器周期，嵌套循环按内外层相乘再换算微秒（12MHz 时 1 机器周期 = 1μs）。',
     ],
     links: [
       { label: '第3章读程题', href: '/quiz?chapter=3' },
@@ -131,10 +140,11 @@ const CHAPTER_RECAPS: readonly ChapterRecap[] = [
     chapterLabel: '第5~6章 · 中断与定时',
     weightKeys: ['ch5', 'ch56', 'ch6'],
     stars: 2,
+    objective: 'CO3',
     examTypes: '单选 / 判断 / 综合应用大题',
     points: [
-      '第5章：入口 0003H(INT0)/000BH(T0)/0013H(INT1)/001BH(T1)/0023H(串口)；IE 中 EA 总开关；IT0=1 下降沿触发；中断返回用 RETI。',
-      '第6章：TMOD 高 4 位管 T1、低 4 位管 T0（GATE C/T M1 M0）；初值 = 2^n − 定时时间/机器周期；方式1 需在中断里重装、方式2 自动重装；12MHz 方式1 最长 65.536ms。方波、计数类综合题全在这两章。',
+      '第5章：5 个中断源与入口 0003H(INT0)/000BH(T0)/0013H(INT1)/001BH(T1)/0023H(串口) 按序记；IE 中 EA 总开关 + EX0/ET0/EX1/ET1/ES 五个分控；IP 设高/低两级，同级按自然顺序排队不嵌套，高优先级可打断低优先级；IT0/IT1=1 边沿触发、=0 电平触发；RETI 才能正确返回并恢复中断逻辑；服务程序注意保护/恢复现场（PUSH/POP 与堆栈方向）。',
+      '第6章：TMOD 高 4 位管 T1、低 4 位管 T0（GATE C/T M1 M0）；方式0=13 位、方式1=16 位、方式2=8 位自动重装、方式3 仅 T0 拆两个 8 位；C/T=0 计机器周期（定时）、=1 计外部脉冲（计数）；初值 = 2^n − 定时时间/机器周期，正反两个方向都要会算；方式1 需在中断里重装、方式2 自动重装；12MHz 方式1 最长 65.536ms；GATE=1 时 INTx 参与门控；长时间定时用中断累计（如 50ms×20=1s）。方波、计数类综合题全在这两章。',
     ],
     links: [
       { label: '中断刷题', href: '/quiz?chapter=5' },
@@ -147,9 +157,12 @@ const CHAPTER_RECAPS: readonly ChapterRecap[] = [
     chapterLabel: '第7章 · 串行通信',
     weightKeys: ['ch7'],
     stars: 2,
+    objective: 'CO4',
     examTypes: '单选 / 判断 / 综合应用',
     points: [
-      'SCON 的 SM0 SM1 选方式；方式1=10 位帧、波特率由 T1 方式2 产生；TH1 = 256 − fosc·2^SMOD/(384·波特率)；11.0592MHz、9600bps → FDH；TI/RI 必须软件清零；方式2/3 的第9位 TB8/RB8。',
+      '通信概念先分清：异步 vs 同步、单工/半双工/全双工、波特率 = 每秒位数（含起止位）、起始位低电平；方式0 同步移位可扩展并行 I/O。',
+      '四种方式：方式1 = 10 位帧、波特率可变由 T1 方式2 产生；方式2/3 = 11 位帧带第 9 位（TB8 发、RB8 收，多机通信 SM2 配合）；SCON 各位 SM0 SM1 SM2 REN TB8 RB8 TI RI 的作用；REN=1 才允许接收；TI/RI 必须软件清零；SBUF 物理上是收发两个独立缓冲器共用一个地址。',
+      '波特率计算必考：TH1 = 256 − fosc·2^SMOD/(384·波特率)，SMOD=1 波特率加倍；11.0592MHz 能整除标准波特率（9600→FDH、4800→FAH、2400→F4H），12MHz 有误差。',
     ],
     links: [
       { label: '串口刷题', href: '/quiz?chapter=7' },
@@ -161,9 +174,12 @@ const CHAPTER_RECAPS: readonly ChapterRecap[] = [
     chapterLabel: '第8章 · 模拟通道',
     weightKeys: ['ch8'],
     stars: 3,
+    objective: 'CO4',
     examTypes: '单选 / 判断 / 作图 / 综合应用',
     points: [
-      'CD4051 8选1，C B A 选通道、INH=0 才导通；多片扩展：片号 = 通道号÷8、片内 = 通道号 mod 8；32路用4片+74LS139、64路用8片+74LS138；DAC0832 Vout = −VREF·D/256、满码只到 255/256；单/双缓冲；ADC0809 8路8位逐次逼近、VREF=5.12V 时 1LSB=20mV、EOC=1 表示转换结束、OE 读数。',
+      'CD4051 8选1：C B A 三根地址线选通道、INH=0 才导通；多片扩展必算：片号 = 通道号÷8、片内通道 = 通道号 mod 8；32 路用 4 片 +74LS139（2-4 译码）、64 路用 8 片 +74LS138（3-8 译码）；作图题关键是译码器输出接各片 INH。',
+      'DAC0832：8 位、双缓冲（输入寄存器+DAC 寄存器两级）结构、直通/单缓冲/双缓冲三种接法；Vout = −VREF·D/256、满码只到 255/256 达不到满幅；填表题会给电压反求数字量 D；三角波/锯齿波靠循环增减数字量输出。',
+      'ADC0809：8 路 8 位逐次逼近、转换时间约 100μs；ADDA/ADDB/ADDC 选通道、ALE 锁存、START 正脉冲启动、EOC=1 表示转换结束、OE=1 才能读数；量化关系 1LSB = VREF/256，VREF=5.12V 时 1LSB=20mV；量化误差 ±1/2LSB 的概念；查询与中断两种读数方式。',
     ],
     links: [
       { label: '模拟通道刷题', href: '/quiz?chapter=8' },
@@ -176,9 +192,11 @@ const CHAPTER_RECAPS: readonly ChapterRecap[] = [
     chapterLabel: '第9章 · 人机接口',
     weightKeys: ['ch9'],
     stars: 2,
+    objective: 'CO4',
     examTypes: '单选 / 判断 / 作图 / 综合应用',
     points: [
-      '共阴段码 0~9 = 3FH 06H 5BH 4FH 66H 6DH 7DH 07H 7FH 6FH，共阳为其取反；静态显示 vs 动态扫描；按键抖动 5~10ms 用延时消抖；独立按键 vs 矩阵键盘。',
+      '共阴段码 0~9 = 3FH 06H 5BH 4FH 66H 6DH 7DH 07H 7FH 6FH 要默写，共阳为其按位取反；共阴高电平点亮、共阳低电平点亮；静态显示每位数独立驱动，动态扫描分时复用段线、刷新率 50Hz 以上才不闪，位选与段选要配合。',
+      '按键抖动 5~20ms、软件延时消抖；独立按键一键一线；矩阵键盘 4×4 只占 8 根线，扫描原理 = 行线逐行输出低电平、读列线判断，键值 = 行号×4+列号；/INT0 中断方式接按键常用于计数类综合题。',
     ],
     links: [
       { label: '人机接口刷题', href: '/quiz?chapter=8' },
@@ -888,7 +906,7 @@ export function FinalPrepClient() {
           <div>
             <h1 className="text-xl font-bold text-slate-50">期末直通</h1>
             <p className="text-xs text-slate-400">
-              2026 秋微控制器期末 · 考试结构 / 六题型攻略 / 综合应用30分特训 / 作图10分特训 / 期末串讲
+              2026 秋微控制器期末 · 考试结构 / 六题型攻略 / 综合应用30分特训 / 作图10分特训 / 各章考核点串讲
             </p>
           </div>
           <div className="ml-auto flex items-center gap-2">
@@ -930,7 +948,7 @@ export function FinalPrepClient() {
             ['#types', '六题型攻略'],
             ['#drills', '综合30分特训'],
             ['#drawings', '作图10分特训'],
-            ['#recap', '期末串讲'],
+            ['#recap', '考核点串讲'],
           ].map(([href, label]) => (
             <a key={href} href={href} className={chipCls}>{label}</a>
           ))}
@@ -983,7 +1001,7 @@ export function FinalPrepClient() {
             </Card>
           </div>
           <p className="mt-3 text-xs text-slate-500">
-            红线：第1~6章核心 + 串口 + CD4051/DAC0832/ADC0809 + LED/按键；不考并行存储器扩展、步进/直流电机（平台内标注为「拓展」）。
+            本学期考核范围：第1~6章核心 + 串口通信 + CD4051/DAC0832/ADC0809 + LED/按键；并行存储器扩展、步进/直流电机本期不作考核要求（平台内标注为「拓展」，学有余力可自学）。
           </p>
         </SectionShell>
 
@@ -1021,7 +1039,7 @@ export function FinalPrepClient() {
         </SectionShell>
 
         {/* E. 期末串讲 */}
-        <SectionShell id="recap" icon={BookOpen} title="E · 期末串讲" subtitle="按复习优先级排列：每章考什么 / 怎么考 / 怎么拿分 / 平台入口">
+        <SectionShell id="recap" icon={BookOpen} title="E · 各章考核点串讲" subtitle="按课程目标（CO1~CO4）与教学大纲整理：每章考核什么 / 什么题型 / 去哪练">
           <div className="space-y-3">
             {CHAPTER_RECAPS.map((recap, idx) => (
               <Card key={recap.id}>
@@ -1030,6 +1048,7 @@ export function FinalPrepClient() {
                     {idx + 1}
                   </span>
                   <h3 className="text-sm font-semibold text-slate-100">{recap.chapterLabel}</h3>
+                  <span className="rounded-full border border-emerald-300/25 bg-emerald-300/[0.08] px-2 py-0.5 text-[11px] text-emerald-200">课程目标 {recap.objective}</span>
                   <span className="rounded-full border border-white/[0.12] bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-cyan-200">{recapExamLabel(recap.stars)}</span>
                   <span className="text-[11px] text-slate-500">{recap.examTypes}</span>
                 </div>
