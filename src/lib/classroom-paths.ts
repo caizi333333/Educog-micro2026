@@ -30,6 +30,7 @@ export function isUngatedStaticPath(pathname: string): boolean {
     || pathname.startsWith('/workshop-app/')
     || pathname.startsWith('/assets/')
     || pathname.startsWith('/static/')
+    || pathname === '/images/mps-beian-badge.png'
     || pathname === '/firmware_bundle.json'
   ) {
     return true;
