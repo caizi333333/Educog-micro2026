@@ -17,8 +17,9 @@ import {
  * 发布种子 comprehensive-objective-v2 在当前题库上的卷面。
  * 改种子、排除规则或配额时同步更新，并保持后面的覆盖断言。
  */
+// 2026-12-11：16 道判断题改写为四选一单选后进入候选池，部分座位改抽（每章 2 题的配额结构不变）。
 const PUBLISHED_SAMPLE_IDS = [
-  513, 516, 136, 381, 413, 419, 274, 541, 243, 552, 442, 578, 567, 583, 570, 587, 197, 311, 301, 509,
+  513, 516, 41, 376, 151, 532, 274, 541, 282, 551, 442, 578, 567, 583, 573, 587, 197, 311, 301, 509,
 ];
 
 /** v1 只按权重抽，同一换算模板和同一作业数值切片可以重复，也没有定时/地址切片。 */
@@ -256,7 +257,7 @@ describe('综合测评加权抽样', () => {
       .filter((item) => comprehensiveStemFamily(item) === 'timer-reload'
         && classifyObjectiveSource(item.explanation) !== 'numeric-slice')
       .map((item) => item.id);
-    expect(untaggedReloadIds).toEqual([17, 51, 78, 448, 450, 452, 455]);
+    expect(untaggedReloadIds).toEqual([17, 51, 78, 448, 450, 452, 455, 596]);
     expect(familyOf(580)).toBe('numeric-slice:作业6');
     expect(familyOf(580)).toBe(familyOf(584));
     expect(familyOf(580)).not.toBe(familyOf(575));

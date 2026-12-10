@@ -19,10 +19,8 @@ import {
 } from '@/lib/lesson-tasks';
 import {
   FINAL_OBJECTIVE_CHOICE_COUNT,
-  FINAL_OBJECTIVE_JUDGMENT_COUNT,
   FINAL_OBJECTIVE_QUIZ_ID,
   FINAL_OBJECTIVE_TOPIC_ID,
-  isJudgmentOptionPair,
 } from '@/lib/final-objective-sample';
 import { examTagFor } from '@/lib/exam-scope';
 import type { CourseCode } from '@/lib/course-scope';
@@ -2213,7 +2211,7 @@ export function QuizClient(): React.JSX.Element {
   }
 
 
-  const totalFinalObjectiveCount = FINAL_OBJECTIVE_CHOICE_COUNT + FINAL_OBJECTIVE_JUDGMENT_COUNT;
+  const totalFinalObjectiveCount = FINAL_OBJECTIVE_CHOICE_COUNT;
   const isComprehensiveMode = !chapterFilter && !topicFilter;
   const canEarlySubmit = supportsFlexibleMode && !hasPendingSubmission && answeredCount > 0 && answeredCount < shuffledQuestions.length;
   const encouragementText = hasPendingSubmission
@@ -2438,7 +2436,7 @@ export function QuizClient(): React.JSX.Element {
 
           {topicFilter === FINAL_OBJECTIVE_TOPIC_ID && (
             <p className="mt-1.5 text-xs text-slate-400">
-              前 {FINAL_OBJECTIVE_CHOICE_COUNT} 道单选、后 {FINAL_OBJECTIVE_JUDGMENT_COUNT} 道判断（A 为正确、B 为错误），80C51 口径、不计时。
+              {FINAL_OBJECTIVE_CHOICE_COUNT} 道单选，80C51 口径、不计时。
             </p>
           )}
 
@@ -2505,11 +2503,7 @@ export function QuizClient(): React.JSX.Element {
                 第 {currentQuestion.chapter} 章
               </span>
               <span className="text-slate-400">
-                {currentQuestion.type === 'code-completion'
-                  ? '代码填空'
-                  : topicFilter === FINAL_OBJECTIVE_TOPIC_ID && isJudgmentOptionPair(currentQuestion.options)
-                    ? '判断 · A正确/B错误'
-                    : '单选题'}
+                {currentQuestion.type === 'code-completion' ? '代码填空' : '单选题'}
               </span>
               {topicFilter === null && (() => {
                 const tag = examTagFor(currentQuestion, courseCode);
@@ -2592,11 +2586,7 @@ export function QuizClient(): React.JSX.Element {
                     e.preventDefault();
                   }
                 }}
-                className={cn(
-                  isJudgmentOptionPair(currentQuestion.options)
-                    ? 'grid gap-3.5 sm:grid-cols-2'
-                    : 'space-y-3',
-                )}
+                className="space-y-3"
                 disabled={isAnswerInputLocked}
               >
                 {currentQuestion.options.map((option, index) => {

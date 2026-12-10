@@ -131,12 +131,15 @@ describe('exam-scope 期末考查口径', () => {
       expect(examTagFor(analog!, '0872').stars).toBe(3);
     });
 
-    it('判断题（正确/错误两选项）typeLabel 为判断', () => {
+    it('判断题已停出：题库无正确/错误两选项题，typeLabel 不再出现判断', () => {
       const judgment = quizQuestions.find(
         (q) => q.type === 'multiple-choice' && q.options.length === 2 && q.options[0] === '正确' && q.options[1] === '错误',
       );
-      expect(judgment).toBeDefined();
-      expect(examTagFor(judgment!, '0872').typeLabel).toBe('判断');
+      expect(judgment).toBeUndefined();
+      const sample = quizQuestions.filter((q) => q.type === 'multiple-choice').slice(0, 50);
+      for (const q of sample) {
+        expect(examTagFor(q, '0872').typeLabel).not.toBe('判断');
+      }
     });
 
     it('code-completion 题 typeLabel 为写指令/程序填空', () => {
@@ -182,8 +185,11 @@ describe('exam-scope 期末考查口径', () => {
     it('试卷骨架合计 100 分', () => {
       expect(EXAM_SKELETON.reduce((sum, item) => sum + item.total, 0)).toBe(100);
       expect(EXAM_SKELETON.map((item) => item.label)).toEqual([
-        '单选题', '判断题', '简答题', '写汇编指令', '综合应用', '作图题',
+        '单选题', '简答题', '写汇编指令', '综合应用', '作图题',
       ]);
+      // 2026-12-11 政策:原则上不出判断题,15 分并入单选
+      expect(EXAM_SKELETON.some((item) => (item.label as string) === '判断题')).toBe(false);
+      expect(EXAM_SKELETON.find((item) => item.label === '单选题')!.total).toBe(30);
     });
 
     it('CLASS_EMPHASIS 两班 drill/作图 id 保留,开关默认关闭防画题感', () => {

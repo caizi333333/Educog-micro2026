@@ -154,13 +154,10 @@ function examChapterKey(question: ExamTagQuestion): ExamWeightKey | 'ext' {
   return 'ext';
 }
 
+// 2026-12-11 起判断题停出,multiple-choice 即单选;题库零判断格式由 final-objective 测试把守。
 function examTypeLabel(question: ExamTagQuestion): string {
   if (question.type === 'code-completion') return '写指令/程序填空';
-  if (question.type === 'multiple-choice') {
-    const options = question.options ?? [];
-    if (options.length === 2 && options[0] === '正确' && options[1] === '错误') return '判断';
-    return '单选';
-  }
+  if (question.type === 'multiple-choice') return '单选';
   return '题目';
 }
 
@@ -214,10 +211,11 @@ export const CLASS_EMPHASIS: Record<CourseCode, ClassEmphasis> = {
   '3084': { drills: [], drawings: [] },
 };
 
-/** 期末试卷题型骨架（100 分）。 */
+/** 期末试卷题型骨架（100 分）。
+ * 2026-12-11 教师决策：原则上不出判断题（猜测率五成、区分度差），
+ * 原判断题 15 分并入单选（15→30 题），其余题型不变。 */
 export const EXAM_SKELETON = [
-  { label: '单选题', detail: '15 题 × 1 分', total: 15 },
-  { label: '判断题', detail: '15 题 × 1 分', total: 15 },
+  { label: '单选题', detail: '30 题 × 1 分', total: 30 },
   { label: '简答题', detail: '共 10 分', total: 10 },
   { label: '写汇编指令', detail: '4 题 × 5 分', total: 20 },
   { label: '综合应用', detail: '2 题 × 15 分', total: 30 },

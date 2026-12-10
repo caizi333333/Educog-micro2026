@@ -5,11 +5,13 @@
  * 学生从 `/quiz?topic=final-objective` 进入。章练习仍按 `?chapter=` 返回该章全部题目。
  *
  * 卷面在 2024 秋 A 卷客观部分之上，增加简答、写指令和综合应用里可机判的同考点变体。
- * 判断仍是两选项单选，顺序固定为「正确」「错误」，界面字母因此是 A 正确、B 错误。
  * 不含手写简答、整段编程和作图。芯片口径按 80C51 写新题干。变体只改数字、寄存器、
  * 地址和场景，不复用原卷题干。
  *
- * 发布种子 `final-objective-v3`。v1 是 30 题；v2 把卷长调到 38；
+ * 2026-12-11 政策变化(v4)：原则上不出判断题，卷面 12 个判断座位全部撤下，
+ * 原 16 道判断变体已改写为四选一单选回归普通题池。卷长 38→26，全为单项选择。
+ *
+ * 发布种子 `final-objective-v4`。v1 是 30 题；v2 把卷长调到 38；
  * v3 按 2026 秋期末红线（不考并行存储器扩展、步进/直流电机）换下 7 个超纲座位
  * （存储器扩展、作业7地址范围、直流电机、PWM、步进×2、光电隔离），换入 CD4051 通道选择、
  * ADC0809 量化与控制信号、串口帧格式、按键消抖、段码计算、CD4051 多片并联判断，
@@ -21,10 +23,10 @@
  * 规则：
  * 1. 课件例题（`course-slides.pdf` 或 `kind === 'slide'`）不进池。网页指导可以。
  * 2. 全卷每个题干族至多一题，族的算法与综合测评相同。
- * 3. 判断座位只接受解析首行标了本座位的变体，且选项必须是「正确」「错误」。
- * 4. 带变体标记的题目只进它自己的座位，也不进综合测评。
- * 5. 初值、波特率、地址三个计算座位只接受对应的作业 5/6/7 数值切片。
+ * 3. 带变体标记的题目只进它自己的座位，也不进综合测评。
+ * 4. 初值、波特率、地址三个计算座位只接受对应的作业 5/6/7 数值切片。
  *    定时方式座位排除 `timer-reload` 族，避免和初值座位抢同一模板。
+ * 5. 「正确/错误」两选项的判断格式题目不进任何座位（2026-12-11 起不再命题）。
  *
  * 用法：
  * ```ts
@@ -45,7 +47,7 @@ import {
 
 export const FINAL_OBJECTIVE_TOPIC_ID = 'final-objective';
 export const FINAL_OBJECTIVE_QUIZ_ID = 'quiz-final-objective';
-export const FINAL_OBJECTIVE_SAMPLE_SEED = 'final-objective-v3';
+export const FINAL_OBJECTIVE_SAMPLE_SEED = 'final-objective-v4';
 
 /** 与 `isFinalObjectiveVariantExplanation` 识别的前缀一致。 */
 export const FINAL_OBJECTIVE_VARIANT_MARK = '[source: 期末客观模拟变体';
@@ -58,7 +60,8 @@ const UINT32_RANGE = 4294967296;
 
 export const JUDGMENT_OPTIONS = ['正确', '错误'] as const;
 
-export type FinalObjectiveSection = 'single-choice' | 'judgment';
+// 2026-12-11 起只有 single-choice(判断题停出)。字段保留以便将来扩展题型分区。
+export type FinalObjectiveSection = 'single-choice';
 export type FinalObjectiveHomework = '作业5' | '作业6' | '作业7';
 
 export type FinalObjectiveSeat = {
@@ -82,10 +85,9 @@ export type FinalObjectiveSeat = {
 };
 
 /**
- * 客观座位。单项选择在前，判断在后。配额每座 1，合计 38。
- * v2 撤下与单选重复的三条判断：judge-reset-psw、judge-ram-zones、judge-led-polarity。
- * 这三题仍留在题库里，但不再组卷。复位、内部 RAM 分区和数码管极性仍由对应单选座位考查。
- * 腾出的名额加上新增名额，用来放简答、写指令和综合切片的标签座位。
+ * 客观座位，全部为单项选择。配额每座 1，合计 26。
+ * v4(2026-12-11)：12 个判断座位随判断题停出全部撤下，原判断变体改写为四选一单选
+ * 回归普通题池；复位、中断入口、堆栈等考点仍由对应单选座位与 ka 前缀覆盖。
  */
 export const FINAL_OBJECTIVE_BLUEPRINT: readonly FinalObjectiveSeat[] = [
   {
@@ -276,90 +278,6 @@ export const FINAL_OBJECTIVE_BLUEPRINT: readonly FinalObjectiveSeat[] = [
     quota: 1,
     tagOnly: true,
   },
-  {
-    id: 'judge-harvard',
-    section: 'judgment',
-    title: '哈佛结构',
-    quota: 1,
-    tagOnly: true,
-  },
-  {
-    id: 'judge-interrupt-entry',
-    section: 'judgment',
-    title: '中断入口地址',
-    quota: 1,
-    tagOnly: true,
-  },
-  {
-    id: 'judge-rst',
-    section: 'judgment',
-    title: 'RST 有效电平',
-    quota: 1,
-    tagOnly: true,
-  },
-  {
-    id: 'judge-stack-sp',
-    section: 'judgment',
-    title: 'PUSH 与 SP',
-    quota: 1,
-    tagOnly: true,
-  },
-  {
-    id: 'judge-bit-directive',
-    section: 'judgment',
-    title: '伪指令 BIT',
-    quota: 1,
-    tagOnly: true,
-  },
-  {
-    id: 'judge-timer-mode',
-    section: 'judgment',
-    title: '定时方式 2 重装',
-    quota: 1,
-    tagOnly: true,
-  },
-  {
-    id: 'judge-dac-role',
-    section: 'judgment',
-    title: 'DAC 的作用',
-    quota: 1,
-    tagOnly: true,
-  },
-  {
-    id: 'judge-cd4051-inh',
-    section: 'judgment',
-    title: 'CD4051 多片并联',
-    quota: 1,
-    tagOnly: true,
-  },
-  {
-    id: 'judge-addressing',
-    section: 'judgment',
-    title: '立即寻址与直接寻址',
-    quota: 1,
-    tagOnly: true,
-  },
-  {
-    id: 'judge-ret-reti',
-    section: 'judgment',
-    title: 'RET 与 RETI',
-    quota: 1,
-    tagOnly: true,
-  },
-  {
-    id: 'judge-nesting',
-    section: 'judgment',
-    title: '中断嵌套',
-    quota: 1,
-    tagOnly: true,
-  },
-  {
-    id: 'judge-instruction-validity',
-    section: 'judgment',
-    title: '指令正误',
-    quota: 1,
-    tagOnly: true,
-  },
 ];
 
 export const FINAL_OBJECTIVE_PAPER_LENGTH = FINAL_OBJECTIVE_BLUEPRINT.reduce(
@@ -369,10 +287,6 @@ export const FINAL_OBJECTIVE_PAPER_LENGTH = FINAL_OBJECTIVE_BLUEPRINT.reduce(
 
 export const FINAL_OBJECTIVE_CHOICE_COUNT = FINAL_OBJECTIVE_BLUEPRINT.filter(
   (seat) => seat.section === 'single-choice',
-).length;
-
-export const FINAL_OBJECTIVE_JUDGMENT_COUNT = FINAL_OBJECTIVE_BLUEPRINT.filter(
-  (seat) => seat.section === 'judgment',
 ).length;
 
 export type FinalObjectiveSampleQuestion = ComprehensiveSampleQuestion & {
@@ -392,15 +306,16 @@ export type FinalObjectiveSampleOptions = {
 };
 
 export type FinalObjectiveSeatTag = {
-  kind: 'judgment' | 'choice';
   seatId: string;
 };
 
-const SEAT_TAG_PATTERN = /^\[source: 期末客观模拟变体 · (判断座位|单选座位) ([a-z0-9-]+)\]$/;
+// 2026-12-11 起只剩单选座位标签；判断座位标签随题型停出废除。
+const SEAT_TAG_PATTERN = /^\[source: 期末客观模拟变体 · 单选座位 ([a-z0-9-]+)\]$/;
 
 /**
- * 判断题的平台形态：第一项「正确」、第二项「错误」。
- * 学生界面会把这两项标成 A、B。
+ * 判断题的历史平台形态：第一项「正确」、第二项「错误」。
+ * 2026-12-11 起判断题停出，此函数保留为组卷守卫与测试断言用：
+ * 该格式的题目不进任何座位。
  */
 export function isJudgmentOptionPair(options: readonly string[] | undefined): boolean {
   return Boolean(options
@@ -414,16 +329,13 @@ export function isJudgmentOptionPair(options: readonly string[] | undefined): bo
 export function readFinalObjectiveSeatTag(explanation: string | undefined): FinalObjectiveSeatTag | null {
   const firstLine = explanation?.split('\n', 1)[0] ?? '';
   const match = SEAT_TAG_PATTERN.exec(firstLine);
-  if (!match?.[1] || !match[2]) return null;
-  return {
-    kind: match[1] === '判断座位' ? 'judgment' : 'choice',
-    seatId: match[2],
-  };
+  if (!match?.[1]) return null;
+  return { seatId: match[1] };
 }
 
 /**
  * 按发布种子抽出期末客观模拟卷。
- * 不修改入参数组。返回顺序是蓝图顺序：先全部单项选择，再全部判断。
+ * 不修改入参数组。返回顺序即蓝图顺序（全部为单项选择）。
  * 某个座位抽不满时抛出错误，避免静默交一张缺考卷。
  */
 export function selectFinalObjectivePaper<T extends FinalObjectiveSampleQuestion>(
@@ -493,10 +405,8 @@ function isMachineGradedChoice(question: FinalObjectiveSampleQuestion): boolean 
 
 function seatAccepts(seat: FinalObjectiveSeat, question: FinalObjectiveSampleQuestion): boolean {
   const tag = readFinalObjectiveSeatTag(question.explanation);
-  if (seat.section === 'judgment' || seat.tagOnly) {
-    return tag?.kind === (seat.section === 'judgment' ? 'judgment' : 'choice')
-      && tag.seatId === seat.id
-      && (seat.section === 'judgment' ? isJudgmentOptionPair(question.options) : !isJudgmentOptionPair(question.options));
+  if (seat.tagOnly) {
+    return tag?.seatId === seat.id && !isJudgmentOptionPair(question.options);
   }
   if (isFinalObjectiveVariantExplanation(question.explanation)) return false;
   if (isJudgmentOptionPair(question.options)) return false;

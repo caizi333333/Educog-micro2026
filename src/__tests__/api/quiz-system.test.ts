@@ -13,7 +13,7 @@ import { calculateQuizPoints } from '@/lib/points-system';
 import { checkAchievementsForQuiz } from '@/lib/achievement-checker';
 import { getComprehensiveQuestions, getFinalObjectiveQuestions, quizQuestions, type Question } from '@/lib/quiz-data';
 import { quizExamScope } from '@/lib/exam-scope';
-import { FINAL_OBJECTIVE_JUDGMENT_COUNT, FINAL_OBJECTIVE_PAPER_LENGTH, FINAL_OBJECTIVE_SAMPLE_SEED } from '@/lib/final-objective-sample';
+import { FINAL_OBJECTIVE_PAPER_LENGTH, FINAL_OBJECTIVE_SAMPLE_SEED } from '@/lib/final-objective-sample';
 import {
   ADDRESSING_TASK_PRESET,
   AI_LITERACY_QUESTION_IDS,
@@ -186,7 +186,8 @@ describe('Quiz System API Tests', () => {
       expect(body.data.map((question: { id: number }) => question.id)).toEqual(expected.map((question) => question.id));
       expect(body.data).toHaveLength(FINAL_OBJECTIVE_PAPER_LENGTH);
       expect(body.data.every((question: Record<string, unknown>) => !('correctAnswer' in question) && !('explanation' in question))).toBe(true);
-      expect(body.data.filter((question: { options?: string[] }) => question.options?.join('|') === '正确|错误')).toHaveLength(FINAL_OBJECTIVE_JUDGMENT_COUNT);
+      // 2026-12-11 起判断题停出,卷面不应再有「正确/错误」两选项格式
+      expect(body.data.filter((question: { options?: string[] }) => question.options?.join('|') === '正确|错误')).toHaveLength(0);
     });
 
     it('AI素养情境测评应只返回五个10.5子节点题且不泄露答案', async () => {

@@ -8454,152 +8454,152 @@ RET`,
   {
     "id": 589,
     "type": "multiple-choice",
-    "questionText": "80C51 的程序存储器和数据存储器分开编址。这种存储组织属于哈佛结构。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "正确",
+    "questionText": "80C51 的程序存储器和数据存储器分开编址，这种存储组织属于？",
+    "options": ["哈佛结构", "冯·诺依曼结构", "堆栈结构", "流水线结构"],
+    "correctAnswer": "哈佛结构",
     "ka": "2.2",
     "chapter": 2,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-harvard]\n程序空间和数据空间各自编址，是哈佛结构的特征。冯·诺依曼结构则共用同一套地址空间。"
+    "explanation": "哈佛结构的特征是程序空间与数据空间各自独立编址、独立总线，80C51 正是如此；冯·诺依曼结构（普林斯顿结构）则程序、数据共用同一套地址空间。堆栈结构、流水线结构不是存储组织方式。"
   },
   {
     "id": 590,
     "type": "multiple-choice",
-    "questionText": "80C51 复位完成后，程序状态字 PSW 为 00H，堆栈指针 SP 为 07H。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "正确",
+    "questionText": "80C51 复位完成后，程序状态字 PSW 与堆栈指针 SP 的值分别是？",
+    "options": ["PSW=00H，SP=08H", "PSW=00H，SP=07H", "PSW=07H，SP=00H", "PSW=FFH，SP=07H"],
+    "correctAnswer": "PSW=00H，SP=07H",
     "ka": "2.5.4",
     "chapter": 2,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-reset-psw]\n复位后 PSW 被清成 00H，SP 指向 07H。第一次 PUSH 才会先把 SP 加到 08H 再写入。"
+    "explanation": "复位后 PSW 清成 00H（自动选中第 0 组工作寄存器），SP 指向 07H。注意第一次 PUSH 会先把 SP 加到 08H 再写入，所以实际程序常先用 MOV SP, #30H 之类的指令把栈底挪到通用 RAM 区。"
   },
   {
     "id": 591,
     "type": "multiple-choice",
-    "questionText": "80C51 片内低 128 字节 RAM 中，30H-7FH 是位寻址区，20H-2FH 只作通用数据区。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "错误",
+    "questionText": "80C51 片内低 128 字节 RAM 中，位寻址区位于？",
+    "options": ["00H~1FH", "20H~2FH", "30H~7FH", "80H~FFH"],
+    "correctAnswer": "20H~2FH",
     "ka": "2.2.4",
     "chapter": 2,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-ram-zones]\n位寻址区是 20H-2FH 共 16 字节。30H-7FH 是通用 RAM。工作寄存器在 00H-1FH。"
+    "explanation": "00H~1FH 是 4 组工作寄存器区；20H~2FH 共 16 字节是位寻址区，对应位地址 00H~7FH；30H~7FH 是通用数据区。80H~FFH 在 51 基本型中属于 SFR 区，不在低 128 字节 RAM 范围内。"
   },
   {
     "id": 592,
     "type": "multiple-choice",
-    "questionText": "80C51 外部中断 0 的入口地址是 000BH，定时器 T0 的入口地址是 0003H。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "错误",
+    "questionText": "80C51 外部中断 0（/INT0）的中断入口地址是？",
+    "options": ["0003H", "000BH", "0013H", "0023H"],
+    "correctAnswer": "0003H",
     "ka": "5.2",
     "chapter": 5,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-interrupt-entry]\n外部中断 0 的入口是 0003H，定时器 T0 的入口是 000BH。两个地址不能对调。"
+    "explanation": "中断入口地址：/INT0=0003H、T0=000BH、/INT1=0013H、T1=001BH、串行口=0023H，按中断源默认优先级顺序排列，相邻入口间隔 8 字节。"
   },
   {
     "id": 593,
     "type": "multiple-choice",
-    "questionText": "80C51 的 RST 保持高电平达到两个机器周期以上时进入复位，平时应维持低电平。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "正确",
+    "questionText": "关于 80C51 的 RST 复位引脚，下列说法正确的是？",
+    "options": ["低电平有效，下降沿触发复位", "高电平有效，需保持两个机器周期以上", "高电平有效，宽度没有要求", "复位后 PC 指向 0007H"],
+    "correctAnswer": "高电平有效，需保持两个机器周期以上",
     "ka": "2.5",
     "chapter": 2,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-rst]\nRST 高电平有效。宽度不够两个机器周期时，复位可能不可靠；空闲时应为低电平。"
+    "explanation": "RST 高电平有效，且需持续两个机器周期以上才能保证可靠复位，空闲时应维持低电平。复位后 PC=0000H，程序从 0000H 单元开始执行。"
   },
   {
     "id": 594,
     "type": "multiple-choice",
-    "questionText": "80C51 执行 PUSH 时，先把数据写入当前 SP 指向的单元，然后再把 SP 加 1。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "错误",
+    "questionText": "80C51 执行 PUSH 指令时，正确的操作顺序是？",
+    "options": ["先把数据写入 SP 指向的单元，再把 SP 加 1", "先把 SP 加 1，再把数据写入 SP 指向的单元", "先把数据写入 SP 指向的单元，再把 SP 减 1", "先把 SP 减 1，再把数据写入 SP 指向的单元"],
+    "correctAnswer": "先把 SP 加 1，再把数据写入 SP 指向的单元",
     "ka": "3.2",
     "chapter": 3,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-stack-sp]\nPUSH 先把 SP 加 1，再把数据写入新的栈顶。POP 才是先读出栈顶，再把 SP 减 1。"
+    "explanation": "80C51 的堆栈向高地址方向生长：PUSH 时先把 SP 加 1，再把数据写入 SP 指向的单元；POP 正好相反，先读出数据，再把 SP 减 1。"
   },
   {
     "id": 595,
     "type": "multiple-choice",
-    "questionText": "在 80C51 汇编源程序里，伪指令 BIT 用来把一个符号名定义到某个位地址。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "正确",
+    "questionText": "80C51 汇编语言中，伪指令 BIT 的作用是？",
+    "options": ["把符号名定义为一个字节地址", "把符号名定义为一个位地址", "对指定位取反", "在 RAM 中分配一个位变量空间"],
+    "correctAnswer": "把符号名定义为一个位地址",
     "ka": "3.6",
     "chapter": 3,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-bit-directive]\nBIT 是位地址赋值伪指令。ORG 负责定位，EQU 负责等值，END 标记源程序结束。"
+    "explanation": "BIT 是符号定义伪指令，把符号名等同于某个位地址，方便程序用名字访问位寻址区或 SFR 中可位寻址的位。它是伪指令，不分配存储空间，也不产生机器码。"
   },
   {
     "id": 596,
     "type": "multiple-choice",
-    "questionText": "80C51 定时器方式 2 溢出后，必须在中断服务程序里用软件把 TH 再送到 TL，否则不会重装。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "错误",
+    "questionText": "80C51 定时器工作在方式 2 时，溢出后初值重装的特点是？",
+    "options": ["必须由软件在中断服务程序里重新装入", "TH 的内容自动装入 TL，无需软件干预", "自动重装为 00H，重新计满 256 再溢出", "停止计数，等待软件重新启动"],
+    "correctAnswer": "TH 的内容自动装入 TL，无需软件干预",
     "ka": "6.2",
     "chapter": 6,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-timer-mode]\n方式 2 是 8 位自动重装。溢出时硬件把 TH 中的重装值写入 TL，服务程序不必再做这条传送。"
+    "explanation": "方式 2 是 8 位自动重装方式：TL 计数溢出时硬件自动把 TH 保存的初值装入 TL，无需软件干预，定时精度不受中断响应时间影响，因此常作串口波特率发生器。"
   },
   {
     "id": 597,
     "type": "multiple-choice",
-    "questionText": "共阴极数码管的公共端接低电平，某一段引脚为高电平时，该段点亮。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "正确",
+    "questionText": "共阴极 LED 数码管要点亮某一段，需要的电平条件是？",
+    "options": ["公共端接低电平，该段引脚送高电平", "公共端接高电平，该段引脚送低电平", "公共端接低电平，该段引脚送低电平", "公共端接高电平，该段引脚送高电平"],
+    "correctAnswer": "公共端接低电平，该段引脚送高电平",
     "ka": "8.1",
     "chapter": 8,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-led-polarity]\n共阴极的公共端接低电平，段选高电平点亮。共阳极则相反：公共端接高电平，段选低电平点亮。"
+    "explanation": "共阴极数码管所有段的阴极连在一起接低电平，段引脚送高电平时该段正向导通点亮。共阳极正好相反：公共端接高电平，段引脚送低电平点亮。"
   },
   {
     "id": 598,
     "type": "multiple-choice",
-    "questionText": "DAC 的作用是把模拟电压编成数字量，而且位数越多，每一级量化台阶越大。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "错误",
+    "questionText": "关于 DAC（数模转换器）的作用与位数，下列说法正确的是？",
+    "options": ["把模拟电压编成数字量，位数越多量化台阶越大", "把数字量转换为模拟量，位数越多量化台阶越大", "把数字量转换为模拟量，位数越多量化台阶越小", "把模拟电压编成数字量，位数越多量化台阶越小"],
+    "correctAnswer": "把数字量转换为模拟量，位数越多量化台阶越小",
     "ka": "8.3.2",
     "chapter": 8,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-dac-role]\nDAC 把数字量转换成模拟量。同一参考电压下，位数越多，相邻两级的电压差越小。"
+    "explanation": "DAC 把数字量转换为模拟电压（或电流），方向与 ADC 相反。满量程一定时，n 位 DAC 把输出分成 2^n 级，位数越多每一级量化台阶越小，输出越细腻。"
   },
   {
     "id": 599,
     "type": "multiple-choice",
-    "questionText": "光电隔离用光传递开关信号，输入侧和输出侧可以不共地，从而隔开两侧的电气回路。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "正确",
+    "questionText": "关于光电隔离在开关量接口中的作用，下列说法正确的是？",
+    "options": ["输入侧和输出侧必须共地才能传递信号", "光耦可以把模拟信号线性放大后输出", "用光传递开关信号，输入输出侧可以不共地，从而隔开两侧电气回路", "光耦只能传递直流信号，无法传递脉冲"],
+    "correctAnswer": "用光传递开关信号，输入输出侧可以不共地，从而隔开两侧电气回路",
     "ka": "8",
     "chapter": 8,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-opto]\n光耦把电信号转成光再转回电信号。两侧不需要共地，因此能隔开地电位和干扰。"
+    "explanation": "光耦内部是发光管与光敏管的组合，靠光传递信号，两侧电气回路可以完全隔离、不共地，常用于开关量输入输出接口抑制干扰、保护单片机侧电路。它传递的是开关型信号，不是线性放大。"
   },
   {
     "id": 600,
     "type": "multiple-choice",
-    "questionText": "对 80C51 而言，MOV A, #20H 和 MOV A, 20H 读取的是同一处数据，井号只改变指令字节数。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "错误",
+    "questionText": "关于 MOV A, #20H 与 MOV A, 20H 的区别，下列说法正确的是？",
+    "options": ["前者把立即数 20H 送入 A，后者把片内 RAM 20H 单元的内容送入 A", "两者读取的是同一处数据，井号只改变指令字节数", "前者访问片外 RAM，后者访问片内 RAM", "前者是寄存器寻址，后者是直接寻址"],
+    "correctAnswer": "前者把立即数 20H 送入 A，后者把片内 RAM 20H 单元的内容送入 A",
     "ka": "3.1",
     "chapter": 3,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-addressing]\n带井号的是立即数 20H。不带井号的是直接寻址，读取内部 RAM 20H 单元里的内容。"
+    "explanation": "#20H 是立即寻址，20H 本身就是操作数；不带井号的 20H 是直接寻址，指片内 RAM 20H 单元里存放的内容。两者都是片内操作，与片外 RAM 无关；立即寻址也不是寄存器寻址。"
   },
   {
     "id": 601,
     "type": "multiple-choice",
-    "questionText": "RET 和 RETI 都会从堆栈恢复断点，但只有 RETI 会结束本次中断并放开这一级优先级的占用。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "正确",
+    "questionText": "关于 RET 与 RETI 两条返回指令，下列说法正确的是？",
+    "options": ["两者完全等价，可以互换使用", "RET 用于中断返回，RETI 用于子程序返回", "都会从堆栈恢复断点，但只有 RETI 会结束本次中断并放开该优先级的占用", "RETI 不从堆栈恢复断点"],
+    "correctAnswer": "都会从堆栈恢复断点，但只有 RETI 会结束本次中断并放开该优先级的占用",
     "ka": "5.4",
     "chapter": 5,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-ret-reti]\nRET 只弹出返回地址。RETI 在恢复断点之外，还会清除本级中断正在服务的状态，使同级请求可以再次被响应。"
+    "explanation": "RET 和 RETI 都会把栈顶两字节弹回 PC 恢复断点；区别在于 RETI 额外通知中断逻辑本次中断结束，放开该优先级的中断占用，后续中断才能被响应。子程序返回必须用 RET，中断服务程序返回必须用 RETI，不能互换。"
   },
   {
     "id": 602,
     "type": "multiple-choice",
-    "questionText": "80C51 只有两级中断优先级。高优先级请求可以打断正在执行的低优先级服务，同一优先级不能互相嵌套。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "正确",
+    "questionText": "关于 80C51 的中断优先级与嵌套，下列说法正确的是？",
+    "options": ["低优先级请求可以打断正在执行的高优先级服务", "同一优先级的请求可以互相嵌套", "高优先级请求可以打断低优先级服务，同一优先级不能互相嵌套", "80C51 提供五级中断优先级"],
+    "correctAnswer": "高优先级请求可以打断低优先级服务，同一优先级不能互相嵌套",
     "ka": "5.5.1",
     "chapter": 5,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-nesting]\nIP 只设置高、低两级。正在服务时，更高优先级可以插入；同一优先级的新请求要等本次服务结束。"
+    "explanation": "80C51 只有两级中断优先级（高、低）。嵌套规则：高优先级请求可以打断正在执行的低优先级服务程序；同一优先级之间不能互相嵌套，低优先级更不能打断高优先级。"
   },
   {
     "id": 603,
     "type": "multiple-choice",
-    "questionText": "MOV R1, R2 是 80C51 的合法传送指令，可以把 R2 直接拷贝到 R1。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "错误",
+    "questionText": "下列 80C51 指令中，合法的是？",
+    "options": ["MOV R1, R2", "MOV A, R2", "MOV #20H, A", "MOV DPTR, A"],
+    "correctAnswer": "MOV A, R2",
     "ka": "3.2",
     "chapter": 3,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-instruction-validity]\n工作寄存器之间不能直接 MOV。应先经过累加器，例如先 MOV A, R2，再 MOV R1, A。"
+    "explanation": "工作寄存器之间不能直接传送，MOV R1, R2 非法；立即数不能作目的操作数，MOV #20H, A 非法；DPTR 只能用 MOV DPTR, #data16 装入 16 位立即数，不能接收 A 的内容。MOV A, R2 是合法的寄存器寻址传送。"
   },
   {
     "id": 604,
@@ -9124,12 +9124,12 @@ RET`,
   {
     "id": 649,
     "type": "multiple-choice",
-    "questionText": "多片 CD4051 扩展模拟开关时，未被译码器选中的芯片因 INH=1 而全部通道断开（高阻），因此各片的公共输出端 COM 可以直接并联。",
-    "options": ["正确", "错误"],
-    "correctAnswer": "正确",
+    "questionText": "多片 CD4051 扩展模拟开关时，各片的公共输出端 COM 能够直接并联，原因是？",
+    "options": ["COM 是漏极开路输出，天然可以并联", "未被译码选中的芯片 INH=1，全部通道断开呈高阻", "各片 COM 输出恒为低电平，互不干扰", "INH=1 时该片所有通道短路到地"],
+    "correctAnswer": "未被译码选中的芯片 INH=1，全部通道断开呈高阻",
     "ka": "8.3.3",
     "chapter": 8,
-    "explanation": "[source: 期末客观模拟变体 · 判断座位 judge-cd4051-inh]\nINH=1 的芯片内部开关全断、COM 呈高阻，任一时刻只有 INH=0 的那一片驱动总线，互不冲突，所以多片 COM 可以并联作为统一输出送 ADC。"
+    "explanation": "CD4051 的 INH 是禁止端：INH=1 时该片所有通道全部断开，COM 呈高阻态，相当于从总线上脱开。因此多片 COM 并联时，只要译码逻辑保证任一时刻至多一片 INH=0，各路信号就互不冲突。"
   },
 ];
 

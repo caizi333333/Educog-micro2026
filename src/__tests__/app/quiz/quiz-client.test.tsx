@@ -251,7 +251,7 @@ describe('QuizClient', () => {
     mockUseSearchParams.mockReturnValue(new URLSearchParams('topic=final-objective') as any);
     render(<QuizClient />);
     expect(await screen.findByRole('heading', { name: '期末客观模拟' })).toBeInTheDocument();
-    expect(screen.getByText(/A 为正确、B 为错误/)).toBeInTheDocument();
+    expect(screen.getByText(/26 道单选，80C51 口径、不计时/)).toBeInTheDocument();
     expect(mockFetch).toHaveBeenCalledWith(
       '/api/quiz/questions?topic=final-objective',
       expect.objectContaining({ cache: 'no-store' }),

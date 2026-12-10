@@ -305,9 +305,9 @@ describe('作图检查清单与题型攻略数据', () => {
     }
   });
 
-  it('六题型攻略覆盖骨架六类', () => {
+  it('题型攻略覆盖骨架五类（2026-12-11 起判断题停出）', () => {
     expect(QUESTION_TYPE_STRATEGIES.map((s) => s.id)).toEqual([
-      'single', 'judgment', 'short', 'asm', 'comprehensive', 'drawing',
+      'single', 'short', 'asm', 'comprehensive', 'drawing',
     ]);
     for (const s of QUESTION_TYPE_STRATEGIES) {
       expect(s.links.length).toBeGreaterThanOrEqual(2);

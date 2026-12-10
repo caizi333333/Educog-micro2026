@@ -580,24 +580,13 @@ export const QUESTION_TYPE_STRATEGIES: readonly QuestionTypeStrategy[] = [
   {
     id: 'single',
     title: '单选题',
-    score: '15 题 × 1 分 = 15 分',
+    score: '30 题 × 1 分 = 30 分',
     what: '覆盖第 1~9 章全部考点：数制编码、结构、指令合法性、中断向量、定时初值、串口波特率、CD4051/DAC0832/ADC0809、LED/按键。',
-    how: '考点密、陷阱多：注意「正确/错误」式判断混在单选里；片选地址、波特率、初值计算要动手算一遍，不能凭印象。',
+    how: '题量最大、考点密、陷阱多：「下列说法正确/错误的是」类题要逐字读选项；片选地址、波特率、初值计算要动手算一遍，不能凭印象。',
     links: [
       { label: '综合测评（抽样卷）', href: '/quiz' },
-      { label: '期末客观模拟 38 题', href: '/quiz?topic=final-objective' },
+      { label: '期末客观模拟 26 题', href: '/quiz?topic=final-objective' },
       { label: '按章刷题', href: '/quiz?chapter=8' },
-    ],
-  },
-  {
-    id: 'judgment',
-    title: '判断题',
-    score: '15 题 × 1 分 = 15 分',
-    what: '同样覆盖全章，爱考概念边界：寻址方式、指令格式、定时器模式、串口方式、中断优先级、接口芯片特性。',
-    how: '逐字读题，警惕「一字之差」：MOVX 与 MOV、方式1 与方式2、EOC 有效电平、TH1 公式里的 384/32/12 系数。',
-    links: [
-      { label: '期末客观模拟（含判断座位）', href: '/quiz?topic=final-objective' },
-      { label: '按章刷题', href: '/quiz?chapter=3' },
     ],
   },
   {
