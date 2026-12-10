@@ -586,6 +586,7 @@ export const QUESTION_TYPE_STRATEGIES: readonly QuestionTypeStrategy[] = [
     links: [
       { label: '综合测评（抽样卷）', href: '/quiz' },
       { label: '期末客观模拟（26 题 · 可无限换卷）', href: '/quiz?topic=final-objective' },
+      { label: '期末全真模拟（客观+主观整卷 · 可无限换卷）', href: '/full-mock' },
       { label: '按章刷题', href: '/quiz?chapter=8' },
     ],
   },
