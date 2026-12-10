@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { GET as getAchievementsHandler, POST as grantAchievementHandler } from '@/app/api/achievements/route';
 import { POST as checkAchievementsHandler } from '@/app/api/achievements/check/route';
-import { OFFICIAL_EXPERIMENT_IDS } from '@/lib/experiment-config';
+import { WORKSHOP_EXPERIMENT_IDS } from '@/lib/experiment-registry';
 
 // Mock dependencies
 jest.mock('@/lib/prisma', () => {
@@ -787,9 +787,9 @@ describe('Achievements API Routes（V2 最小回归）', () => {
     prisma.learningProgress.findMany.mockResolvedValue([]);
     prisma.quizAttempt.findMany.mockResolvedValue([]);
     prisma.userExperiment.findMany.mockResolvedValue([
-      { experimentId: 'exp01', status: 'COMPLETED', timeSpent: 2400 },
-      { experimentId: 'proj01', status: 'IN_PROGRESS', timeSpent: 1200 },
-      { experimentId: 'proj04', status: 'COMPLETED', timeSpent: -30 },
+      { experimentId: '12_lab2_lsd1_asm', status: 'COMPLETED', timeSpent: 2400 },
+      { experimentId: '29_lab2_lsd2_alt_asm', status: 'IN_PROGRESS', timeSpent: 1200 },
+      { experimentId: '03_timer_asm', status: 'COMPLETED', timeSpent: -30 },
     ]);
 
     const req = new NextRequest('http://localhost:3000/api/achievements', {
@@ -802,13 +802,12 @@ describe('Achievements API Routes（V2 最小回归）', () => {
     expect(res.status).toBe(200);
     expect(prisma.userExperiment.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
-        experimentId: { in: [...OFFICIAL_EXPERIMENT_IDS] },
+        experimentId: { in: [...WORKSHOP_EXPERIMENT_IDS] },
       }),
       select: { experimentId: true, status: true, timeSpent: true },
     }));
-    expect(OFFICIAL_EXPERIMENT_IDS).not.toEqual(expect.arrayContaining([
-      'proj05', 'proj06', 'proj07', 'proj08',
-    ]));
+    // 旧 2D 归档实验（exp/proj）不得进入成就统计的查询集
+    expect(WORKSHOP_EXPERIMENT_IDS).not.toEqual(expect.arrayContaining(['exp01', 'proj01', 'proj04']));
     expect(data.userStats.experiments_completed).toBe(2);
     expect(data.userStats.experiment_time).toBe(3600);
     expect(data.studyPoints.note).toContain('未满 1 小时');

@@ -1625,9 +1625,9 @@ describe('HyperTeacherPage recovery states', () => {
     expect(screen.getByRole('button', { name: '确认布置' })).toBeDisabled();
     expect(dialog).toHaveTextContent('目标：样板班 · 1 名学生');
     expect(dialog).toHaveTextContent('我的任务 → 课前实验任务');
-    expect(dialog).toHaveTextContent('满足所选实验的对应输出观测条件后停止，再点击“保存运行记录”');
-    expect(dialog).toHaveTextContent('持续循环程序无需运行至结束');
-    expect(dialog).toHaveTextContent('学习目标与实物性能需另行评价');
+    expect(dialog).toHaveTextContent('跟完自动讲解（动态插线+字幕+配音）即自动记为完成');
+    expect(dialog).toHaveTextContent('完成状态由工坊直接回传，学生无需手动提交运行记录');
+    expect(dialog).toHaveTextContent('动手掌握程度需结合课堂验收另行评价');
     expect(dialog).toHaveTextContent('推送回查 → 本教师布置的实验任务');
 
     fireEvent.click(confirmation);
@@ -1635,19 +1635,15 @@ describe('HyperTeacherPage recovery states', () => {
 
     const experiment = screen.getByRole('combobox', { name: '选择实验' });
     fireEvent.keyDown(experiment, { key: 'Enter' });
-    fireEvent.click(await screen.findByRole('option', { name: /exp02.*实验二：指令系统实验/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /实验一 · 例1 查表/ }));
     expect(confirmation).not.toBeChecked();
     expect(screen.getByRole('button', { name: '确认布置' })).toBeDisabled();
-    expect(dialog).toHaveTextContent('至少 20 条指令');
-    expect(dialog).toHaveTextContent('代码需包含规定的五种数据寻址形式');
-    expect(dialog).toHaveTextContent('不代表已执行或掌握全部形式');
+    expect(dialog).toHaveTextContent('实验一 · 例1 查表 MOVC→ASCII');
 
     fireEvent.keyDown(experiment, { key: 'Enter' });
-    fireEvent.click(await screen.findByRole('option', { name: /proj04/ }));
-    expect(dialog).toHaveTextContent('无故障运行至少 200 条指令');
-    expect(dialog).toHaveTextContent('完整 temp/humi 遥测帧');
-    expect(dialog).toHaveTextContent('草稿与五项里程碑自检均已保存');
-    expect(dialog).not.toHaveTextContent('运行至正常结束');
+    fireEvent.click(await screen.findByRole('option', { name: /实验七 · 7-2 时钟/ }));
+    expect(dialog).toHaveTextContent('实验七 · 7-2 时钟+整分蜂鸣报警');
+    expect(dialog).toHaveTextContent('跟完自动讲解（动态插线+字幕+配音）即自动记为完成');
     expect(dialog).not.toHaveTextContent('点击“完成实验”');
   });
 
@@ -1921,7 +1917,7 @@ describe('HyperTeacherPage recovery states', () => {
           data: {
             totalStudents: 1,
             experiments: [{
-              experimentId: 'exp01', uniqueStudents: 1, students: [{ id: 'student-1' }],
+              experimentId: '12_lab2_lsd1_asm', uniqueStudents: 1, students: [{ id: 'student-1' }],
             }],
             paths: [],
           },
@@ -1952,7 +1948,7 @@ describe('HyperTeacherPage recovery states', () => {
       targetRange: {
         scope: 'STUDENTS', targetClassId: null, studentIds: ['student-1'], targetCount: 1,
       },
-      bodySummary: { experimentId: 'exp01' },
+      bodySummary: { experimentId: '12_lab2_lsd1_asm' },
       createdAt: expect.any(Number),
     });
     expect(serialized).not.toContain('teacher-token');

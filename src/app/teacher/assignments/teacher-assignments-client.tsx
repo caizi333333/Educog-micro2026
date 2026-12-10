@@ -651,7 +651,7 @@ function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
           <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
             <FlaskConical className="h-3.5 w-3.5" />
             <span>
-              实验记录门禁已启用：学生须先在仿真器完成 {labGate.experimentIds.join(' / ')}（用时 ≥ {Math.ceil(labGate.minSeconds / 60)} 分钟且有代码快照）才可提交。
+              实验记录门禁已启用：学生须先完成 {labGate.experimentIds.join(' / ')}（用时 ≥ {Math.ceil(labGate.minSeconds / 60)} 分钟；工坊实验以引导完成回传为证据，旧仿真实验需有代码快照）才可提交。
             </span>
             <button type="button" onClick={() => setLabGate(null)} className="ml-auto text-amber-200/70 underline hover:text-amber-100">
               移除门禁

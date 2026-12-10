@@ -1,12 +1,17 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifyToken } from '@/lib/auth';
-import { experiments as experimentCatalog } from '@/lib/experiment-config';
+import {
+  WORKSHOP_EXPERIMENT_IDS,
+  coreExperimentsByLab,
+  coreExperimentsForCourse,
+  extensionExperiments,
+} from '@/lib/experiment-registry';
+import { parseCourseCode, type CourseCode } from '@/lib/course-scope';
 import { getDataProvenance } from '@/lib/env';
 import { CURRENT_SEMESTER, filterTeachingRoster, isSmokeTestUsername, shouldCapSmokeTests } from '@/lib/current-term';
 import { resolveTeachingScope } from '@/lib/teaching-scope';
 
-const OFFICIAL_EXPERIMENT_IDS = experimentCatalog.map((experiment) => experiment.id);
 const DEMO_ACCOUNT_PREFIX = 'demo_';
 const DEMO_ACCOUNT_EXCLUSION = '账号名以 demo_ 开头的专用演示学生不纳入教学分析';
 
@@ -15,6 +20,7 @@ type ClassSummary = {
   name: string;
   courseName: string | null;
   semester: string | null;
+  courseCode?: string | null;
 };
 
 type DashboardStudent = {
@@ -73,7 +79,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       : await prisma.classEnrollment.findMany({
         where: classEnrollmentWhere,
         include: {
-          classGroup: { select: { id: true, name: true, courseName: true, semester: true } },
+          classGroup: { select: { id: true, name: true, courseName: true, semester: true, courseCode: true } },
           user: { select: { id: true, name: true, username: true, studentId: true, class: true, totalPoints: true, lastLoginAt: true } },
         },
         orderBy: { joinedAt: 'desc' },
@@ -136,7 +142,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const experiments = await prisma.userExperiment.findMany({
       where: {
         userId: { in: studentIds },
-        experimentId: { in: OFFICIAL_EXPERIMENT_IDS },
+        experimentId: { in: [...WORKSHOP_EXPERIMENT_IDS] },
         createdAt: { lte: asOf },
         updatedAt: { lte: asOf },
       },
@@ -259,13 +265,25 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       if (!(key in scores) || qa.score > scores[key]) scores[key] = qa.score;
     }
 
-    // 按学生聚合实验完成
-    const studentExperiments: Record<string, { completed: number; total: number }> = {};
+    // 按学生聚合工坊实验完成：只认 COMPLETED 行并按实验去重，
+    // 「完成几个」是课内必做集的去重计数，分母为该生课程的课内实验总数。
+    const studentCompletedExpIds: Record<string, Set<string>> = {};
     for (const exp of experiments) {
-      if (!studentExperiments[exp.userId]) studentExperiments[exp.userId] = { completed: 0, total: 0 };
-      studentExperiments[exp.userId].total++;
-      if (exp.status === 'COMPLETED') studentExperiments[exp.userId].completed++;
+      if (exp.status !== 'COMPLETED') continue;
+      if (!studentCompletedExpIds[exp.userId]) studentCompletedExpIds[exp.userId] = new Set();
+      studentCompletedExpIds[exp.userId].add(exp.experimentId);
     }
+    const coreIdsByCourse: Record<CourseCode | 'all', Set<string>> = {
+      '0872': new Set(coreExperimentsForCourse('0872').map((e) => e.id)),
+      '3084': new Set(coreExperimentsForCourse('3084').map((e) => e.id)),
+      all: new Set(coreExperimentsForCourse(null).map((e) => e.id)),
+    };
+    const coreTotalByCourse: Record<CourseCode | 'all', number> = {
+      '0872': coreExperimentsForCourse('0872').length,
+      '3084': coreExperimentsForCourse('3084').length,
+      all: coreExperimentsForCourse(null).length,
+    };
+    const courseKeyOf = (course: CourseCode | null): CourseCode | 'all' => course ?? 'all';
 
     // 兼容已有 chapterMastery 字段名；值来自学习进度，不是掌握度评分。
     const studentChapterMastery: Record<string, Record<string, number>> = {};
@@ -312,7 +330,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         ? Math.round(quizValues.reduce((sum, v) => sum + v, 0) / quizValues.length)
         : 0;
 
-      const expData = studentExperiments[student.id] ?? { completed: 0, total: 0 };
+      const studentCourse = parseCourseCode(student.classGroup?.courseCode ?? null);
+      const courseKey = courseKeyOf(studentCourse);
+      const coreIds = coreIdsByCourse[courseKey];
+      const completedIds = studentCompletedExpIds[student.id] ?? new Set<string>();
+      let coreCompleted = 0;
+      for (const id of completedIds) if (coreIds.has(id)) coreCompleted++;
+      const expData = { completed: coreCompleted, total: coreTotalByCourse[courseKey] };
       const chapterMastery = studentChapterMastery[student.id] ?? {};
       const activityCount = learningEvents.filter((event) => event.userId === student.id).length;
       const scopedIdsForStudent = studentScopedClassIds[student.id] ?? new Set(student.classId ? [student.classId] : []);
@@ -365,8 +389,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       ? Math.round(studentAvgQuizScores.reduce((sum, score) => sum + score, 0) / studentAvgQuizScores.length)
       : 0;
 
-    const allExpCompleted = Object.values(studentExperiments).reduce((s: number, e) => s + e.completed, 0);
-    const allExpTotal = Object.values(studentExperiments).reduce((s: number, e) => s + e.total, 0);
+    const analysisExpRows = studentList.filter((student) => student.analysisEligible);
+    const allExpCompleted = analysisExpRows.reduce((s, student) => s + (student.experimentsCompleted ?? 0), 0);
+    const allExpTotal = analysisExpRows.reduce((s, student) => s + (student.experimentsTotal ?? 0), 0);
     const avgExpCompletion = allExpTotal > 0 ? Math.round(allExpCompleted / allExpTotal * 100) : 0;
     const measuredTimeValues = Object.values(studentTimeSpent).filter((value) => value > 0);
     const totalTimeSpent = measuredTimeValues.reduce((sum, value) => sum + value, 0);
@@ -392,12 +417,42 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         };
       });
 
-    // Merge catalog experiments with actual DB experiment completion data
-    // Only show experiments from the official catalog — skip test artifacts
-    const experimentsForDashboard = experimentCatalog.map((experiment) => ({
-      id: experiment.id,
-      name: experiment.title,
-      completed: experimentCompletion[experiment.id] ?? 0,
+    // 实验完成分布目录：以工坊注册表为准，课内按实验一~八分组、拓展单独分层。
+    // 目录课程口径跟随范围内学生——单一课程班级只看自己大纲的课内集，
+    // 混合/无归属时取并集，避免另一门课的专属实验在教师端长期挂零。
+    const coursesInScope = new Set<CourseCode>();
+    for (const student of analysisStudents) {
+      const code = parseCourseCode(student.classGroup?.courseCode ?? null);
+      if (code) coursesInScope.add(code);
+    }
+    const catalogCourse: CourseCode | null = coursesInScope.size === 1 ? [...coursesInScope][0] ?? null : null;
+    const labGroups = coreExperimentsByLab(catalogCourse);
+    const coreForDashboard = labGroups.flatMap((group) =>
+      group.items.map((item) => ({
+        id: item.id,
+        name: item.title,
+        layer: 'core' as const,
+        labNumber: group.meta.labNumber,
+        labLabel: group.meta.label,
+        labTopic: group.meta.topic,
+        completed: experimentCompletion[item.id] ?? 0,
+      })),
+    );
+    const extensionForDashboard = extensionExperiments().map((item) => ({
+      id: item.id,
+      name: item.title,
+      layer: item.layer,
+      labNumber: null,
+      labLabel: null,
+      labTopic: null,
+      completed: experimentCompletion[item.id] ?? 0,
+    }));
+    const experimentsForDashboard = [...coreForDashboard, ...extensionForDashboard];
+    const experimentLabsForDashboard = labGroups.map((group) => ({
+      labNumber: group.meta.labNumber,
+      label: group.meta.label,
+      topic: group.meta.topic,
+      itemCount: group.items.length,
     }));
 
     const classesById = new Map<string, ClassSummary>();
@@ -456,6 +511,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       classes: [...classesById.values()],
       students: studentList,
       experiments: experimentsForDashboard,
+      experimentLabs: experimentLabsForDashboard,
       experimentCompletion,
       eventActivity,
       alertStudents,

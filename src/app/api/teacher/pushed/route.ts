@@ -9,11 +9,12 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifyToken } from '@/lib/auth';
 import { canManageTeachingData, getAccessibleClassIds } from '@/lib/classroom';
-import { experiments as experimentCatalog } from '@/lib/experiment-config';
+import { experimentDisplayTitle, isKnownExperimentIdAnyGeneration } from '@/lib/experiment-registry';
 import { ADDRESSING_QUIZ_ID, ADDRESSING_TOPIC_ID, parseLearningTaskSteps } from '@/lib/lesson-tasks';
 import { getDataProvenance } from '@/lib/env';
 
-const OFFICIAL_EXPERIMENT_IDS = new Set(experimentCatalog.map((experiment) => experiment.id));
+// 推送回查要还原历史全貌：旧 2D 时代的布置与工坊时代的新布置都认可。
+// 新布置只能选工坊实验（assign-preclass 已收紧），此处仅做读取侧还原。
 
 type PushReceipt = {
   userId: string;
@@ -162,7 +163,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       const details = parseJsonRecord(event.details);
       const assignedBy = asString(details.assignedBy);
       const experimentId = asString(details.experimentId);
-      if (assignedBy === payload.userId && experimentId && OFFICIAL_EXPERIMENT_IDS.has(experimentId)) {
+      if (assignedBy === payload.userId && experimentId && isKnownExperimentIdAnyGeneration(experimentId)) {
         const pair = `${event.userId}:${experimentId}`;
         assignedExperimentPairs.add(pair);
         if (!pairAssignedAt.has(pair)) pairAssignedAt.set(pair, event.createdAt);
@@ -174,7 +175,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       const path = push.pathId ? pathById.get(push.pathId) : undefined;
       if (!path) continue;
       for (const step of parseLearningTaskSteps(path.modules)) {
-        if (step.experimentId && OFFICIAL_EXPERIMENT_IDS.has(step.experimentId)) {
+        if (step.experimentId && isKnownExperimentIdAnyGeneration(step.experimentId)) {
           const pair = `${push.userId}:${step.experimentId}`;
           assignedExperimentPairs.add(pair);
           taskAssignmentPairs.add(pair);
@@ -199,10 +200,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         },
     });
 
-    const experimentTitleById = new Map<string, { title: string; duration: number }>();
-    for (const exp of experimentCatalog) {
-      experimentTitleById.set(exp.id, { title: exp.title, duration: exp.duration });
-    }
+    const experimentTitleById = new Map<string, { title: string; duration: number | null }>();
+    // 标题跨代解析：工坊实验优先命中，旧布置回落归档目录标题。
+    const titleForExperiment = (id: string): { title: string; duration: number | null } => ({
+      title: experimentDisplayTitle(id),
+      duration: null,
+    });
 
     type ExperimentBucket = {
       experimentId: string;
@@ -237,7 +240,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       const ue = userExperimentByPair.get(pair);
       let bucket = expBuckets.get(experimentId);
       if (!bucket) {
-        const meta = experimentTitleById.get(experimentId);
+        const meta = experimentTitleById.get(experimentId) ?? titleForExperiment(experimentId);
         bucket = {
           experimentId,
           title: meta?.title ?? experimentId,

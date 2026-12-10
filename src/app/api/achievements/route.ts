@@ -3,7 +3,7 @@ import { verifyToken } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { canAccessStudentData } from '@/lib/classroom';
 import { getDataProvenance } from '@/lib/env';
-import { OFFICIAL_EXPERIMENT_IDS } from '@/lib/experiment-config';
+import { WORKSHOP_EXPERIMENT_IDS } from '@/lib/experiment-registry';
 import {
   ACHIEVEMENTS_V2
 } from '@/lib/achievements-v2';
@@ -78,7 +78,7 @@ export async function GET(request: Request) {
         where: {
           userId: payload.userId,
           createdAt: { lte: asOf },
-          experimentId: { in: [...OFFICIAL_EXPERIMENT_IDS] },
+          experimentId: { in: [...WORKSHOP_EXPERIMENT_IDS] },
         },
         select: { experimentId: true, status: true, timeSpent: true },
       }),

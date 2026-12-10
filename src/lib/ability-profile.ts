@@ -1,76 +1,94 @@
 /**
  * 能力画像：将实验完成记录/测验成绩聚合为「岗位能力维度 + L1–L4 等级」。
- * 能力阶梯定义与《AI+虚拟仿真申报_2026/06_响应对照/能力阶梯体系表》一致：
- *   L1 认知与操作 → exp01–exp02
- *   L2 单元功能实现 → exp03–exp09
- *   L3 子系统集成 → proj01–proj03
- *   L4 系统级设计 → proj04（含 24 步赋分）
+ *
+ * 2026-12-10 起实验体系以心智工坊为准（见 experiment-registry.ts）：
+ * 维度与等级证据全部改挂工坊课内实验（实验一~八共 18 个子项目）；
+ * 旧 2D 系统（exp/proj）记录仍属归档，不再作为能力证据——
+ * 串口通信与综合项目（proj01–04）在工坊暂无对应实操项，
+ * 控制与通信维度的「通信」侧、L4 的系统级证据相应弱化，待工坊补齐内容后恢复。
  * 全部来自落盘数据；无记录的维度返回 null（未形成记录），不虚报为 0。
  */
+
+// 工坊实验一 · 指令系统 4 例
+const LAB1 = ['25_lab1_ex1_movc_asm', '26_lab1_ex2_stack_asm', '27_lab1_ex3_nibble_asm', '28_lab1_ex4_jnc_asm'] as const;
+// 实验二 · 流水灯
+const LAB2 = ['12_lab2_lsd1_asm', '29_lab2_lsd2_alt_asm'] as const;
+// 实验三 · 定时器
+const LAB3 = ['03_timer_asm', '37_lab3_p2_seg_count_asm'] as const;
+// 实验四 · 中断按键
+const LAB4 = ['30_lab4_p1_int0_led_asm', '31_lab4_p2_int0_seg_asm'] as const;
+// 实验五 · 数码管
+const LAB5 = ['32_lab5_e51_static_seg_asm', '13_lab5_pov_accel_asm'] as const;
+// 实验六 · 蜂鸣器
+const LAB6 = ['33_lab6_e61_tone_asm', '14_lab6_ambulance_asm'] as const;
+// 实验七 · 电子时钟
+const LAB7 = ['34_lab7_clock_basic_asm', '23_lab7_clock_3084_asm'] as const;
+// 实验八 · 电机控制
+const LAB8 = ['35_lab8_pwm_dc_asm', '36_lab8_stepper_bipolar_asm'] as const;
 
 export const ABILITY_DIMENSIONS = [
   {
     id: 'fundamentals',
     name: '编程基础',
-    experiments: ['exp01', 'exp02'],
+    experiments: [...LAB1, ...LAB2],
     jobRef: '固件片段阅读改写、I/O 基本操作',
   },
   {
     id: 'timing',
     name: '定时与中断',
-    experiments: ['exp03', 'exp06'],
+    experiments: [...LAB3, ...LAB7],
     jobRef: '采样周期控制、后台周期任务',
   },
   {
     id: 'interaction',
     name: '显示与交互',
-    experiments: ['exp04', 'exp05', 'exp07'],
+    experiments: [...LAB4, ...LAB5, ...LAB6],
     jobRef: '人机界面、按键与声光提示',
   },
   {
     id: 'controlComm',
     name: '控制与通信',
-    experiments: ['exp08', 'exp09'],
-    jobRef: '执行机构驱动、上位机联调',
+    experiments: [...LAB8],
+    jobRef: '执行机构驱动（通信侧待工坊串口项目补齐）',
   },
   {
     id: 'systemDesign',
     name: '综合系统设计',
-    experiments: ['proj01', 'proj02', 'proj03', 'proj04'],
-    jobRef: '多传感器监控系统全链路设计',
+    experiments: [...LAB7, ...LAB8],
+    jobRef: '多模块协同的系统级集成（综合项目待工坊补齐）',
   },
 ] as const;
 
 export type AbilityDimensionId = (typeof ABILITY_DIMENSIONS)[number]['id'];
 
+const CORE_LAB_ITEMS = [
+  ...LAB1, ...LAB2, ...LAB3, ...LAB4, ...LAB5, ...LAB6, ...LAB7, ...LAB8,
+] as readonly string[];
+
 export const ABILITY_LEVELS = [
   {
     level: 1,
     name: 'L1 认知与操作',
-    evidence: '完成 exp01–exp02 中至少 1 项',
-    satisfied: (s: AbilityInput) => countCompleted(s, ['exp01', 'exp02']) >= 1,
+    evidence: '完成工坊实验一/实验二任意 1 项',
+    satisfied: (s: AbilityInput) => countCompleted(s, [...LAB1, ...LAB2]) >= 1,
   },
   {
     level: 2,
     name: 'L2 单元功能实现',
-    evidence: '完成 exp03–exp09 中至少 5 项',
-    satisfied: (s: AbilityInput) =>
-      countCompleted(s, ['exp03', 'exp04', 'exp05', 'exp06', 'exp07', 'exp08', 'exp09']) >= 5,
+    evidence: '完成工坊课内实验（一~八）任意 5 项',
+    satisfied: (s: AbilityInput) => countCompleted(s, [...CORE_LAB_ITEMS]) >= 5,
   },
   {
     level: 3,
     name: 'L3 子系统集成',
-    evidence: '完成 proj01–proj03 中至少 2 项',
-    satisfied: (s: AbilityInput) => countCompleted(s, ['proj01', 'proj02', 'proj03']) >= 2,
+    evidence: '完成工坊课内实验 12 项（覆盖定时/中断/显示/时钟/电机多模块）',
+    satisfied: (s: AbilityInput) => countCompleted(s, [...CORE_LAB_ITEMS]) >= 12,
   },
   {
     level: 4,
     name: 'L4 系统级设计',
-    evidence: 'proj04 完成且赋分 ≥60',
-    satisfied: (s: AbilityInput) => {
-      const p4 = s.experiments.find((e) => e.experimentId === 'proj04');
-      return p4?.status === 'COMPLETED' && (p4.score ?? 100) >= 60;
-    },
+    evidence: '完成全部 18 项工坊课内实验（系统级项目待工坊补齐后恢复赋分制）',
+    satisfied: (s: AbilityInput) => countCompleted(s, [...CORE_LAB_ITEMS]) >= CORE_LAB_ITEMS.length,
   },
 ] as const;
 

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { verifyToken } from '@/lib/auth';
 import { getAccessibleClassIds } from '@/lib/classroom';
-import { experiments as experimentCatalog } from '@/lib/experiment-config';
+import { getWorkshopExperiment } from '@/lib/experiment-registry';
 import { createHash, randomUUID } from 'node:crypto';
 
 class AssignmentIdempotencyConflictError extends Error {}
@@ -78,8 +78,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       ?? `legacy_${randomUUID().replace(/-/g, '')}`;
     const batchId = `expbatch_${createHash('sha256').update(`${payload.userId}:${requestId}`).digest('hex').slice(0, 20)}`;
     const studentIds = Array.from(new Set(parsedBody.data.studentIds));
-    if (!experimentCatalog.some((experiment) => experiment.id === experimentId)) {
-      return NextResponse.json({ error: '实验编号不存在' }, { status: 400 });
+    // 2026-12-10 起课前实验布置只接受工坊实验（课内必做/课外拓展）；
+    // 旧 2D 仿真实验整体转入归档，不可再发起新布置。
+    const workshopTarget = getWorkshopExperiment(experimentId);
+    if (!workshopTarget) {
+      return NextResponse.json({ error: '实验编号不存在或已归档：实验布置已切换到心智工坊目录' }, { status: 400 });
+    }
+    if (workshopTarget.layer === 'clang') {
+      return NextResponse.json({ error: 'C 语言对照示例为参考资料，不作为布置目标' }, { status: 400 });
     }
 
     // ALL 只覆盖本教师可管理班级的学生，不再作用于全平台

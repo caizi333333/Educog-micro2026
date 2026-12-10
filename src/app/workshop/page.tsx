@@ -35,7 +35,16 @@ export default function WorkshopPage() {
         setPhase('error');
         return;
       }
-      setLaunchUrl(json.launchUrl as string);
+      // 深链转发：/workshop?exp=<labId>（教师布置/任务页入口）拼进工坊 iframe URL，
+      // 由工坊首页启动时预选中对应实验，学生不必再手动找。
+      let url = json.launchUrl as string;
+      try {
+        const exp = new URLSearchParams(window.location.search).get('exp');
+        if (exp && /^[A-Za-z0-9_]{1,64}$/.test(exp)) {
+          url += `${url.includes('?') ? '&' : '?'}exp=${encodeURIComponent(exp)}`;
+        }
+      } catch { /* 参数异常时按默认入口进入 */ }
+      setLaunchUrl(url);
       setPhase('ready');
     } catch {
       setError('网络异常，无法连接心智工坊');

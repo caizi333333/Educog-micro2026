@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifyToken } from '@/lib/auth';
-import { experiments as experimentCatalog } from '@/lib/experiment-config';
+import { isKnownExperimentIdAnyGeneration } from '@/lib/experiment-registry';
 import { filterTeachingRoster, shouldCapSmokeTests } from '@/lib/current-term';
 import { resolveTeachingScope } from '@/lib/teaching-scope';
 
-const OFFICIAL_EXPERIMENT_IDS = new Set(experimentCatalog.map((experiment) => experiment.id));
+// 教学循环还原教师布置→完成链路：新旧两代实验 ID 都认可（读取侧），
+// 新布置的入口约束在 assign-preclass。
 
 function assignedExperimentOf(
   details: string | null | undefined,
@@ -97,7 +98,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const assignedExperimentIds = new Set<string>();
     for (const activity of assignmentActivities) {
       const assignment = assignedExperimentOf(activity.details, payload.userId);
-      if (!assignment || !OFFICIAL_EXPERIMENT_IDS.has(assignment.experimentId)) continue;
+      if (!assignment || !isKnownExperimentIdAnyGeneration(assignment.experimentId)) continue;
       assignmentPairKeys.add(`${activity.userId}:${assignment.experimentId}`);
       assignedExperimentIds.add(assignment.experimentId);
     }

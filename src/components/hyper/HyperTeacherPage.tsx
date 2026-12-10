@@ -32,7 +32,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { experiments as experimentCatalog, PROJ04_MIN_OBSERVATION_STEPS } from '@/lib/experiment-config';
+import { CORE_WORKSHOP_EXPERIMENTS, extensionExperiments, getWorkshopExperiment } from '@/lib/experiment-registry';
 import { getPointsByLevel } from '@/lib/knowledge-points';
 import { ADDRESSING_TASK_PRESET, ADDRESSING_TOPIC_ID } from '@/lib/lesson-tasks';
 import { useAuth } from '@/contexts/AuthContext';
@@ -321,7 +321,21 @@ const dashboardSchema = z.object({
   }),
   classes: z.array(classSummarySchema).optional(),
   students: z.array(teacherStudentSchema),
-  experiments: z.array(z.object({ id: z.string(), name: z.string(), completed: z.number() })),
+  experiments: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    completed: z.number(),
+    layer: z.enum(['core', 'ext', 'clang']).optional(),
+    labNumber: z.number().nullable().optional(),
+    labLabel: z.string().nullable().optional(),
+    labTopic: z.string().nullable().optional(),
+  })),
+  experimentLabs: z.array(z.object({
+    labNumber: z.number(),
+    label: z.string(),
+    topic: z.string(),
+    itemCount: z.number(),
+  })).optional(),
   alertStudents: z.array(z.object({
     id: z.string().optional(),
     name: z.string(),
@@ -760,7 +774,7 @@ export function HyperTeacherPage(): JSX.Element {
   const handledInterventionLinkRef = useRef<string | null>(null);
   // Assign preclass dialog state
   const [showAssignDialog, setShowAssignDialog] = useState(false);
-  const [assignExpId, setAssignExpId] = useState(experimentCatalog[0]?.id ?? 'exp01');
+  const [assignExpId, setAssignExpId] = useState('12_lab2_lsd1_asm');
   const [assignScope, setAssignScope] = useState<'ALL' | 'CLASS' | 'STUDENTS'>('CLASS');
   const [assignClassId, setAssignClassId] = useState('');
   const [assignRequestId, setAssignRequestId] = useState('');
@@ -1188,7 +1202,7 @@ export function HyperTeacherPage(): JSX.Element {
     return data?.students?.length ?? 0;
   }, [assignClassId, assignScope, data?.students, selectedStudent?.id, selectedStudentId]);
   const selectedAssignExperiment = useMemo(
-    () => experimentCatalog.find((item) => item.id === assignExpId) ?? null,
+    () => getWorkshopExperiment(assignExpId),
     [assignExpId],
   );
   const assignClassName = useMemo(
@@ -1218,6 +1232,22 @@ export function HyperTeacherPage(): JSX.Element {
   const overviewHasExperimentRecords = (data?.overview.experimentRecordCount ?? 0) > 0;
   const overviewHasLearningTimeRecords = (data?.overview.learningProgressCount ?? 0) > 0;
   const maxExperimentCompleted = Math.max(...(data?.experiments ?? []).map((experiment) => experiment.completed), 1);
+  // 实验完成分布分层：课内必做按实验一~八分组主表，课外拓展/C对照进折叠区（不计入考核）。
+  // 老数据没有 layer 字段时一律按课内兜底，避免升级期空白。
+  const experimentGroups = useMemo(() => {
+    const rows = data?.experiments ?? [];
+    const core = rows.filter((row) => !row.layer || row.layer === 'core');
+    const extension = rows.filter((row) => row.layer === 'ext' || row.layer === 'clang');
+    const labOrder = data?.experimentLabs ?? [];
+    const grouped = labOrder.map((lab) => ({
+      key: `lab-${lab.labNumber}`,
+      heading: `${lab.label} · ${lab.topic}`,
+      items: core.filter((row) => row.labNumber === lab.labNumber),
+    })).filter((group) => group.items.length > 0);
+    const ungrouped = core.filter((row) => row.labNumber == null);
+    if (ungrouped.length > 0) grouped.push({ key: 'lab-other', heading: '课内实验', items: ungrouped });
+    return { grouped, extension };
+  }, [data?.experiments, data?.experimentLabs]);
 
   const reloadAllTeacherData = useCallback((): void => {
     setDashboardReloadToken((value) => value + 1);
@@ -2750,21 +2780,51 @@ export function HyperTeacherPage(): JSX.Element {
           <div className="glass-hover transition-all rounded-md border border-white/[0.08] bg-white/[0.035]">
             <div className="border-b border-white/[0.08] p-4">
               <h2 className="text-lg font-semibold text-slate-50">实验完成分布</h2>
-              <p className="mt-1 text-xs text-slate-500">各实验与项目的班级完成人数分布。</p>
+              <p className="mt-1 text-xs text-slate-500">工坊课内实验的班级完成人数（跟完引导讲解计入）；课外拓展不计入考核，折叠在底部。</p>
             </div>
-            <div className="space-y-3 p-4">
-              {(data?.experiments ?? []).length ? (data?.experiments ?? []).map((experiment) => (
-                <div key={experiment.id}>
-                  <div className="mb-1 flex justify-between text-xs">
-                    <span className="text-slate-300">{experiment.name}</span>
-                    <span className="font-mono text-cyan-100">{experiment.completed}</span>
+            <div className="space-y-4 p-4">
+              {experimentGroups.grouped.length ? experimentGroups.grouped.map((group) => (
+                <div key={group.key}>
+                  <div className="mb-2 flex items-center gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-cyan-200/80">{group.heading}</span>
+                    <span className="h-px flex-1 bg-cyan-300/15" />
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-white/[0.08]">
-                    <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400" style={{ width: `${Math.round((experiment.completed / maxExperimentCompleted) * 100)}%` }} />
+                  <div className="space-y-3">
+                    {group.items.map((experiment) => (
+                      <div key={experiment.id}>
+                        <div className="mb-1 flex justify-between text-xs">
+                          <span className="text-slate-300">{experiment.name}</span>
+                          <span className="font-mono text-cyan-100">{experiment.completed}</span>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-white/[0.08]">
+                          <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400" style={{ width: `${Math.round((experiment.completed / maxExperimentCompleted) * 100)}%` }} />
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )) : (
                 <EmptyState centered title="暂无实验完成数据" className="min-h-44" />
+              )}
+              {experimentGroups.extension.length > 0 && (
+                <details className="rounded-md border border-amber-300/15 bg-amber-300/[0.03] px-3 py-2">
+                  <summary className="cursor-pointer select-none text-xs text-amber-200/80">
+                    课外拓展 · 不计入考核（{experimentGroups.extension.length} 项）
+                  </summary>
+                  <div className="mt-3 space-y-3">
+                    {experimentGroups.extension.map((experiment) => (
+                      <div key={experiment.id}>
+                        <div className="mb-1 flex justify-between text-xs">
+                          <span className="text-slate-400">{experiment.name}</span>
+                          <span className="font-mono text-amber-100/80">{experiment.completed}</span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                          <div className="h-full rounded-full bg-amber-300/60" style={{ width: `${Math.round((experiment.completed / maxExperimentCompleted) * 100)}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </details>
               )}
             </div>
           </div>
@@ -3613,9 +3673,14 @@ export function HyperTeacherPage(): JSX.Element {
                 }}>
                   <SelectTrigger aria-labelledby="assign-experiment-label" className="border-white/[0.09] bg-black/25 text-slate-100"><SelectValue /></SelectTrigger>
                   <SelectContent className="border-white/[0.12] bg-[#161b22] text-slate-100 max-h-[240px]">
-                    {experimentCatalog.map((exp) => (
+                    {CORE_WORKSHOP_EXPERIMENTS.map((exp) => (
                       <SelectItem key={exp.id} value={exp.id}>
-                        <span className="font-mono text-xs text-slate-500">{exp.id}</span> {exp.title}
+                        {exp.title}
+                      </SelectItem>
+                    ))}
+                    {extensionExperiments().filter((exp) => exp.layer === 'ext').map((exp) => (
+                      <SelectItem key={exp.id} value={exp.id}>
+                        {exp.title} <span className="text-amber-300/80">（拓展·不计入考核）</span>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -3695,18 +3760,15 @@ export function HyperTeacherPage(): JSX.Element {
                   我的任务 → 课前实验任务 → {selectedAssignExperiment?.title ?? assignExpId}
                 </div>
                 <div>
-                  <span className="text-slate-500">运行记录条件：</span>
-                  {assignExpId === 'exp02'
-                    ? '代码需包含规定的五种数据寻址形式，并无故障执行至少 20 条指令，停止后点击“保存运行记录”；代码包含这些形式不代表已执行或掌握全部形式。'
-                    : assignExpId === 'proj04'
-                      ? `无故障运行至少 ${PROJ04_MIN_OBSERVATION_STEPS} 条指令并观察完整 temp/humi 遥测帧，停止运行，确认草稿与五项里程碑自检均已保存，再点击“保存运行记录”。`
-                      : '无故障运行当前代码，满足所选实验的对应输出观测条件后停止，再点击“保存运行记录”；持续循环程序无需运行至结束。'}
+                  <span className="text-slate-500">完成认定：</span>
+                  学生在心智工坊打开该实验并跟完自动讲解（动态插线+字幕+配音）即自动记为完成，
+                  完成状态由工坊直接回传，学生无需手动提交运行记录。
                 </div>
-                <p className="text-slate-400">以服务端保存回执为准；记录表示本轮运行满足观测条件，学习目标与实物性能需另行评价。</p>
+                <p className="text-slate-400">以工坊回传的服务端记录为准；跟完讲解代表看过完整操作流程，动手掌握程度需结合课堂验收另行评价。</p>
                 <div>
                   <span className="text-slate-500">教师回查：</span>
                   推送回查 → 本教师布置的实验任务
-                  {selectedAssignExperiment?.duration ? ` · 建议 ${selectedAssignExperiment.duration} 分钟` : ''}
+
                 </div>
                 <div>
                   预计布置给 <span className="font-mono font-semibold text-cyan-200">{assignTargetCount}</span> 名学生。

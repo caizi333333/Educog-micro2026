@@ -4,9 +4,9 @@ import { verifyToken } from '@/lib/auth';
 import { getDataProvenance } from '@/lib/env';
 import { filterTeachingRoster, shouldCapSmokeTests } from '@/lib/current-term';
 import { resolveTeachingScope } from '@/lib/teaching-scope';
-import { experiments as experimentCatalog } from '@/lib/experiment-config';
+import { WORKSHOP_EXPERIMENT_IDS } from '@/lib/experiment-registry';
 
-const OFFICIAL_EXPERIMENT_IDS = experimentCatalog.map((experiment) => experiment.id);
+// 学习收益分析的实验成效只认工坊完成记录（2026-12-10 起统一口径）。
 const DEMO_ACCOUNT_PREFIX = 'demo_';
 const DEMO_ACCOUNT_EXCLUSION = '账号名以 demo_ 开头的专用演示学生不纳入教学分析';
 
@@ -106,7 +106,7 @@ export async function GET(request: NextRequest) {
       prisma.userExperiment.findMany({
         where: {
           userId: { in: studentIds },
-          experimentId: { in: OFFICIAL_EXPERIMENT_IDS },
+          experimentId: { in: [...WORKSHOP_EXPERIMENT_IDS] },
           status: 'COMPLETED',
           completedAt: { lte: asOf },
         },

@@ -426,7 +426,7 @@ select{
 window.__mac51BootStarted = true;
 import { DigitalTwinBoard } from '/static/board_twin.js?v=200a050e';
 import { Sim8051JS } from '/static/sim8051_js.js?v=971ab59f';
-import { LabGuidePlayer } from '/static/lab_guide_player.js?v=5fecbbe3';
+import { LabGuidePlayer } from '/static/lab_guide_player.js?v=b1b59e8c';
 import { BoardWikiManager } from '/static/board_wiki_panel.js?v=ee4771f5';
 import { WorkbenchAssemblyTray } from '/static/workbench_tray.js?v=d9ef8d7c';
 
@@ -952,8 +952,16 @@ async function boot() {
     e.target.value = '';
   };
 
-  // Start immediately on Lab 19 (V2.2 10-LED Traffic Light) unless user already launched a Guide
-  const firstLab = labs.find(x => x.id === '19_traffic_light_asm') || labs[0];
+  // 深链 ?exp=<labId>：平台「我的任务」布置的实验直达对应固件；
+  // 否则默认进入 Lab 19 交通灯演示（除非学生已在看讲解）。
+  const deeplinkExp = (() => {
+    try {
+      const v = new URLSearchParams(location.search).get('exp');
+      return v && /^[A-Za-z0-9_]{1,64}$/.test(v) ? v : null;
+    } catch { return null; }
+  })();
+  const deeplinkLab = deeplinkExp ? labs.find(x => x.id === deeplinkExp) : null;
+  const firstLab = deeplinkLab || labs.find(x => x.id === '19_traffic_light_asm') || labs[0];
   if (firstLab && !(guidePlayer && guidePlayer.active)) loadLab(firstLab, { autoRun: true });
   window.__mac51BootDone = true;
 
@@ -975,6 +983,6 @@ boot().catch(err => {
   $('twinHud').textContent = '初始化失败: ' + (err && err.message ? err.message : String(err));
 });
 </script>
-<script src="/static/workshop-bridge.js?v=bbba367a" defer></script>
+<script src="/static/workshop-bridge.js?v=522b21f7" defer></script>
 </body>
 </html>

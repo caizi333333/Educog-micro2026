@@ -18,6 +18,12 @@ import { prisma } from '@/lib/prisma';
 import { verifyToken } from '@/lib/auth';
 import { getDataProvenance } from '@/lib/env';
 import { experiments as experimentCatalog } from '@/lib/experiment-config';
+import {
+  WORKSHOP_EXPERIMENTS,
+  WORKSHOP_EXPERIMENT_IDS,
+  isLegacyExperimentId,
+  isWorkshopExperimentId,
+} from '@/lib/experiment-registry';
 import { COURSE_CHAPTER_BY_ID } from '@/lib/course-curriculum';
 import {
   DIAGNOSTIC_ACTIVITY_LIMIT,
@@ -38,7 +44,17 @@ import {
 } from '@/lib/lesson-tasks';
 import { decideTaskFocus, quizIdsFromSteps } from '@/lib/task-focus';
 
-const OFFICIAL_EXPERIMENT_IDS = experimentCatalog.map((experiment) => experiment.id);
+// 任务系统同时承认两代实验 ID：工坊实验（新布置的唯一选择）与旧 2D 归档实验
+// （历史布置仍可见可进，但完成数据不再进入统计）。
+function isKnownExperimentId(id: string): boolean {
+  return isWorkshopExperimentId(id) || isLegacyExperimentId(id);
+}
+
+// DB 查询层的并集口径：工坊 34 项 + 旧系统 exp/proj（历史布置行仍能读出展示）。
+const KNOWN_EXPERIMENT_IDS: readonly string[] = Object.freeze([
+  ...WORKSHOP_EXPERIMENT_IDS,
+  ...experimentCatalog.map((experiment) => experiment.id),
+]);
 
 function isTaskEvidenceMetadata(value: unknown): value is { pathId: string; stepId: string } {
   if (typeof value !== 'object' || value === null) return false;
@@ -135,6 +151,9 @@ function activityCreatedAt(value: Date | string | null | undefined): string {
 }
 
 function assignedExperimentCompletionRule(experimentId: string): string {
+  if (isWorkshopExperimentId(experimentId)) {
+    return '在心智工坊中跟完该实验的自动讲解（动态插线+字幕+配音）即计完成；完成状态由工坊自动回传，无需手动提交。';
+  }
   if (experimentId === 'exp02') {
     return '无故障执行至少 20 条指令，覆盖立即、直接、寄存器、寄存器间接和变址五种数据寻址方式，再提交完成；以服务端复核结果为准。';
   }
@@ -236,7 +255,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     for (const event of assignmentEvents) {
       const details = parseJsonRecord(event.details);
       const experimentId = asTrimmedString(details.experimentId);
-      if (!experimentId || !OFFICIAL_EXPERIMENT_IDS.includes(experimentId)) continue;
+      if (!experimentId || !isKnownExperimentId(experimentId)) continue;
       // 历史布置数据可能只有 ASSIGNED 状态、没有教师布置回执。首次从任务页
       // 进入时写入的 START_EXPERIMENT 回执因此也作为后续恢复入口，但只有
       // source=preclass-task 的开始事件可以进入任务列表，避免混入自主练习。
@@ -263,7 +282,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const assignedRowsResult = await prisma.userExperiment.findMany({
       where: {
         userId: payload.userId,
-        experimentId: { in: OFFICIAL_EXPERIMENT_IDS },
+        experimentId: { in: [...KNOWN_EXPERIMENT_IDS] },
         OR: assignmentStatusFilters,
       },
       select: {
@@ -354,9 +373,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       })
       : [];
 
-    const experimentTitleById = new Map<string, { title: string; duration: number }>();
+    const experimentTitleById = new Map<string, { title: string; duration: number | null }>();
     for (const exp of experimentCatalog) {
       experimentTitleById.set(exp.id, { title: exp.title, duration: exp.duration });
+    }
+    // 工坊实验标题覆盖在后：两套体系 ID 不重叠，实质是各自命中各自。
+    for (const exp of WORKSHOP_EXPERIMENTS) {
+      experimentTitleById.set(exp.id, { title: exp.title, duration: null });
     }
 
     const assignedRowByExperiment = new Map(assignedRows.map((row) => [row.experimentId, row]));
@@ -389,7 +412,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         startedAt: row?.startedAt?.toISOString() ?? null,
         completedAt: row?.completedAt?.toISOString() ?? null,
         completionRule: assignedExperimentCompletionRule(experimentId),
-        href: `/simulation?experiment=${encodeURIComponent(experimentId)}&from=preclass`,
+        href: isWorkshopExperimentId(experimentId)
+          ? `/workshop?exp=${encodeURIComponent(experimentId)}&from=preclass`
+          : `/simulation?experiment=${encodeURIComponent(experimentId)}&from=preclass`,
       };
     }).sort((left, right) => {
       const priorityDelta = statusPriority[left.status] - statusPriority[right.status];

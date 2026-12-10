@@ -333,9 +333,9 @@ function buildAdvancedPlan(): LearningPlanOutput {
       {
         step: 1,
         type: 'simulate',
-        title: '完成智能温室综合项目',
-        description: '在 proj04 中把传感采集、阈值控制、串口上报和异常处理组合起来验证。',
-        resource: { text: '进入智能温室项目', href: '/simulation?experiment=proj04' },
+        title: '完成工坊综合实验',
+        description: '在心智工坊完成实验七电子时钟与实验八电机控制，把定时、中断、人机接口和驱动控制组合起来验证。',
+        resource: { text: '进入心智工坊', href: '/workshop?exp=23_lab7_clock_3084_asm' },
       },
       {
         step: 2,
@@ -414,7 +414,7 @@ function EmptyAssessmentState(): JSX.Element {
           <div className="mt-3 space-y-2">
             {[
               { href: '/knowledge-graph', title: '先看知识图谱', desc: '浏览 279 个课程知识点' },
-              { href: '/simulation?experiment=exp01', title: '基础 LED 实验', desc: '从 I/O 输出和延时程序开始' },
+              { href: '/workshop?exp=12_lab2_lsd1_asm', title: '流水灯实验（工坊）', desc: '从 I/O 输出和流水灯接线开始' },
               { href: '/quiz', title: '完成一次测评', desc: '生成后续个性化路径' },
             ].map((item) => (
               <Link key={item.title} href={item.href} className="block rounded-md border border-white/[0.08] bg-black/20 p-3 transition hover:border-cyan-300/30 hover:bg-cyan-300/[0.05]">
@@ -1113,12 +1113,12 @@ export function LearningPathClient({
                   ))
                 ) : (
                   <div className="rounded-md border border-emerald-300/20 bg-emerald-300/[0.06] p-3 text-sm leading-6 text-emerald-100">
-                    <p>没有薄弱点，建议进入综合项目训练。</p>
+                    <p>没有薄弱点，建议进入工坊综合实验训练。</p>
                     <Link
-                      href="/simulation?experiment=proj04"
+                      href="/workshop?exp=23_lab7_clock_3084_asm"
                       className="mt-3 inline-flex min-h-11 w-full items-center justify-between rounded-md border border-emerald-200/25 bg-emerald-200/[0.08] px-3 font-semibold text-emerald-50 transition hover:bg-emerald-200/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
                     >
-                      进入智能温室项目
+                      进入心智工坊
                       <ArrowRight className="h-4 w-4" />
                     </Link>
                   </div>

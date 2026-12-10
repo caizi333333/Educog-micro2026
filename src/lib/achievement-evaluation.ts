@@ -6,6 +6,7 @@
 
 import { prisma } from '@/lib/prisma';
 import { buildOBEConfigurationRevision } from '@/lib/obe-data';
+import { CORE_WORKSHOP_EXPERIMENTS, isWorkshopExperimentId } from '@/lib/experiment-registry';
 import type { Prisma } from '@prisma/client';
 
 type AchievementDb = Prisma.TransactionClient | typeof prisma;
@@ -56,7 +57,25 @@ async function getAllExperimentScores(
   });
   const map: Record<string, number> = {};
   for (const e of exps) {
-    map[e.experimentId] = e.status === 'COMPLETED' ? (e.score ?? 0) : 0;
+    if (e.status !== 'COMPLETED') {
+      map[e.experimentId] = 0;
+      continue;
+    }
+    // 工坊实验完成即满分证据（「引导讲解完成即算完成」的统一口径，工坊无百分制得分）；
+    // 旧 2D 归档记录保持原口径，无得分记 0。
+    if (e.score != null) {
+      map[e.experimentId] = e.score;
+    } else {
+      map[e.experimentId] = isWorkshopExperimentId(e.experimentId) ? 100 : 0;
+    }
+  }
+  // 课程实验组（lab1~lab8）聚合键：组内工坊子项目得分的均值，
+  // 供 OBE 考核环节以「实验三」这类课程语义直接映射，而不是绑死某一个子项目。
+  for (let labNumber = 1; labNumber <= 8; labNumber++) {
+    const items = CORE_WORKSHOP_EXPERIMENTS.filter((item) => item.labNumber === labNumber);
+    if (items.length === 0) continue;
+    const total = items.reduce((sum, item) => sum + (map[item.id] ?? 0), 0);
+    map[`lab${labNumber}`] = Math.round((total / items.length) * 100) / 100;
   }
   return map;
 }

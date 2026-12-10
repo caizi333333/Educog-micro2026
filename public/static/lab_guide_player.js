@@ -676,6 +676,10 @@ export class LabGuidePlayer {
     this._manualSpotUntil = 0;
     this._pendingAudioSeek = null;
     this._firedKeyActions = new Set();
+    // 完成事件埋点：累计实际播放墙钟秒数（随事件上报供平台审计倍速/快进），
+    // _completeFired 保证每次 start() 只触发一次完成事件。
+    this._wallPlaySec = 0;
+    this._completeFired = false;
 
     this.audio = new Audio();
     this.audio.preload = 'auto';
@@ -855,6 +859,7 @@ export class LabGuidePlayer {
         this.curSec = this.currentGuide.totalSec;
         this.pause();
         this.els.subtitle.textContent = '🎉 本实验自动讲解已完成！点击「接管实验箱」即可亲手拆插线或修改参数验证。';
+        this._fireComplete();
       }
     });
   }
@@ -883,6 +888,8 @@ export class LabGuidePlayer {
     this.currentGuide = guide;
     this.currentSceneIdx = -1;
     this.curSec = 0;
+    this._wallPlaySec = 0;
+    this._completeFired = false;
     this.curSpotlightLine = -1;
     this.active = true;
     this.playing = true;
@@ -1264,6 +1271,7 @@ export class LabGuidePlayer {
       if (this.playing && this.currentGuide) {
         const dt = Math.min(0.5, Math.max(0, (now - this._lastWallMs) / 1000));
         this._lastWallMs = now;
+        this._wallPlaySec += dt;
 
         const audioSynced = (
           this._audioPlaying &&
@@ -1328,6 +1336,7 @@ export class LabGuidePlayer {
           this._updateTimelineUi();
           this.pause();
           this.els.subtitle.textContent = '🎉 本实验自动讲解已完成！点击「接管实验箱」即可亲手拆插线或修改参数验证。';
+          this._fireComplete();
           return;
         }
       } else {
@@ -1336,6 +1345,26 @@ export class LabGuidePlayer {
       this._rafId = requestAnimationFrame(tick);
     };
     this._rafId = requestAnimationFrame(tick);
+  }
+
+  /**
+   * 引导讲解完整播放到终点时触发（音频自然结束或时间轴走完），每次 start() 只发一次。
+   * 以 CustomEvent 抛给 workshop-bridge 上报平台；wallSec 为实际播放墙钟秒，
+   * 供平台侧审计快进/倍速（跳段观看仍计入，但 wallSec 会明显短于 totalSec）。
+   */
+  _fireComplete() {
+    if (this._completeFired || !this.currentGuide) return;
+    this._completeFired = true;
+    try {
+      document.dispatchEvent(new CustomEvent('xw:guide-complete', {
+        detail: {
+          guideId: this.currentGuide.labId,
+          title: this.currentGuide.title || '',
+          totalSec: Math.round((this.currentGuide.totalSec || 0) * 10) / 10,
+          wallSec: Math.round(this._wallPlaySec),
+        },
+      }));
+    } catch { /* 上报失败不影响播放 */ }
   }
 
   _updateTimelineUi() {

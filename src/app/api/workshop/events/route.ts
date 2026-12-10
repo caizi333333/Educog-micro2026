@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { verifyWorkshopSessionToken, workshopCorsHeaders } from '@/lib/workshop-auth';
 import { awardDailyLogin, awardTimeMilestones } from '@/lib/study-points';
 import { campusDayBounds } from '@/lib/campus-time';
+import { getWorkshopExperiment } from '@/lib/experiment-registry';
 
 // 心智工坊心跳事件：单条最多计 5 分钟，防止客户端时钟/伪造拖时长刷分
 const WORKSHOP_HEARTBEAT_MAX_SECONDS = 300;
@@ -150,6 +151,94 @@ function normalizeEventType(eventType: string): string {
   return cleaned.startsWith('workshop.') ? cleaned : `workshop.${cleaned}`;
 }
 
+// 完成事件的时长元数据上限：引导讲解最长 10 分钟左右，留出重看/暂停余量后封顶 2 小时
+const WORKSHOP_COMPLETION_TIME_CAP_SECONDS = 2 * 60 * 60;
+
+interface CompletionSettleResult {
+  recorded: string[];
+  skippedUnknown: string[];
+}
+
+/**
+ * 工坊实验完成事件落 UserExperiment——这是全平台实验成效数据的唯一来源。
+ * 只接受注册表内的工坊实验 ID（课内/拓展/C 对照）；旧 2D 系统（exp/proj）与未知 ID
+ * 不写完成记录（LearningEvent 已留痕，仅作活跃度参考）。
+ * 重复完成不清空首次完成时间，attempts 递增、timeSpent 取历次最大。
+ */
+async function settleExperimentCompletions(
+  userId: string,
+  events: Array<{ eventType: string; targetType: string; targetId: string; duration: number | null; metadata: string | null }>,
+): Promise<CompletionSettleResult> {
+  const result: CompletionSettleResult = { recorded: [], skippedUnknown: [] };
+  const completions = events.filter(
+    (e) => e.eventType === 'workshop.experiment_complete' && e.targetType === 'experiment',
+  );
+  if (completions.length === 0) return result;
+
+  // 同批次同一实验去重（bridge 15s 批量上报可能重复包含同一完成）
+  const byExperiment = new Map<string, { duration: number | null; metadata: string | null }>();
+  for (const event of completions) {
+    if (!byExperiment.has(event.targetId)) {
+      byExperiment.set(event.targetId, { duration: event.duration, metadata: event.metadata });
+    }
+  }
+
+  const now = new Date();
+  for (const [experimentId, detail] of byExperiment) {
+    const registered = getWorkshopExperiment(experimentId);
+    if (!registered) {
+      result.skippedUnknown.push(experimentId);
+      continue;
+    }
+    const timeSpent = Math.min(
+      Math.max(0, detail.duration ?? 0),
+      WORKSHOP_COMPLETION_TIME_CAP_SECONDS,
+    );
+    let audit: Record<string, unknown> = { channel: 'workshop', guideId: experimentId, title: registered.title };
+    if (detail.metadata) {
+      try {
+        const parsed = JSON.parse(detail.metadata) as Record<string, unknown>;
+        audit = { ...audit, totalSec: parsed.totalSec, wallSec: parsed.wallSec };
+      } catch { /* 元数据不可解析不影响完成记录 */ }
+    }
+    try {
+      const existing = await prisma.userExperiment.findUnique({
+        where: { userId_experimentId: { userId, experimentId } },
+        select: { id: true, status: true, completedAt: true, timeSpent: true, attempts: true },
+      });
+      if (!existing) {
+        await prisma.userExperiment.create({
+          data: {
+            userId,
+            experimentId,
+            status: 'COMPLETED',
+            startedAt: now,
+            completedAt: now,
+            timeSpent: timeSpent || null,
+            attempts: 1,
+            results: JSON.stringify(audit),
+          },
+        });
+      } else {
+        await prisma.userExperiment.update({
+          where: { id: existing.id },
+          data: {
+            status: 'COMPLETED',
+            completedAt: existing.completedAt ?? now,
+            timeSpent: Math.max(existing.timeSpent ?? 0, timeSpent) || null,
+            attempts: { increment: 1 },
+            results: JSON.stringify(audit),
+          },
+        });
+      }
+      result.recorded.push(experimentId);
+    } catch (error) {
+      console.error(`[workshop/events] completion upsert failed for ${experimentId}:`, error);
+    }
+  }
+  return result;
+}
+
 export async function OPTIONS(request: NextRequest): Promise<NextResponse> {
   return new NextResponse(null, { status: 204, headers: workshopCorsHeaders(request.headers.get('origin')) });
 }
@@ -197,7 +286,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const result = await prisma.learningEvent.createMany({ data: rows });
     const points = await settleWorkshopPoints(session.sub, rows);
-    return NextResponse.json({ ok: true, count: result.count, points }, { headers: cors });
+    const completions = await settleExperimentCompletions(session.sub, rows);
+    return NextResponse.json({ ok: true, count: result.count, points, completions }, { headers: cors });
   } catch (error) {
     console.error('[workshop/events]', error);
     return NextResponse.json({ error: '事件上报失败' }, { status: 500, headers: cors });

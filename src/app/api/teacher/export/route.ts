@@ -2,7 +2,13 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createHmac } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { verifyToken } from '@/lib/auth';
-import { OFFICIAL_EXPERIMENT_IDS } from '@/lib/experiment-config';
+import { experiments as legacyExperimentCatalog } from '@/lib/experiment-config';
+import { WORKSHOP_EXPERIMENT_IDS } from '@/lib/experiment-registry';
+
+// 导出口径分流：聚合统计只计工坊实验（与看板一致）；
+// 实验明细导出保留两代全量（原始数据导出不丢历史，experimentId 自身可区分体系）。
+const LEGACY_EXPERIMENT_IDS = legacyExperimentCatalog.map((experiment) => experiment.id);
+const ALL_GENERATION_EXPERIMENT_IDS = [...WORKSHOP_EXPERIMENT_IDS, ...LEGACY_EXPERIMENT_IDS];
 import { filterTeachingRoster, shouldCapSmokeTests } from '@/lib/current-term';
 import { resolveTeachingScope } from '@/lib/teaching-scope';
 
@@ -221,7 +227,7 @@ async function exportStudentSummary(
     prisma.userExperiment.findMany({
       where: {
         userId: { in: studentIds },
-        experimentId: { in: [...OFFICIAL_EXPERIMENT_IDS] },
+        experimentId: { in: [...WORKSHOP_EXPERIMENT_IDS] },
       },
       select: { userId: true, status: true },
     }),
@@ -378,7 +384,7 @@ async function exportExperimentDetail(
   const experiments = await prisma.userExperiment.findMany({
     where: {
       userId: { in: studentIds },
-      experimentId: { in: [...OFFICIAL_EXPERIMENT_IDS] },
+      experimentId: { in: ALL_GENERATION_EXPERIMENT_IDS },
     },
     orderBy: { updatedAt: 'desc' },
   });

@@ -419,6 +419,22 @@
       var title = (t.querySelector && t.querySelector('.lt') ? t.querySelector('.lt').textContent : '') || id;
       track('experiment_open', 'experiment', id, { metadata: { title: String(title).slice(0, 80) } });
     }, true);
+
+    // 引导讲解完整播放完成 → 实验完成事件（平台侧写入 UserExperiment，
+    // 是教师端完成分布/成就/门禁的唯一成效数据来源）。
+    document.addEventListener('xw:guide-complete', function (ev) {
+      var d = (ev && ev.detail) || {};
+      if (!d.guideId) return;
+      track('experiment_complete', 'experiment', d.guideId, {
+        duration: typeof d.wallSec === 'number' ? d.wallSec : undefined,
+        progress: 100,
+        metadata: {
+          title: String(d.title || '').slice(0, 80),
+          totalSec: d.totalSec,
+          wallSec: d.wallSec,
+        },
+      });
+    });
   }
 
   var lastInteraction = 0;

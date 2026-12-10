@@ -1130,7 +1130,18 @@ export const ASSIGNMENT_PRESETS_0872: AssignmentPreset0872[] = [
     title: '3084 实验五六配套：接线自测＋初值计算＋实验报告',
     description:
       '对齐实验五（LED/数码管动静态显示）与实验六（蜂鸣器）：先自测接线要点，再计算定时初值与蜂鸣器参数，最后提交三段式实验报告（步骤/总结/发现与问题）。同难度异卷，客观题自动判分，报告由教师批改。提交前须先在仿真器完成实验留痕。',
-    labGate: { experimentIds: ['exp01', 'exp04', 'exp07'], minSeconds: 180 },
+    // 门禁对齐工坊体系（2026-12-10 统一）：实验五数码管 + 实验六蜂鸣器的工坊子项目，
+    // 任一引导讲解完成即留痕通过；流水灯作为基础兜底项保留。
+    labGate: {
+      experimentIds: [
+        '12_lab2_lsd1_asm',
+        '32_lab5_e51_static_seg_asm',
+        '13_lab5_pov_accel_asm',
+        '33_lab6_e61_tone_asm',
+        '14_lab6_ambulance_asm',
+      ],
+      minSeconds: 60,
+    },
     items: [
       {
         id: 'w1',

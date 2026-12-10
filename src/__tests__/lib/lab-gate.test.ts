@@ -69,7 +69,7 @@ const mockPrisma = prisma as unknown as {
   assignment: { findUnique: jest.Mock };
   assignmentSubmission: { findUnique: jest.Mock; create: jest.Mock };
   classEnrollment: { findFirst: jest.Mock };
-  userExperiment: { findFirst: jest.Mock };
+  userExperiment: { findFirst: jest.Mock; findMany: jest.Mock };
 };
 
 function makeReq(opts: { token?: string; body?: unknown } = {}) {
@@ -130,7 +130,7 @@ describe('实验门禁：提交拦截', () => {
   });
 
   it('无合格实验记录 → 403 且不入库', async () => {
-    mockPrisma.userExperiment.findFirst.mockResolvedValue(null);
+    mockPrisma.userExperiment.findMany.mockResolvedValue([]);
     const res = await submitAssignment(makeReq({ token: 't', body: { answers: { q1: '步骤' } } }), {
       params: Promise.resolve({ id: 'a1' }),
     });
@@ -140,30 +140,53 @@ describe('实验门禁：提交拦截', () => {
     expect(mockPrisma.assignmentSubmission.create).not.toHaveBeenCalled();
   });
 
-  it('记录存在但 lastCode 为空串 → 视为不合格', async () => {
-    mockPrisma.userExperiment.findFirst.mockResolvedValue({
-      experimentId: 'exp04', completedAt: new Date(), timeSpent: 600, lastCode: '   ', score: null,
-    });
+  it('旧实验记录 lastCode 为空串且无工坊凭证 → 视为不合格', async () => {
+    mockPrisma.userExperiment.findMany.mockResolvedValue([
+      { experimentId: 'exp04', completedAt: new Date(), timeSpent: 600, lastCode: '   ', score: null, results: null },
+    ]);
     const res = await submitAssignment(makeReq({ token: 't', body: { answers: { q1: 'x' } } }), {
       params: Promise.resolve({ id: 'a1' }),
     });
     expect(res.status).toBe(403);
   });
 
-  it('有合格实验记录 → 正常提交走批改流', async () => {
-    mockPrisma.userExperiment.findFirst.mockResolvedValue({
-      experimentId: 'exp04', completedAt: new Date(), timeSpent: 300, lastCode: 'MOV P1,#0FFH', score: 80,
-    });
+  it('旧实验记录有代码快照 → 正常提交走批改流', async () => {
+    mockPrisma.userExperiment.findMany.mockResolvedValue([
+      { experimentId: 'exp04', completedAt: new Date(), timeSpent: 300, lastCode: 'MOV P1,#0FFH', score: 80, results: null },
+    ]);
     const res = await submitAssignment(makeReq({ token: 't', body: { answers: { q1: '步骤…' } } }), {
       params: Promise.resolve({ id: 'a1' }),
     });
     expect(res.status).toBe(201);
     expect(mockPrisma.assignmentSubmission.create).toHaveBeenCalled();
-    // findFirst 的 where 须限定实验范围、COMPLETED、用时与快照条件
-    const where = mockPrisma.userExperiment.findFirst.mock.calls[0][0].where;
+    // findMany 的 where 须限定实验范围、COMPLETED 与用时条件
+    const where = mockPrisma.userExperiment.findMany.mock.calls[0][0].where;
     expect(where.status).toBe('COMPLETED');
     expect(where.experimentId.in).toEqual(['exp04', 'exp07']);
     expect(where.timeSpent.gte).toBe(180);
+  });
+
+  it('工坊完成记录无代码快照但带 workshop 凭证 → 视为合格', async () => {
+    mockPrisma.userExperiment.findMany.mockResolvedValue([
+      {
+        experimentId: '32_lab5_e51_static_seg_asm',
+        completedAt: new Date(),
+        timeSpent: 200,
+        lastCode: null,
+        score: null,
+        results: JSON.stringify({ channel: 'workshop', guideId: '32_lab5_e51_static_seg_asm', wallSec: 200 }),
+      },
+    ]);
+    const gateAssignment = {
+      ...baseAssignment,
+      labGate: { experimentIds: ['32_lab5_e51_static_seg_asm'], minSeconds: 60 },
+    };
+    mockPrisma.assignment.findUnique.mockResolvedValue(gateAssignment);
+    const res = await submitAssignment(makeReq({ token: 't', body: { answers: { q1: '步骤…' } } }), {
+      params: Promise.resolve({ id: 'a1' }),
+    });
+    expect(res.status).toBe(201);
+    expect(mockPrisma.assignmentSubmission.create).toHaveBeenCalled();
   });
 
   it('无门禁作业不受实验记录影响', async () => {
@@ -172,6 +195,6 @@ describe('实验门禁：提交拦截', () => {
       params: Promise.resolve({ id: 'a1' }),
     });
     expect(res.status).toBe(201);
-    expect(mockPrisma.userExperiment.findFirst).not.toHaveBeenCalled();
+    expect(mockPrisma.userExperiment.findMany).not.toHaveBeenCalled();
   });
 });

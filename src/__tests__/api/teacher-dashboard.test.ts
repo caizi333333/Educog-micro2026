@@ -103,7 +103,7 @@ describe('/api/teacher/dashboard', () => {
     prisma.quizAttempt.findMany.mockResolvedValue([]);
     prisma.userExperiment.findMany.mockResolvedValue([{
       userId: 'student-1',
-      experimentId: 'exp02',
+      experimentId: '25_lab1_ex1_movc_asm',
       status: 'COMPLETED',
       score: 90,
     }]);
@@ -112,7 +112,7 @@ describe('/api/teacher/dashboard', () => {
     prisma.learningEvent.findMany.mockResolvedValue([]);
   });
 
-  it('教师学情统计仅纳入课程正式实验', async () => {
+  it('教师学情统计仅纳入工坊课内实验（旧 exp/proj 记录不进统计）', async () => {
     const prisma = (globalThis as any).__mockPrisma;
     const request = {
       headers: new Headers({ authorization: 'Bearer valid-token' }),
@@ -125,18 +125,28 @@ describe('/api/teacher/dashboard', () => {
     expect(prisma.userExperiment.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
         userId: { in: ['student-1'] },
-        experimentId: { in: expect.arrayContaining(['exp01', 'exp02']) },
+        experimentId: { in: expect.arrayContaining(['12_lab2_lsd1_asm', '25_lab1_ex1_movc_asm']) },
       }),
     }));
+    // 查询集合不得再包含旧 2D 归档实验编号
+    const queryArgs = prisma.userExperiment.findMany.mock.calls[0][0];
+    expect(queryArgs.where.experimentId.in).not.toContain('exp01');
+    expect(queryArgs.where.experimentId.in).not.toContain('proj04');
+    // 无课程归属时按全集 18 项计分母：完成 1 项 → 1/18
     expect(data.students[0]).toMatchObject({
       id: 'student-1',
       avgQuizScore: 0,
       quizAttemptCount: 0,
       experimentsCompleted: 1,
-      experimentsTotal: 1,
+      experimentsTotal: 18,
       learningProgressCount: 0,
     });
-    expect(data.overview.avgExpCompletion).toBe(100);
+    expect(data.overview.avgExpCompletion).toBe(6);
+    // 完成分布目录按工坊实验一~八分组，且带拓展折叠层数据
+    expect(Array.isArray(data.experimentLabs)).toBe(true);
+    expect(data.experimentLabs.map((lab: { labNumber: number }) => lab.labNumber)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    const row = (data.experiments as Array<{ id: string; layer?: string; completed: number }>).find((e) => e.id === '25_lab1_ex1_movc_asm');
+    expect(row).toMatchObject({ layer: 'core', completed: 1 });
     expect(data.overview).toMatchObject({
       quizAttemptCount: 0,
       experimentRecordCount: 1,
