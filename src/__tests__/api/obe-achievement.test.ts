@@ -806,7 +806,7 @@ describe('OBE configuration writes', () => {
       data: expect.objectContaining({
         assessmentTargetId: 'exp02',
         chapter: null,
-        description: '实验二：指令系统实验',
+        description: '实验二：指令系统实验（归档）',
       }),
     });
     expect(prisma.courseObjective.update).toHaveBeenCalledWith({

@@ -1066,7 +1066,7 @@ describe('/api/learning-path/save', () => {
 
       const response = await assignPreclass(createMockNextRequest('http://localhost:3000/api/teacher/assign-preclass', {
         method: 'POST', headers: { authorization: 'Bearer valid-token', 'content-type': 'application/json' },
-        body: { requestId: 'assign_empty_001', experimentId: 'exp02', scope: 'ALL' },
+        body: { requestId: 'assign_empty_001', experimentId: '12_lab2_lsd1_asm', scope: 'ALL' },
       }) as any);
 
       expect(response.status).toBe(400);
@@ -1089,7 +1089,7 @@ describe('/api/learning-path/save', () => {
         headers: { authorization: 'Bearer valid-token', 'content-type': 'application/json' },
         body: {
           requestId: 'assign_exp02_001',
-          experimentId: 'exp02',
+          experimentId: '12_lab2_lsd1_asm',
           scope: 'STUDENTS',
           studentIds: ['student1'],
         },
@@ -1105,7 +1105,7 @@ describe('/api/learning-path/save', () => {
       ));
       const receipt = receiptCall?.[0].data[0];
       expect(receipt).toMatchObject({ userId: 'student1', action: 'TEACHER_ASSIGN_EXPERIMENT' });
-      expect(JSON.parse(receipt.details)).toMatchObject({ assignedBy: 'teacher1', experimentId: 'exp02' });
+      expect(JSON.parse(receipt.details)).toMatchObject({ assignedBy: 'teacher1', experimentId: '12_lab2_lsd1_asm' });
     });
 
     it('should restore the original experiment assignment receipt on retry', async () => {
@@ -1121,7 +1121,7 @@ describe('/api/learning-path/save', () => {
       const makeRequest = () => createMockNextRequest('http://localhost:3000/api/teacher/assign-preclass', {
         method: 'POST', headers: { authorization: 'Bearer valid-token', 'content-type': 'application/json' },
         body: {
-          requestId: 'assign_retry_001', experimentId: 'exp02', scope: 'STUDENTS', studentIds: ['student1'],
+          requestId: 'assign_retry_001', experimentId: '12_lab2_lsd1_asm', scope: 'STUDENTS', studentIds: ['student1'],
         },
       }) as any;
       const first = await assignPreclass(makeRequest());
@@ -1148,7 +1148,7 @@ describe('/api/learning-path/save', () => {
       const response = await assignPreclass(createMockNextRequest('http://localhost:3000/api/teacher/assign-preclass', {
         method: 'POST', headers: { authorization: 'Bearer valid-token', 'content-type': 'application/json' },
         body: {
-          requestId: 'assign_conflict_001', experimentId: 'exp02', scope: 'STUDENTS', studentIds: ['student1'],
+          requestId: 'assign_conflict_001', experimentId: '12_lab2_lsd1_asm', scope: 'STUDENTS', studentIds: ['student1'],
         },
       }) as any);
       const data = await response.json();

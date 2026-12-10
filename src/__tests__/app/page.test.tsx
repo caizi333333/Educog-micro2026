@@ -134,7 +134,7 @@ describe('HomePage', () => {
     const chapter = within(document.getElementById('item-3')!);
     fireEvent.click(chapter.getByRole('button', { name: '展开平台单元3指令系统详情' }));
     const nextResource = chapter.getByRole('link', { name: /打开实验：指令练习/ });
-    expect(nextResource).toHaveAttribute('href', '/simulation?experiment=exp02');
+    expect(nextResource).toHaveAttribute('href', '/workshop?exp=25_lab1_ex1_movc_asm');
     expect(nextResource).not.toHaveAttribute('target');
   });
 

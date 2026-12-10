@@ -237,6 +237,15 @@ export function isLegacyExperimentId(id: string): boolean {
  * 统计口径的主过滤器：一条 UserExperiment 记录是否属于「活的工坊体系」。
  * 工坊 ID → true；旧系统 ID（exp/proj）→ false；未知 ID → false（不进统计）。
  */
+/**
+ * 实验组（lab1~8）考核资源描述的唯一事实源：目录、resolver、OBE 映射三处必须一字不差，
+ * 一致性由 achievement-evaluation 测试对账。3084 专属组在描述内显式标注。
+ */
+export function workshopLabGroupDescription(lab: WorkshopLabMeta): string {
+  const scopeNote = lab.scope === 'c3084' ? '，3084 专属' : '';
+  return `${lab.label} · ${lab.topic}（工坊实验组${scopeNote}，按子项目完成率计）`;
+}
+
 export function isLiveExperimentId(id: string): boolean {
   return isWorkshopExperimentId(id);
 }

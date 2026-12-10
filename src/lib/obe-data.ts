@@ -10,6 +10,7 @@ import {
   CORE_WORKSHOP_EXPERIMENTS,
   WORKSHOP_LAB_META,
   experimentDisplayTitle,
+  workshopLabGroupDescription,
   isWorkshopExperimentId,
 } from '@/lib/experiment-registry';
 
@@ -110,7 +111,7 @@ export const OBE_ASSESSMENT_RESOURCES: ReadonlyArray<OBEAssessmentResourceOption
     type: 'EXPERIMENT' as const,
     targetId: `lab${lab.labNumber}`,
     chapter: null,
-    description: `${lab.label} · ${lab.topic}（工坊实验组）`,
+    description: workshopLabGroupDescription(lab),
   })),
   // 工坊单个子项目：需要精细到具体项目时选用
   ...CORE_WORKSHOP_EXPERIMENTS.map((experiment) => ({
@@ -170,12 +171,14 @@ export function resolveOBEAssessmentResource(
       const lab = WORKSHOP_LAB_META.find((meta) => meta.labNumber === Number(labMatch[1]));
       if (lab) {
         if (suppliedChapter !== null) return { valid: false, error: '实验映射不应设置章节编号' };
-        return { valid: true, chapter: null, description: `${lab.label} · ${lab.topic}（工坊实验组，按子项目完成率计）` };
+        return { valid: true, chapter: null, description: workshopLabGroupDescription(lab) };
       }
     }
     if (isWorkshopExperimentId(targetId) || EXPERIMENT_TITLES.has(targetId)) {
       if (suppliedChapter !== null) return { valid: false, error: '实验映射不应设置章节编号' };
-      return { valid: true, chapter: null, description: experimentDisplayTitle(targetId) };
+      const title = experimentDisplayTitle(targetId);
+      const description = isWorkshopExperimentId(targetId) ? title : `${title}（归档）`;
+      return { valid: true, chapter: null, description };
     }
     return { valid: false, error: `实验资源 ${targetId || '（空）'} 不存在` };
   }
@@ -307,7 +310,7 @@ export const COURSE_OBJECTIVES: OBECourseObjectiveDef[] = [
     assessmentLinks: [
       { type: 'QUIZ', targetId: 'quiz-ch1', weight: 0.30, maxScore: 100, chapter: 1, description: '第1章 单片机概述测评' },
       { type: 'QUIZ', targetId: 'quiz-ch2', weight: 0.30, maxScore: 100, chapter: 2, description: '第2章 硬件结构测评' },
-      { type: 'EXPERIMENT', targetId: 'lab2', weight: 0.20, maxScore: 100, description: '实验二 · 流水灯与基础 IO（工坊，按组内子项目完成率计）' },
+      { type: 'EXPERIMENT', targetId: 'lab2', weight: 0.20, maxScore: 100, description: '实验二 · 流水灯与基础 IO（工坊实验组，按子项目完成率计）' },
       { type: 'LEARNING_PROGRESS', targetId: 'ch1', weight: 0.10, maxScore: 100, chapter: 1, description: '第1章 单片机概述学习进度' },
       { type: 'LEARNING_PROGRESS', targetId: 'ch2', weight: 0.10, maxScore: 100, chapter: 2, description: '第2章 硬件结构学习进度' },
     ],
@@ -321,7 +324,7 @@ export const COURSE_OBJECTIVES: OBECourseObjectiveDef[] = [
     assessmentLinks: [
       { type: 'QUIZ', targetId: 'quiz-ch3', weight: 0.30, maxScore: 100, chapter: 3, description: '第3章 指令系统测评' },
       { type: 'QUIZ', targetId: 'quiz-ch4', weight: 0.30, maxScore: 100, chapter: 4, description: '第4章 C语言编程测评' },
-      { type: 'EXPERIMENT', targetId: 'lab1', weight: 0.40, maxScore: 100, description: '实验一 · 指令系统（工坊，按组内子项目完成率计）' },
+      { type: 'EXPERIMENT', targetId: 'lab1', weight: 0.40, maxScore: 100, description: '实验一 · 指令系统（工坊实验组，按子项目完成率计）' },
     ],
   },
   {
@@ -333,9 +336,9 @@ export const COURSE_OBJECTIVES: OBECourseObjectiveDef[] = [
     assessmentLinks: [
       { type: 'QUIZ', targetId: 'quiz-ch5', weight: 0.25, maxScore: 100, chapter: 5, description: '第5章 中断系统测评' },
       { type: 'QUIZ', targetId: 'quiz-ch6', weight: 0.25, maxScore: 100, chapter: 6, description: '第6章 定时器/计数器测评' },
-      { type: 'EXPERIMENT', targetId: 'lab3', weight: 0.20, maxScore: 100, description: '实验三 · 定时器/计数器（工坊，按组内子项目完成率计）' },
-      { type: 'EXPERIMENT', targetId: 'lab7', weight: 0.20, maxScore: 100, description: '实验七 · 电子时钟（工坊，按组内子项目完成率计）' },
-      { type: 'EXPERIMENT', targetId: 'lab6', weight: 0.10, maxScore: 100, description: '实验六 · 蜂鸣器音频（工坊，3084 专属，按组内子项目完成率计）' },
+      { type: 'EXPERIMENT', targetId: 'lab3', weight: 0.20, maxScore: 100, description: '实验三 · 定时器/计数器（工坊实验组，按子项目完成率计）' },
+      { type: 'EXPERIMENT', targetId: 'lab7', weight: 0.20, maxScore: 100, description: '实验七 · 电子时钟（工坊实验组，按子项目完成率计）' },
+      { type: 'EXPERIMENT', targetId: 'lab6', weight: 0.10, maxScore: 100, description: '实验六 · 蜂鸣器音频（工坊实验组，3084 专属，按子项目完成率计）' },
     ],
   },
   {
@@ -348,10 +351,10 @@ export const COURSE_OBJECTIVES: OBECourseObjectiveDef[] = [
       { type: 'QUIZ', targetId: 'quiz-ch7', weight: 0.20, maxScore: 100, chapter: 7, description: '第7章 串行通信测评' },
       { type: 'QUIZ', targetId: 'quiz-ch8', weight: 0.15, maxScore: 100, chapter: 8, description: '第8章 接口技术测评' },
       { type: 'QUIZ', targetId: 'quiz-ch9', weight: 0.15, maxScore: 100, chapter: 9, description: '第9章 系统设计测评' },
-      { type: 'EXPERIMENT', targetId: 'lab8', weight: 0.15, maxScore: 100, description: '实验八 · 电机控制（工坊，3084 专属，按组内子项目完成率计）' },
-      { type: 'EXPERIMENT', targetId: 'exp09', weight: 0.15, maxScore: 100, description: '串口通信实验（归档层：工坊无串口实操项目，仅在旧 2D 归档系统可完成）' },
-      { type: 'EXPERIMENT', targetId: 'proj03', weight: 0.10, maxScore: 100, description: '智能小车运动控制（归档层拓展项目，仅在旧 2D 归档系统可完成）' },
-      { type: 'EXPERIMENT', targetId: 'proj04', weight: 0.10, maxScore: 100, description: '智慧农业大棚监控（归档层拓展项目，ilab 申报链路保留）' },
+      { type: 'EXPERIMENT', targetId: 'lab8', weight: 0.15, maxScore: 100, description: '实验八 · 电机控制（工坊实验组，3084 专属，按子项目完成率计）' },
+      { type: 'EXPERIMENT', targetId: 'exp09', weight: 0.15, maxScore: 100, description: '实验九：串口通信实验（归档）' },
+      { type: 'EXPERIMENT', targetId: 'proj03', weight: 0.10, maxScore: 100, description: '项目三：智能小车运动控制系统设计（归档）' },
+      { type: 'EXPERIMENT', targetId: 'proj04', weight: 0.10, maxScore: 100, description: '项目四：智慧农业大棚监控系统设计（归档）' },
     ],
   },
   {
@@ -361,13 +364,13 @@ export const COURSE_OBJECTIVES: OBECourseObjectiveDef[] = [
     indicatorPointCode: '5-1',
     supportWeight: 0.5,
     assessmentLinks: [
-      { type: 'EXPERIMENT', targetId: 'lab2', weight: 0.14, maxScore: 100, description: '实验二 · 流水灯与基础 IO（工坊，按组内子项目完成率计）' },
-      { type: 'EXPERIMENT', targetId: 'lab1', weight: 0.14, maxScore: 100, description: '实验一 · 指令系统（工坊，按组内子项目完成率计）' },
-      { type: 'EXPERIMENT', targetId: 'lab3', weight: 0.14, maxScore: 100, description: '实验三 · 定时器/计数器（工坊，按组内子项目完成率计）' },
-      { type: 'EXPERIMENT', targetId: 'lab4', weight: 0.15, maxScore: 100, description: '实验四 · 中断与按键（工坊，按组内子项目完成率计）' },
-      { type: 'EXPERIMENT', targetId: 'lab7', weight: 0.14, maxScore: 100, description: '实验七 · 电子时钟（工坊，按组内子项目完成率计）' },
-      { type: 'EXPERIMENT', targetId: 'lab8', weight: 0.15, maxScore: 100, description: '实验八 · 电机控制（工坊，3084 专属，按组内子项目完成率计）' },
-      { type: 'EXPERIMENT', targetId: 'exp09', weight: 0.14, maxScore: 100, description: '串口通信实验（归档层：工坊无串口实操项目，仅在旧 2D 归档系统可完成）' },
+      { type: 'EXPERIMENT', targetId: 'lab2', weight: 0.14, maxScore: 100, description: '实验二 · 流水灯与基础 IO（工坊实验组，按子项目完成率计）' },
+      { type: 'EXPERIMENT', targetId: 'lab1', weight: 0.14, maxScore: 100, description: '实验一 · 指令系统（工坊实验组，按子项目完成率计）' },
+      { type: 'EXPERIMENT', targetId: 'lab3', weight: 0.14, maxScore: 100, description: '实验三 · 定时器/计数器（工坊实验组，按子项目完成率计）' },
+      { type: 'EXPERIMENT', targetId: 'lab4', weight: 0.15, maxScore: 100, description: '实验四 · 中断与按键（工坊实验组，按子项目完成率计）' },
+      { type: 'EXPERIMENT', targetId: 'lab7', weight: 0.14, maxScore: 100, description: '实验七 · 电子时钟（工坊实验组，按子项目完成率计）' },
+      { type: 'EXPERIMENT', targetId: 'lab8', weight: 0.15, maxScore: 100, description: '实验八 · 电机控制（工坊实验组，3084 专属，按子项目完成率计）' },
+      { type: 'EXPERIMENT', targetId: 'exp09', weight: 0.14, maxScore: 100, description: '实验九：串口通信实验（归档）' },
     ],
   },
 ];
