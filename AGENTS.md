@@ -209,3 +209,22 @@ ZHIPU_API_KEY=          # Zhipu GLM API key (OpenAI-compatible endpoint)
 - CORS headers configured
 - Rate limiting implemented for API routes
 - User data anonymization with SHA-256 hashing
+## 期末清理与本地数据库决策（2026-12-10）
+
+### 环境关键坑（已踩过，勿再踩）
+- `.env.development.local` 在 Next.js dev 模式优先级**高于** `.env.local`。该文件曾指向已停用的本机 docker postgres(127.0.0.1)，导致登录挂死 6~19s。2026-12-10 已改指 Neon 应急。
+- Neon 在新加坡(ap-southeast-1)，本机(国内家宽+代理)直连延迟 6~19s 且偶发 `connection Closed`——**生产无此问题**(云端互连 ~2.9s)，生产保持 Neon 不动。
+- 演示账号密码已重置，见 `.env.local`/`.env.development.local` 的 INIT_*_PASSWORD 值，勿提交到 git。
+
+### 已定决策
+- **本地开发库迁到 NAS postgres**（NAS 常开，Mac 不可能常开）；用 pg_dump 从 Neon 导数据灌入。
+- 迁移后把 `.env.development.local` 的 DATABASE_URL 指向 NAS。
+- 流程纪律：本地(NAS库)测试 → 云端测试 → 内测通过再上线同步。
+- 期末清理已提交 commit（exam-scope 过滤+/final-prep 期末直通+模拟卷 v3 超纲清零+泄题修复），**未部署**。
+
+### 期末清理遗留缺口
+1. learning-path 未接 exam-scope 过滤（平台 4/9/10 章=C语言/系统设计/前沿应用，整体不考，应从薄弱点路径收敛）
+2. 295 道题缺 explanation
+3. 无 0872 班真实账号（demo 均为 3084）
+4. final-objective seed 常量仍为 'final-objective-v2'（题已换 v3）
+5. 登录前端超时应按 Neon 实测调长+加等待反馈（NAS 库上线后此问题自然消失）
