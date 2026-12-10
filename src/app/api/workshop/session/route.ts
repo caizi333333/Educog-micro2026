@@ -21,6 +21,7 @@ function payloadToProfile(payload: NonNullable<ReturnType<typeof verifyWorkshopL
     role: payload.role,
     classId: payload.classId,
     className: payload.className,
+    courseCode: payload.courseCode ?? null,
   };
 }
 
@@ -32,6 +33,7 @@ function profileJson(profile: WorkshopProfile) {
     role: profile.role,
     classId: profile.classId,
     className: profile.className,
+    courseCode: profile.courseCode ?? null,
   };
 }
 

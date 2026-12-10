@@ -94,6 +94,7 @@ export function verifyWorkshopToken(token: string, audience: string): WorkshopTo
       role: typeof decoded.role === 'string' ? decoded.role : 'STUDENT',
       classId: typeof decoded.classId === 'string' ? decoded.classId : null,
       className: typeof decoded.className === 'string' ? decoded.className : null,
+      courseCode: typeof decoded.courseCode === 'string' ? decoded.courseCode : null,
       aud: audience,
       typ: decoded.typ === 'session' ? 'session' : 'launch',
       iat: decoded.iat,

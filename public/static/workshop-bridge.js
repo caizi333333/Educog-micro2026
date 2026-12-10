@@ -169,6 +169,8 @@
     removeLoginEntry();
     ensureBadge();
     track('session_start', 'session', null, { metadata: { via: via } });
+    // 课程隔离：会话就绪后重挂实验列表过滤（首次换签晚于列表渲染，需补一刀）
+    try { if (typeof window.__xwApplyCourseFilter === 'function') window.__xwApplyCourseFilter(); } catch (e) { /* 忽略 */ }
   }
 
   // 登录表单 builder：返回 { el, focus } —— 弹窗与全屏门禁共用。

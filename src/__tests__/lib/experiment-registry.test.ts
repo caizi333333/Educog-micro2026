@@ -22,6 +22,7 @@ type FirmwareLab = {
   title: string;
   cat: string;
   group: string;
+  scope?: string;
 };
 
 function firmwareLabs(): FirmwareLab[] {
@@ -106,4 +107,13 @@ describe('experiment-registry 新旧体系边界', () => {
     expect(getWorkshopExperiment('03_timer_asm')?.labNumber).toBe(3);
     expect(getWorkshopExperiment('exp01')).toBeNull();
   });
+
+describe('firmware scope 字段对账', () => {
+  it('firmware 中 scope=c3084 的集合与注册表 c3084 core 项一致', () => {
+    const labs = firmwareLabs();
+    const fwC3084 = new Set(labs.filter((l) => l.scope === 'c3084').map((l) => l.id));
+    const regC3084 = new Set(CORE_WORKSHOP_EXPERIMENTS.filter((e) => e.scope === 'c3084').map((e) => e.id));
+    expect(fwC3084).toEqual(regC3084);
+  });
+});
 });

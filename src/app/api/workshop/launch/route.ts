@@ -8,6 +8,7 @@ import {
   type WorkshopProfile,
 } from '@/lib/workshop-auth';
 import { officialClassLabel } from '@/lib/daily-class-pulse';
+import { parseCourseCode } from '@/lib/course-scope';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,7 +59,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         where: { id: classId },
         select: { name: true, courseCode: true },
       });
-      courseCode = cls?.courseCode ?? null;
+      courseCode = parseCourseCode(cls?.courseCode);
       // 与教师端口径一致：0872→「智工 0872-00x」，其他班按班号显示。
       className = cls?.name ? officialClassLabel(cls.name) : null;
     }

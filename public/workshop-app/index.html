@@ -660,7 +660,7 @@ async function boot() {
   window.__boardWiki = boardWiki;
 
   const [bundleResp] = await Promise.all([
-    fetch('/firmware_bundle.json?v=6e24fdb2'),
+    fetch('/firmware_bundle.json?v=course-scope-1'),
     guidePlayer.loadManifest(),
     boardWiki.load(),
   ]);
@@ -694,6 +694,44 @@ async function boot() {
   $('labListMount').querySelectorAll('.lab-guide-chip').forEach(btn => {
     btn.onclick = () => guidePlayer.start(btn.dataset.guideId);
   });
+
+  // 课程隔离（2026-12-10）：0872 学生不呈现 3084 专属实验（蜂鸣器/电机），
+  // 与平台 visibilityFor(other-course)=隔离 口径一致。幂等且可逆：
+  // 会话换账号后 bridge 会重调本函数。无课程归属（教师/未分班）不过滤。
+  window.__xwApplyCourseFilter = function () {
+    try {
+      var cc = null;
+      var rawSess = localStorage.getItem('xw_session_v1');
+      if (rawSess) {
+        var sess = JSON.parse(rawSess);
+        cc = (sess && sess.profile && sess.profile.courseCode) || null;
+      }
+      var is0872 = typeof cc === 'string' && cc.indexOf('0872') !== -1;
+      var hidden = 0;
+      document.querySelectorAll('#labListMount .lab-row').forEach(function (row) {
+        var btn = row.querySelector('.lab-btn');
+        if (!btn) return;
+        var lab = labs.find(function (x) { return x.id === btn.dataset.id; });
+        var hide = !!(is0872 && lab && lab.scope === 'c3084');
+        row.style.display = hide ? 'none' : '';
+        if (hide) hidden += 1;
+      });
+      var note = document.getElementById('xwCourseNote');
+      if (hidden > 0) {
+        if (!note) {
+          note = document.createElement('div');
+          note.id = 'xwCourseNote';
+          note.style.cssText = 'padding:8px 10px;font-size:11px;color:#8ea0b8;line-height:1.6;';
+          var mount = document.getElementById('labListMount');
+          if (mount) mount.appendChild(note);
+        }
+        note.textContent = '已按你的课程（0872）隐藏 ' + hidden + ' 项 3084 专属实验（蜂鸣器/电机）。它们不计入你的课程统计；如需了解可由教师安排演示。';
+      } else if (note) {
+        note.remove();
+      }
+    } catch (e) { /* 过滤失败不影响实验列表 */ }
+  };
+  window.__xwApplyCourseFilter();
   if ($('btnGuidePlay')) {
     $('btnGuidePlay').onclick = () => {
       if (curLab && guidePlayer.hasGuide(curLab.id)) guidePlayer.start(curLab.id);
@@ -983,6 +1021,6 @@ boot().catch(err => {
   $('twinHud').textContent = '初始化失败: ' + (err && err.message ? err.message : String(err));
 });
 </script>
-<script src="/static/workshop-bridge.js?v=522b21f7" defer></script>
+<script src="/static/workshop-bridge.js?v=course-filter-1" defer></script>
 </body>
 </html>
