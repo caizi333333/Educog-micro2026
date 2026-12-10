@@ -1,5 +1,5 @@
 // Mac-51 Studio — HC6800-EM3 V2.2 教学实板 3D 数字孪生与交互引擎
-import * as THREE from 'three';
+import * as THREE from '/static/three/three.module.min.js';
 import { OrbitControls } from '/static/three/OrbitControls.js';
 import { GLTFLoader } from '/static/three/GLTFLoader.js';
 
@@ -17,7 +17,8 @@ const RIBBON_GROUPS = {
   JP11: [0,1,2,3,4,5,6,7].map(i => `P2.${7 - i}`),
   J12:  [0,1,2,3,4,5,6,7].map(i => `J12.${7 - i}`),
   J16:  [0,1,2,3,4,5,6,7].map(i => `J16.${7 - i}`),
-  JP3:  [0,1,2,3,4,5,6,7].map(i => `JP3.${i}`),
+  // JP3 与 J12 同理按脚号倒序补偿：pin1 实为 DP 端、pin8 为 A 端，保证 P0.k→段 bit k
+  JP3:  [0,1,2,3,4,5,6,7].map(i => `JP3.${7 - i}`),
   // JP5 独立按键脚序(V2.2 原理图): pin8=K1..pin1=K8，脚号序 [pin1..pin8]=[KEY8..KEY1]
   JP5:  [0,1,2,3,4,5,6,7].map(i => `KEY${8 - i}`),
   // JP4 矩阵键盘脚序(V2.2 原理图): pin1=P-10(列3)..pin8=P-17(行0)。

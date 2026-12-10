@@ -397,8 +397,34 @@ select{
 <script type="importmap">
 {"imports":{"three":"/static/three/three.module.min.js"}}
 </script>
+<script>
+(function(){
+  var hud = document.getElementById('twinHud');
+  if (location.protocol === 'file:') {
+    if (hud) hud.textContent = '⚠ 请勿直接双击 web/index.html！请返回上一级文件夹双击「01_启动_8051仿真工作台.bat」启动。';
+    return;
+  }
+  window.addEventListener('error', function(e) {
+    if (!window.__mac51BootDone && hud) {
+      hud.textContent = '⚠ 页面加载出错: ' + (e && e.message ? e.message : '未知脚本错误');
+    }
+  });
+  window.addEventListener('unhandledrejection', function(e) {
+    if (!window.__mac51BootDone && hud) {
+      var r = e && e.reason;
+      hud.textContent = '⚠ 初始化异常: ' + (r && r.message ? r.message : String(r || '未知原因'));
+    }
+  });
+  setTimeout(function() {
+    if (!window.__mac51BootStarted && hud) {
+      hud.textContent = '⚠ 浏览器未能启动模块脚本（内核过旧或缓存损坏），请改用新版 Edge/Chrome 并按 Ctrl+F5 强刷。';
+    }
+  }, 6000);
+})();
+</script>
 <script type="module">
-import { DigitalTwinBoard } from '/static/board_twin.js?v=81d4f75a';
+window.__mac51BootStarted = true;
+import { DigitalTwinBoard } from '/static/board_twin.js?v=200a050e';
 import { Sim8051JS } from '/static/sim8051_js.js?v=971ab59f';
 import { LabGuidePlayer } from '/static/lab_guide_player.js?v=5fecbbe3';
 import { BoardWikiManager } from '/static/board_wiki_panel.js?v=ee4771f5';
@@ -929,6 +955,7 @@ async function boot() {
   // Start immediately on Lab 19 (V2.2 10-LED Traffic Light) unless user already launched a Guide
   const firstLab = labs.find(x => x.id === '19_traffic_light_asm') || labs[0];
   if (firstLab && !(guidePlayer && guidePlayer.active)) loadLab(firstLab, { autoRun: true });
+  window.__mac51BootDone = true;
 
   // Reveal 📡 局域网扫码 button automatically when hosted by local offline portable server
   const hn = location.hostname || '';
