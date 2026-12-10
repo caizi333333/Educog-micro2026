@@ -1,5 +1,6 @@
 'use client';
 
+import { experimentDeepLink } from '@/lib/experiment-registry';
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { SHOW_DATA_PROVENANCE_NOTICE } from '@/lib/env';
 import Link from 'next/link';
@@ -1148,11 +1149,11 @@ export default function MyTasksPage(): JSX.Element {
                               查看首次作答诊断
                             </Link>
                             <Link
-                              href="/simulation?experiment=exp02"
+                              href={experimentDeepLink('exp02').href}
                               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-white/[0.09] bg-black/20 px-3 py-2 text-xs text-slate-300 hover:border-cyan-300/30 hover:text-cyan-100"
                             >
                               <FlaskConical className="h-3.5 w-3.5" />
-                              重新进入 exp02
+                              重新进入工坊实验（指令系统）
                             </Link>
                             <Link
                               href={`/weak-nodes?quizId=quiz-ch3-addressing&mode=retest&pathId=${encodeURIComponent(path.id)}&from=task-receipt&returnTo=${encodeURIComponent(recordReturnHref)}`}

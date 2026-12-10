@@ -1,5 +1,6 @@
 'use client';
 
+import { experimentDeepLink } from '@/lib/experiment-registry';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ComponentType, CSSProperties, ReactNode, RefObject } from 'react';
@@ -1338,7 +1339,7 @@ export function DetailPanel({
           <>
             <div className="space-y-2">
               {appliedExperiments.map((exp) => (
-                <Link key={exp.refId} href={`/simulation?experiment=${encodeURIComponent(exp.refId)}`} className={cn(actionClassName, 'border-emerald-300/20 hover:border-emerald-300/40')}>
+                <Link key={exp.refId} href={experimentDeepLink(exp.refId).href} className={cn(actionClassName, 'border-emerald-300/20 hover:border-emerald-300/40')}>
                   <Cpu className="mt-1 h-4 w-4 shrink-0 text-emerald-200" />
                   <span className="min-w-0 flex-1 break-words">{exp.title}<span className="mt-1 block text-xs text-emerald-200/75">{exp.refId} · 进入实验</span></span>
                   <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-emerald-200" />

@@ -1,5 +1,6 @@
 'use client';
 
+import { experimentDeepLink } from '@/lib/experiment-registry';
 import { useRouter } from 'next/navigation';
 import { WORKSHOP_PRIMARY } from '@/lib/workshop-rollout';
 import Link from 'next/link';
@@ -141,10 +142,11 @@ function iconForTopic(topic: string): LucideIcon {
 function hrefForResource(resource: KnowledgePointResource, chapter?: number): string | null {
   if (resource.url) return resource.url;
   if (resource.type === 'experiment' && resource.refId) {
-    return `/simulation?experiment=${encodeURIComponent(resource.refId)}`;
+    return experimentDeepLink(resource.refId).href;
   }
   if (resource.type === 'animation' && resource.refId === 'anim-addressing-modes') {
-    return '/simulation?experiment=exp02&view=guide';
+    // 寻址方式动画原在旧 exp02 讲解中；工坊实验一（指令系统）为同内容实操
+    return experimentDeepLink('exp02').href;
   }
   return resolveKnowledgeResourceHref(resource, chapter);
 }

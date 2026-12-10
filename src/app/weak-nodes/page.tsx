@@ -1,5 +1,6 @@
 'use client';
 
+import { experimentDeepLink } from '@/lib/experiment-registry';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SHOW_DATA_PROVENANCE_NOTICE } from '@/lib/env';
 import Link from 'next/link';
@@ -1256,7 +1257,7 @@ function WeakNodeCard({
                 ) : (
                   <Link
                     key={exp.refId}
-                    href={`/simulation?experiment=${encodeURIComponent(exp.refId)}`}
+                    href={experimentDeepLink(exp.refId).href}
                     className="inline-flex min-h-11 items-center gap-1 rounded-md border border-emerald-300/15 bg-emerald-300/[0.04] px-3 py-2 text-[11px] text-emerald-100 hover:border-emerald-300/40 hover:bg-emerald-300/[0.08]"
                   >
                     <span className="font-mono text-[10px] text-emerald-300">{exp.refId}</span>

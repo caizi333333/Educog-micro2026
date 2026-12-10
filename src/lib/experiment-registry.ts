@@ -261,3 +261,55 @@ export function experimentDisplayTitle(id: string): string {
 export function isKnownExperimentIdAnyGeneration(id: string): boolean {
   return isWorkshopExperimentId(id) || isLegacyExperimentId(id);
 }
+
+// ────────────────────────────────────────────────────────────
+// 深链解析：任何实验 id → 学生应去的落地页
+// 工坊项直达 /workshop?exp=<id>；旧 exp01-08 按内容等价映射到工坊课内项
+// （一项旧实验对应工坊一组中的主项）；exp09 串口与 proj01-04 综合项目
+// 在工坊无对应实操，回落旧归档系统（仍可运行，属历史资源）。
+// ────────────────────────────────────────────────────────────
+const LEGACY_TO_WORKSHOP_PRIMARY: Readonly<Record<string, string>> = {
+  exp01: '12_lab2_lsd1_asm', // 流水灯 → 实验二主项
+  exp02: '25_lab1_ex1_movc_asm', // 指令系统 → 实验一例1
+  exp03: '03_timer_asm', // 定时器 → 实验三主项
+  exp04: '32_lab5_e51_static_seg_asm', // 数码管 → 实验五主项
+  exp05: '30_lab4_p1_int0_led_asm', // 中断按键 → 实验四主项
+  exp06: '34_lab7_clock_basic_asm', // 电子时钟 → 实验七主项
+  exp07: '33_lab6_e61_tone_asm', // 蜂鸣器 → 实验六主项
+  exp08: '35_lab8_pwm_dc_asm', // 电机 → 实验八主项
+};
+
+export interface ExperimentDeepLink {
+  href: string;
+  /** workshop=直达工坊实验；archive=回落旧归档系统（无工坊等价项） */
+  channel: 'workshop' | 'archive';
+  /** 工坊落地时对应的工坊实验 id；archive 时为 null */
+  workshopId: string | null;
+}
+
+/**
+ * 统一实验深链：所有"去做实验"入口（学习路径/知识图谱/弱项/课程资源/任务）
+ * 必须经此解析，禁止各页面自行拼 /simulation 链接。
+ */
+export function experimentDeepLink(experimentId: string): ExperimentDeepLink {
+  if (isWorkshopExperimentId(experimentId)) {
+    return {
+      href: `/workshop?exp=${encodeURIComponent(experimentId)}`,
+      channel: 'workshop',
+      workshopId: experimentId,
+    };
+  }
+  const mapped = LEGACY_TO_WORKSHOP_PRIMARY[experimentId];
+  if (mapped) {
+    return {
+      href: `/workshop?exp=${encodeURIComponent(mapped)}`,
+      channel: 'workshop',
+      workshopId: mapped,
+    };
+  }
+  return {
+    href: `/simulation?experiment=${encodeURIComponent(experimentId)}`,
+    channel: 'archive',
+    workshopId: null,
+  };
+}
