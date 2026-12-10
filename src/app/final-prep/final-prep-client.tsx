@@ -76,21 +76,8 @@ type ChapterRecap = {
 };
 
 /** 按当前班级把若干权重行合计成「约 X~Y 分」标签。 */
-function recapExamLabel(
-  weightRows: readonly { key: string; range: readonly [number, number] }[],
-  keys: readonly string[],
-  stars: number,
-): string {
-  let min = 0;
-  let max = 0;
-  for (const key of keys) {
-    const row = weightRows.find((r) => r.key === key);
-    if (!row) continue;
-    min += row.range[0];
-    max += row.range[1];
-  }
-  const range = min === max ? `${min}` : `${min}~${max}`;
-  return `约 ${range} 分 ${'★'.repeat(stars)}`;
+function recapExamLabel(stars: number): string {
+  return '★'.repeat(stars);
 }
 
 const CHAPTER_RECAPS: readonly ChapterRecap[] = [
@@ -933,7 +920,7 @@ export function FinalPrepClient() {
         </div>
         {!user ? (
           <p className="mt-2 text-xs text-slate-500">
-            未登录可以浏览全部内容；登录后自动按所在班级（0872/3084）显示分值权重与「本班高频」标记。
+            内容按 2026 秋期末考查范围组织，登录后按所在班级显示复习重点层级。
           </p>
         ) : null}
         {/* 快速导航 */}
@@ -952,7 +939,7 @@ export function FinalPrepClient() {
 
       <div className="space-y-10">
         {/* A. 考试结构 */}
-        <SectionShell id="structure" icon={ListChecks} title="A · 考试结构（100 分）" subtitle="题型骨架 + 本班各章分值权重，星级越高越优先">
+        <SectionShell id="structure" icon={ListChecks} title="A · 考试结构（100 分）" subtitle="题型骨架 + 各章复习重点层级，星级越高越优先">
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <p className="mb-3 text-xs font-medium text-slate-300">题型骨架（合计 {skeletonTotal} 分）</p>
@@ -972,14 +959,14 @@ export function FinalPrepClient() {
             </Card>
             <Card>
               <p className="mb-3 text-xs font-medium text-slate-300">
-                {activeCourse} 班各章权重（A/B 卷区间）· 画重点
+                各章复习重点层级
               </p>
               <div className="space-y-1.5">
                 {weightRows.map((row) => (
                   <div key={row.key} className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-1.5">
                     <span className="text-xs text-slate-300">{row.label}</span>
                     <span className="flex items-center gap-2">
-                      <span className="font-mono text-xs text-cyan-200">{row.range[0] === row.range[1] ? `${row.range[0]}` : `${row.range[0]}~${row.range[1]}`} 分</span>
+                      <span className="text-[11px] text-slate-400">{row.stars === 3 ? '核心重点' : row.stars === 2 ? '重点' : '掌握'}</span>
                       <Stars count={row.stars} />
                     </span>
                   </div>
@@ -1043,7 +1030,7 @@ export function FinalPrepClient() {
                     {idx + 1}
                   </span>
                   <h3 className="text-sm font-semibold text-slate-100">{recap.chapterLabel}</h3>
-                  <span className="rounded-full border border-white/[0.12] bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-cyan-200">{recapExamLabel(weightRows, recap.weightKeys, recap.stars)}</span>
+                  <span className="rounded-full border border-white/[0.12] bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-cyan-200">{recapExamLabel(recap.stars)}</span>
                   <span className="text-[11px] text-slate-500">{recap.examTypes}</span>
                 </div>
                 <ul className="mt-2.5 space-y-1.5">
@@ -1067,7 +1054,7 @@ export function FinalPrepClient() {
         </SectionShell>
 
         <footer className="pb-4 text-center text-[11px] text-slate-600">
-          期末直通 · 芯智育才 · 例题数值为教学示例，与真题无关
+          期末直通 · 芯智育才 · 例题数值均为教学示例
         </footer>
       </div>
     </div>

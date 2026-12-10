@@ -2524,7 +2524,7 @@ export function QuizClient(): React.JSX.Element {
                     title="2026 秋期末考查口径"
                   >
                     {tag.stars > 0
-                      ? `${tag.chapterLabel} ${'★'.repeat(tag.stars)} 约${tag.pointsRange}分 · ${tag.typeLabel}`
+                      ? `${tag.chapterLabel} ${'★'.repeat(tag.stars)} · ${tag.typeLabel}`
                       : `${tag.chapterLabel} · ${tag.typeLabel}`}
                   </span>
                 );

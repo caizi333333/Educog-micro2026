@@ -186,12 +186,11 @@ describe('exam-scope 期末考查口径', () => {
       ]);
     });
 
-    it('CLASS_EMPHASIS 两班 drill/作图 id 与开关存在', () => {
-      expect(SHOW_CLASS_EMPHASIS).toBe(true);
-      expect(CLASS_EMPHASIS['0872'].drills).toEqual(['serial-send', 'adc-scan']);
-      expect(CLASS_EMPHASIS['0872'].drawings).toEqual(['cd4051-139', 'key-led']);
-      expect(CLASS_EMPHASIS['3084'].drills).toEqual(['seg-key-count', 'dac-triangle']);
-      expect(CLASS_EMPHASIS['3084'].drawings).toEqual(['cd4051-138', 'adc0809-int']);
+    it('CLASS_EMPHASIS 两班 drill/作图 id 保留,开关默认关闭防画题感', () => {
+      // 教师决策(2026-12):本班高频标记画题感过重,默认关闭,数据结构保留以备课后分析用
+      expect(SHOW_CLASS_EMPHASIS).toBe(false);
+      expect(CLASS_EMPHASIS['0872'].drills).toEqual([]);
+      expect(CLASS_EMPHASIS['3084'].drills).toEqual([]);
     });
   });
 

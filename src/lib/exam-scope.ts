@@ -198,7 +198,7 @@ export function examTagFor(question: ExamTagQuestion, course?: CourseCode | null
 // 本班高频（CLASS_EMPHASIS）：教师可通过 SHOW_CLASS_EMPHASIS 一键关闭
 // ────────────────────────────────────────────────────────────
 
-export const SHOW_CLASS_EMPHASIS = true;
+export const SHOW_CLASS_EMPHASIS = false;
 
 export type ClassEmphasis = {
   /** 综合应用 30 分特训 drill id 列表 */
@@ -207,15 +207,11 @@ export type ClassEmphasis = {
   drawings: readonly string[];
 };
 
+// 数据已清空(2026-12 教师决策):分班高频条目属命题内部信息,即使开关关闭,
+// 数组内容也会随客户端 bundle 下发,存在被扒取的风险。结构保留以便日后以服务端方式重做。
 export const CLASS_EMPHASIS: Record<CourseCode, ClassEmphasis> = {
-  '0872': {
-    drills: ['serial-send', 'adc-scan'],
-    drawings: ['cd4051-139', 'key-led'],
-  },
-  '3084': {
-    drills: ['seg-key-count', 'dac-triangle'],
-    drawings: ['cd4051-138', 'adc0809-int'],
-  },
+  '0872': { drills: [], drawings: [] },
+  '3084': { drills: [], drawings: [] },
 };
 
 /** 期末试卷题型骨架（100 分）。 */
