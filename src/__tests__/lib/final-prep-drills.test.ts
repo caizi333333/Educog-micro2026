@@ -13,6 +13,10 @@ import {
   adcVoltage,
   ADC_LSB_V,
   cd4051Locate,
+  planStepperCodes,
+  planStepperTiming,
+  stepAngle,
+  planPwm,
   DRAWING_CHECKLISTS,
   QUESTION_TYPE_STRATEGIES,
   QUESTION_TYPE_STRATEGIES_0872,
@@ -331,10 +335,43 @@ describe('cd4051Locate', () => {
   });
 });
 
+describe('步进电机拍序 / 步距角 / PWM 平均电压计算（3084 第10章特训）', () => {
+  it('double4 A..D=bit0..bit3 高有效 → 03H/06H/0CH/09H', () => {
+    const rows = planStepperCodes({ mode: 'double4', pins: { A: 0, B: 1, C: 2, D: 3 }, activeHigh: true });
+    expect(rows.map((r) => r.hex)).toEqual(['03H', '06H', '0CH', '09H']);
+    expect(rows.map((r) => r.label)).toEqual(['AB', 'BC', 'CD', 'DA']);
+  });
+
+  it('eight A..D=bit4..bit7 高有效 → 10H/30H/20H/60H/40H/C0H/80H/90H', () => {
+    const rows = planStepperCodes({ mode: 'eight', pins: { A: 4, B: 5, C: 6, D: 7 }, activeHigh: true });
+    expect(rows.map((r) => r.hex)).toEqual(['10H', '30H', '20H', '60H', '40H', 'C0H', '80H', '90H']);
+  });
+
+  it('single4 A..D=bit0..bit3 直接低有效（其余未用高位保持1） → FEH/FDH/FBH/F7H', () => {
+    const rows = planStepperCodes({ mode: 'single4', pins: { A: 0, B: 1, C: 2, D: 3 }, activeHigh: false });
+    expect(rows.map((r) => r.hex)).toEqual(['FEH', 'FDH', 'FBH', 'F7H']);
+  });
+
+  it('PWM 12V / 4ms / 1ms → 占空比 0.25、平均电压 3V；ton>T 报错', () => {
+    const r = planPwm({ vmax: 12, periodMs: 4, onMs: 1 });
+    expect(r.duty).toBeCloseTo(0.25, 6);
+    expect(r.vavg).toBeCloseTo(3, 6);
+    expect(() => planPwm({ vmax: 12, periodMs: 4, onMs: 5 })).toThrow();
+  });
+
+  it('stepAngle(50, 8)=0.9 与 160拍×5ms → 800ms、20循环', () => {
+    expect(stepAngle(50, 8)).toBeCloseTo(0.9, 6);
+    const t = planStepperTiming({ beats: 160, msPerBeat: 5, beatsPerCycle: 8 });
+    expect(t.totalMs).toBe(800);
+    expect(t.cycles).toBe(20);
+    expect(t.wholeCycles).toBe(true);
+  });
+});
+
 describe('作图检查清单与题型攻略数据', () => {
-  it('五张检查清单齐全（含最小系统时钟复位）且每项有评分要点', () => {
+  it('六张检查清单齐全（含最小系统时钟复位与数码管动态显示）且每项有评分要点', () => {
     expect(DRAWING_CHECKLISTS.map((c) => c.id)).toEqual([
-      'clock-reset-minsys', 'cd4051-139', 'cd4051-138', 'adc0809-int', 'key-led',
+      'clock-reset-minsys', 'cd4051-139', 'cd4051-138', 'adc0809-int', 'key-led', 'dyn-seg-minsys',
     ]);
     for (const c of DRAWING_CHECKLISTS) {
       expect(c.items.length).toBeGreaterThanOrEqual(4);
@@ -344,10 +381,11 @@ describe('作图检查清单与题型攻略数据', () => {
     }
   });
 
-  it('题型攻略覆盖骨架五类（含 0872 过程分攻略）', () => {
+  it('题型攻略覆盖骨架五类（含 0872 过程分与 3084 真卷 15×2 口径）', () => {
     expect(QUESTION_TYPE_STRATEGIES.map((s) => s.id)).toEqual([
       'single', 'short', 'asm', 'comprehensive', 'drawing',
     ]);
+    expect(QUESTION_TYPE_STRATEGIES[0]?.score).toContain('15 题 × 2 分');
     expect(QUESTION_TYPE_STRATEGIES_0872).toHaveLength(5);
     for (const s of [...QUESTION_TYPE_STRATEGIES, ...QUESTION_TYPE_STRATEGIES_0872]) {
       expect(s.links.length).toBeGreaterThanOrEqual(2);

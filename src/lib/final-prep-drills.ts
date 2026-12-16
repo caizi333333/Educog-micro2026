@@ -629,13 +629,120 @@ export function cd4051Locate(totalChannels: Cd4051Channels, k: number): Cd4051Lo
 }
 
 // ────────────────────────────────────────────────────────────
+// C6 步进电机拍序控制码 + 步距角 + PWM 占空比/平均电压（3084 第10章特训）
+// ────────────────────────────────────────────────────────────
+
+export type StepperDriveMode = 'single4' | 'double4' | 'eight';
+
+export type StepperCodesInput = {
+  mode: StepperDriveMode;
+  pins: { A: number; B: number; C: number; D: number };
+  activeHigh: boolean;
+};
+
+export type StepperCodeRow = {
+  label: string;
+  /** P?.7..P?.0 电平（下标 0 为 bit7，下标 7 为 bit0，或统一按 bits[bit]=0|1 提供） */
+  bits: number[];
+  hex: string;
+};
+
+const STEPPER_PHASE_SEQ: Record<StepperDriveMode, readonly { label: string; active: readonly ('A' | 'B' | 'C' | 'D')[] }[]> = {
+  single4: [
+    { label: 'A', active: ['A'] },
+    { label: 'B', active: ['B'] },
+    { label: 'C', active: ['C'] },
+    { label: 'D', active: ['D'] },
+  ],
+  double4: [
+    { label: 'AB', active: ['A', 'B'] },
+    { label: 'BC', active: ['B', 'C'] },
+    { label: 'CD', active: ['C', 'D'] },
+    { label: 'DA', active: ['D', 'A'] },
+  ],
+  eight: [
+    { label: 'A', active: ['A'] },
+    { label: 'AB', active: ['A', 'B'] },
+    { label: 'B', active: ['B'] },
+    { label: 'BC', active: ['B', 'C'] },
+    { label: 'C', active: ['C'] },
+    { label: 'CD', active: ['C', 'D'] },
+    { label: 'D', active: ['D'] },
+    { label: 'DA', active: ['D', 'A'] },
+  ],
+};
+
+export function planStepperCodes(input: StepperCodesInput): StepperCodeRow[] {
+  const { A, B, C, D } = input.pins;
+  const arr = [A, B, C, D];
+  if (arr.some((p) => !Number.isInteger(p) || p < 0 || p > 7) || new Set(arr).size !== 4) {
+    throw new Error('A/B/C/D 引脚位号必须是 0~7 之间互不相同的整数');
+  }
+  const seq = STEPPER_PHASE_SEQ[input.mode];
+  return seq.map((step) => {
+    const bits = Array<number>(8).fill(input.activeHigh ? 0 : 1);
+    for (const phase of step.active) {
+      const bitPos = input.pins[phase];
+      bits[bitPos] = input.activeHigh ? 1 : 0;
+    }
+    let val = 0;
+    for (let b = 0; b < 8; b++) {
+      if (bits[b] === 1) val |= 1 << b;
+    }
+    return {
+      label: step.label,
+      bits,
+      hex: `${val.toString(16).toUpperCase().padStart(2, '0')}H`,
+    };
+  });
+}
+
+export function planStepperTiming(input: {
+  beats: number;
+  msPerBeat: number;
+  beatsPerCycle: number;
+}): { totalMs: number; cycles: number; wholeCycles: boolean } {
+  const { beats, msPerBeat, beatsPerCycle } = input;
+  if (!Number.isFinite(beats) || beats <= 0 || !Number.isFinite(msPerBeat) || msPerBeat <= 0 || !Number.isInteger(beatsPerCycle) || beatsPerCycle <= 0) {
+    throw new Error('拍数、单拍延时和每循环拍数必须为正数');
+  }
+  const totalMs = Math.round(beats * msPerBeat * 1000) / 1000;
+  const cycles = beats / beatsPerCycle;
+  return {
+    totalMs,
+    cycles,
+    wholeCycles: beats % beatsPerCycle === 0,
+  };
+}
+
+export function stepAngle(teeth: number, beatsPerCycle: number): number {
+  if (!Number.isFinite(teeth) || teeth <= 0 || !Number.isFinite(beatsPerCycle) || beatsPerCycle <= 0) {
+    throw new Error('转子齿数与通电拍数必须为正数');
+  }
+  return Number((360 / (teeth * beatsPerCycle)).toFixed(4));
+}
+
+export function planPwm(input: { vmax: number; periodMs: number; onMs: number }): { duty: number; vavg: number } {
+  const { vmax, periodMs, onMs } = input;
+  if (!Number.isFinite(vmax) || vmax <= 0 || !Number.isFinite(periodMs) || periodMs <= 0 || !Number.isFinite(onMs) || onMs < 0) {
+    throw new Error('电压、周期须为正数，导通时间不能为负');
+  }
+  if (onMs > periodMs) {
+    throw new Error('导通时间 ton 不能大于 PWM 周期 T');
+  }
+  const duty = onMs / periodMs;
+  const vavg = Number((vmax * duty).toFixed(4));
+  return { duty, vavg };
+}
+
+// ────────────────────────────────────────────────────────────
 // D 作图检查清单（点击打勾自查 + 评分要点）
 // ────────────────────────────────────────────────────────────
 
 export type DrawingChecklistItem = { id: string; text: string };
 
 export type DrawingChecklist = {
-  id: 'clock-reset-minsys' | 'cd4051-139' | 'cd4051-138' | 'adc0809-int' | 'key-led';
+  id: 'clock-reset-minsys' | 'dyn-seg-minsys' | 'cd4051-139' | 'cd4051-138' | 'adc0809-int' | 'key-led';
   title: string;
   subtitle: string;
   items: readonly DrawingChecklistItem[];
@@ -729,6 +836,24 @@ export const DRAWING_CHECKLISTS: readonly DrawingChecklist[] = [
       '段线不串限流电阻、忘消抖均扣分',
     ],
   },
+  {
+    id: 'dyn-seg-minsys',
+    title: '数码管动态显示 + 时钟复位补全',
+    subtitle: '作图10分 · 显示接口与最小系统联合补图',
+    items: [
+      { id: 'p0-pullup', text: 'P0 口外接 8×10kΩ 上拉排阻（公共脚接 VCC），再连接段选总线 a~g、dp' },
+      { id: 'seg-match', text: '段选引脚按顺序对应接至各数码管并联段线，必要时串入限流电阻' },
+      { id: 'digit-drv', text: '位选端口（如 P2 口）接至各数码管公共端或三极管驱动基极，极性与共阴/共阳匹配' },
+      { id: 'xtal-caps', text: 'XTAL1/XTAL2 跨接石英晶振，并分别经约 30pF 瓷片电容可靠接地' },
+      { id: 'rst-rc-btn', text: 'RST 引脚上接 10μF 电容至 VCC、下拉 10kΩ 电阻至地，并联复位按键（高电平复位）' },
+      { id: 'ea-vcc', text: '/EA（31 脚）明确接高电平 VCC 以使用片内程序存储器' },
+    ],
+    scoring: [
+      'P0 为开漏结构，未画上拉排阻将无法稳定输出高电平驱动段码',
+      '极性与限流检查：共阴位选低有效 / 共阳位选高有效，高电平复位极性不能画反（电容接 VCC、电阻接地）',
+      '漏接 /EA=VCC、微调电容漏接地或漏画限流电阻均会按项扣分',
+    ],
+  },
 ];
 
 // ────────────────────────────────────────────────────────────
@@ -807,63 +932,62 @@ export const QUESTION_TYPE_STRATEGIES_0872: readonly QuestionTypeStrategy[] = [
 export const QUESTION_TYPE_STRATEGIES: readonly QuestionTypeStrategy[] = [
   {
     id: 'single',
-    title: '单选题',
-    score: '30 题 × 1 分 = 30 分',
-    what: '覆盖第 1~9 章全部考点：数制编码、结构、指令合法性、中断向量、定时初值、串口波特率、CD4051/DAC0832/ADC0809、LED/按键。',
-    how: '题量最大、考点密、陷阱多：「下列说法正确/错误的是」类题要逐字读选项；片选地址、波特率、初值计算要动手算一遍，不能凭印象。期末客观模拟支持无限换卷，一套练熟换一套，把 26 个考点座位逐个吃透。',
+    title: '一、单项选择题（目标 1）',
+    score: '15 题 × 2 分 = 30 分',
+    what: '覆盖第 1–11 章核心原理与短计算：十六进制/压缩 BCD/负数补码、位寻址区与复位后 PC/入口、中断向量表、MOVX/MOVC(@A+PC)、PUSH/POP 堆栈指针、ANL/ORL/XRL 掩码、CLR C + SUBB 借位大小判断、串行方向方式、T1 方式 2 波特率计算与溢出判别、数码管段码与位选分工、PWM 占空比计算、ADC 分辨率 1LSB 公式、CD4051 INH/CBA、第 11 章故障发生时期（浴盆曲线）与电源抗干扰 vs 看门狗区分。',
+    how: '每题 2 分对应 1 个清晰考点：计算题务必在草稿纸当场列式算出再核对；@A+PC 记住 PC 指向下一条指令；波特率算得 256−X＞256 时方式 2 溢出不可用；期末客观模拟（26 题无限换卷）可按座位逐项练熟。',
     links: [
-      { label: '综合测评（抽样卷）', href: '/quiz' },
       { label: '期末客观模拟（26 题 · 可无限换卷）', href: '/quiz?topic=final-objective' },
-      { label: '期末全真模拟（客观+主观整卷 · 可无限换卷）', href: '/full-mock' },
-      { label: '按章刷题', href: '/quiz?chapter=8' },
+      { label: '综合测评（抽样卷）', href: '/quiz' },
+      { label: '按章刷题 · 模拟与电机', href: '/quiz?chapter=8' },
+      { label: '第 11 章可靠性刷题', href: '/quiz?chapter=9' },
     ],
   },
   {
     id: 'short',
-    title: '简答题',
-    score: '共 10 分',
-    what: '概念阐述与原理说明：补码/BCD、哈佛结构、机器周期、中断响应过程、定时器初值公式、串口帧格式、ADC/DAC 原理、消抖原理。',
-    how: '先写定义再写公式再写例子；涉及计算的题（初值、波特率、口地址）必须列公式代数值，写出单位。',
+    title: '二、简答题',
+    score: '2 题 × 5 分 = 10 分',
+    what: '侧重“原理机制 + 参数验算”结合：PWM 调速基本机理与占空比计算、LED 数码管动态与静态显示优缺点及刷新率对比、多路开关与反多路开关概念及 CD4051 双向性、机械按键防抖原因与软硬件实现方案。',
+    how: '采用四步作答法确保拿满 5 分：① 先写一句话精确定义；② 写出控制公式或硬件条件（如 D=ton/T、f＞50Hz）；③ 分点列出对比维度或软硬件具体做法；④ 有数值要求时写出代入过程与单位。',
     links: [
-      { label: '大题特训（简答题库）', href: '/subjective' },
-      { label: '讲解笔记一页通', href: '/lesson-notes' },
+      { label: '大题特训（简答题库 QS100–QS102 等）', href: '/subjective' },
+      { label: '第 10 章 PWM 机理演示', href: '/resources/course/courseware/u10/u10-motor-control.html' },
     ],
   },
   {
     id: 'asm',
-    title: '写汇编指令',
+    title: '三、写出汇编指令',
     score: '4 题 × 5 分 = 20 分',
-    what: '单条/短序列指令编写：寻址方式、传送、算术逻辑、查表、延时、位操作。',
-    how: '每题 5 分，常考：寄存器间接寻址、查表 MOVC、片外 RAM 传送必经 A、ANL/ORL 位操作。先写伪指令框架再填指令；注意 PUSH 用直接地址（PUSH ACC）、没有 DEC DPTR、XCH 必有 A。',
+    what: '核心指令链编写：数据互换 XCH A,dir、片外 RAM 读写加减与借位舍弃（MOV DPTR/MOVX）、MOVC @A+DPTR 或跨 RET 偏移修正后的 @A+PC 查表、压缩 BCD 加法与 DA A 十进制调整依据、以及 CPL/ANL/ORL/XRL 按位掩码改写（保持源寄存器不变）。',
+    how: '动手前先核对三件事：① 片外读写只能 MOVX 且必经 A；② 减法前写 CLR C；③ BCD 加法写十六进制 #xxH 并会解释 DA A 加 06H/60H 依据；④ 跨 1 字节 RET 用 @A+PC 时偏移需先加 1。',
     links: [
       { label: '按章刷题（指令系统）', href: '/quiz?chapter=3' },
-      { label: '大题特训 · 指令编写', href: '/subjective?chapter=3' },
+      { label: '指令编写大题（QS103–QS105 等）', href: '/subjective?chapter=3' },
       { label: '寻址方式专项测评', href: '/quiz?topic=addressing-modes' },
     ],
   },
   {
     id: 'comprehensive',
-    title: '综合应用',
+    title: '四、综合应用题',
     score: '2 题 × 15 分 = 30 分',
-    what: '定时器方波、中断计数、串口收发、数码管扫描、DAC/ADC 接口编程等完整小程序。',
-    how: '15 分大题按「初始化 → 主循环 → 中断服务程序」三段式拿分；本页 C 节五个计算器把初始化参数（初值、波特率、段码、量化码）全部算好再套模板。',
+    what: '两道固定工程大题骨架：① 定时/计数器（控制字 TMOD 依据 3 分 + 计数初值算式 3 分 + 完整主程与 ISR 程序 9 分，涵盖方式 1 定时与方式 2 外部计件自动重装）；② 步进电机控制（十六进制控制码表 4 分 + 总时间/循环次数/步距角计算 3 分 + 查表输出与结束断电程序 8 分）。',
+    how: '按分步得分节奏作答：定时题先推 GATE·C/T·M1·M0 再算初值，注意方式 1 ISR 必须重装；步进题先看清是否经 ULN2003/光耦反相（高有效 vs 直接低有效），确认高/低 4 位映射，跑完总拍数后别忘端口断电再停机！',
     links: [
-      { label: '下方综合应用30分特训', href: '#drills' },
-      { label: '大题特训', href: '/subjective' },
-      { label: '趣味闯关', href: '/games' },
+      { label: '下方综合应用30分与步进/PWM特训', href: '#drills' },
+      { label: '第 10 章步进与 PWM 大题（QS108 等）', href: '/subjective?chapter=10' },
+      { label: '第 5–6 章定时/计数大题', href: '/subjective?chapter=5' },
     ],
   },
   {
     id: 'drawing',
-    title: '作图题',
-    score: '共 10 分',
-    what: '电路原理图/接线图：CD4051 多路开关扩展、ADC0809 接口、按键与数码管。',
-    how: '先在草稿纸上标引脚名再连线；本页 D 节有通道定位计算器与三张点击自查清单，对照评分要点逐项打勾。',
+    title: '五、作图题',
+    score: '1 题 × 10 分 = 10 分',
+    what: '两类高频原理图补全：① 多片 CD4051（低 3 位并联 A/B/C，高位地址经反相器或译码器互斥控 /INH，公共端 X 并联）；② 多位数码管动态显示（P0 上拉排阻+段选、P2 位选）结合最小系统时钟（XTAL+30pF）与上电/按键复位（RC+开关）电路。',
+    how: '作图前先把引脚功能标清楚：多片 CD4051 牢记高位选片、低 3 位选片内通道且 /1G 接地；数码管动态图重点防漏 P0 上拉排阻、限流电阻与最小系统 /EA=VCC。',
     links: [
-      { label: '交互连线作图（净表判分）', href: '/wiring-exam' },
-      { label: '下方作图10分特训', href: '#drawings' },
+      { label: '最小系统交互连线作图（净表判分）', href: '/wiring-exam' },
+      { label: '下方作图10分与6张自查清单', href: '#drawings' },
       { label: 'CD4051 连线闯关', href: '/resources/course/courseware/u8/u8-cd4051-wiring-game.html' },
-      { label: 'ADC0809 连线闯关', href: '/resources/course/courseware/u8/u8-adc0809-wiring-game.html' },
     ],
   },
 ];

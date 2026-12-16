@@ -49,17 +49,22 @@ import {
   dacFullScale,
   dacVoltage,
   planPulseCounter,
+  planPwm,
   planSerialBaud,
   planSerialFrameTime,
   planSquareWave,
+  planStepperCodes,
+  planStepperTiming,
   segmentCode,
   segmentSelfTest,
   segmentTable,
+  stepAngle,
   type Cd4051Channels,
   type SegmentChallenge,
   type SegmentPolarity,
   type SerialBaudInput,
   type SquareWaveInput,
+  type StepperDriveMode,
 } from '@/lib/final-prep-drills';
 
 // ────────────────────────────────────────────────────────────
@@ -182,9 +187,9 @@ const CHAPTER_RECAPS: readonly ChapterRecap[] = [
     objective: 'CO4',
     examTypes: '单选 / 作图 / 综合应用',
     points: [
-      'CD4051 8选1：C B A 三根地址线选通道、INH=0 才导通；多片扩展必算：片号 = 通道号÷8、片内通道 = 通道号 mod 8；32 路用 4 片 +74LS139（2-4 译码）、64 路用 8 片 +74LS138（3-8 译码）；作图题关键是译码器输出接各片 INH。',
+      'CD4051 8选1：C B A 三根地址线选通道、INH=0 才导通（INH=1 全断高阻）；多片扩展通法永远是“低 3 位并联、高位互斥控 /INH、所有片 X 端并联”；2 片可用反相器、3~4 片用 74LS139、8 片用 74LS138，片号 = 通道号÷8，片内 = 通道号 mod 8；理解多路开关（多选一采样）与反多路开关（一分多分配）的双向可逆性。',
       'DAC0832：8 位、双缓冲（输入寄存器+DAC 寄存器两级）结构、直通/单缓冲/双缓冲三种接法；Vout = −VREF·D/256、满码只到 255/256 达不到满幅；填表题会给电压反求数字量 D；三角波/锯齿波靠循环增减数字量输出。',
-      'ADC0809：8 路 8 位逐次逼近、转换时间约 100μs；ADDA/ADDB/ADDC 选通道、ALE 锁存、START 正脉冲启动、EOC=1 表示转换结束、OE=1 才能读数；量化关系 1LSB = VREF/256，VREF=5.12V 时 1LSB=20mV；量化误差 ±1/2LSB 的概念；查询与中断两种读数方式。',
+      'ADC0809：8 路 8 位逐次逼近、转换时间约 100μs；ADDA/ADDB/ADDC 选通道、ALE 锁存、START 正脉冲启动、EOC=1 表示转换结束、OE=1 才能读数；必记量化步长 1LSB = 满量程 FSR / 2^n（位数增加 2 位则 1LSB 变为 1/4，量程减半则 1LSB 减半，VREF=5.12V 时 1LSB=20mV）；量化误差 ±1/2LSB 的概念；查询与中断两种读数方式。',
     ],
     links: [
       { label: '模拟通道刷题', href: '/quiz?chapter=8' },
@@ -200,7 +205,7 @@ const CHAPTER_RECAPS: readonly ChapterRecap[] = [
     objective: 'CO4',
     examTypes: '单选 / 作图 / 综合应用',
     points: [
-      '共阴段码 0~9 = 3FH 06H 5BH 4FH 66H 6DH 7DH 07H 7FH 6FH 要默写，共阳为其按位取反；共阴高电平点亮、共阳低电平点亮；静态显示每位数独立驱动，动态扫描分时复用段线、刷新率 50Hz 以上才不闪，位选与段选要配合。',
+      '共阴段码 0~9 = 3FH 06H 5BH 4FH 66H 6DH 7DH 07H 7FH 6FH 要默写，共阳为其按位取反；位选决定“哪一位亮”，段码决定“亮成什么字形”；P0 口作段选输出时因内部开漏必须外接上拉排阻；静态显示每位数独立驱动（费口线、最亮省 CPU），动态扫描分时复用段线（8+n 根口线、刷新率 ＞ 50Hz 才不闪）。',
       '按键抖动一般 5~10ms，延时消抖常取 10~20ms；独立按键一键一线；矩阵键盘 4×4 只占 8 根线，扫描原理 = 行线逐行输出低电平、读列线判断，键值 = 行号×4+列号；/INT0 中断方式接按键常用于计数类综合题。',
     ],
     links: [
@@ -213,31 +218,51 @@ const CHAPTER_RECAPS: readonly ChapterRecap[] = [
     id: 'recap-10',
     chapterLabel: '第10章 · 常用外部电路控制程序的设计（3084 专属 · 6学时）',
     weightKeys: ['ch10'],
-    stars: 2,
+    stars: 3,
     objective: '目标3 / 目标4',
     examTypes: '单选 / 简答 / 综合应用 / 实验八',
     onlyCourse: '3084',
     points: [
       '10.1 开关量隔离与保护：光耦（4N25/TIL113）两端必须独立供电、不可共地；感性负载（继电器/电机线圈）断电产生高压反电动势，必须反并续流二极管（阴极接 VCC、阳极接集电极）泄流；电磁继电器/SSR 自带隔离，MOSFET（IRF640）与可控硅无隔离须前置光耦；严格区分「过零导通」（MOC3041 只能数周波开关，不可移相）与「过零同步移相」（随机相位型切半周连续调功）。',
-      '10.2 直流电机 PWM 与 H 桥：占空比 D = t1 / T，电枢平均转速 Vd = Vmax·D（例：5000 r/min、T=0.1s、目标 200 r/min → D=0.04, t1=4ms, t2=96ms）；改变电枢电压极性实现换向；牢记表 10-1 四态控制字——02H 正转（SW1+SW4）、01H 反转（SW2+SW3）、03H 刹车能耗制动（SW2+SW4 短接绕组急停）、00H 自由滑行；铁律：同侧上下管（SW1+SW2 或 SW3+SW4）严禁同时导通直通烧管。',
-      '10.3 步进电机原理与控制：必背步距角公式 θb = 360°/(Z·N)，N 为工作拍数而非相数（Z=40 时，单三拍 01H/02H/04H 为 3°、双三拍 03H/06H/05H 仍是 3° 不减半、三相六拍 01H/03H/02H/06H/04H/05H 为 1.5°）；写拍码前必核接口极性（图 10-29 无光耦低电平有效，图 10-30 有光耦高电平有效）；查表法 BJDJ2 每表含 6 拍 + 表尾 00H（反转偏移 +7）；防失步采用五阶段曲线（启动→加速→恒速→减速→停机），启停速度低于响应频率 fs，精准变速优先采用定时器中断发脉冲。',
+      '10.2 直流电机 PWM 与 H 桥：占空比 D = ton / T，电枢平均电压 Vavg = Vmax·D。注意对比两种变化方向：T 固定增大导通时间 ton 时，占空比增大、平均电压升高；若 ton 固定而周期 T 增大，则占空比减小、平均电压降低！牢记 H 桥四态控制字——02H 正转（SW1+SW4）、01H 反转（SW2+SW3）、03H 刹车能耗制动、00H 自由滑行；同侧上下管严禁直通烧管。',
+      '10.3 步进电机拍序极性、步距角与控速编程：必背步距角公式 θb = 360°/(Z·N)，N 为工作拍数而非相数（例：Z=50 四相八拍 → 0.9°）；写控制码前务必先看驱动极性（有 ULN2003/光耦反相输入 1 通电；无反相且公共端接 VCC 时端口低电平 0 直接灌电流通电，两者编码按位取反）并核对 A~D 在高 4 位还是低 4 位；总时间 = 拍数×每拍延时，循环数 = 总拍数÷每轮拍数，结束后端口置断电值再停机。',
     ],
     links: [
       { label: '第10章交互演示台', href: '/resources/course/courseware/u10/u10-motor-control.html' },
+      { label: '步进与 PWM 特训计算器', href: '#drills' },
       { label: '实验八 · 直流 PWM 仿真', href: '/workshop?exp=35_lab8_pwm_dc_asm' },
       { label: '实验八 · 步进电机仿真', href: '/workshop?exp=36_lab8_stepper_bipolar_asm' },
       { label: '第10章大题精练', href: '/subjective?chapter=10' },
     ],
   },
+  {
+    id: 'recap-11',
+    chapterLabel: '第11章 · 应用系统设计与可靠性（3084 专属 · 2学时）',
+    weightKeys: ['ch11'],
+    stars: 1,
+    objective: '目标4',
+    examTypes: '单选 / 简答',
+    onlyCourse: '3084',
+    points: [
+      '故障按发生时期分类（浴盆曲线三阶段）：① 早期故障（元器件/焊接潜伏缺陷，开机老炼阶段失效率快速下降）；② 偶发故障（正常运行期因突发过载/随机外部应力引起的低失效率阶段）；③ 耗损故障（使用后期元器件老化、磨损导致失效率急剧上升）。注意区分“人为故障/硬件故障”属于按成因分类，不属于发生时期分类！',
+      '干扰三要素（干扰源 + 耦合通道 + 敏感电路）与抗干扰分工：① 电源侵入干扰抑制手段＝加装电源滤波器 + 采用交流稳压净化电源 + 电源变压器加金属屏蔽层；② 空间/信号防干扰＝光电隔离（独立供电）、双绞屏蔽与单点接地；③ CPU 运行监控／看门狗电路属于系统死机“跑飞”后的容错自动复位恢复措施，并非抑制电源侵入干扰的方法！',
+      '软件抗干扰常见措施：开关量数字滤波（多次采样取一致/中值）、输入口指令冗余（重要分支前插两字节 NOP）、软件陷阱（未使用 ROM 区放 LJMP 引导复原）及定时喂狗策略。',
+    ],
+    links: [
+      { label: '第 11 章可靠性与抗干扰刷题', href: '/quiz?chapter=9' },
+      { label: '综合测评（含系统可靠性）', href: '/quiz' },
+    ],
+  },
 ];
 
-const DRILL_ORDER = ['square-wave', 'pulse-counter', 'serial-send', 'trace-rubric', 'seg-key-count', 'dac-triangle', 'adc-scan'] as const;
+const DRILL_ORDER = ['square-wave', 'pulse-counter', 'serial-send', 'stepper-pwm', 'trace-rubric', 'seg-key-count', 'dac-triangle', 'adc-scan'] as const;
 type DrillId = (typeof DRILL_ORDER)[number];
 
 const DRILL_TITLES: Record<DrillId, { title: string; subtitle: string; icon: typeof Timer }> = {
   'square-wave': { title: '定时器方波发生器', subtitle: '综合编程 · 方式1/方式2 TMOD依据、初值与翻转时刻', icon: Timer },
   'pulse-counter': { title: '外部脉冲计数中断分频器', subtitle: '综合编程 · T0/T1 方式2（C/T=1）计满 M 件翻转与 TLx 验算', icon: RefreshCw },
   'serial-send': { title: '串口方式1收发与8N1帧传输耗时', subtitle: '综合编程 · SCON/TH1 计算、查询发送/接收双模板与毫秒时限判定', icon: Zap },
+  'stepper-pwm': { title: '步进电机拍序控制码 + 步距角 & PWM 占空比', subtitle: '3084 第10章 · ULN2003 高有效 / 直接驱动低有效双极性编码、拍数循环与直流均压', icon: Cpu },
   'trace-rubric': { title: '写指令机理句 + 读程序过程分三模板', subtitle: '主观抢分 · 1分关键说明与2分中间追踪表标准写法', icon: PenLine },
   'seg-key-count': { title: '数码管段码 + 按键计数', subtitle: '人机接口 · 共阴/共阳段码、口线核算与 /INT0 消抖计数', icon: Keyboard },
   'dac-triangle': { title: 'DAC0832 三角波', subtitle: '模拟输出 · 电压↔数字量换算', icon: Cpu },
@@ -848,6 +873,168 @@ function AdcDrill() {
 }
 
 // ────────────────────────────────────────────────────────────
+// C6 步进电机拍序 / 步距角 / PWM 平均电压计算器（3084 专属）
+// ────────────────────────────────────────────────────────────
+
+function StepperPwmDrill() {
+  const [mode, setMode] = useState<StepperDriveMode>('double4');
+  const [portGroup, setPortGroup] = useState<'low' | 'high'>('high');
+  const [activeHigh, setActiveHigh] = useState(true);
+  const [teethText, setTeethText] = useState('50');
+  const [beatsText, setBeatsText] = useState('160');
+  const [msText, setMsText] = useState('5');
+  const [vmaxText, setVmaxText] = useState('12');
+  const [periodText, setPeriodText] = useState('4');
+  const [onText, setOnText] = useState('1');
+
+  const pins = useMemo(
+    () => (portGroup === 'low' ? { A: 0, B: 1, C: 2, D: 3 } : { A: 4, B: 5, C: 6, D: 7 }),
+    [portGroup],
+  );
+  const rows = useMemo(() => planStepperCodes({ mode, pins, activeHigh }), [mode, pins, activeHigh]);
+  const beatsPerCycle = mode === 'eight' ? 8 : 4;
+  const teeth = Number(teethText);
+  const beats = Number(beatsText);
+  const msPerBeat = Number(msText);
+  const timing = useMemo(() => {
+    try {
+      return planStepperTiming({ beats, msPerBeat, beatsPerCycle });
+    } catch {
+      return null;
+    }
+  }, [beats, msPerBeat, beatsPerCycle]);
+  const angle = useMemo(() => {
+    try {
+      return stepAngle(teeth, beatsPerCycle);
+    } catch {
+      return null;
+    }
+  }, [teeth, beatsPerCycle]);
+  const pwm = useMemo(() => {
+    try {
+      return planPwm({ vmax: Number(vmaxText), periodMs: Number(periodText), onMs: Number(onText) });
+    } catch {
+      return null;
+    }
+  }, [vmaxText, periodText, onText]);
+
+  return (
+    <Card className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="inline-flex items-center rounded-full border border-white/[0.1] bg-white/[0.03] p-0.5 text-xs">
+          {([['single4', '单四拍'], ['double4', '双四拍'], ['eight', '四相八拍']] as const).map(([m, lbl]) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMode(m)}
+              className={cn('min-h-8 rounded-full px-3 font-medium', mode === m ? 'bg-cyan-300/20 text-cyan-100' : 'text-slate-400 hover:text-slate-200')}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+        <div className="inline-flex items-center rounded-full border border-white/[0.1] bg-white/[0.03] p-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setPortGroup('high')}
+            className={cn('min-h-8 rounded-full px-3 font-medium', portGroup === 'high' ? 'bg-cyan-300/20 text-cyan-100' : 'text-slate-400 hover:text-slate-200')}
+          >
+            A~D 接 Px.4~Px.7（低4位=静态）
+          </button>
+          <button
+            type="button"
+            onClick={() => setPortGroup('low')}
+            className={cn('min-h-8 rounded-full px-3 font-medium', portGroup === 'low' ? 'bg-cyan-300/20 text-cyan-100' : 'text-slate-400 hover:text-slate-200')}
+          >
+            A~D 接 Px.0~Px.3（高4位=静态）
+          </button>
+        </div>
+        <div className="inline-flex items-center rounded-full border border-white/[0.1] bg-white/[0.03] p-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setActiveHigh(true)}
+            className={cn('min-h-8 rounded-full px-3 font-medium', activeHigh ? 'bg-emerald-300/20 text-emerald-100' : 'text-slate-400 hover:text-slate-200')}
+          >
+            经 ULN2003 反相（高电平 1 通电）
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveHigh(false)}
+            className={cn('min-h-8 rounded-full px-3 font-medium', !activeHigh ? 'bg-amber-300/20 text-amber-100' : 'text-slate-400 hover:text-slate-200')}
+          >
+            直接灌电流（低电平 0 通电）
+          </button>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto rounded-lg border border-white/[0.08] bg-black/20 p-2">
+        <table className="w-full min-w-[460px] text-center font-mono text-xs">
+          <thead>
+            <tr className="text-slate-400">
+              <th className="py-1">通电拍序</th>
+              {[7, 6, 5, 4, 3, 2, 1, 0].map((b) => (
+                <th key={b} className="px-1 py-1">bit{b}</th>
+              ))}
+              <th className="py-1 text-cyan-200">控制码</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.label} className="border-t border-white/[0.06]">
+                <td className="py-1.5 font-semibold text-slate-200">{row.label}</td>
+                {[7, 6, 5, 4, 3, 2, 1, 0].map((b) => (
+                  <td key={b} className={cn('px-1 py-1.5', row.bits[b] === (activeHigh ? 1 : 0) ? 'font-bold text-cyan-300' : 'text-slate-500')}>
+                    {row.bits[b]}
+                  </td>
+                ))}
+                <td className="py-1.5 font-semibold text-cyan-200">{row.hex}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="space-y-2 rounded-lg border border-white/[0.1] bg-black/20 p-3">
+          <p className="text-xs font-medium text-slate-300">步进电机总时间、循环数与步距角 θb = 360°/(Z·N)</p>
+          <div className="grid grid-cols-3 gap-2">
+            <Field label="转子齿数 Z"><input className={inputCls} inputMode="numeric" value={teethText} onChange={(e) => setTeethText(e.target.value)} /></Field>
+            <Field label="总输出拍数"><input className={inputCls} inputMode="numeric" value={beatsText} onChange={(e) => setBeatsText(e.target.value)} /></Field>
+            <Field label="单拍延时(ms)"><input className={inputCls} inputMode="decimal" value={msText} onChange={(e) => setMsText(e.target.value)} /></Field>
+          </div>
+          {timing && angle !== null ? (
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              <ResultLine label="步距角 θb" value={`${angle}°`} accent />
+              <ResultLine label="总保持时间" value={`${timing.totalMs} ms`} accent />
+              <ResultLine label="完整循环数" value={`${timing.cycles} 轮`} accent />
+            </div>
+          ) : (
+            <p className="text-xs text-rose-300">请输入正数参数。</p>
+          )}
+        </div>
+
+        <div className="space-y-2 rounded-lg border border-white/[0.1] bg-black/20 p-3">
+          <p className="text-xs font-medium text-slate-300">直流 PWM 占空比 D = ton/T 与平均电压 Vavg = Vmax·D</p>
+          <div className="grid grid-cols-3 gap-2">
+            <Field label="电源 Vmax(V)"><input className={inputCls} inputMode="decimal" value={vmaxText} onChange={(e) => setVmaxText(e.target.value)} /></Field>
+            <Field label="周期 T(ms)"><input className={inputCls} inputMode="decimal" value={periodText} onChange={(e) => setPeriodText(e.target.value)} /></Field>
+            <Field label="导通 ton(ms)"><input className={inputCls} inputMode="decimal" value={onText} onChange={(e) => setOnText(e.target.value)} /></Field>
+          </div>
+          {pwm ? (
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <ResultLine label="占空比 D" value={`${(pwm.duty * 100).toFixed(1)}%`} accent />
+              <ResultLine label="平均电压 Vavg" value={`${pwm.vavg} V`} accent />
+            </div>
+          ) : (
+            <p className="text-xs text-rose-300">要求 ton ≤ T 且各项合法。</p>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// ────────────────────────────────────────────────────────────
 // 综合应用30分特训容器
 // ────────────────────────────────────────────────────────────
 
@@ -857,17 +1044,21 @@ function ComprehensiveDrills({ activeCourse }: { activeCourse: CourseCode }) {
     'square-wave': <SquareWaveDrill />,
     'pulse-counter': <PulseCounterDrill />,
     'serial-send': <SerialDrill />,
+    'stepper-pwm': <StepperPwmDrill />,
     'trace-rubric': <TraceRubricDrill />,
     'seg-key-count': <SegKeyDrill />,
     'dac-triangle': <DacDrill />,
     'adc-scan': <AdcDrill />,
   };
+  const visibleOrder = DRILL_ORDER.filter((id) => id !== 'stepper-pwm' || activeCourse === '3084');
   return (
     <div className="space-y-4">
       <p className="text-xs text-slate-400">
-        六种综合题型都要练：方波/计数、串口收发、数码管扫描、DAC/ADC 接口编程。下方五个计算器覆盖其中高频参数，做题前先把初值、波特率、段码、量化码算出来再套模板。
+        {activeCourse === '3084'
+          ? '3084 综合与实操全覆盖：定时/计数（控制字+初值+程序）、步进电机与 PWM、串口收发、数码管扫描、DAC/ADC 接口编程。'
+          : '六种综合题型都要练：方波/计数、串口收发、数码管扫描、DAC/ADC 接口编程。下方计算器覆盖其中高频参数，做题前先把初值、波特率、段码、量化码算出来再套模板。'}
       </p>
-      {DRILL_ORDER.map((id) => {
+      {visibleOrder.map((id) => {
         const meta = DRILL_TITLES[id];
         const Icon = meta.icon;
         return (
@@ -1227,7 +1418,7 @@ export function FinalPrepClient() {
                   </span>
                   <ChevronRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-violet-600" />
                 </div>
-                <h3 className="mt-2.5 text-sm font-bold text-slate-900">主观大题题库（99 题）</h3>
+                <h3 className="mt-2.5 text-sm font-bold text-slate-900">主观大题题库（110 题）</h3>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">
                   覆盖指令+机理说明、读程+过程追踪、定时/计数中断与串口帧耗时综合题
                 </p>
@@ -1328,7 +1519,7 @@ export function FinalPrepClient() {
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 <span className="text-[11px] text-slate-500">复习优先级：</span>
-                {(activeCourse === '3084' ? [...EXAM_PRIORITY_ORDER, '第10章'] : EXAM_PRIORITY_ORDER).map((p, i) => (
+                {(activeCourse === '3084' ? [...EXAM_PRIORITY_ORDER, '第10章', '第11章'] : EXAM_PRIORITY_ORDER).map((p, i) => (
                   <span key={p} className="rounded-full border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-[11px] text-slate-300">
                     {i + 1}. {p}
                   </span>
@@ -1338,7 +1529,7 @@ export function FinalPrepClient() {
           </div>
           <p className="mt-3 text-xs text-slate-500">
             {activeCourse === '3084'
-              ? '本学期（3084 机电）考核范围：第1~6章核心 + 串口通信 + CD4051/DAC0832/ADC0809 + LED/按键 + 第10章电机控制与常用外部电路（开关量隔离续流 / 直流PWM与H桥 / 步进电机）；并行存储器扩展本期不作考核要求。'
+              ? '本学期（3084 机电）考核范围：第1~6章核心 + 串口通信 + CD4051/DAC0832/ADC0809 + LED/按键 + 第10章电机控制与常用外部电路（开关量隔离续流 / 直流PWM与H桥 / 步进电机）+ 第11章系统可靠性（故障时期分类、电源抗干扰与监控看门狗区分）；并行存储器扩展与 LCD1602 本期不作考核要求。'
               : '本学期（0872）考核范围：第1~6章核心 + 串口通信 + CD4051/DAC0832/ADC0809 + LED/按键；并行存储器扩展、步进/直流电机本期不作考核要求（平台内标注为「拓展」，学有余力可自学）。'}
           </p>
         </SectionShell>

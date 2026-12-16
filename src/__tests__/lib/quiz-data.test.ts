@@ -604,3 +604,37 @@ describe('3084 经典真题与王涵莹专项题库 (650–673)', () => {
     }
   });
 });
+
+describe('3084 期末同构机理题（682–702）', () => {
+  const batch3084 = quizQuestions.filter((q) => q.id >= 682 && q.id <= 702);
+  const byId = new Map(batch3084.map((q) => [q.id, q]));
+
+  test('应包含完整 682–702 共 21 道题且字段完整、全部四选一', () => {
+    expect(batch3084).toHaveLength(21);
+    expect(batch3084.map((q) => q.id)).toEqual(Array.from({ length: 21 }, (_, idx) => 682 + idx));
+    for (const q of batch3084) {
+      expect(q.type).toBe('multiple-choice');
+      if (q.type !== 'multiple-choice') throw new Error(`Unexpected type: ${q.id}`);
+      expect(new Set(q.options).size).toBe(4);
+      expect(q.options).toContain(q.correctAnswer);
+      expect((q.explanation ?? '').includes('3084 期末同构机理')).toBe(true);
+    }
+  });
+
+  test('逐题回算关键数值（182 / 69BCD / 0xDB / 5BH / CCH / 3V→9V / 1/4 / 0x63 / C0H / FDH / 0.9°）', () => {
+    expect(Number(byId.get(682)?.correctAnswer)).toBe(0xb6);
+    expect(byId.get(683)?.correctAnswer).toBe(`${(6).toString(2).padStart(4, '0')} ${(9).toString(2).padStart(4, '0')}B`);
+    expect(byId.get(684)?.correctAnswer).toBe(`${((256 - 37) & 0xff).toString(16).toUpperCase()}H`);
+    expect(byId.get(685)?.correctAnswer).toBe('2CH');
+    expect((0x2c - 0x20) * 8 + 3).toBe(0x63);
+    expect(byId.get(687)?.correctAnswer).toBe(`${(0x5a + 1 + 1 - 1).toString(16).toUpperCase()}H`);
+    const reload = 256 - Math.round(6_000_000 / (384 * 300));
+    expect(byId.get(692)?.correctAnswer).toBe(`${reload.toString(16).toUpperCase()}H`);
+    expect(byId.get(694)?.correctAnswer).toBe(`由 ${12 * (1 / 4)} V 升高为 ${12 * (3 / 4)} V`);
+    expect(byId.get(695)?.correctAnswer).toBe('1/4');
+    expect(256 / 1024).toBe(0.25);
+    expect(byId.get(700)?.correctAnswer).toBe(`${(0b1100_0000).toString(16).toUpperCase()}H`);
+    expect(byId.get(701)?.correctAnswer).toBe(`${(~0b0000_0010 & 0xff).toString(16).toUpperCase()}H`);
+    expect(byId.get(702)?.correctAnswer).toBe(`${360 / (50 * 8)}°`);
+  });
+});

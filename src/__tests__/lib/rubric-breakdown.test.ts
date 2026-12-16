@@ -2,8 +2,8 @@ import { parseRubricPoints } from '@/lib/rubric-breakdown';
 import { subjectiveQuestions } from '@/lib/subjective-data';
 import { WIRING_TASKS, gradeWiring } from '@/lib/wiring-exam';
 
-describe('细颗粒度采分点对齐核验（主观大题 95 题 + 连线作图 8 题）', () => {
-  it('全部 95 道主观大题的细颗粒度采分点正分总和严格等于题目满分', () => {
+describe('细颗粒度采分点对齐核验（主观大题 110 题 + 连线作图 8 题）', () => {
+  it('全部 110 道主观大题的细颗粒度采分点正分总和严格等于题目满分', () => {
     for (const q of subjectiveQuestions) {
       const pts = parseRubricPoints(q.rubric, q.points);
       expect(pts.length).toBeGreaterThanOrEqual(1);

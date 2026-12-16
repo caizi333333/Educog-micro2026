@@ -29,13 +29,19 @@ describe('exam-scope 期末考查口径', () => {
       expect(quizExamScope(question.chapter, scopeText(question))).toBe('extension');
     });
 
-    it('平台单元 9 / 10 整体为拓展', () => {
-      const ch9 = quizQuestions.find((q) => q.chapter === 9);
+    it('平台单元 9 / 10 默认及 0872 为拓展，3084 单元 9 可靠性与抗干扰题为期末范围', () => {
+      const ch9 = quizQuestions.find((q) => q.chapter === 9 && !/可靠性|抗干扰|干扰|故障|看门狗|监控电路|滤波|屏蔽|接地/.test(q.questionText))
+        ?? quizQuestions.find((q) => q.chapter === 9);
       const ch10 = quizQuestions.find((q) => q.chapter === 10);
       expect(ch9).toBeDefined();
       expect(ch10).toBeDefined();
       expect(quizExamScope(ch9!.chapter, scopeText(ch9!))).toBe('extension');
       expect(quizExamScope(ch10!.chapter, scopeText(ch10!))).toBe('extension');
+
+      const relText = '系统运行后期因元器件老化磨损引起的故障按发生时期属于哪一类';
+      expect(quizExamScope(9, relText, '3084')).toBe('exam');
+      expect(quizExamScope(9, relText, '0872')).toBe('extension');
+      expect(quizExamScope(9, relText)).toBe('extension');
     });
 
     it('电机/PWM 题目标为拓展（id 294）', () => {
@@ -164,17 +170,21 @@ describe('exam-scope 期末考查口径', () => {
   });
 
   describe('权重表与骨架', () => {
-    it('0872 覆盖第1~9章、3084 覆盖第1~10章且星级符合口径', () => {
+    it('0872 覆盖第1~9章、3084 覆盖第1~11章且星级符合口径', () => {
       expect(EXAM_WEIGHTS['0872'].map((row) => row.key)).toEqual([
         'ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch56', 'ch6', 'ch7', 'ch8', 'ch9',
       ]);
       expect(EXAM_WEIGHTS['3084'].map((row) => row.key)).toEqual([
-        'ch1', 'ch2', 'ch3', 'ch4', 'ch56', 'ch6', 'ch8', 'ch9', 'ch10',
+        'ch1', 'ch2', 'ch3', 'ch4', 'ch56', 'ch6', 'ch8', 'ch9', 'ch10', 'ch11',
       ]);
       expect(subjectiveExamScope(10, '步进电机驱动电路设计', '3084')).toBe('exam');
       expect(subjectiveExamScope(10, '步进电机驱动电路设计', '0872')).toBe('extension');
+      expect(subjectiveExamScope(11, '系统电源抗干扰与看门狗监控电路设计', '3084')).toBe('exam');
+      expect(subjectiveExamScope(11, '系统电源抗干扰与看门狗监控电路设计', '0872')).toBe('extension');
       const byKey = (course: '0872' | '3084', key: string) =>
         EXAM_WEIGHTS[course].find((row) => row.key === key)!;
+      expect(byKey('3084', 'ch10').stars).toBe(3);
+      expect(byKey('3084', 'ch11').stars).toBe(1);
       expect(byKey('0872', 'ch3').stars).toBe(3);
       expect(byKey('0872', 'ch8').stars).toBe(3);
       expect(byKey('0872', 'ch5').stars).toBe(2);
@@ -189,11 +199,11 @@ describe('exam-scope 期末考查口径', () => {
     it('试卷骨架合计 100 分', () => {
       expect(EXAM_SKELETON.reduce((sum, item) => sum + item.total, 0)).toBe(100);
       expect(EXAM_SKELETON.map((item) => item.label)).toEqual([
-        '单选题', '简答题', '写汇编指令', '综合应用', '作图题',
+        '单项选择题', '简答题', '写出汇编指令', '综合应用题', '作图题',
       ]);
-      // 2026-12-11 政策:原则上不出判断题,15 分并入单选
+      // 2026-12-11 政策:原则上不出判断题,3084 单选为 15×2=30 分
       expect(EXAM_SKELETON.some((item) => (item.label as string) === '判断题')).toBe(false);
-      expect(EXAM_SKELETON.find((item) => item.label === '单选题')!.total).toBe(30);
+      expect(EXAM_SKELETON.find((item) => item.label === '单项选择题')!.total).toBe(30);
     });
 
     it('CLASS_EMPHASIS 两班 drill/作图 id 保留,开关默认关闭防画题感', () => {

@@ -19,11 +19,17 @@ export const EXAM_OUT_PATTERN_3084 = /LCD|1602|点阵|8255|存储器扩展|并�
 /** 平台单元中整体不进入期末复习范围的单元（C51 / 系统开发 / 前沿）。 */
 const EXTENSION_UNITS: ReadonlySet<number> = new Set([4, 9, 10]);
 
+/** 3084 第 11 章可靠性与抗干扰关键词：属于 3084 正式大纲，0872 不纳入。 */
+export const RELIABILITY_PATTERN_3084 = /可靠性|抗干扰|干扰|故障|看门狗|监控电路|滤波|屏蔽|接地/;
+
 /**
  * 客观题（平台单元口径）期末范围判定。
  * questionText 由调用方组装：code-completion 题传 `${questionText}\n${code}`。
  */
 export function quizExamScope(chapter: number, questionText: string, course?: CourseCode | null): ExamScope {
+  if (course === '3084' && chapter === 9 && RELIABILITY_PATTERN_3084.test(questionText)) {
+    return 'exam';
+  }
   if (EXTENSION_UNITS.has(chapter)) return 'extension';
   const pattern = course === '3084' ? EXAM_OUT_PATTERN_3084 : EXAM_OUT_PATTERN;
   return pattern.test(questionText) ? 'extension' : 'exam';
@@ -32,11 +38,14 @@ export function quizExamScope(chapter: number, questionText: string, course?: Co
 /**
  * 主观题（3084 大纲章号口径）期末范围判定。
  * - course='3084'：第 10 章（电机与常用外部电路，6学时）与第 9 章蜂鸣器属大纲必学必考（'exam'）；
+ *   第 11 章命中可靠性与抗干扰关键词时亦归入 3084 正式考查（'exam'）。
  * - course='0872' 或未指定：ch10/ch11 整章为拓展，其余按关键词判定。
  */
 export function subjectiveExamScope(chapter: number, text: string, course?: CourseCode | null): ExamScope {
   if (course === '3084') {
-    if (chapter === 11) return 'extension';
+    if (chapter === 11) {
+      return RELIABILITY_PATTERN_3084.test(text) ? 'exam' : 'extension';
+    }
     return EXAM_OUT_PATTERN_3084.test(text) ? 'extension' : 'exam';
   }
   if (chapter === 10 || chapter === 11) return 'extension';
@@ -65,7 +74,7 @@ export type ExamTag = {
   typeLabel: string;
 };
 
-type ExamWeightKey = 'ch1' | 'ch2' | 'ch3' | 'ch4' | 'ch5' | 'ch6' | 'ch7' | 'ch8' | 'ch9' | 'ch10';
+type ExamWeightKey = 'ch1' | 'ch2' | 'ch3' | 'ch4' | 'ch5' | 'ch6' | 'ch7' | 'ch8' | 'ch9' | 'ch10' | 'ch11';
 
 type ExamWeightRow = {
   key: ExamWeightKey | 'ch56';
@@ -86,6 +95,7 @@ const CHAPTER_LABEL: Record<ExamWeightKey, string> = {
   ch8: '第8章 模拟通道',
   ch9: '第9章 人机接口',
   ch10: '第10章 电机控制与外部电路',
+  ch11: '第11章 应用系统设计与可靠性',
 };
 
 /** 各章分值权重（A/B 卷区间）与星级——「画重点」与考试标签共用。 */
@@ -111,7 +121,8 @@ export const EXAM_WEIGHTS: Record<CourseCode, readonly ExamWeightRow[]> = {
     { key: 'ch6', label: '第6章 串行通信技术（4学时）', range: [6, 12], stars: 2 },
     { key: 'ch8', label: '第8章 模拟量输入/输出通道（4学时）', range: [18, 28], stars: 3 },
     { key: 'ch9', label: '第9章 人机接口·含蜂鸣器（8学时）', range: [8, 17], stars: 2 },
-    { key: 'ch10', label: '第10章 常用外部电路与电机控制（6学时）', range: [8, 14], stars: 2 },
+    { key: 'ch10', label: '第10章 常用外部电路与电机控制（6学时）', range: [8, 14], stars: 3 },
+    { key: 'ch11', label: '第11章 应用系统设计与可靠性（2学时）', range: [2, 4], stars: 1 },
   ],
 };
 
@@ -159,6 +170,7 @@ function examChapterKey(question: ExamTagQuestion): ExamWeightKey | 'ext' {
     if (/电机|步进|H桥|PWM|脉宽调制|占空比|可控硅|光耦|继电器|8155/.test(text)) return 'ch10';
     return /数码管|LED|按键|按钮|键盘|段码|矩阵|消抖|蜂鸣/.test(text) ? 'ch9' : 'ch8';
   }
+  if (chapter === 9) return 'ch11';
   return 'ext';
 }
 
@@ -221,13 +233,13 @@ export const CLASS_EMPHASIS: Record<CourseCode, ClassEmphasis> = {
 
 /** 期末试卷题型骨架（100 分）。
  * 2026-12-11 教师决策：原则上不出判断题（猜测率五成、区分度差），
- * 原判断题 15 分并入单选，其余题型按各课程教学大纲设置。 */
+ * 3084 正式卷采用 15 题 × 2 分单选 + 简答 + 写指令 + 综合 + 作图，合计 100 分。 */
 export const EXAM_SKELETON = [
-  { label: '单选题', detail: '30 题 × 1 分', total: 30 },
-  { label: '简答题', detail: '共 10 分', total: 10 },
-  { label: '写汇编指令', detail: '4 题 × 5 分', total: 20 },
-  { label: '综合应用', detail: '2 题 × 15 分', total: 30 },
-  { label: '作图题', detail: '共 10 分', total: 10 },
+  { label: '单项选择题', detail: '15 题 × 2 分（目标1 · 覆盖第 1–11 章核心原理与计算）', total: 30 },
+  { label: '简答题', detail: '2 题 × 5 分（原理解析 + 短参数计算）', total: 10 },
+  { label: '写出汇编指令', detail: '4 题 × 5 分（互换/外RAM读写/查表/BCD调整/逻辑掩码）', total: 20 },
+  { label: '综合应用题', detail: '2 题 × 15 分（定时/计数器编程 + 步进电机控制）', total: 30 },
+  { label: '作图题', detail: '1 题 × 10 分（模拟通道多片扩展或显示接口与最小系统补全）', total: 10 },
 ] as const;
 
 export type ExamSkeletonRow = {

@@ -2,7 +2,7 @@ import { buildQuestionCoach, checkDraftAgainstAnchors, detectDraftSyntaxTokens, 
 import { subjectiveQuestions } from '@/lib/subjective-data';
 
 describe('精准贴题互动解析引擎（零套话模板 + 草稿实时锚点检测）', () => {
-  it('全部 95 道大题 100% 命中一题一策手写专属详解，且采分点总分严格等于满分', () => {
+  it('全部 110 道大题 100% 命中一题一策手写专属详解，且采分点总分严格等于满分', () => {
     for (const q of subjectiveQuestions) {
       const coach = buildQuestionCoach(q, q.correctAnswer, q.rubric);
       expect(coach.hasPerQuestionGuide).toBe(true);
