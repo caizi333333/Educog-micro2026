@@ -17,7 +17,9 @@ import {
   ListChecks,
   PenLine,
   RefreshCw,
+  Sparkles,
   Star,
+  Target,
   Timer,
   XCircle,
   Zap,
@@ -1326,6 +1328,35 @@ export function FinalPrepClient() {
       </header>
 
       <div className="space-y-10">
+        {/* 考前聚焦：对位模拟卷×2 + 重点清单 */}
+        <section
+          aria-label="考前聚焦对位模拟"
+          className="rounded-2xl border border-cyan-300/35 bg-gradient-to-r from-cyan-950/60 via-slate-900/80 to-emerald-950/50 p-5 shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/30 bg-cyan-300/15 px-2.5 py-0.5 text-xs font-semibold text-cyan-200">
+                <Target className="h-3.5 w-3.5" />
+                <span>考前聚焦 · 必刷两套（{activeCourse} 班）</span>
+              </div>
+              <h2 className="mt-2 flex items-center gap-2 text-lg font-bold text-slate-50">
+                <Sparkles className="h-5 w-5 text-cyan-300" />
+                <span>考前聚焦：对位模拟卷×2 + 重点清单</span>
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                把 700 多道变式题收敛成按期末题型与考点分布编排的两套 100 分模拟卷（非原题）与五区重点清单，附分步采分点与空白卷打印。
+              </p>
+            </div>
+            <Link
+              href="/aligned-mock"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-[#001014] transition hover:bg-cyan-200"
+            >
+              <span>立即进入对位模拟</span>
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </section>
+
         {/* 一键组卷与考前冲刺实战入口 */}
         <section
           aria-label="一键组卷与考前冲刺实战入口"
