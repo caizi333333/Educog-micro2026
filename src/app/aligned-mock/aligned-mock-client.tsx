@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
+  BarChart3,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -13,12 +14,15 @@ import {
   FileCheck2,
   ListChecks,
   Printer,
+  RefreshCw,
   RotateCcw,
+  Send,
   Target,
   XCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
+import { getStoredAccessToken } from '@/lib/auth-storage';
 import type { CourseCode } from '@/lib/course-scope';
 import {
   ALIGNED_FOCUS,
@@ -36,6 +40,26 @@ type SavedPaperState = {
   draftAnswers: Record<string, string>;
   revealedIds: string[];
   selfScores: Record<string, number>;
+  finalSubmitted?: boolean;
+};
+
+type TeacherPaperStat = {
+  paperId: string;
+  distinctStudents: number;
+  finalSubmissions: number;
+  averageScore: number | null;
+  medianScore: number | null;
+};
+
+type TeacherClassStat = {
+  classId: string;
+  className: string;
+  rosterCount: number;
+  distinctStudents: number;
+  finalSubmissions: number;
+  averageScore: number | null;
+  medianScore: number | null;
+  papers: TeacherPaperStat[];
 };
 
 const EMPTY_SAVED: SavedPaperState = {
@@ -44,7 +68,40 @@ const EMPTY_SAVED: SavedPaperState = {
   draftAnswers: {},
   revealedIds: [],
   selfScores: {},
+  finalSubmitted: false,
 };
+
+const PRINT_STYLES = `
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  html,
+  body,
+  .edu-shell,
+  main#main-content {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+  }
+  a[href="#main-content"],
+  [data-slot="sidebar"],
+  [data-slot="sidebar-gap"],
+  [data-sidebar="sidebar"],
+  .edu-shell > header,
+  .edu-shell > footer,
+  aside,
+  footer,
+  .am-print-hide {
+    display: none !important;
+  }
+  main#main-content {
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+  }
+}
+`;
 
 const SECTION_META: Record<AlignedSection, { label: string; subtitle: string }> = {
   mcq: { label: '一、单项选择题', subtitle: '15 题 × 2 分 = 30 分' },
@@ -92,6 +149,7 @@ function readSavedState(paperId: AlignedPaperId): SavedPaperState {
       draftAnswers: parsed.draftAnswers && typeof parsed.draftAnswers === 'object' ? parsed.draftAnswers : {},
       revealedIds: Array.isArray(parsed.revealedIds) ? parsed.revealedIds : [],
       selfScores: parsed.selfScores && typeof parsed.selfScores === 'object' ? parsed.selfScores : {},
+      finalSubmitted: Boolean(parsed.finalSubmitted),
     };
   } catch {
     return EMPTY_SAVED;
@@ -107,6 +165,13 @@ export function AlignedMockClient() {
   const [activeSetIndex, setActiveSetIndex] = useState<0 | 1>(0);
   const [focusOpen, setFocusOpen] = useState(true);
   const [savedByPaper, setSavedByPaper] = useState<Partial<Record<AlignedPaperId, SavedPaperState>>>({});
+  const [submitNotice, setSubmitNotice] = useState<string | null>(null);
+
+  const [teacherStats, setTeacherStats] = useState<TeacherClassStat[] | null>(null);
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [statsError, setStatsError] = useState<string | null>(null);
+
+  const isTeacher = user?.role === 'TEACHER' || user?.role === 'ADMIN';
 
   useEffect(() => {
     let active = true;
@@ -118,9 +183,16 @@ export function AlignedMockClient() {
             data?: { courseCode?: string | null; className?: string | null };
           };
           const code = payload.data?.courseCode;
+          const storedTeacherCourse = typeof window !== 'undefined'
+            ? window.sessionStorage.getItem('aligned-mock:teacher-course')
+            : null;
+          if (active && (storedTeacherCourse === '0872' || storedTeacherCourse === '3084')) {
+            setPreviewCourse(storedTeacherCourse);
+          } else if (active && (code === '0872' || code === '3084')) {
+            setPreviewCourse(code);
+          }
           if (active && (code === '0872' || code === '3084')) {
             setEnrolledCourse(code);
-            setPreviewCourse(code);
             setClassName(payload.data?.className ?? null);
           }
         }
@@ -134,7 +206,36 @@ export function AlignedMockClient() {
     };
   }, []);
 
-  const isTeacher = user?.role === 'TEACHER' || user?.role === 'ADMIN';
+  const loadTeacherStats = useCallback(async () => {
+    if (!isTeacher) return;
+    setStatsLoading(true);
+    setStatsError(null);
+    try {
+      const token = getStoredAccessToken();
+      const res = await fetch('/api/teacher/aligned-mock-stats', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (!res.ok) {
+        setStatsError(`暂未获取到完成数据（HTTP ${res.status}）`);
+        return;
+      }
+      const payload = (await res.json()) as { classes?: TeacherClassStat[] };
+      setTeacherStats(Array.isArray(payload.classes) ? payload.classes : []);
+    } catch {
+      setStatsError('网络异常，未能读取各班统计');
+    } finally {
+      setStatsLoading(false);
+    }
+  }, [isTeacher]);
+
+  useEffect(() => {
+    if (isTeacher && scopeLoaded) {
+      void loadTeacherStats();
+    }
+  }, [isTeacher, loadTeacherStats, scopeLoaded]);
+
   const activeCourse: CourseCode = isTeacher ? previewCourse : (enrolledCourse ?? previewCourse);
 
   const coursePapers = useMemo(() => getAlignedPapersByCourse(activeCourse), [activeCourse]);
@@ -146,6 +247,7 @@ export function AlignedMockClient() {
       if (prev[activePaper.id]) return prev;
       return { ...prev, [activePaper.id]: readSavedState(activePaper.id) };
     });
+    setSubmitNotice(null);
   }, [activePaper.id]);
 
   const currentSaved: SavedPaperState = savedByPaper[activePaper.id] ?? EMPTY_SAVED;
@@ -191,6 +293,64 @@ export function AlignedMockClient() {
   const totalScore = mcqScore + subjectiveSelfScore;
   const answeredMcqCount = mcqItems.filter((it) => Boolean(currentSaved.mcqAnswers[it.id])).length;
 
+  function sendAlignedMockEvent(
+    stage: 'mcq' | 'final',
+    totalVal: number,
+    mcqVal: number,
+    selfVal: number,
+  ): void {
+    if (typeof window === 'undefined' || !user || isTeacher) return;
+    const token = getStoredAccessToken();
+    if (!token) return;
+    fetch('/api/learning-events/batch', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        events: [
+          {
+            clientEventId: `aligned-mock:${activePaper.id}:${stage}:${Date.now()}`,
+            eventType: 'ALIGNED_MOCK_SUBMIT',
+            targetType: 'ALIGNED_MOCK',
+            targetId: activePaper.id,
+            progress: Math.max(0, Math.min(100, Math.round(totalVal))),
+            metadata: {
+              paperId: activePaper.id,
+              course: activeCourse,
+              mcqScore: mcqVal,
+              selfScore: selfVal,
+              stage,
+            },
+          },
+        ],
+      }),
+    }).catch(() => {
+      /* 本地作答记录不因网络波动丢失 */
+    });
+  }
+
+  function handleSubmitMcq(): void {
+    if (currentSaved.mcqSubmitted) return;
+    const computedMcq = mcqItems.reduce(
+      (sum, it) => sum + (currentSaved.mcqAnswers[it.id] === it.answer ? it.points : 0),
+      0,
+    );
+    updatePaperState((prev) => ({ ...prev, mcqSubmitted: true }));
+    sendAlignedMockEvent('mcq', computedMcq + subjectiveSelfScore, computedMcq, subjectiveSelfScore);
+  }
+
+  function handleSubmitFinalScore(): void {
+    updatePaperState((prev) => ({ ...prev, finalSubmitted: true }));
+    if (isTeacher || !user) {
+      setSubmitNotice(`教师预览总分 ${totalScore} / 100（仅学生账号计入统计）`);
+      return;
+    }
+    sendAlignedMockEvent('final', totalScore, mcqScore, subjectiveSelfScore);
+    setSubmitNotice(`已上报本卷成绩：${totalScore} / 100`);
+  }
+
   function toggleReveal(itemId: string): void {
     updatePaperState((prev) => {
       const exists = prev.revealedIds.includes(itemId);
@@ -206,7 +366,7 @@ export function AlignedMockClient() {
       updatePaperState((prev) => {
         const nextScores = { ...prev.selfScores };
         delete nextScores[item.id];
-        return { ...prev, selfScores: nextScores };
+        return { ...prev, selfScores: nextScores, finalSubmitted: false };
       });
       return;
     }
@@ -216,11 +376,22 @@ export function AlignedMockClient() {
     updatePaperState((prev) => ({
       ...prev,
       selfScores: { ...prev.selfScores, [item.id]: clamped },
+      finalSubmitted: false,
     }));
   }
 
   function resetCurrentPaper(): void {
+    setSubmitNotice(null);
     updatePaperState(() => EMPTY_SAVED);
+  }
+
+  function handleCourseSelect(c: CourseCode): void {
+    setPreviewCourse(c);
+    try {
+      window.sessionStorage.setItem('aligned-mock:teacher-course', c);
+    } catch {
+      /* 忽略存储受限异常 */
+    }
   }
 
   if (authLoading || !scopeLoaded) {
@@ -232,10 +403,12 @@ export function AlignedMockClient() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 print:max-w-none print:bg-white print:p-4 print:text-black">
+    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 print:max-w-none print:bg-white print:p-0 print:text-black">
+      <style>{PRINT_STYLES}</style>
+
       {/* 顶部返回与标题 */}
       <header className="mb-6">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <div className="am-print-hide mb-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
           <Link
             href="/final-prep"
             className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-300/25 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-cyan-200 transition hover:bg-cyan-300/10"
@@ -257,7 +430,7 @@ export function AlignedMockClient() {
                     <button
                       key={c}
                       type="button"
-                      onClick={() => setPreviewCourse(c)}
+                      onClick={() => handleCourseSelect(c)}
                       className={cn(
                         'min-h-7 rounded-full px-3 font-semibold transition',
                         activeCourse === c ? 'bg-cyan-300 text-[#001014]' : 'text-slate-300 hover:text-white',
@@ -282,7 +455,7 @@ export function AlignedMockClient() {
         </div>
 
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-300/25 bg-cyan-300/10 text-cyan-200 print:hidden">
+          <span className="am-print-hide flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-300/25 bg-cyan-300/10 text-cyan-200 print:hidden">
             <Target className="h-5 w-5" />
           </span>
           <div>
@@ -296,10 +469,73 @@ export function AlignedMockClient() {
         </div>
       </header>
 
+      {/* 教师专属：各班对位模拟完成情况 */}
+      {isTeacher ? (
+        <section
+          aria-label="各班对位模拟完成情况"
+          className="am-print-hide mb-6 rounded-2xl border border-emerald-400/25 bg-slate-900/75 p-4 sm:p-5 print:hidden"
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <BarChart3 className="h-5 w-5 text-emerald-300" />
+              <h2 className="text-base font-bold text-slate-50">各班对位模拟完成情况</h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadTeacherStats()}
+              disabled={statsLoading}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs text-slate-300 hover:text-white disabled:opacity-50"
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', statsLoading && 'animate-spin')} />
+              刷新统计
+            </button>
+          </div>
+
+          {statsError ? (
+            <p className="text-xs text-amber-300">{statsError}</p>
+          ) : teacherStats === null ? (
+            <p className="text-xs text-slate-400">正在载入各班作答汇总…</p>
+          ) : teacherStats.length === 0 ? (
+            <p className="text-xs text-slate-400">当前学期暂无在册班级数据。</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[540px] border-collapse text-left text-xs text-slate-300">
+                <thead>
+                  <tr className="border-b border-white/10 text-slate-400">
+                    <th className="py-2 pr-3 font-medium">班级</th>
+                    <th className="py-2 pr-3 font-medium">在籍学生</th>
+                    <th className="py-2 pr-3 font-medium">已参测人数</th>
+                    <th className="py-2 pr-3 font-medium">提交总成绩次</th>
+                    <th className="py-2 pr-3 font-medium">最新均分</th>
+                    <th className="py-2 font-medium">中位分</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {teacherStats.map((cls) => (
+                    <tr key={cls.classId} className="border-b border-white/5 last:border-0">
+                      <td className="py-2 pr-3 font-semibold text-cyan-200">{cls.className}</td>
+                      <td className="py-2 pr-3">{cls.rosterCount}</td>
+                      <td className="py-2 pr-3">{cls.distinctStudents}</td>
+                      <td className="py-2 pr-3">{cls.finalSubmissions}</td>
+                      <td className="py-2 pr-3 font-mono text-emerald-200">
+                        {cls.averageScore === null ? '—' : `${cls.averageScore} 分`}
+                      </td>
+                      <td className="py-2 font-mono text-amber-200">
+                        {cls.medianScore === null ? '—' : `${cls.medianScore} 分`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
+
       {/* 重点清单面板 */}
       <section
         aria-label="重点清单"
-        className="mb-6 rounded-2xl border border-cyan-300/25 bg-slate-900/70 p-4 sm:p-5 print:hidden"
+        className="am-print-hide mb-6 rounded-2xl border border-cyan-300/25 bg-slate-900/70 p-4 sm:p-5 print:hidden"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -344,7 +580,7 @@ export function AlignedMockClient() {
       </section>
 
       {/* 模拟卷切换 Tabs + 总分看板 */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-900/75 p-3.5 print:hidden">
+      <div className="am-print-hide mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-900/75 p-3.5 print:hidden">
         <div className="inline-flex rounded-xl border border-white/10 bg-white/[0.03] p-1">
           {coursePapers.map((p, idx) => (
             <button
@@ -363,7 +599,7 @@ export function AlignedMockClient() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="rounded-xl border border-cyan-300/25 bg-cyan-300/10 px-3.5 py-1.5 text-xs text-slate-200">
             客观题：
             <span className="font-bold text-cyan-200">
@@ -377,6 +613,17 @@ export function AlignedMockClient() {
             <span className="text-sm font-bold text-amber-200">{totalScore} / 100</span>
           </div>
 
+          {currentSaved.mcqSubmitted ? (
+            <button
+              type="button"
+              onClick={handleSubmitFinalScore}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-400 px-3 py-1.5 text-xs font-bold text-[#00140d] transition hover:bg-emerald-300"
+            >
+              <Send className="h-3.5 w-3.5" />
+              {currentSaved.finalSubmitted ? '再次提交本卷成绩' : '提交本卷成绩'}
+            </button>
+          ) : null}
+
           <button
             type="button"
             onClick={resetCurrentPaper}
@@ -386,6 +633,10 @@ export function AlignedMockClient() {
             清空重练
           </button>
         </div>
+
+        {submitNotice ? (
+          <p className="w-full text-right text-xs font-medium text-emerald-300">{submitNotice}</p>
+        ) : null}
       </div>
 
       {/* 试卷标题（打印时呈现） */}
@@ -416,8 +667,9 @@ export function AlignedMockClient() {
                 {section === 'mcq' ? (
                   <button
                     type="button"
-                    onClick={() => updatePaperState((prev) => ({ ...prev, mcqSubmitted: true }))}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-300 px-3.5 py-1.5 text-xs font-bold text-[#001014] transition hover:bg-cyan-200 print:hidden"
+                    disabled={currentSaved.mcqSubmitted}
+                    onClick={handleSubmitMcq}
+                    className="am-print-hide inline-flex items-center gap-1.5 rounded-lg bg-cyan-300 px-3.5 py-1.5 text-xs font-bold text-[#001014] transition hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-60 print:hidden"
                   >
                     <FileCheck2 className="h-4 w-4" />
                     {currentSaved.mcqSubmitted
@@ -446,7 +698,7 @@ export function AlignedMockClient() {
                           <span className="rounded bg-cyan-300/15 px-2 py-0.5 text-xs font-bold text-cyan-200 print:bg-neutral-200 print:text-black">
                             第 {item.no} 题（{item.points} 分）
                           </span>
-                          <span className="rounded border border-cyan-300/20 bg-white/[0.03] px-2 py-0.5 text-xs text-slate-300 print:hidden">
+                          <span className="am-print-hide rounded border border-cyan-300/20 bg-white/[0.03] px-2 py-0.5 text-xs text-slate-300 print:hidden">
                             锁定考点：{item.focus}
                           </span>
                         </div>
@@ -454,7 +706,7 @@ export function AlignedMockClient() {
                         {isMcq && currentSaved.mcqSubmitted ? (
                           <span
                             className={cn(
-                              'inline-flex items-center gap-1 text-xs font-semibold print:hidden',
+                              'am-print-hide inline-flex items-center gap-1 text-xs font-semibold print:hidden',
                               isMcqCorrect ? 'text-emerald-300' : 'text-rose-300',
                             )}
                           >
@@ -491,6 +743,7 @@ export function AlignedMockClient() {
                               <button
                                 key={opt}
                                 type="button"
+                                disabled={currentSaved.mcqSubmitted}
                                 onClick={() =>
                                   updatePaperState((prev) => ({
                                     ...prev,
@@ -515,7 +768,7 @@ export function AlignedMockClient() {
                           })}
                         </div>
                       ) : (
-                        <div className="mt-3 space-y-3 print:hidden">
+                        <div className="am-print-hide mt-3 space-y-3 print:hidden">
                           <textarea
                             rows={item.section === 'comprehensive' ? 5 : 3}
                             value={draft}
@@ -577,7 +830,7 @@ export function AlignedMockClient() {
 
                       {/* 答案、分步评分要点与机理讲解 */}
                       {(isMcq && currentSaved.mcqSubmitted) || (!isMcq && revealed) ? (
-                        <div className="mt-3 rounded-lg border border-emerald-400/25 bg-emerald-950/25 p-3 text-xs text-slate-200 print:hidden">
+                        <div className="am-print-hide mt-3 rounded-lg border border-emerald-400/25 bg-emerald-950/25 p-3 text-xs text-slate-200 print:hidden">
                           <div className="font-semibold text-emerald-200">
                             参考答案：
                             <pre className="mt-1 whitespace-pre-wrap font-mono text-xs font-normal text-emerald-100">
