@@ -78,27 +78,35 @@ const PRINT_STYLES = `
   }
   html,
   body,
+  .group\\/sidebar-wrapper,
   .edu-shell,
   main#main-content {
     background: #ffffff !important;
     background-image: none !important;
     color: #000000 !important;
   }
+  .group\\/sidebar-wrapper {
+    display: block !important;
+    width: 100% !important;
+  }
   a[href="#main-content"],
-  [data-slot="sidebar"],
-  [data-slot="sidebar-gap"],
+  .group\\/sidebar-wrapper > div.peer,
   [data-sidebar="sidebar"],
+  .sidebar-gradient,
   .edu-shell > header,
   .edu-shell > footer,
   aside,
   footer,
   .am-print-hide {
     display: none !important;
+    width: 0 !important;
   }
+  .edu-shell,
   main#main-content {
     padding: 0 !important;
     margin: 0 !important;
     width: 100% !important;
+    max-width: none !important;
   }
 }
 `;
