@@ -94,7 +94,7 @@ describe('对位模拟卷结构、合规性与数值/仿真回算（0872 & 3084�
 
   it('数学公式与关键参数回算：补码、进制、BCD、机器周期、定时器、波特率、帧耗时、ADC 与步进/PWM', () => {
     // Two's complement: (-19) -> EDH, (-27) -> E5H, (-31) -> E1H
-    expect((256 - 19).toString(16).toUpperCase() + ' H').toBe('ED H');
+    expect((256 - 19).toString(16).toUpperCase() + 'H').toBe('EDH');
     expect((256 - 27).toString(16).toUpperCase() + 'H').toBe('E5H');
     expect((256 - 31).toString(16).toUpperCase() + 'H').toBe('E1H');
 
