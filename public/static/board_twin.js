@@ -137,6 +137,28 @@ const PRESET_DEFS = {
   clear: { ribbons: [], singles: [] },
 };
 
+const CALLOUT_LABEL_MAP = {
+  J21:     { text: '① 短接 J21 (1-2)',    bg: 'rgba(6, 78, 59, 0.94)',  border: '#10b981', yOff: 1.30 },
+  'P0.0':  { text: '② JP10 顶脚 P0.0(段a)', bg: 'rgba(15, 23, 42, 0.94)', border: '#38bdf8', yOff: 1.05 },
+  'J12.0': { text: 'J12 段选 (a/D11)',    bg: 'rgba(67, 20, 7, 0.94)',   border: '#f59e0b', yOff: 1.15 },
+  'P1.0':  { text: 'JP8 顶脚 P1.0',        bg: 'rgba(15, 23, 42, 0.94)', border: '#38bdf8', yOff: 1.05 },
+  'J16.0': { text: 'J16 8位数码管位选',   bg: 'rgba(67, 20, 7, 0.94)',   border: '#f59e0b', yOff: 1.15 },
+  'P2.0':  { text: '④ JP11 最底第8脚 P2.0', bg: 'rgba(124, 45, 18, 0.95)', border: '#fb923c', yOff: 1.10 },
+  '!P2.7': { text: '✖ 勿插顶脚 P2.7(1脚)!', bg: 'rgba(127, 29, 29, 0.96)', border: '#ef4444', yOff: 1.85 },
+  '!P1.5': { text: '✖ 勿插 P1.5(已被占)!', bg: 'rgba(127, 29, 29, 0.96)', border: '#ef4444', yOff: 1.85 },
+  BUZZ_IN: { text: '④ J8 蜂鸣器输入',     bg: 'rgba(124, 45, 18, 0.95)', border: '#fb923c', yOff: 1.25 },
+  DCM_IN:  { text: 'PWM输入 DCM_IN (接P1.0)', bg: 'rgba(67, 20, 7, 0.94)', border: '#f59e0b', yOff: 1.30 },
+  STEP_A:  { text: '步进相序 STEP_A~D',    bg: 'rgba(67, 20, 7, 0.94)', border: '#f59e0b', yOff: 1.25 },
+  KEY1:    { text: 'K1 正反转键(P3.2)',   bg: 'rgba(67, 20, 7, 0.94)',   border: '#f59e0b', yOff: 1.15 },
+};
+
+const PRESET_CALLOUT_PINS = {
+  clock_basic: ['J21', 'P0.0', 'J12.0', 'P1.0', 'J16.0'],
+  clock_3084:  ['J21', 'P0.0', 'J12.0', 'P1.0', 'J16.0', 'P2.0', 'BUZZ_IN', '!P2.7'],
+  pwm_dc:      ['P1.0', 'J12.0', 'DCM_IN'],
+  stepper_p1:  ['STEP_A', 'P1.0', 'J12.0', 'KEY1'],
+};
+
 class HardwareSoundEngine {
   constructor() {
     this.ctx = null;
@@ -698,14 +720,62 @@ export class DigitalTwinBoard {
   }
 
   _createLiveStepper3D() {
-    // Physical 28BYJ-48 4-phase stepper motor housing + live rotating shaft + 4x ULN2003 phase LEDs
+    // Physical 28BYJ-48 / bipolar stepper motor housing + 360° protractor dial + pointer arm + 4x phase LEDs
     const grp = new THREE.Group();
     grp.position.set(-9.45, 0.34, -1.20);
 
-    // Metallic 28BYJ-48 stator can
+    // 360° compass/protractor dial plate under stator can for crystal-clear step angle reading
+    const dialCv = document.createElement('canvas');
+    dialCv.width = 512;
+    dialCv.height = 512;
+    const dctx = dialCv.getContext('2d');
+    dctx.fillStyle = '#0f172a';
+    dctx.fillRect(0, 0, 512, 512);
+    dctx.beginPath();
+    dctx.arc(256, 256, 246, 0, Math.PI * 2);
+    dctx.fillStyle = '#111827';
+    dctx.fill();
+    dctx.lineWidth = 6;
+    dctx.strokeStyle = '#38bdf8';
+    dctx.stroke();
+    for (let deg = 0; deg < 360; deg += 15) {
+      const rad = (deg * Math.PI) / 180;
+      const major = deg % 90 === 0;
+      const med = deg % 30 === 0;
+      const rIn = major ? 186 : (med ? 202 : 216);
+      const rOut = 236;
+      dctx.beginPath();
+      dctx.moveTo(256 + Math.cos(rad) * rIn, 256 + Math.sin(rad) * rIn);
+      dctx.lineTo(256 + Math.cos(rad) * rOut, 256 + Math.sin(rad) * rOut);
+      dctx.lineWidth = major ? 6 : (med ? 3.5 : 2);
+      dctx.strokeStyle = major ? '#fbbf24' : (med ? '#94a3b8' : '#475569');
+      dctx.stroke();
+    }
+    dctx.fillStyle = '#fef08a';
+    dctx.font = 'bold 28px monospace';
+    dctx.textAlign = 'center';
+    dctx.textBaseline = 'middle';
+    dctx.fillText('0°', 256, 86);
+    dctx.fillText('90°', 426, 256);
+    dctx.fillText('180°', 256, 428);
+    dctx.fillText('270°', 86, 256);
+    dctx.fillStyle = '#7dd3fc';
+    dctx.font = 'bold 20px sans-serif';
+    dctx.fillText('STEPPER 360°', 256, 355);
+    const dialTex = new THREE.CanvasTexture(dialCv);
+    dialTex.needsUpdate = true;
+    const dialPlate = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.18, 1.18, 0.04, 36),
+      new THREE.MeshStandardMaterial({ map: dialTex, roughness: 0.48, metalness: 0.15 })
+    );
+    dialPlate.position.y = 0.03;
+    dialPlate.receiveShadow = true;
+    grp.add(dialPlate);
+
+    // Metallic stator can
     const canMat = new THREE.MeshStandardMaterial({ color: 0xb0bac6, roughness: 0.28, metalness: 0.85 });
-    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.42, 28), canMat);
-    can.position.y = 0.21;
+    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.42, 28), canMat);
+    can.position.y = 0.24;
     can.castShadow = true;
     can.receiveShadow = true;
     grp.add(can);
@@ -713,134 +783,395 @@ export class DigitalTwinBoard {
     // Blue plastic connector block on stator
     const bluMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45 });
     const blu = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.34, 0.56), bluMat);
-    blu.position.set(-0.68, 0.19, 0);
+    blu.position.set(-0.68, 0.22, 0);
     grp.add(blu);
 
     // Brass mounting ears
     const earMat = new THREE.MeshStandardMaterial({ color: 0xd4a348, roughness: 0.32, metalness: 0.82 });
     [-0.90, 0.90].forEach(ez => {
-      const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.06, 14), earMat);
-      ear.position.set(0, 0.04, ez);
+      const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 14), earMat);
+      ear.position.set(0, 0.07, ez);
       grp.add(ear);
     });
 
-    // Rotating rotor hub + high-visibility safety-orange directional pointer arm
+    // Rotating rotor hub + enlarged high-visibility safety-orange directional pointer arm
     const rotor = new THREE.Group();
-    rotor.position.set(0, 0.44, 0);
+    rotor.position.set(0, 0.47, 0);
     const hub = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.20, 0.20, 0.16, 18),
+      new THREE.CylinderGeometry(0.22, 0.22, 0.16, 18),
       new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25, metalness: 0.88 })
     );
     rotor.add(hub);
     const arm = new THREE.Mesh(
-      new THREE.BoxGeometry(0.68, 0.07, 0.14),
-      new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0x9a3412, emissiveIntensity: 0.45, roughness: 0.32 })
+      new THREE.BoxGeometry(0.95, 0.08, 0.17),
+      new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.55, roughness: 0.30 })
     );
-    arm.position.set(0.28, 0.06, 0);
+    arm.position.set(0.40, 0.06, 0);
     rotor.add(arm);
     const tip = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.08, 0.09, 12),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.9 })
+      new THREE.CylinderGeometry(0.10, 0.10, 0.10, 14),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 1.1 })
     );
-    tip.position.set(0.60, 0.07, 0);
+    tip.position.set(0.84, 0.07, 0);
     rotor.add(tip);
     grp.add(rotor);
     this.boardMeshes.stepperRotor = rotor;
 
-    // 4x ULN2003 Phase LEDs (IN_A..IN_D) right next to STEP_A..STEP_D pins
+    // 4x Enlarged Stepper Phase LEDs (A+..B-) + silkscreen strip right next to STEP_A..STEP_D pins
+    const labelCv = document.createElement('canvas');
+    labelCv.width = 256;
+    labelCv.height = 64;
+    const lctx = labelCv.getContext('2d');
+    lctx.fillStyle = '#0f172a';
+    lctx.fillRect(0, 0, 256, 64);
+    lctx.strokeStyle = '#334155';
+    lctx.lineWidth = 3;
+    lctx.strokeRect(2, 2, 252, 60);
+    lctx.font = 'bold 24px monospace';
+    lctx.fillStyle = '#7dd3fc';
+    lctx.textAlign = 'center';
+    lctx.textBaseline = 'middle';
+    ['A+', 'A-', 'B+', 'B-'].forEach((t, idx) => {
+      lctx.fillText(t, 32 + idx * 64, 34);
+    });
+    const labelTex = new THREE.CanvasTexture(labelCv);
+    labelTex.needsUpdate = true;
+    const labelStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.38, 0.04, 1.24),
+      new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.55 })
+    );
+    labelStrip.rotation.y = Math.PI / 2;
+    labelStrip.position.set(-1.32, 0.05, 0.0);
+    grp.add(labelStrip);
+
     this.boardMeshes.stepperLeds = [];
-    const ledGeo = new THREE.BoxGeometry(0.18, 0.10, 0.14);
+    const ledBaseGeo = new THREE.CylinderGeometry(0.13, 0.14, 0.06, 12);
+    const ledBaseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+    const ledGeo = new THREE.SphereGeometry(0.11, 12, 10);
     for (let i = 0; i < 4; i++) {
+      const zOff = -0.42 + i * 0.28;
+      const lb = new THREE.Mesh(ledBaseGeo, ledBaseMat);
+      lb.position.set(-1.04, 0.08, zOff);
+      grp.add(lb);
       const lmat = new THREE.MeshStandardMaterial({
-        color: 0x475569, emissive: 0x000000, emissiveIntensity: 0.0, roughness: 0.25
+        color: 0x475569, emissive: 0x000000, emissiveIntensity: 0.0, roughness: 0.22
       });
       const lm = new THREE.Mesh(ledGeo, lmat);
-      lm.position.set(-1.02, 0.09, -0.42 + i * 0.28);
+      lm.position.set(-1.04, 0.13, zOff);
       grp.add(lm);
       this.boardMeshes.stepperLeds.push(lm);
     }
 
     this.scene.add(grp);
+    this.lastStepperNib = 0;
   }
 
   _createLiveDcMotor3D() {
-    // 直流电机外接模块：真板无板载直流电机，实验即外接——模块小板置于主板西侧工作台位，
-    // 立式电机轴朝上 + 水平风扇叶（俯视清晰可见），转速随 DCM_IN 的 PWM 占空比变化
+    // 直流电机 PWM 外接驱动模块：PCB 丝印明确标注 +5V / GND / IN(PWM) 与续流二极管 D1，
+    // 红/黑永久供电线连主板电源 + 4 叶高对比螺旋桨 + 光环 + 实时 3D 转速标签
     const grp = new THREE.Group();
-    grp.position.set(-2.6, 0.0, 8.15);
-    // 模块小板（绿色 PCB，与主板同高平面）
-    const base = new THREE.Mesh(
-      new THREE.BoxGeometry(2.6, 0.14, 3.0),
-      new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.55 })
-    );
-    base.position.y = 0.28;
-    base.castShadow = true;
-    grp.add(base);
-    // 板框白丝印边
+    grp.position.set(-2.6, 0.0, 8.55);
+
+    // 512x512 PCB top silkscreen texture
+    const pcbCv = document.createElement('canvas');
+    pcbCv.width = 512;
+    pcbCv.height = 512;
+    const pctx = pcbCv.getContext('2d');
+    pctx.fillStyle = '#14532d';
+    pctx.fillRect(0, 0, 512, 512);
+    pctx.strokeStyle = '#e2e8f0';
+    pctx.lineWidth = 6;
+    pctx.strokeRect(10, 10, 492, 492);
+    // North header labels aligned along top (negative Z in world)
+    pctx.font = 'bold 26px monospace';
+    pctx.textAlign = 'center';
+    pctx.fillStyle = '#fca5a5';
+    pctx.fillText('+5V', 142, 48);
+    pctx.fillStyle = '#cbd5e1';
+    pctx.fillText('GND', 202, 48);
+    pctx.fillStyle = '#fde047';
+    pctx.fillText('IN(PWM)', 276, 48);
+    // Title & circuit flow
+    pctx.fillStyle = '#f8fafc';
+    pctx.font = 'bold 28px sans-serif';
+    pctx.fillText('直流电机 PWM 驱动模块', 256, 428);
+    pctx.fillStyle = '#86efac';
+    pctx.font = 'bold 21px monospace';
+    pctx.fillText('IN(PWM) → R1 → Q1(开关) → M', 256, 462);
+    pctx.fillStyle = '#fde68a';
+    pctx.font = 'bold 20px sans-serif';
+    pctx.fillText('D1 续流二极管 (反并护管)', 256, 490);
+    const pcbTex = new THREE.CanvasTexture(pcbCv);
+    pcbTex.needsUpdate = true;
+
     const edge = new THREE.Mesh(
-      new THREE.BoxGeometry(2.7, 0.06, 3.1),
+      new THREE.BoxGeometry(3.48, 0.06, 3.48),
       new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 })
     );
     edge.position.y = 0.22;
     grp.add(edge);
-    // 立式直流电机：黑色机壳轴朝上
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.35, metalness: 0.55 });
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.68, 24), bodyMat);
-    body.position.set(0.25, 0.70, 0);
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(3.40, 0.16, 3.40),
+      new THREE.MeshStandardMaterial({ map: pcbTex, roughness: 0.52 })
+    );
+    base.position.y = 0.28;
+    base.castShadow = true;
+    grp.add(base);
+
+    // 3-pin header along north edge (z = -1.55 => world z = 7.00; DCM_IN at x = -0.03 => world x = -2.63)
+    const hdrBlock = new THREE.Mesh(
+      new THREE.BoxGeometry(1.36, 0.16, 0.30),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
+    );
+    hdrBlock.position.set(-0.42, 0.42, -1.55);
+    grp.add(hdrBlock);
+    const pinSpecs = [
+      { x: -0.78, color: 0xef4444 }, // +5V
+      { x: -0.40, color: 0x94a3b8 }, // GND
+      { x: -0.03, color: 0xfacc15 }, // DCM_IN (PWM)
+    ];
+    pinSpecs.forEach(ps => {
+      const pin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.058, 0.058, 0.52, 8),
+        new THREE.MeshStandardMaterial({ color: ps.color, metalness: 0.78, roughness: 0.28 })
+      );
+      pin.position.set(ps.x, 0.56, -1.55);
+      grp.add(pin);
+    });
+
+    // Permanent 3D Red (+5V) and Black (GND) power feed cables from mainboard south edge into module pins
+    const pwrFeeds = [
+      { from: new THREE.Vector3(-3.65, 0.35, 6.20), to: new THREE.Vector3(-3.38, 0.72, 7.00), color: 0xef4444 },
+      { from: new THREE.Vector3(-3.15, 0.35, 6.20), to: new THREE.Vector3(-3.00, 0.72, 7.00), color: 0x1e293b },
+    ];
+    pwrFeeds.forEach(pf => {
+      const mid1 = pf.from.clone().lerp(pf.to, 0.32).add(new THREE.Vector3(0, 0.48, 0));
+      const mid2 = pf.from.clone().lerp(pf.to, 0.68).add(new THREE.Vector3(0, 0.48, 0));
+      const curve = new THREE.CatmullRomCurve3([pf.from, mid1, mid2, pf.to]);
+      const pTube = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 16, 0.048, 8, false),
+        new THREE.MeshStandardMaterial({ color: pf.color, roughness: 0.40 })
+      );
+      this.scene.add(pTube);
+    });
+
+    // Q1 driver transistor (TO-220 dark body + metal heatsink tab) & D1 flyback diode (cylindrical + silver band)
+    const q1Body = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.38, 0.22),
+      new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45 })
+    );
+    q1Body.position.set(-0.92, 0.54, -0.58);
+    grp.add(q1Body);
+    const q1Tab = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.26, 0.06),
+      new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.85, roughness: 0.25 })
+    );
+    q1Tab.position.set(-0.92, 0.74, -0.66);
+    grp.add(q1Tab);
+
+    const d1Body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.10, 0.10, 0.42, 12),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+    );
+    d1Body.rotation.z = Math.PI / 2;
+    d1Body.position.set(-0.88, 0.45, 0.05);
+    grp.add(d1Body);
+    const d1Band = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.105, 0.105, 0.08, 12),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6, roughness: 0.25 })
+    );
+    d1Band.rotation.z = Math.PI / 2;
+    d1Band.position.set(-0.74, 0.45, 0.05);
+    grp.add(d1Band);
+
+    // Upright cylindrical DC motor housing
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.56, 0.56, 0.72, 24),
+      new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.34, metalness: 0.58 })
+    );
+    body.position.set(0.42, 0.72, 0.12);
     body.castShadow = true;
     grp.add(body);
-    // 银色端盖
     const cap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.53, 0.53, 0.08, 24),
-      new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.3, metalness: 0.8 })
+      new THREE.CylinderGeometry(0.57, 0.57, 0.08, 24),
+      new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.28, metalness: 0.82 })
     );
-    cap.position.set(0.25, 0.36, 0);
+    cap.position.set(0.42, 0.38, 0.12);
     grp.add(cap);
-    // 轴 + 水平风扇叶（绕 y 轴旋转，俯视最醒目）
+
+    // Glowing LED speed collar ring around top of DC motor housing
+    const speedRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.64, 0.06, 10, 32),
+      new THREE.MeshStandardMaterial({ color: 0x334155, emissive: 0x000000, emissiveIntensity: 0.0, roughness: 0.3 })
+    );
+    speedRing.rotation.x = Math.PI / 2;
+    speedRing.position.set(0.42, 1.07, 0.12);
+    grp.add(speedRing);
+    this.boardMeshes.dcSpeedRing = speedRing;
+
+    // Motion-blur translucent wind disc at high duty cycles
+    const blurMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false
+    });
+    const blurDisc = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.96, 32), blurMat);
+    blurDisc.rotation.x = -Math.PI / 2;
+    blurDisc.position.set(0.42, 1.21, 0.12);
+    grp.add(blurDisc);
+    this.boardMeshes.dcBlurDisc = blurDisc;
+
+    // 4-blade anti-alias propeller: 1 safety-red reference blade (with white tip) + 3 clean silver/white blades
     const fan = new THREE.Group();
-    fan.position.set(0.25, 1.10, 0);
+    fan.position.set(0.42, 1.15, 0.12);
     const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.06, 0.06, 0.22, 10),
-      new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.85, roughness: 0.25 })
+      new THREE.CylinderGeometry(0.07, 0.07, 0.24, 12),
+      new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.88, roughness: 0.22 })
     );
     shaft.position.y = -0.05;
     fan.add(shaft);
-    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xa16207, emissiveIntensity: 0.35, roughness: 0.4 });
-    for (let i = 0; i < 3; i++) {
-      const ag = (i * 2 * Math.PI) / 3;
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.03, 0.22), bladeMat);
-      blade.position.set(Math.cos(ag) * 0.0, 0.08, 0);
-      blade.rotation.y = ag;
-      // 叶片沿自身径向外移
-      blade.translateX(0.32);
-      fan.add(blade);
+    const hubCap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.20, 0.14, 18),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.55, roughness: 0.25 })
+    );
+    hubCap.position.y = 0.08;
+    fan.add(hubCap);
+
+    const redBladeMat = new THREE.MeshStandardMaterial({
+      color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.45, roughness: 0.30
+    });
+    const whtBladeMat = new THREE.MeshStandardMaterial({
+      color: 0xf1f5f9, emissive: 0x334155, emissiveIntensity: 0.18, roughness: 0.35
+    });
+    for (let i = 0; i < 4; i++) {
+      const ag = (i * Math.PI) / 2;
+      const armGrp = new THREE.Group();
+      armGrp.rotation.y = ag;
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.76, 0.04, 0.24),
+        i === 0 ? redBladeMat : whtBladeMat
+      );
+      blade.position.set(0.48, 0.08, 0);
+      blade.rotation.x = 0.24;
+      armGrp.add(blade);
+      if (i === 0) {
+        const tipStripe = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.046, 0.25),
+          new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.5 })
+        );
+        tipStripe.position.set(0.78, 0.08, 0);
+        tipStripe.rotation.x = 0.24;
+        armGrp.add(tipStripe);
+      }
+      fan.add(armGrp);
     }
     grp.add(fan);
     this.boardMeshes.dcFan = fan;
-    // 驱动三极管示意（黑色小贴片）+ 接线端子排针（东侧两根）
-    const tri = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.12, 0.28),
-      new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4 })
-    );
-    tri.position.set(-0.55, 0.40, -0.55);
-    grp.add(tri);
-    const pinMat = new THREE.MeshStandardMaterial({ color: 0xf5c518, metalness: 0.85, roughness: 0.3 });
-    [-0.28, 0.28].forEach(dx => {
-      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.5, 8), pinMat);
-      pin.position.set(0.25 + dx, 0.55, -1.15);
-      grp.add(pin);
-    });
-    // 输入指示 LED（绿色，转速>2%即亮）
+
+    // Input PWM indicator LED (green)
     const lm = new THREE.Mesh(
-      new THREE.BoxGeometry(0.16, 0.09, 0.13),
+      new THREE.BoxGeometry(0.20, 0.11, 0.16),
       new THREE.MeshStandardMaterial({ color: 0x475569, emissive: 0x000000, emissiveIntensity: 0.0 })
     );
-    lm.position.set(-0.55, 0.40, 0.55);
+    lm.position.set(-0.92, 0.42, 0.68);
     grp.add(lm);
     this.boardMeshes.dcLed = lm;
+
+    // Live floating 3D tachometer sprite (cached 360x76 canvas)
+    const rpmCv = document.createElement('canvas');
+    rpmCv.width = 360;
+    rpmCv.height = 76;
+    this._dcRpmCv = rpmCv;
+    this._dcRpmCtx = rpmCv.getContext('2d');
+    const rpmTex = new THREE.CanvasTexture(rpmCv);
+    rpmTex.needsUpdate = true;
+    this._dcRpmTex = rpmTex;
+    this._dcRpmLastKey = '';
+    const rpmSp = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: rpmTex, transparent: true, depthTest: false, depthWrite: false })
+    );
+    rpmSp.position.set(0.0, 2.25, 1.00);
+    rpmSp.scale.set(3.8, 0.80, 1);
+    rpmSp.renderOrder = 26;
+    grp.add(rpmSp);
+    this.boardMeshes.dcRpmSprite = rpmSp;
+    this._updateDcRpmSprite(0, false, false);
+
     this.scene.add(grp);
     this.dcmAngle = 0;
     this.dcmDuty = 0;
+  }
+
+  _updateDcRpmSprite(dutyFrac, wired, powerOn) {
+    const ctx = this._dcRpmCtx;
+    const cv = this._dcRpmCv;
+    if (!ctx || !cv || !this._dcRpmTex) return;
+    const pct = Math.round((dutyFrac || 0) * 100);
+    const key = `${wired ? 1 : 0}:${powerOn ? 1 : 0}:${pct}`;
+    if (key === this._dcRpmLastKey) return;
+    this._dcRpmLastKey = key;
+
+    let label = '未接 DCM_IN';
+    let bg = 'rgba(30, 41, 59, 0.92)';
+    let border = '#64748b';
+    let fg = '#cbd5e1';
+    if (!powerOn) {
+      label = '电源关闭 · 0 RPM';
+      bg = 'rgba(15, 23, 42, 0.90)';
+      border = '#475569';
+      fg = '#94a3b8';
+    } else if (!wired) {
+      label = '未接 DCM_IN (请接P1.0)';
+      bg = 'rgba(127, 29, 29, 0.92)';
+      border = '#ef4444';
+      fg = '#fecaca';
+    } else if (pct <= 1) {
+      label = 'D=0% · 0.00V · 停转';
+      bg = 'rgba(15, 23, 42, 0.92)';
+      border = '#64748b';
+      fg = '#cbd5e1';
+    } else {
+      const ud = (5.0 * (pct / 100)).toFixed(2);
+      const rpm = Math.round(30 * pct);
+      label = `D=${pct}% · ${ud}V · ${rpm} RPM`;
+      if (pct <= 45) {
+        bg = 'rgba(8, 51, 68, 0.94)';
+        border = '#38bdf8';
+        fg = '#bae6fd';
+      } else if (pct <= 85) {
+        bg = 'rgba(120, 53, 15, 0.94)';
+        border = '#f59e0b';
+        fg = '#fef08a';
+      } else {
+        bg = 'rgba(127, 29, 29, 0.94)';
+        border = '#fb7185';
+        fg = '#ffe4e6';
+      }
+    }
+
+    const r = 16, x = 6, y = 8, w = cv.width - 12, h = cv.height - 16;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    ctx.fillStyle = bg;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = border;
+    ctx.stroke();
+
+    ctx.font = '700 23px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, cv.width / 2, cv.height / 2 + 1, cv.width - 28);
+    this._dcRpmTex.needsUpdate = true;
   }
 
   _createLiveLcd16023D() {
@@ -1079,11 +1410,59 @@ export class DigitalTwinBoard {
     this._needsRender = true;
   }
 
+  _makeCalloutSprite(text, bgColor, borderColor, textColor = '#f8fafc') {
+    const cv = document.createElement('canvas');
+    cv.width = 360;
+    cv.height = 76;
+    const ctx = cv.getContext('2d');
+    const r = 16;
+    const x = 6, y = 8, w = cv.width - 12, h = cv.height - 16;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    ctx.fillStyle = bgColor;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = borderColor;
+    ctx.stroke();
+
+    ctx.font = '700 24px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = textColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, cv.width / 2, cv.height / 2 + 1, cv.width - 28);
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.needsUpdate = true;
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(3.6, 0.76, 1);
+    sp.renderOrder = 25;
+    return sp;
+  }
+
   setGuideHighlightPins(pinIds = []) {
     while (this.guideBeaconGroup.children.length) {
       const ch = this.guideBeaconGroup.children.pop();
       if (ch.geometry) ch.geometry.dispose();
-      if (ch.material) ch.material.dispose();
+      if (ch.material) {
+        if (ch.material.map) ch.material.map.dispose();
+        ch.material.dispose();
+      }
     }
     this.guideBeacons = [];
     if (!Array.isArray(pinIds) || !pinIds.length) {
@@ -1091,25 +1470,41 @@ export class DigitalTwinBoard {
       return;
     }
     const seen = new Set();
-    pinIds.forEach((pid, idx) => {
-      if (!pid || seen.has(pid)) return;
-      seen.add(pid);
-      const anc = this.anchors[pid];
+    pinIds.forEach((rawPid, idx) => {
+      if (!rawPid || seen.has(rawPid)) return;
+      seen.add(rawPid);
+      const isWarn = rawPid.startsWith('!');
+      const pid = isWarn ? rawPid.slice(1) : rawPid;
+      const anc = this.anchors[pid] || (this.jumpers && this.jumpers[pid]);
       if (!anc || !anc.pos) return;
-      const geo = new THREE.RingGeometry(0.22, 0.36, 28);
+      const geo = new THREE.RingGeometry(0.26, 0.44, 28);
+      const isJumper = !this.anchors[pid] && !!(this.jumpers && this.jumpers[pid]);
       const isMcu = /^P[0-3]\.[0-7]$/.test(pid);
+      const ringColor = isWarn ? 0xef4444 : (isJumper ? 0x10b981 : (isMcu ? 0x38bdf8 : 0xf59e0b));
       const mtl = new THREE.MeshBasicMaterial({
-        color: isMcu ? 0x38bdf8 : 0xf59e0b,
+        color: ringColor,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.94,
       });
       const mesh = new THREE.Mesh(geo, mtl);
       mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(anc.pos[0], anc.pos[1] + 0.18, anc.pos[2]);
+      mesh.position.set(anc.pos[0], anc.pos[1] + 0.19, anc.pos[2]);
       mesh.userData.phaseOff = idx * 0.45;
       this.guideBeaconGroup.add(mesh);
       this.guideBeacons.push(mesh);
+
+      const calloutSpec = CALLOUT_LABEL_MAP[rawPid] || CALLOUT_LABEL_MAP[pid];
+      if (calloutSpec) {
+        const sp = this._makeCalloutSprite(
+          calloutSpec.text,
+          calloutSpec.bg,
+          calloutSpec.border,
+          isWarn ? '#fecaca' : '#f8fafc'
+        );
+        sp.position.set(anc.pos[0], anc.pos[1] + calloutSpec.yOff, anc.pos[2]);
+        this.guideBeaconGroup.add(sp);
+      }
     });
     this._needsRender = true;
   }
@@ -1600,6 +1995,10 @@ export class DigitalTwinBoard {
 
   loadPreset(name, opts = {}) {
     if (!opts.silent && (this.ribbons.length || this.looseSingles.length)) this._pushWireHistory();
+    if (this._calloutTimer) {
+      clearTimeout(this._calloutTimer);
+      this._calloutTimer = null;
+    }
     this.currentPreset = name || 'default';
     const def = PRESET_DEFS[name] || PRESET_DEFS.default;
     this.ribbons = def.ribbons.map(r => ({ fromGroup: r[0], toGroup: r[1] }));
@@ -1616,10 +2015,52 @@ export class DigitalTwinBoard {
     if (this.snapRing) this.snapRing.visible = false;
     this.onPinSelect(null);
     this._syncExpandedWires();
+    if (opts.animate) {
+      const animMap = new Map();
+      let staggerIdx = 0;
+      const now = performance.now();
+      this.ribbons.forEach(r => {
+        animMap.set(`R:${r.fromGroup}->${r.toGroup}`, { startMs: now + staggerIdx * 420, durMs: 760, playSound: !opts.silent });
+        staggerIdx++;
+      });
+      this.looseSingles.forEach(w => {
+        animMap.set(`S:${w.from}->${w.to}`, { startMs: now + staggerIdx * 360, durMs: 680, playSound: !opts.silent });
+        staggerIdx++;
+      });
+      this._pendingWireAnimKeys = animMap.size ? animMap : null;
+    }
     this._rebuildWires3D();
+    this._pendingWireAnimKeys = null;
+    if (opts.showCallouts && PRESET_CALLOUT_PINS[name]) {
+      this.setGuideHighlightPins(PRESET_CALLOUT_PINS[name]);
+      if (opts.calloutDurationMs) {
+        this._calloutTimer = setTimeout(() => {
+          this.setGuideHighlightPins([]);
+          this._calloutTimer = null;
+        }, opts.calloutDurationMs);
+      }
+    } else if (!opts.keepBeacons) {
+      this.setGuideHighlightPins([]);
+    }
     this._refreshVisualStates();
     if (!opts.silent) {
       this.onWiresChanged(this.wires, this.ribbons, { action: 'preset', preset: name });
+    }
+  }
+
+  playPresetWiringDemo(name) {
+    const preset = PRESET_DEFS[name] ? name : (this.currentPreset || 'default');
+    if (['clock_basic', 'clock_3084', 'pwm_dc', 'stepper_p1'].includes(preset)) {
+      this.setJ21Latch(true);
+    }
+    this.loadPreset('clear', { silent: true });
+    this.loadPreset(preset, { animate: true, showCallouts: true });
+    if (preset === 'clock_3084' || preset === 'clock_basic') {
+      this.flyToCamera([0.2, 23.5, 14.2], [-0.4, 0.2, 0.2], 620);
+    } else if (preset === 'pwm_dc') {
+      this.flyToCamera([-2.4, 14.5, 16.5], [-2.4, 0.3, 3.2], 620);
+    } else if (preset === 'stepper_p1') {
+      this.flyToCamera([-5.8, 17.8, 12.2], [-6.4, 0.3, -1.0], 620);
     }
   }
 
@@ -1997,10 +2438,14 @@ export class DigitalTwinBoard {
       const mid1 = p1.clone().lerp(p2, 0.28).add(new THREE.Vector3(0, archH, 0));
       const mid2 = p1.clone().lerp(p2, 0.72).add(new THREE.Vector3(0, archH, 0));
       const curve = new THREE.CatmullRomCurve3([p1, mid1, mid2, p2]);
-      const tubeGeo = new THREE.TubeGeometry(curve, 24, 0.056, 8, false);
+      const isBuzz = w.from === 'BUZZ_IN' || w.to === 'BUZZ_IN';
+      const isMotorLead = isBuzz || w.from === 'DCM_IN' || w.to === 'DCM_IN';
+      const tubeRadius = isMotorLead ? 0.068 : 0.056;
+      const tubeGeo = new THREE.TubeGeometry(curve, 24, tubeRadius, 8, false);
       const sinAnim = animMap ? animMap.get(`S:${w.from}->${w.to}`) : null;
       if (sinAnim && tubeGeo.index) tubeGeo.setDrawRange(0, 0);
-      const tubeMat = new THREE.MeshStandardMaterial({ color: w.color, roughness: 0.34 });
+      const wireColor = isBuzz ? 0xff6b00 : w.color;
+      const tubeMat = new THREE.MeshStandardMaterial({ color: wireColor, roughness: 0.34 });
       const tube = new THREE.Mesh(tubeGeo, tubeMat);
       tube.castShadow = true;
       tube.userData.wirePair = [w.from, w.to];
@@ -2491,7 +2936,8 @@ export class DigitalTwinBoard {
     if (this.boardMeshes.stepperRotor) {
       this.boardMeshes.stepperRotor.rotation.y = -(this.stepperAngleDeg * Math.PI) / 180.0;
     }
-    // 8b. DC Motor: PWM duty on DCM_IN -> fan spin speed (duty 0=停转, 1=全速)
+    this.lastStepperNib = lastCoilNib;
+    // 8b. DC Motor: PWM duty on DCM_IN -> live speed collar, tachometer sprite & smooth velocity target
     const dcmWired = this._resolveMcuSourcesForTarget('DCM_IN').length > 0;
     let dcmHi = 0, dcmN = 0, dcmLvl = 0;
     if (dbg && dcmWired && this.powerOn) {
@@ -2506,14 +2952,35 @@ export class DigitalTwinBoard {
     } else {
       this.dcmDuty = 0;
     }
-    // 平滑启停（惯性近似）：转速向目标占空比渐变，帧率约 40fps 时系数 0.08
-    this._dcmVel = (this._dcmVel || 0) + ((dcmLvl) - (this._dcmVel || 0)) * 0.08;
-    if (this.boardMeshes.dcFan) {
-      this.dcmAngle = (this.dcmAngle + this._dcmVel * 0.85) % (Math.PI * 2);
-      this.boardMeshes.dcFan.rotation.y = -this.dcmAngle;
+    this._dcmVel = (this._dcmVel || 0) + (dcmLvl - (this._dcmVel || 0)) * 0.14;
+    if (dcmLvl === 0 && this._dcmVel < 0.01) this._dcmVel = 0;
+    if (this.boardMeshes.dcSpeedRing && this.boardMeshes.dcSpeedRing.material) {
+      const pct = Math.round(this.dcmDuty * 100);
+      const rm = this.boardMeshes.dcSpeedRing.material;
+      if (!this.powerOn || !dcmWired || pct <= 1) {
+        rm.color.setHex(0x334155);
+        rm.emissive.setHex(0x000000);
+        rm.emissiveIntensity = 0.0;
+      } else if (pct <= 45) {
+        rm.color.setHex(0x38bdf8);
+        rm.emissive.setHex(0x0284c7);
+        rm.emissiveIntensity = 1.6;
+      } else if (pct <= 85) {
+        rm.color.setHex(0xf59e0b);
+        rm.emissive.setHex(0xd97706);
+        rm.emissiveIntensity = 2.4;
+      } else {
+        rm.color.setHex(0xf43f5e);
+        rm.emissive.setHex(0xe11d48);
+        rm.emissiveIntensity = 3.2;
+      }
     }
+    if (this.boardMeshes.dcBlurDisc && (!this.powerOn || !dcmWired || (this._dcmVel || 0) <= 0.45)) {
+      this.boardMeshes.dcBlurDisc.material.opacity = 0.0;
+    }
+    this._updateDcRpmSprite(this.dcmDuty, dcmWired, this.powerOn);
     if (this.boardMeshes.dcLed && this.boardMeshes.dcLed.material) {
-      const on = dbg && dcmWired && dcmLvl > 0.02;
+      const on = dbg && dcmWired && this.powerOn && dcmLvl > 0.02;
       this.boardMeshes.dcLed.material.color.setHex(on ? 0x4ade80 : 0x475569);
       this.boardMeshes.dcLed.material.emissive.setHex(on ? 0x16a34a : 0x000000);
       this.boardMeshes.dcLed.material.emissiveIntensity = on ? 2.8 : 0.0;
@@ -2679,7 +3146,7 @@ export class DigitalTwinBoard {
       out.push({
         level: stepWiredCnt === 4 ? 'ok' : 'warn',
         text: stepWiredCnt === 4
-          ? '步进电机已接通：4 路相序线 (STEP_A~D) 驱动转子（驱动以实板丝印 ULN2003D / TC1117 为准）。'
+          ? '步进电机已接通：4 路相序线 (STEP_A~D) 驱动转子（驱动芯片以实板丝印为准，如单极 ULN2003D / 双极 H 桥）。'
           : `步进电机仅接通 ${stepWiredCnt}/4 相输入 (STEP_A~D)，缺相将导致步进抖动或停转。`
       });
     }
@@ -2747,11 +3214,24 @@ export class DigitalTwinBoard {
 
   _animate() {
     requestAnimationFrame(() => this._animate());
+    const nowMs = performance.now();
+    const dtSec = Math.min(0.05, Math.max(0.001, (nowMs - (this._lastAnimMs || nowMs)) / 1000));
+    this._lastAnimMs = nowMs;
     // Power-saving idle/hidden gating: zero GPU work when browser tab or 3D pane is hidden!
     if (document.hidden || !this.mountEl || this.mountEl.clientWidth === 0 || this.mountEl.clientHeight === 0) {
       return;
     }
     let activeAnim = false;
+    if (this.boardMeshes.dcFan && this.powerOn && (this._dcmVel || 0) > 0.005) {
+      activeAnim = true;
+      const v = Math.min(1, Math.max(0, this._dcmVel));
+      const omega = 2.0 * v + 23.0 * v * v;
+      this.dcmAngle = (this.dcmAngle + omega * dtSec) % (Math.PI * 2);
+      this.boardMeshes.dcFan.rotation.y = -this.dcmAngle;
+      if (this.boardMeshes.dcBlurDisc && this.boardMeshes.dcBlurDisc.material) {
+        this.boardMeshes.dcBlurDisc.material.opacity = v > 0.45 ? Math.min(0.36, (v - 0.45) * 0.65) : 0.0;
+      }
+    }
     if (this._camAnim) {
       activeAnim = true;
       const p = Math.min(1, (performance.now() - this._camAnim.startTime) / this._camAnim.dur);

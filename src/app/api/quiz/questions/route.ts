@@ -11,16 +11,14 @@ import {
 import { getDataProvenance } from '@/lib/env';
 import { requireClassroomApiAccess } from '@/lib/classroom-access';
 import { quizExamScope } from '@/lib/exam-scope';
+import type { CourseCode } from '@/lib/course-scope';
 
-// 期末直通口径：2026 秋红线对 0872/3084 一致（第1~6章核心+串口+CD4051/DAC0832/ADC0809+LED/按键），
-// 不再按课程隔离；平台单元4/9/10与题面命中拓展词的题默认隐藏，?ext=1 时放行。
-// 固定题集（专项/期末样板/AI素养）按课程情境手工命制，不做二次过滤。
 function quizScopeText(question: Question): string {
   return question.type === 'code-completion' ? `${question.questionText}\n${question.code}` : question.questionText;
 }
 
-function isExamQuestion(question: Question): boolean {
-  return quizExamScope(question.chapter, quizScopeText(question)) === 'exam';
+function isExamQuestion(question: Question, course: CourseCode | null): boolean {
+  return quizExamScope(question.chapter, quizScopeText(question), course) === 'exam';
 }
 
 export async function GET(request: Request): Promise<NextResponse> {
@@ -33,6 +31,8 @@ export async function GET(request: Request): Promise<NextResponse> {
   const chapterRaw = searchParams.get('chapter');
   const chapter = chapterRaw === null ? null : Number(chapterRaw);
   const includeExtension = searchParams.get('ext') === '1';
+  const courseParam = searchParams.get('course');
+  const course: CourseCode | null = courseParam === '3084' || courseParam === '0872' ? courseParam : null;
 
   if (topic !== null && topic !== ADDRESSING_TOPIC_ID && topic !== AI_LITERACY_TOPIC_ID && topic !== FINAL_OBJECTIVE_TOPIC_ID) {
     return NextResponse.json({ error: '测评主题不存在' }, { status: 400 });
@@ -82,7 +82,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
   if (examFilterable && !includeExtension) {
     const before = selected.length;
-    selected = selected.filter(isExamQuestion);
+    selected = selected.filter((q) => isExamQuestion(q, course));
     extensionHidden = before - selected.length;
   }
 

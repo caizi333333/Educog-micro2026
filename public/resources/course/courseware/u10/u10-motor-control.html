@@ -1,0 +1,1691 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<link rel="icon" href="data:,"/>
+<title>第10章 电机控制与外部电路｜交互演示台（3084 · 80C51）</title>
+<script>(function(){try{var t=localStorage.getItem("mcu-ui-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<style>
+:root{
+  --bg:#070a0d;--bg-grad1:rgba(22,209,223,.11);--bg-grad2:rgba(246,187,49,.09);
+  --panel:#111722;--panel2:#162030;--card-in:#0b111a;
+  --fg:#f1f5f9;--muted:#94a3b8;--line:rgba(255,255,255,.11);--line-strong:#2b3a4f;
+  --accent:#ff9445;--cyan:#38bdf8;--cyan-fg:#7dd3fc;--ok:#34d399;--ok-fg:#bbf7d0;
+  --bad:#f43f5e;--bad-fg:#fecdd3;--amber:#fbbf24;--amber-fg:#fde68a;
+  --callout-bg:rgba(255,148,69,.09);--callout-bd:rgba(255,148,69,.34);--callout-fg:#ffe2c6;
+  --ok-bg:rgba(52,211,153,.10);--ok-bd:rgba(52,211,153,.38);
+  --bad-bg:rgba(244,63,94,.13);--bad-bd:rgba(244,63,94,.46);
+  --cy-bg:rgba(56,189,248,.11);--cy-bd:rgba(56,189,248,.38);--cy-fg:#bae6fd;
+  --cv-bg:#070c13;--code-bg:#080c12;--code-fg:#fde68a;
+  --fs:Inter,"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+  --fm:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+}
+html[data-theme="light"]{
+  --bg:#eef3f9;--bg-grad1:rgba(2,132,199,.08);--bg-grad2:rgba(217,119,6,.06);
+  --panel:#ffffff;--panel2:#f8fafc;--card-in:#f1f5f9;
+  --fg:#0f172a;--muted:#475569;--line:#d5dfec;--line-strong:#cbd5e1;
+  --accent:#ea580c;--cyan:#0284c7;--cyan-fg:#0369a1;--ok:#059669;--ok-fg:#065f46;
+  --bad:#e11d48;--bad-fg:#9f1239;--amber:#d97706;--amber-fg:#92400e;
+  --callout-bg:#fff7ed;--callout-bd:#fdba74;--callout-fg:#9a3412;
+  --ok-bg:#ecfdf5;--ok-bd:#6ee7b7;--ok-fg:#065f46;
+  --bad-bg:#fff1f2;--bad-bd:#fda4af;--bad-fg:#9f1239;
+  --cy-bg:#f0f9ff;--cy-bd:#7dd3fc;--cy-fg:#0c4a6e;
+  --cv-bg:#f8fbff;--code-bg:#f1f5f9;--code-fg:#b45309;
+}
+*{box-sizing:border-box}
+html,body{
+  margin:0;background:var(--bg);
+  background-image:
+    radial-gradient(circle at 12% 8%,var(--bg-grad1),transparent 30rem),
+    radial-gradient(circle at 88% 14%,var(--bg-grad2),transparent 26rem);
+  background-attachment:fixed;
+  color:var(--fg);font:15px/1.6 var(--fs);
+  -webkit-font-smoothing:antialiased;
+}
+body.z1{zoom:1.12}
+body.z2{zoom:1.24}
+body.kp-embed .top-bar,body.kp-embed .foot-note{display:none!important}
+body.kp-embed .wrap{padding-top:10px}
+
+.wrap{max-width:1280px;margin:0 auto;padding:18px 18px 46px}
+
+/* Header & Classroom Toolbar */
+.top-bar{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.top-left{flex:1 1 520px}
+.eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.tag{padding:2px 10px;border-radius:999px;border:1px solid var(--cy-bd);background:var(--cy-bg);color:var(--cyan-fg);font-weight:700;font-size:12px}
+.tag.warn{border-color:var(--callout-bd);background:var(--callout-bg);color:var(--amber-fg)}
+.tag.ok{border-color:var(--ok-bd);background:var(--ok-bg);color:var(--ok-fg)}
+.tag.bad{border-color:var(--bad-bd);background:var(--bad-bg);color:var(--bad-fg)}
+h1{
+  font-size:26px;font-weight:800;margin:8px 0 4px;letter-spacing:-.3px;
+  background-image:linear-gradient(135deg,#38bdf8,#34d399 48%,#fbbf24);
+  background-clip:text;-webkit-background-clip:text;color:transparent;
+}
+html[data-theme="light"] h1{
+  background-image:linear-gradient(135deg,#0369a1,#047857 50%,#b45309);
+}
+.sub{color:var(--muted);margin:0;font-size:14.2px}
+.sub strong{color:var(--fg)}
+
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.tb-group{
+  display:inline-flex;align-items:center;gap:4px;padding:4px;
+  border:1px solid var(--line);border-radius:10px;background:var(--panel);
+}
+.tb-btn{
+  border:1px solid transparent;border-radius:7px;background:transparent;
+  color:var(--muted);padding:5px 10px;font:700 12.5px var(--fs);cursor:pointer;transition:all .14s;
+}
+.tb-btn:hover{color:var(--fg);background:var(--panel2)}
+.tb-btn.on{background:var(--cy-bg);border-color:var(--cy-bd);color:var(--cyan-fg)}
+
+/* Tabs */
+.tabs{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px;
+  border:1px solid var(--line);border-radius:12px;background:var(--panel);
+  box-shadow:0 8px 24px rgba(0,0,0,.14);
+}
+.tab{
+  min-height:52px;border:1px solid transparent;border-radius:8px;background:transparent;
+  color:var(--muted);font:700 13.8px var(--fs);cursor:pointer;padding:6px 8px;
+  transition:all .15s;text-align:center;
+}
+.tab:hover{color:var(--fg);background:var(--panel2)}
+.tab small{display:block;font-weight:500;font-size:11.5px;opacity:.85;margin-top:2px}
+.tab[aria-selected=true]{background:var(--callout-bg);border-color:var(--callout-bd);color:var(--accent)}
+.pane{display:none;margin-top:16px}
+.pane.on{display:block}
+
+/* POE Bar */
+.poe-bar{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px;
+}
+.poe-step{
+  border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 11px;font-size:12.8px;
+}
+.poe-step b{display:block;font-size:11.5px;font-family:var(--fm);color:var(--cyan-fg);margin-bottom:2px}
+
+.grid-2{display:grid;grid-template-columns:1.12fr .88fr;gap:14px}
+.grid-eq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:15px 16px;margin-bottom:14px;box-shadow:0 8px 24px rgba(0,0,0,.15);
+}
+.card h2{
+  margin:0 0 10px;font-size:16.8px;color:var(--fg);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+}
+.callout{
+  background:var(--callout-bg);border:1px solid var(--callout-bd);
+  border-radius:9px;padding:10px 12px;color:var(--callout-fg);font-size:13.6px;margin:8px 0;
+}
+.callout.ok{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--ok-fg)}
+.callout.bad{background:var(--bad-bg);border-color:var(--bad-bd);color:var(--bad-fg)}
+.callout.cyan{background:var(--cy-bg);border-color:var(--cy-bd);color:var(--cy-fg)}
+
+.btn-row{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.btn{
+  border:1px solid var(--line-strong);background:var(--panel2);color:var(--fg);border-radius:8px;
+  padding:7px 12px;font:700 13px var(--fs);cursor:pointer;transition:all .14s;
+  display:inline-flex;align-items:center;gap:5px;text-decoration:none;
+}
+.btn:hover{border-color:var(--cyan)}
+.btn.on,.btn.pri{background:var(--callout-bg);border-color:var(--accent);color:var(--accent)}
+.btn.danger{background:var(--bad-bg);border-color:var(--bad);color:var(--bad-fg)}
+.btn.ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok-fg)}
+.btn.cyan{background:var(--cy-bg);border-color:var(--cyan);color:var(--cyan-fg)}
+
+.mono{font-family:var(--fm)}
+code{background:var(--code-bg);border:1px solid var(--line-strong);border-radius:4px;padding:1px 5px;color:var(--code-fg);font-family:var(--fm);font-size:12.6px}
+.cv-box{
+  background:var(--cv-bg);border:1px solid var(--line-strong);border-radius:10px;padding:8px;
+  display:flex;flex-direction:column;align-items:center;
+}
+canvas{display:block;max-width:100%;height:auto}
+
+table.cmp{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+table.cmp th,table.cmp td{border:1px solid var(--line-strong);padding:7px 9px;text-align:left;vertical-align:top}
+table.cmp th{background:var(--panel2);color:var(--cyan-fg);font-weight:700}
+
+.asm-box{
+  background:var(--code-bg);border:1px solid var(--line-strong);border-radius:8px;padding:10px 12px;
+  font-family:var(--fm);font-size:12.6px;line-height:1.58;color:var(--fg);overflow-x:auto;
+}
+.asm-ln{padding:2px 7px;border-left:3px solid transparent;border-radius:3px;transition:background .15s}
+.asm-ln.hi{background:var(--callout-bg);border-left-color:var(--accent);font-weight:700}
+.asm-ln.live-phase{background:var(--cy-bg);border-left-color:var(--cyan);font-weight:700}
+
+.metric-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.metric{background:var(--card-in);border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;text-align:center}
+.metric .k{font-size:11.5px;color:var(--muted)}
+.metric .v{font-family:var(--fm);font-size:18px;font-weight:800;color:var(--amber);margin-top:2px}
+
+.step-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.step-cell{
+  border:1px solid var(--line-strong);background:var(--card-in);border-radius:8px;padding:7px 6px;
+  text-align:center;font-family:var(--fm);font-size:12.5px;color:var(--muted);cursor:pointer;transition:all .14s;
+}
+.step-cell:hover{border-color:var(--cyan);color:var(--fg)}
+.step-cell.on{background:var(--callout-bg);border-color:var(--amber);color:var(--amber-fg);font-weight:800;transform:translateY(-1px)}
+
+/* P1 LED indicator strip */
+.p1-strip{
+  display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-top:8px;
+  background:var(--card-in);border:1px solid var(--line-strong);border-radius:9px;padding:8px;
+}
+.p1-bit{display:flex;flex-direction:column;align-items:center;gap:4px;font-family:var(--fm);font-size:11px;color:var(--muted)}
+.p1-led{width:14px;height:14px;border-radius:50%;background:#1e293b;border:1px solid #475569;transition:all .14s}
+html[data-theme="light"] .p1-led{background:#cbd5e1;border-color:#94a3b8}
+.p1-led.on{background:#ef4444;border-color:#fca5a5;box-shadow:0 0 8px rgba(239,68,68,.75)}
+
+/* Pre-power safety checklist */
+.chk-list{display:flex;flex-direction:column;gap:7px;margin:8px 0}
+.chk-item{
+  display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border-radius:8px;
+  border:1px solid var(--line-strong);background:var(--card-in);cursor:pointer;font-size:13.3px;
+}
+.chk-item input{margin-top:3px;width:16px;height:16px;accent-color:var(--ok);cursor:pointer}
+.chk-item.done{border-color:var(--ok-bd);background:var(--ok-bg);color:var(--ok-fg)}
+
+/* Quiz */
+.q-card{border:1px solid var(--line-strong);background:var(--card-in);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.q-stem{font-weight:700;margin-bottom:8px;color:var(--fg)}
+.q-opt{
+  display:block;width:100%;text-align:left;margin:5px 0;padding:8px 11px;border-radius:8px;
+  border:1px solid var(--line-strong);background:var(--panel);color:var(--fg);
+  font:600 13.4px var(--fs);cursor:pointer;transition:border-color .14s;
+}
+.q-opt:hover{border-color:var(--cyan)}
+.q-opt.ok{border-color:var(--ok);background:var(--ok-bg);color:var(--ok-fg)}
+.q-opt.bad{border-color:var(--bad);background:var(--bad-bg);color:var(--bad-fg)}
+.q-exp{margin-top:6px;font-size:12.8px;color:var(--ok-fg);display:none}
+.q-exp.on{display:block}
+
+.foot-note{margin-top:14px;font-size:12.2px;color:var(--muted);text-align:center}
+
+@media(max-width:920px){
+  .tabs,.poe-bar{grid-template-columns:repeat(2,1fr)}
+  .grid-2,.grid-eq{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top-bar">
+    <div class="top-left">
+      <div class="eyebrow">
+        <span class="tag">第 10 章 · 常用外部电路控制程序的设计</span>
+        <span class="tag warn">3084 机电主线 · 配套实验八</span>
+        <span>80C51 / AT89C51（12 MHz · TTL 5V）</span>
+      </div>
+      <h1>电机控制与外部电路交互演示台</h1>
+      <p class="sub">把第 10 章核心物理机理拆成课堂现场实验：<strong>① 续流钳位 &amp; 光耦双电源隔离</strong> · <strong>② PWM 惯性调速 &amp; H 桥 Q1–Q4 红线</strong> · <strong>③ 步进错齿磁链 &amp; 代码/报告双表</strong>。</p>
+    </div>
+    <div class="toolbar">
+      <div class="tb-group" aria-label="投影主题">
+        <button class="tb-btn" id="btnThemeToggle" title="切换深色/浅色投影模式">☀ 浅色投影模式</button>
+      </div>
+      <div class="tb-group" aria-label="字号缩放">
+        <button class="tb-btn on" data-zoom="z0">标准</button>
+        <button class="tb-btn" data-zoom="z1">大号</button>
+        <button class="tb-btn" data-zoom="z2">投影特大</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-tab="t1"><span>① 开关量与隔离保护</span><small>10.1 续流示波器 · 光耦双电源</small></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="t2"><span>② 直流 PWM 与 H 桥</span><small>10.2 惯性风扇 · Q1–Q4 防直通</small></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="t3"><span>③ 步进错齿与拍序</span><small>10.3 三套拍码 · P1 LED 灯条</small></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="t4"><span>④ 实板接线与快测</span><small>接线 SVG · 6项通电自检 · 5题</small></button>
+  </div>
+
+  <!-- TAB 1 -->
+  <section class="pane on" id="t1">
+    <div class="poe-bar">
+      <div class="poe-step"><b>1. 预测 Predict</b>若拆掉续流二极管 D1，切断 Q1 瞬间集电极电压会怎样？</div>
+      <div class="poe-step"><b>2. 操作 Operate</b>点击「拆掉 D1」再按「切断开关 Q1」，观察右图波形。</div>
+      <div class="poe-step"><b>3. 观察 Observe</b>带 D1 时钳位在 5.7V；拆掉后瞬间飙升至 +120V 高压尖峰。</div>
+      <div class="poe-step"><b>4. 解释 Explain</b>电感电流不能突变，D1 为感性储能提供闭合续流释放通道。</div>
+    </div>
+    <div class="grid-2">
+      <div>
+        <div class="card">
+          <h2>
+            <span>🔌 续流二极管 D1 防击穿 + 实时示波器 <i>V</i><sub>C</sub>(<i>t</i>)</span>
+            <span class="tag ok mono" id="flyStatusTag">D1 保护：已接入</span>
+          </h2>
+          <div class="cv-box">
+            <canvas id="cvFlyback" width="560" height="290"></canvas>
+          </div>
+          <div class="btn-row">
+            <button class="btn ok on" id="btnFlyD1On">✅ 接入续流二极管 D1</button>
+            <button class="btn danger" id="btnFlyD1Off">⚠ 拆掉 D1（看高压尖峰）</button>
+            <button class="btn pri" id="btnFlySwitch">⚡ 切断开关 Q1（看截止瞬间）</button>
+            <button class="btn" id="btnFlyReset">↺ 复位导通</button>
+          </div>
+          <div class="callout ok" id="flyFeedback">
+            当前已反并续流二极管 D1：Q1 截止瞬间，电感感应电动势（上负下正）经 <strong>D1 形成闭合续流回路</strong>，右侧示波器显示集电极电压被安全钳位在 <code>VCC + 0.7V = 5.7V</code>。
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>🔦 光电耦合器（4N25 / PC817）“双电源独立”隔离实验</span>
+            <span class="tag ok mono" id="optoTag">独立双电源 · 隔离有效</span>
+          </h2>
+          <div class="cv-box">
+            <canvas id="cvOpto" width="560" height="210"></canvas>
+          </div>
+          <div class="btn-row">
+            <button class="btn ok on" id="btnOptoIso">✅ 独立双电源（VCC1/VCC2 分离）</button>
+            <button class="btn danger" id="btnOptoShared">⚠ 误接共地（GND1 接 GND2）</button>
+            <button class="btn pri" id="btnOptoSurge">⚡ 注入强电电网浪涌</button>
+            <button class="btn cyan" id="btnOptoSig">🔁 切换 P1.0 输出</button>
+          </div>
+          <div class="callout ok" id="optoFeedback">
+            光耦靠“电 → 光 → 电”传递控制信号：<strong>VCC1/GND1（单片机侧）与 VCC2/GND2（电机强电侧）必须两套电源完全独立</strong>。浪涌干扰遇到光隔离带会被彻底阻断。
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>🛡️ 为什么单片机不能直接驱动电机？</span></h2>
+        <div class="callout cyan">
+          <strong>两大工程难题：</strong><br/>
+          1. <strong>驱动电流不够</strong>：80C51 口线灌电流仅几 mA～十几个 mA，拖不动几百 mA 级线圈与电枢；<br/>
+          2. <strong>感性反峰与强电串扰</strong>：线圈断电瞬间的反电动势与电机换向火花会令 MCU 死机、复位或烧穿 I/O 口。
+        </div>
+        <table class="cmp">
+          <thead><tr><th>开关器件</th><th>导通/隔离特性</th><th>典型应用与电路红线</th></tr></thead>
+          <tbody>
+            <tr><td><strong>电磁继电器</strong></td><td>机械触点，强弱电物理断开</td><td>直流线圈旁必须<strong>反并续流二极管 D1</strong>，防三极管被反压击穿</td></tr>
+            <tr><td><strong>固态继电器 SSR</strong></td><td>光耦 + 双向可控硅，无触点火花</td><td>交流常用<strong>过零触发型</strong>；输出端加 RC（100Ω+0.1μF）吸收尖峰</td></tr>
+            <tr><td><strong>大功率 MOSFET</strong></td><td>压控型，导通内阻极低（毫欧级）</td><td>高速直流 PWM 首选；大功率时需推挽或专用栅极驱动抬升开启速度</td></tr>
+            <tr><td><strong>双向可控硅 TRIAC</strong></td><td>交流全波导通，过零自然关断</td><td>需配<strong>过零检测</strong>同步电路及触发脉冲（幅值 &gt;4V，脉宽 &gt;20μs）</td></tr>
+          </tbody>
+        </table>
+        <div class="callout" style="margin-top:12px">
+          <strong>课堂口诀：</strong>继电器线圈并二极管（阴极接正电源），光耦两侧切忌共电源共地，大电流用三极管/MOSFET/H 桥扩流。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2 -->
+  <section class="pane" id="t2">
+    <div class="poe-bar">
+      <div class="poe-step"><b>1. 预测 Predict</b>占空比从 30% 升至 70%，平均电压与转速怎么变？</div>
+      <div class="poe-step"><b>2. 操作 Operate</b>点击「70% 加速」，再试探 H 桥「同侧直通 (Q1+Q3)」。</div>
+      <div class="poe-step"><b>3. 观察 Observe</b>电风扇惯性平滑加速、D11 变亮、汇编高/低电平比例对调。</div>
+      <div class="poe-step"><b>4. 解释 Explain</b>开关管全通全断发热极小；同侧上下管齐通直接短路电源。</div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>
+          <span>⚡ 直流电机 PWM 调速（同步 D11 亮度 + 机械惯性 + 汇编追踪）</span>
+          <span class="tag mono" id="pwmBadge">D = 30% · 900 RPM</span>
+        </h2>
+        <div class="grid-eq" style="gap:10px;align-items:stretch">
+          <div class="cv-box">
+            <canvas id="cvPwmWave" width="340" height="185"></canvas>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">红虚线：等效平均电压 <i>U</i><sub>d</sub> = <i>U</i><sub>max</sub> · <i>t</i><sub>1</sub> / <i>T</i></div>
+          </div>
+          <div class="cv-box">
+            <canvas id="cvDcFan" width="240" height="185"></canvas>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">带惯性缓冲的 4 叶参照转子（防频闪失真）</div>
+          </div>
+        </div>
+        <div class="metric-strip">
+          <div class="metric"><div class="k">占空比 D = t1 / T</div><div class="v" id="mDuty">30%</div></div>
+          <div class="metric"><div class="k">平均电压 Ud (5V)</div><div class="v" id="mVolt">1.50 V</div></div>
+          <div class="metric"><div class="k">稳定目标转速</div><div class="v" id="mRpm">900 RPM</div></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" data-pwm="0">0% 停转</button>
+          <button class="btn on" data-pwm="30">30% 慢转(原代码)</button>
+          <button class="btn" data-pwm="50">50% 中速</button>
+          <button class="btn" data-pwm="70">70% 加速</button>
+          <button class="btn" data-pwm="100">100% 全速</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin:6px 0">
+          <span class="mono" style="font-size:12.5px;color:var(--muted)">连续调节 D：</span>
+          <input type="range" id="rngPwm" min="0" max="100" step="10" value="30" style="flex:1;accent-color:var(--accent)"/>
+        </div>
+        <div class="asm-box" id="pwmCodeBox">
+          <div class="asm-ln" id="pwmCmdSet">MAIN:   SETB  P1.0            ; 开关管全导通 + D11 同步点亮</div>
+          <div class="asm-ln hi" id="pwmLnHi">        MOV   22H, #3         ; 高电平持续 3 份 DELAY0</div>
+          <div class="asm-ln" id="pwmWaitHi">DELAY1: LCALL DELAY0 / DJNZ 22H, DELAY1</div>
+          <div class="asm-ln" id="pwmCmdClr">        CLR   P1.0            ; 开关管彻底截止（续流释放）</div>
+          <div class="asm-ln hi" id="pwmLnLo">        MOV   23H, #7         ; 低电平持续 7 份 DELAY0</div>
+          <div class="asm-ln" id="pwmWaitLo">DELAY2: LCALL DELAY0 / DJNZ 23H, DELAY2 / LJMP MAIN</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>🔀 H 桥四管可逆驱动与“严禁同侧直通”红线</span>
+          <span class="tag ok mono" id="hbTag">状态：正转 (Q1+Q4)</span>
+        </h2>
+        <div class="cv-box">
+          <canvas id="cvHBridge" width="440" height="275"></canvas>
+        </div>
+        <div class="btn-row">
+          <button class="btn ok on" id="hbFwd">▶ 正转 (Q1+Q4)</button>
+          <button class="btn cyan" id="hbRev">◀ 反转 (Q2+Q3)</button>
+          <button class="btn" id="hbOff">⏸ 滑行 (全断)</button>
+          <button class="btn" id="hbBrake">🛑 能耗制动 (Q3+Q4)</button>
+          <button class="btn danger" id="hbShort">💥 同侧直通 (Q1+Q3)</button>
+        </div>
+        <div class="callout ok" id="hbExplain">
+          <strong>标准编号约定（左上 Q1 / 左下 Q3，右上 Q2 / 右下 Q4）：</strong>正转时对角管 Q1 + Q4 导通，电流自左向右流经电枢 M；换向先全断留死区，再开 Q2 + Q3。
+        </div>
+        <div class="callout cyan" style="margin-bottom:0">
+          <strong>为什么用 PWM 而不是 D/A 降压？</strong>线性降压把多余压降耗散在三极管上发热严重；PWM 让开关管要么全导通（<i>V</i><sub>CE</sub> ≈ 0.2V）、要么全截止（<i>I</i> = 0），功率转换效率通常超过 85%。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3 -->
+  <section class="pane" id="t3">
+    <div class="poe-bar">
+      <div class="poe-step"><b>1. 预测 Predict</b>切到「三相六拍」，观察 6 个定子磁极与 4 个转子齿怎么对齐？</div>
+      <div class="poe-step"><b>2. 操作 Operate</b>切换三种模式、点击拍码格单拍定位，或把拍速拉快看失步提示。</div>
+      <div class="poe-step"><b>3. 观察 Observe</b>每次换拍定子磁链跳格吸引错位转子齿；正反转仅取决于查表顺序。</div>
+      <div class="poe-step"><b>4. 解释 Explain</b>上机代码（09/0A/06/05H）针对双极 H 桥，报告八拍针对单极四相。</div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>
+          <span>🧲 步进电机“错齿旋转”物理模型 + 8 位 P1 LED 条</span>
+          <span class="tag mono" id="stepHeadTag">转角 0° · 第 1/4 拍</span>
+        </h2>
+        <div class="cv-box">
+          <canvas id="cvStepper" width="560" height="310"></canvas>
+        </div>
+        <div class="p1-strip" id="p1Strip" aria-label="P1 口 LED 实时状态"></div>
+        <div class="btn-row">
+          <button class="btn on" data-smode="bipolar4">双极四拍（代码：09/0A/06/05H）</button>
+          <button class="btn" data-smode="unipolar8">四相八拍（报告：40/60/20/30…）</button>
+          <button class="btn" data-smode="three6">三相六拍（教材错齿：A→AB→B…）</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn pri" id="btnStepAuto">⏸ 暂停连转</button>
+          <button class="btn" id="btnStepDir">方向：↻ 正转</button>
+          <button class="btn" id="btnStepBack">⏮ 上一拍</button>
+          <button class="btn" id="btnStepNext">⏭ 下一拍</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin:6px 0">
+          <span class="mono" style="font-size:12.5px;color:var(--muted)">换拍间隔：</span>
+          <input type="range" id="rngStepMs" min="90" max="900" step="30" value="330" style="flex:1;accent-color:var(--cyan)"/>
+          <span class="mono" id="lblStepHz" style="font-size:12.5px;color:var(--cyan-fg)">3.0 Hz</span>
+        </div>
+        <div class="callout bad" id="stepWarnBanner" style="display:none;margin:6px 0">
+          ⚠ 换拍脉冲频率过高（&gt; 8 Hz 演示阈值）：真实电机受转子转动惯量限制，超过启动频率会只抖动不转（失步）！
+        </div>
+        <div class="step-grid" id="stepSeqGrid"></div>
+      </div>
+
+      <div class="card">
+        <h2><span>📐 步距角 &amp; 转速公式计算器 · 双轨拍码对照</span></h2>
+        <div class="callout cyan">
+          <strong>核心公式：</strong> <code>θ = 360° / (Z · N)</code> &nbsp;|&nbsp; <code>n = 60 · f / (Z · N) (RPM)</code><br/>
+          点击下方拍码格也可单步讲解：<code>Z</code> = 转子齿数，<code>N</code> = 每循环拍数，<code>f</code> = 脉冲频率。
+        </div>
+        <div style="background:var(--card-in);border:1px solid var(--line-strong);border-radius:10px;padding:12px;margin-bottom:12px">
+          <div class="btn-row" style="margin-top:0">
+            <button class="btn" data-preset="40,6,100">教材例题 Z=40 N=6</button>
+            <button class="btn" data-preset="40,8,200">四相八拍 Z=40 N=8</button>
+            <button class="btn" data-preset="50,4,200">两相 1.8° Z=50 N=4</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+            <label style="font-size:12.5px">转子齿数 Z：<br/>
+              <input type="number" id="inZ" value="40" min="1" max="200" style="width:100%;margin-top:4px;padding:6px;border-radius:6px;border:1px solid var(--line-strong);background:var(--code-bg);color:var(--amber);font-family:var(--fm)"/>
+            </label>
+            <label style="font-size:12.5px">通电拍数 N：<br/>
+              <select id="inN" style="width:100%;margin-top:4px;padding:7px;border-radius:6px;border:1px solid var(--line-strong);background:var(--code-bg);color:var(--cyan-fg);font-family:var(--fm)">
+                <option value="3">N = 3（三相单三拍）</option>
+                <option value="4">N = 4（四相/双极四拍）</option>
+                <option value="6" selected>N = 6（三相六拍）</option>
+                <option value="8">N = 8（四相八拍）</option>
+              </select>
+            </label>
+            <label style="font-size:12.5px">脉冲频率 f (Hz)：<br/>
+              <input type="number" id="inF" value="100" min="1" max="5000" style="width:100%;margin-top:4px;padding:6px;border-radius:6px;border:1px solid var(--line-strong);background:var(--code-bg);color:var(--ok);font-family:var(--fm)"/>
+            </label>
+          </div>
+          <div class="callout ok" id="calcAngleOut" style="margin-top:10px;margin-bottom:0"></div>
+        </div>
+        <div class="callout bad">
+          <strong>⚠ 严防混淆！上机代码与实验报告是两套表：</strong><br/>
+          1. <strong>上机实验八（双极 H 桥四拍，P1.0~P1.3 = A+/A-/B+/B-）</strong>：<br/>
+          <code>09H → 0AH → 06H → 05H</code>（同一绕组 A+ 与 A- 恒为一高一低，绝不同时为 1）<br/>
+          2. <strong>实验报告第 1.(3) 题（单极五线四相八拍，P1.6~P1.3 = A~D）</strong>：<br/>
+          <code>40H(A) → 60H(AB) → 20H(B) → 30H(BC) → 10H(C) → 18H(CD) → 08H(D) → 48H(DA)</code>
+        </div>
+        <div class="callout" style="margin-bottom:0">
+          <strong>调速 vs 换向：</strong>改换拍间隔延时 → <strong>调转速</strong>；把查表方向（<code>INC R0</code> / <code>DEC R0</code> + <code>ANL 00H,#03H</code>）正序改逆序 → <strong>变转向</strong>。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4 -->
+  <section class="pane" id="t4">
+    <div class="grid-2">
+      <div class="card">
+        <h2><span>🛠️ 实验八与实验七实板接线图解 + 通电前 6 项核对</span></h2>
+        <div class="cv-box" style="padding:10px;margin-bottom:10px">
+          <svg viewBox="0 0 640 210" width="100%" style="max-width:620px;height:auto;font-family:ui-monospace,monospace" aria-label="实验八接线简图">
+            <rect x="6" y="10" width="298" height="190" rx="10" fill="rgba(56,189,248,.08)" stroke="#38bdf8" stroke-width="1.6"/>
+            <text x="18" y="32" fill="currentColor" font-size="13" font-weight="700">项目一：直流电机 PWM 调速</text>
+            <rect x="18" y="48" width="95" height="96" rx="6" fill="#0f172a" fill-opacity="0.92" stroke="#64748b"/>
+            <text x="34" y="72" fill="#7dd3fc" font-size="12" font-weight="700">80C51</text>
+            <text x="26" y="96" fill="#fde047" font-size="11.5">P1.0 ──▶</text>
+            <text x="26" y="122" fill="#86efac" font-size="11.5">JP8 ──▶</text>
+            <line x1="94" y1="92" x2="152" y2="92" stroke="#ff9445" stroke-width="2.6"/>
+            <line x1="94" y1="118" x2="152" y2="118" stroke="#34d399" stroke-width="2.4" stroke-dasharray="4 3"/>
+            <rect x="152" y="48" width="138" height="96" rx="6" fill="#0f172a" fill-opacity="0.92" stroke="#ff9445"/>
+            <text x="164" y="70" fill="#ff9445" font-size="12" font-weight="700">DC 驱动 + LED</text>
+            <text x="162" y="96" fill="#e2e8f0" font-size="11.5">DCM_IN (转接)</text>
+            <text x="162" y="122" fill="#bbf7d0" font-size="11.5">J12 · D11 亮度</text>
+            <text x="18" y="176" fill="#e11d48" font-size="11.5" font-weight="700">⚠ 先拔掉实验七 JP8→J16 排线！</text>
+
+            <rect x="326" y="10" width="308" height="190" rx="10" fill="rgba(255,148,69,.08)" stroke="#ff9445" stroke-width="1.6"/>
+            <text x="338" y="32" fill="currentColor" font-size="13" font-weight="700">项目二：双极四拍步进电机</text>
+            <rect x="338" y="48" width="102" height="106" rx="6" fill="#0f172a" fill-opacity="0.92" stroke="#64748b"/>
+            <text x="352" y="70" fill="#7dd3fc" font-size="12" font-weight="700">80C51</text>
+            <text x="346" y="92" fill="#fde047" font-size="11">P1.0~3 ──▶</text>
+            <text x="346" y="114" fill="#86efac" font-size="11">JP10 ──▶</text>
+            <text x="346" y="138" fill="#bae6fd" font-size="11">P3.2 ◀──</text>
+            <line x1="422" y1="88" x2="478" y2="88" stroke="#fbbf24" stroke-width="2.6"/>
+            <line x1="422" y1="110" x2="478" y2="110" stroke="#34d399" stroke-width="2.2" stroke-dasharray="4 3"/>
+            <line x1="422" y1="134" x2="478" y2="134" stroke="#38bdf8" stroke-width="2.2"/>
+            <rect x="478" y="48" width="144" height="106" rx="6" fill="#0f172a" fill-opacity="0.92" stroke="#fbbf24"/>
+            <text x="488" y="70" fill="#fde047" font-size="12" font-weight="700">步进 + 按键</text>
+            <text x="486" y="92" fill="#e2e8f0" font-size="11">STEP_A~D (H桥)</text>
+            <text x="486" y="114" fill="#bbf7d0" font-size="11">J12 看 09/0A/06/05</text>
+            <text x="486" y="138" fill="#bae6fd" font-size="11">KEY1 (按住反转)</text>
+            <text x="338" y="176" fill="#d97706" font-size="11.5" font-weight="700">🔍 通电前辨认双极H桥 / ULN2003D 丝印</text>
+          </svg>
+        </div>
+
+        <div class="chk-list" id="safetyChecks">
+          <label class="chk-item"><input type="checkbox"/><span><strong>1.</strong> 已拆掉实验七占用的 <code>JP8 → J16</code> 排线，防止 P1 口段码信号误驱动电机。</span></label>
+          <label class="chk-item"><input type="checkbox"/><span><strong>2.</strong> 直流项目已接 <code>P1.0 → DCM_IN</code> 且 <code>+5V / GND</code> 供电牢靠，<code>JP8 → J12</code> 同步观察 D11 亮度。</span></label>
+          <label class="chk-item"><input type="checkbox"/><span><strong>3.</strong> 步进项目已接 <code>P1.0~P1.3 → STEP_A~D</code>、<code>JP10 → J12</code>、<code>P3.2 → KEY1</code>。</span></label>
+          <label class="chk-item"><input type="checkbox"/><span><strong>4.</strong> 已确认实验板驱动芯片型号丝印（双极 H 桥如 <code>TC1508S / L293D</code> 用 <code>09/0A/06/05H</code>；五线单极 <code>ULN2003D</code> 切单极表）。</span></label>
+          <label class="chk-item"><input type="checkbox"/><span><strong>5.</strong> 如转回<strong>实验七电子时钟</strong>：跳帽 <code>J21</code> 短接 <code>1-2</code>、<code>JP10 → J12</code>、<code>JP8 → J16</code> 已插回。</span></label>
+          <label class="chk-item"><input type="checkbox"/><span><strong>6.</strong> 实验七蜂鸣器橙线接 <code>JP11 最底第 8 脚 (P20 = P2.0) → J8</code>（严禁插顶针 <code>P2.7</code>）。</span></label>
+        </div>
+        <div class="callout" id="safetySummary">请逐条勾选通电前 6 项核对清单（已勾选 0 / 6）。</div>
+        <div class="btn-row">
+          <button class="btn" id="btnResetChecks">↺ 清空核对清单</button>
+          <a class="btn pri" href="/workshop?exp=35_lab8_pwm_dc_asm" target="_top">🔬 去 3D 实验台：直流 PWM</a>
+          <a class="btn cyan" href="/workshop?exp=36_lab8_stepper_bipolar_asm" target="_top">⚙️ 去 3D 实验台：双极步进</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>📝 第 10 章 5 题随堂自测（即时判分）</span>
+          <span style="display:flex;gap:6px;align-items:center">
+            <span class="tag mono" id="qzScoreTag">得分：0 / 5</span>
+            <button class="btn" id="btnResetQuiz" style="padding:4px 9px;font-size:12px">↺ 重置</button>
+          </span>
+        </h2>
+        <div id="qzMount"></div>
+      </div>
+    </div>
+  </section>
+
+  <p class="foot-note">快捷键：← / → 切换页签 · R 复位当前页签演示 · 点击步进拍码格可单步定位教学</p>
+</div>
+
+<script>
+(function () {
+  // --------------------------------------------------------------------------
+  // Embed, Theme & Zoom Classroom Controls
+  // --------------------------------------------------------------------------
+  if (new URLSearchParams(location.search).get('embed') === '1') {
+    document.body.classList.add('kp-embed');
+  }
+  const tabs = document.querySelectorAll('.tab');
+  const panes = document.querySelectorAll('.pane');
+  let curTabId = 't1';
+
+  function activateTab(id) {
+    curTabId = id;
+    tabs.forEach(x => x.setAttribute('aria-selected', x.dataset.tab === id ? 'true' : 'false'));
+    panes.forEach(p => p.classList.toggle('on', p.id === id));
+    redrawAllStatic();
+  }
+  tabs.forEach(tb => tb.addEventListener('click', () => activateTab(tb.dataset.tab)));
+
+  function isLight() {
+    return document.documentElement.getAttribute('data-theme') === 'light';
+  }
+  function palette() {
+    return isLight()
+      ? {
+          bg: '#f8fbff', grid: 'rgba(15,23,42,.10)', text: '#0f172a', mut: '#475569',
+          railV: '#dc2626', railGnd: '#475569', wire: '#334155', cyan: '#0284c7',
+          cyanBg: '#e0f2fe', cyBg: '#f0f9ff', calloutBg: '#fff7ed', ok: '#059669', okBg: '#d1fae5', bad: '#e11d48',
+          badBg: '#ffe4e6', amber: '#d97706', nodeFill: '#e2e8f0', rotor: '#cbd5e1',
+          accent: '#ea580c',
+        }
+      : {
+          bg: '#070c13', grid: 'rgba(148,163,184,.18)', text: '#f1f5f9', mut: '#94a3b8',
+          railV: '#ef4444', railGnd: '#64748b', wire: '#475569', cyan: '#38bdf8',
+          cyanBg: '#0c4a6e', cyBg: 'rgba(56,189,248,.08)', calloutBg: 'rgba(255,148,69,.08)', ok: '#34d399', okBg: '#065f46', bad: '#f43f5e',
+          badBg: '#881337', amber: '#fbbf24', nodeFill: '#1e293b', rotor: '#1e293b',
+          accent: '#ff9445',
+        };
+  }
+  const btnTheme = document.getElementById('btnThemeToggle');
+  function syncThemeBtn() {
+    btnTheme.textContent = isLight() ? '🌙 深色护眼模式' : '☀ 浅色投影模式';
+  }
+  btnTheme.addEventListener('click', () => {
+    const next = isLight() ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('mcu-ui-theme', next); } catch (e) {}
+    syncThemeBtn();
+    redrawAllStatic();
+  });
+  syncThemeBtn();
+
+  document.querySelectorAll('[data-zoom]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.body.classList.remove('z1', 'z2');
+      if (btn.dataset.zoom !== 'z0') document.body.classList.add(btn.dataset.zoom);
+      document.querySelectorAll('[data-zoom]').forEach(b => b.classList.toggle('on', b === btn));
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // Safe HiDPI Canvas setup helper (CRITICAL: logic width/height set ONCE!)
+  // --------------------------------------------------------------------------
+  function setupFixedCanvas(canvasId, w, h) {
+    const cv = document.getElementById(canvasId);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = w * dpr;
+    cv.height = h * dpr;
+    cv.style.width = w + 'px';
+    cv.style.height = h + 'px';
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  // --------------------------------------------------------------------------
+  // Tab 1A: Flyback Diode D1 + Live Vc(t) Oscilloscope
+  // --------------------------------------------------------------------------
+  const fly = setupFixedCanvas('cvFlyback', 560, 290);
+  let flyHasD1 = true;
+  let flyQ1On = true;
+  let flyPulse = 0;
+  let flyTrace = Array.from({ length: 65 }, () => 0.3); // Vc value (V)
+  let flyDotPos = 0;
+
+  function drawFlyback() {
+    const { ctx, w, h } = fly;
+    const p = palette();
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = p.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Left Schematic (x: 15..300)
+    ctx.strokeStyle = p.railV; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(48, 34); ctx.lineTo(282, 34); ctx.stroke();
+    ctx.fillStyle = p.railV; ctx.font = 'bold 12px monospace';
+    ctx.fillText('+VCC (5V)', 130, 23);
+
+    // Coil L
+    ctx.strokeStyle = p.cyan; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(140, 34); ctx.lineTo(140, 74); ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.arc(140, 86 + i * 17, 8.5, -Math.PI / 2, Math.PI / 2);
+      ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(140, 148); ctx.lineTo(140, 196); ctx.stroke();
+    ctx.fillStyle = p.text; ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('电感线圈 L', 56, 114);
+    ctx.fillStyle = p.mut; ctx.font = '11px monospace';
+    ctx.fillText('(继电器/电机)', 52, 130);
+
+    // Diode branch
+    const loopColor = flyHasD1 ? (flyPulse > 0.05 ? p.ok : p.mut) : p.bad;
+    ctx.strokeStyle = loopColor;
+    ctx.lineWidth = flyHasD1 && flyPulse > 0.05 ? 3 : 2;
+    if (!flyHasD1) ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(140, 52); ctx.lineTo(250, 52); ctx.lineTo(250, 174); ctx.lineTo(140, 174);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (flyHasD1) {
+      ctx.fillStyle = loopColor;
+      ctx.beginPath();
+      ctx.moveTo(237, 124); ctx.lineTo(263, 124); ctx.lineTo(250, 99); ctx.closePath(); ctx.fill();
+      ctx.fillRect(237, 95, 26, 4);
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('D1', 268, 115);
+      // Animated green flyback circulating dots when pulsing
+      if (flyPulse > 0.05) {
+        const pts = [[140, 165], [140, 62], [250, 62], [250, 165]];
+        for (let d = 0; d < 4; d++) {
+          const u = (flyDotPos + d * 0.25) % 1;
+          const seg = Math.floor(u * 4);
+          const f = (u * 4) - seg;
+          const a = pts[seg], b = pts[(seg + 1) % 4];
+          ctx.fillStyle = p.ok;
+          ctx.beginPath();
+          ctx.arc(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else {
+      ctx.fillStyle = p.bad; ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('无 D1', 260, 115);
+    }
+
+    // Normal ON current dots from VCC -> L -> Q1 -> GND
+    if (flyQ1On) {
+      const sy = 40 + ((flyDotPos * 200) % 150);
+      ctx.fillStyle = p.cyan;
+      ctx.beginPath(); ctx.arc(140, sy, 4.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Q1 Transistor
+    const isDanger = !flyHasD1 && flyPulse > 0.05;
+    ctx.strokeStyle = p.wire; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(140, 196); ctx.lineTo(140, 248); ctx.stroke();
+    ctx.fillStyle = isDanger ? p.badBg : (flyQ1On ? p.okBg : p.nodeFill);
+    ctx.strokeStyle = isDanger ? p.bad : (flyQ1On ? p.ok : p.cyan);
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(140, 224, 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = isDanger ? p.bad : p.text; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('Q1', 140, 228);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = p.mut; ctx.font = '11px sans-serif';
+    ctx.fillText(flyQ1On ? 'P1.x=1 (导通)' : 'P1.x=0 (截止)', 20, 228);
+    ctx.strokeStyle = p.railGnd; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(122, 260); ctx.lineTo(158, 260); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(140, 245); ctx.lineTo(140, 260); ctx.stroke();
+
+    if (isDanger) {
+      ctx.fillStyle = p.bad; ctx.font = 'bold 12.5px sans-serif';
+      ctx.fillText('💥 +120V 反压击穿！', 168, 228);
+    } else if (flyHasD1 && flyPulse > 0.05) {
+      ctx.fillStyle = p.ok; ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('↺ 安全续流 (Vc=5.7V)', 166, 228);
+    }
+
+    // Right Oscilloscope (x: 312..546, y: 24..258)
+    const ox = 314, oy = 32, ow = 230, oh = 222;
+    ctx.strokeStyle = p.grid; ctx.lineWidth = 1;
+    ctx.strokeRect(ox, oy, ow, oh);
+    ctx.fillStyle = p.text; ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('Vc(t) 集电极实时示波器', ox + 6, oy - 8);
+
+    // Reference lines: 5.7V clamp and VCC 5V
+    const mapV = v => oy + oh - Math.min(1, Math.max(0, v / 128)) * (oh - 20) - 10;
+    const y5v = mapV(5);
+    const yClamp = mapV(5.7);
+    const ySpike = mapV(120);
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = p.ok;
+    ctx.beginPath(); ctx.moveTo(ox, yClamp); ctx.lineTo(ox + ow, yClamp); ctx.stroke();
+    ctx.strokeStyle = p.bad;
+    ctx.beginPath(); ctx.moveTo(ox, ySpike); ctx.lineTo(ox + ow, ySpike); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = p.ok; ctx.font = '10.5px monospace';
+    ctx.fillText('5.7V 钳位安全线', ox + 6, yClamp - 6);
+    ctx.fillStyle = p.bad;
+    ctx.fillText('+120V 击穿危险区', ox + 6, ySpike + 13);
+
+    // Waveform trace
+    ctx.beginPath();
+    ctx.strokeStyle = (!flyHasD1 && Math.max(...flyTrace) > 20) ? p.bad : p.cyan;
+    ctx.lineWidth = 2.6;
+    for (let i = 0; i < flyTrace.length; i++) {
+      const px = ox + (i / (flyTrace.length - 1)) * ow;
+      const py = mapV(flyTrace[i]);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    const curV = flyTrace[flyTrace.length - 1];
+    ctx.fillStyle = curV > 20 ? p.bad : p.cyan;
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText(`当前 Vc ≈ ${curV.toFixed(1)} V`, ox + 6, oy + oh + 16);
+    void y5v;
+  }
+
+  function updateFlyUi() {
+    document.getElementById('btnFlyD1On').classList.toggle('on', flyHasD1);
+    document.getElementById('btnFlyD1Off').classList.toggle('on', !flyHasD1);
+    const tag = document.getElementById('flyStatusTag');
+    tag.className = flyHasD1 ? 'tag ok mono' : 'tag bad mono';
+    tag.textContent = flyHasD1 ? 'D1 保护：已接入' : 'D1 保护：已拆除（高危）';
+    const fb = document.getElementById('flyFeedback');
+    if (flyHasD1) {
+      fb.className = 'callout ok';
+      fb.innerHTML = '当前已反并续流二极管 D1：Q1 截止瞬间，电感感应电动势（上负下正）经 <strong>D1 形成闭合续流回路</strong>，示波器显示集电极电压被安全钳位在 <code>VCC + 0.7V = 5.7V</code>。';
+    } else {
+      fb.className = 'callout bad';
+      fb.innerHTML = '警告！拆除 D1 后，电感断电瞬间的能量无法泄放，反向电动势叠加电源产生<strong>+120V 级高压尖峰</strong>，示波器直接冲入红色击穿区！';
+    }
+    drawFlyback();
+  }
+  document.getElementById('btnFlyD1On').onclick = () => { flyHasD1 = true; flyPulse = 0; flyQ1On = true; updateFlyUi(); };
+  document.getElementById('btnFlyD1Off').onclick = () => { flyHasD1 = false; flyPulse = 0; flyQ1On = true; updateFlyUi(); };
+  document.getElementById('btnFlySwitch').onclick = () => { flyQ1On = false; flyPulse = 1.0; updateFlyUi(); };
+  document.getElementById('btnFlyReset').onclick = () => { flyQ1On = true; flyPulse = 0; flyTrace = Array.from({ length: 65 }, () => 0.3); updateFlyUi(); };
+
+  // --------------------------------------------------------------------------
+  // Tab 1B: Optocoupler Dual-Power Isolation Demo
+  // --------------------------------------------------------------------------
+  const optoCv = setupFixedCanvas('cvOpto', 560, 210);
+  let optoIsolated = true;
+  let optoSigHigh = true;
+  let optoSurge = 0; // 1.0 -> 0.0
+
+  function drawOpto() {
+    const { ctx, w, h } = optoCv;
+    const p = palette();
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = p.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const mcuHit = !optoIsolated && optoSurge > 0.1;
+    // MCU Box (Left)
+    ctx.fillStyle = mcuHit ? p.badBg : p.cyBg;
+    ctx.strokeStyle = mcuHit ? p.bad : p.cyan;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(12, 18, 170, 146, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = mcuHit ? p.bad : p.cyan; ctx.font = 'bold 13px sans-serif';
+    ctx.fillText('80C51 低压控制侧', 24, 40);
+    ctx.fillStyle = p.text; ctx.font = '12px monospace';
+    ctx.fillText('电源：VCC1 (+5V)', 24, 64);
+    ctx.fillText('参考地：GND1', 24, 84);
+    ctx.fillText(`信号：P1.0 = ${optoSigHigh ? '1 (发光)' : '0 (截止)'}`, 24, 108);
+    ctx.fillStyle = mcuHit ? p.bad : p.ok; ctx.font = 'bold 12px sans-serif';
+    ctx.fillText(mcuHit ? '💥 浪涌窜入！MCU 复位' : '✅ 5.0V 运行稳定', 24, 142);
+
+    // Optocoupler center package
+    ctx.fillStyle = p.nodeFill; ctx.strokeStyle = p.amber; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(206, 28, 148, 118, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = p.amber; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('光耦 4N25', 280, 46);
+    // Optical barrier vertical dashed wall
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = p.ok; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(280, 54); ctx.lineTo(280, 134); ctx.stroke();
+    ctx.setLineDash([]);
+    // Photon arrows
+    ctx.fillStyle = optoSigHigh ? p.amber : p.mut;
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText(optoSigHigh ? '💡 ══▶ 接收' : '✖ 无光传输', 280, 94);
+    ctx.fillStyle = p.mut; ctx.font = '10.5px sans-serif';
+    ctx.fillText('电→光→电 (隔离2.5kV)', 280, 126);
+    ctx.textAlign = 'left';
+
+    // Wires between MCU & Opto LED
+    ctx.strokeStyle = p.cyan; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(182, 68); ctx.lineTo(206, 68); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(182, 108); ctx.lineTo(206, 108); ctx.stroke();
+
+    // Power Load Box (Right)
+    ctx.fillStyle = optoSurge > 0.1 ? p.badBg : p.calloutBg;
+    ctx.strokeStyle = optoSurge > 0.1 ? p.bad : p.accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(378, 18, 170, 146, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = optoSurge > 0.1 ? p.bad : p.accent; ctx.font = 'bold 13px sans-serif';
+    ctx.fillText('强电驱动负载侧', 390, 40);
+    ctx.fillStyle = p.text; ctx.font = '12px monospace';
+    ctx.fillText('电源：VCC2 (+24V)', 390, 64);
+    ctx.fillText('参考地：GND2', 390, 84);
+    ctx.fillText(`负载：${optoSigHigh ? '▶ 通电工作' : '⏸ 断开待机'}`, 390, 108);
+    ctx.fillStyle = optoSurge > 0.1 ? p.bad : p.mut; ctx.font = 'bold 12px sans-serif';
+    ctx.fillText(optoSurge > 0.1 ? '⚡ 强电电网毛刺爆发！' : '电感/交流负载端', 390, 142);
+
+    ctx.strokeStyle = p.accent; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(354, 68); ctx.lineTo(378, 68); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(354, 108); ctx.lineTo(378, 108); ctx.stroke();
+
+    // Bottom GND isolation vs Shared GND wire
+    if (optoIsolated) {
+      ctx.fillStyle = p.ok; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('GND1 ✕════✕ GND2（电气完全隔离 · 浪涌无法穿过）', w / 2, 192);
+      ctx.textAlign = 'left';
+    } else {
+      ctx.strokeStyle = p.bad; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(100, 164); ctx.lineTo(100, 184); ctx.lineTo(456, 184); ctx.lineTo(456, 164); ctx.stroke();
+      if (optoSurge > 0.1) {
+        const sx = 456 - (1 - optoSurge) * 340;
+        ctx.fillStyle = p.bad;
+        ctx.beginPath(); ctx.arc(Math.max(110, sx), 184, 6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = p.bad; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('⚠ 错误共地线（GND1 = GND2）：干扰直接绕过光耦反灌 MCU！', w / 2, 202);
+      ctx.textAlign = 'left';
+    }
+  }
+
+  function updateOptoUi() {
+    document.getElementById('btnOptoIso').classList.toggle('on', optoIsolated);
+    document.getElementById('btnOptoShared').classList.toggle('on', !optoIsolated);
+    const tag = document.getElementById('optoTag');
+    tag.className = optoIsolated ? 'tag ok mono' : 'tag bad mono';
+    tag.textContent = optoIsolated ? '独立双电源 · 隔离有效' : '警告：两侧误共地！';
+    const fb = document.getElementById('optoFeedback');
+    if (optoIsolated) {
+      fb.className = 'callout ok';
+      fb.innerHTML = '当前采用 <strong>VCC1/GND1 与 VCC2/GND2 独立双电源</strong>：注入强电浪涌后，尖峰脉冲在光隔离带处被阻断，单片机侧保持 5.0V 稳定无误触发。';
+    } else {
+      fb.className = 'callout bad';
+      fb.innerHTML = '<strong>经典误区！</strong>虽然中间放了光耦，但把两侧地线 <code>GND1</code> 与 <code>GND2</code> 焊在了一起，强电地弹噪声直接沿公共地线窜入单片机，导致光耦完全失效！';
+    }
+    drawOpto();
+  }
+  document.getElementById('btnOptoIso').onclick = () => { optoIsolated = true; optoSurge = 0; updateOptoUi(); };
+  document.getElementById('btnOptoShared').onclick = () => { optoIsolated = false; optoSurge = 0; updateOptoUi(); };
+  document.getElementById('btnOptoSurge').onclick = () => { optoSurge = 1.0; updateOptoUi(); };
+  document.getElementById('btnOptoSig').onclick = () => { optoSigHigh = !optoSigHigh; updateOptoUi(); };
+
+  // --------------------------------------------------------------------------
+  // Tab 2: DC PWM (with inertia + D11 LED + phase tracking) & H-Bridge (Q1-Q4 fixed!)
+  // --------------------------------------------------------------------------
+  const pwmCv = setupFixedCanvas('cvPwmWave', 340, 185);
+  const fanCv = setupFixedCanvas('cvDcFan', 240, 185);
+  const hbCv = setupFixedCanvas('cvHBridge', 440, 275);
+  let pwmPct = 30;
+  let fanAngle = 0;
+  let curOmega = 2.6;
+  let pwmPhase = 0; // 0..1 scrolling phase
+  let hbState = 'fwd'; // fwd | rev | off | brake | short
+  let hbFlow = 0;
+
+  function drawPwmWave() {
+    const { ctx, w, h } = pwmCv;
+    const p = palette();
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = p.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const d = pwmPct / 100;
+    const x0 = 18, span = w - 36, yHi = 36, yLo = h - 32;
+    ctx.strokeStyle = p.grid; ctx.lineWidth = 1;
+    [yHi, (yHi + yLo) / 2, yLo].forEach(y => {
+      ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + span, y); ctx.stroke();
+    });
+
+    const pw = span / 2.5;
+    if (d > 0.01) {
+      ctx.fillStyle = isLight() ? 'rgba(234,88,12,.14)' : 'rgba(255,148,69,.22)';
+      for (let i = 0; i < 3; i++) {
+        const px = x0 + i * pw;
+        const hw = Math.min(x0 + span - px, pw * d);
+        if (hw > 0) ctx.fillRect(px, yHi, hw, yLo - yHi);
+      }
+    }
+
+    ctx.beginPath(); ctx.strokeStyle = p.cyan; ctx.lineWidth = 2.6;
+    if (d <= 0.01) {
+      ctx.moveTo(x0, yLo); ctx.lineTo(x0 + span, yLo);
+    } else if (d >= 0.99) {
+      ctx.moveTo(x0, yHi); ctx.lineTo(x0 + span, yHi);
+    } else {
+      for (let i = 0; i < 3; i++) {
+        const px = x0 + i * pw;
+        const sx = px + pw * d;
+        const ex = Math.min(x0 + span, px + pw);
+        if (i === 0) ctx.moveTo(px, yLo);
+        ctx.lineTo(px, yHi);
+        if (sx >= x0 + span) { ctx.lineTo(x0 + span, yHi); break; }
+        ctx.lineTo(sx, yHi); ctx.lineTo(sx, yLo); ctx.lineTo(ex, yLo);
+      }
+    }
+    ctx.stroke();
+
+    // Average Ud dashed line
+    const yAvg = yLo - d * (yLo - yHi);
+    ctx.save();
+    ctx.setLineDash([5, 4]); ctx.strokeStyle = p.bad; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x0, yAvg); ctx.lineTo(x0 + span, yAvg); ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = p.bad; ctx.font = 'bold 11.5px monospace';
+    ctx.fillText('Ud = ' + (5 * d).toFixed(2) + 'V', x0 + 4, Math.max(50, yAvg - 5));
+    ctx.fillStyle = p.mut;
+    ctx.fillText('0V', x0, yLo + 16);
+    ctx.fillText('5V', x0, yHi - 10);
+
+    // t1 / T dimension bracket on 1st cycle
+    if (d > 0.08 && d < 0.92) {
+      ctx.fillStyle = p.accent; ctx.font = 'bold 11px monospace';
+      ctx.fillText('t₁', x0 + (pw * d) / 2 - 6, yLo + 16);
+      ctx.fillStyle = p.mut;
+      ctx.fillText('t₂', x0 + pw * d + (pw * (1 - d)) / 2 - 6, yLo + 16);
+    }
+
+    // Live D11 LED indicator top-right (maps to JP8->J12)
+    ctx.fillStyle = `rgba(239,68,68,${0.12 + 0.88 * d})`;
+    ctx.strokeStyle = d > 0.1 ? '#ef4444' : p.mut;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(w - 28, 18, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = p.text; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'right';
+    ctx.fillText(`板载灯 D11 (${pwmPct}%)`, w - 42, 22);
+    ctx.textAlign = 'left';
+  }
+
+  function drawDcFan() {
+    const { ctx, w, h } = fanCv;
+    const p = palette();
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = p.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const cx = w / 2, cy = h / 2 - 6, R = 60;
+    const speedRatio = Math.min(1, curOmega / 24.2);
+
+    // Motion blur ring proportional to current speed
+    if (speedRatio > 0.05) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, R - 10, fanAngle - 0.9 * speedRatio, fanAngle);
+      ctx.strokeStyle = isLight() ? `rgba(2,132,199,${0.32 * speedRatio})` : `rgba(56,189,248,${0.38 * speedRatio})`;
+      ctx.lineWidth = 18;
+      ctx.stroke();
+    }
+
+    // Tachometer outer collar
+    ctx.beginPath(); ctx.arc(cx, cy, R + 9, 0, Math.PI * 2);
+    ctx.strokeStyle = curOmega < 0.1 ? p.wire : (pwmPct <= 45 ? p.cyan : (pwmPct <= 85 ? p.amber : p.bad));
+    ctx.lineWidth = 4; ctx.stroke();
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(fanAngle);
+    for (let i = 0; i < 4; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI) / 2);
+      ctx.beginPath();
+      ctx.roundRect(8, -10, R - 12, 20, 7);
+      ctx.fillStyle = i === 0 ? '#ef4444' : (isLight() ? '#475569' : '#e2e8f0');
+      ctx.fill();
+      if (i === 0) {
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(R - 14, -9, 10, 18);
+      }
+      ctx.restore();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2);
+    ctx.fillStyle = p.cyan; ctx.fill();
+    ctx.restore();
+
+    const curRpm = Math.round(3000 * speedRatio);
+    ctx.fillStyle = p.text; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(`实时转速 ≈ ${curRpm} RPM`, cx, h - 10);
+    ctx.textAlign = 'left';
+  }
+
+  function setPwmPct(val) {
+    pwmPct = Math.max(0, Math.min(100, Math.round(Number(val) || 0)));
+    document.getElementById('rngPwm').value = String(pwmPct);
+    document.querySelectorAll('[data-pwm]').forEach(b => b.classList.toggle('on', Number(b.dataset.pwm) === pwmPct));
+    document.getElementById('mDuty').textContent = pwmPct + '%';
+    document.getElementById('mVolt').textContent = (5 * pwmPct / 100).toFixed(2) + ' V';
+    document.getElementById('mRpm').textContent = Math.round(30 * pwmPct) + ' RPM';
+    document.getElementById('pwmBadge').textContent = `D = ${pwmPct}% · ${Math.round(30 * pwmPct)} RPM`;
+
+    const hiEl = document.getElementById('pwmLnHi');
+    const loEl = document.getElementById('pwmLnLo');
+    if (pwmPct === 0) {
+      hiEl.textContent = '        CLR   P1.0            ; D=0%：始终截止，电机停转';
+      loEl.textContent = '        ; 平均电压 Ud = 0.00V，D11 熄灭';
+    } else if (pwmPct === 100) {
+      hiEl.textContent = '        SETB  P1.0 / SJMP $   ; D=100%：报告第 1.(1) 题全速写法';
+      loEl.textContent = '        ; 平均电压 Ud = 5.00V，D11 最亮';
+    } else {
+      const hi = Math.max(1, Math.min(9, Math.round(pwmPct / 10)));
+      const lo = 10 - hi;
+      hiEl.textContent = `        MOV   22H, #${hi}         ; 高电平持续 ${hi} 份 DELAY0`;
+      loEl.textContent = `        MOV   23H, #${lo}         ; 低电平持续 ${lo} 份 DELAY0`;
+    }
+    drawPwmWave();
+  }
+  document.querySelectorAll('[data-pwm]').forEach(b => b.addEventListener('click', () => setPwmPct(b.dataset.pwm)));
+  document.getElementById('rngPwm').addEventListener('input', e => setPwmPct(e.target.value));
+
+  function drawHBridge() {
+    const { ctx, w, h } = hbCv;
+    const p = palette();
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = p.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Rails
+    ctx.strokeStyle = p.railV; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(96, 28); ctx.lineTo(344, 28); ctx.stroke();
+    ctx.fillStyle = p.railV; ctx.font = 'bold 12px monospace'; ctx.fillText('+Vm (电机供电)', 174, 18);
+    ctx.strokeStyle = p.railGnd;
+    ctx.beginPath(); ctx.moveTo(96, 248); ctx.lineTo(344, 248); ctx.stroke();
+    ctx.fillStyle = p.mut; ctx.fillText('GND', 206, 265);
+
+    // Vertical legs (x=115 left, x=325 right) & Motor crossbars (y=138)
+    ctx.strokeStyle = p.wire; ctx.lineWidth = 2.6;
+    [115, 325].forEach(x => {
+      ctx.beginPath(); ctx.moveTo(x, 28); ctx.lineTo(x, 248); ctx.stroke();
+    });
+    ctx.beginPath(); ctx.moveTo(115, 138); ctx.lineTo(325, 138); ctx.stroke();
+
+    // STRICTLY CONSISTENT LABELLING: Left = Q1 (top), Q3 (bottom); Right = Q2 (top), Q4 (bottom)
+    const active = {
+      Q1: hbState === 'fwd' || hbState === 'short',
+      Q2: hbState === 'rev',
+      Q3: hbState === 'rev' || hbState === 'brake' || hbState === 'short',
+      Q4: hbState === 'fwd' || hbState === 'brake',
+    };
+    const pos = { Q1: [115, 80], Q2: [325, 80], Q3: [115, 196], Q4: [325, 196] };
+
+    // Animated current flow along active path!
+    let flowWaypoints = null;
+    let flowColor = p.ok;
+    if (hbState === 'fwd') {
+      flowWaypoints = [[115, 28], [115, 138], [325, 138], [325, 248]];
+      flowColor = p.ok;
+    } else if (hbState === 'rev') {
+      flowWaypoints = [[325, 28], [325, 138], [115, 138], [115, 248]];
+      flowColor = p.cyan;
+    } else if (hbState === 'brake') {
+      flowWaypoints = [[115, 138], [325, 138], [325, 248], [115, 248], [115, 138]];
+      flowColor = p.amber;
+    } else if (hbState === 'short') {
+      flowWaypoints = [[115, 28], [115, 248]];
+      flowColor = p.bad;
+    }
+    if (flowWaypoints) {
+      ctx.strokeStyle = flowColor; ctx.lineWidth = hbState === 'short' ? 5 : 3.2;
+      ctx.beginPath();
+      flowWaypoints.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt[0], pt[1]) : ctx.lineTo(pt[0], pt[1]));
+      ctx.stroke();
+      for (let d = 0; d < 4; d++) {
+        const u = (hbFlow + d * 0.25) % 1;
+        const nSeg = flowWaypoints.length - 1;
+        const s = Math.min(nSeg - 1, Math.floor(u * nSeg));
+        const f = u * nSeg - s;
+        const a = flowWaypoints[s], b = flowWaypoints[s + 1];
+        ctx.fillStyle = hbState === 'short' ? '#fde047' : flowColor;
+        ctx.beginPath(); ctx.arc(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 4.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    Object.keys(pos).forEach(q => {
+      const [x, y] = pos[q];
+      const on = active[q];
+      const isShort = hbState === 'short' && (q === 'Q1' || q === 'Q3');
+      ctx.fillStyle = isShort ? p.badBg : (on ? (hbState === 'rev' ? p.cyanBg : (hbState === 'brake' ? p.calloutBg || '#78350f' : p.okBg)) : p.nodeFill);
+      ctx.strokeStyle = isShort ? p.bad : (on ? (hbState === 'rev' ? p.cyan : (hbState === 'brake' ? p.amber : p.ok)) : p.wire);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.roundRect(x - 32, y - 16, 64, 32, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = isShort ? p.bad : p.text; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
+      ctx.fillText(q + (on ? ' 通' : ' 断'), x, y + 4);
+    });
+    ctx.textAlign = 'left';
+
+    // Center Motor M
+    ctx.fillStyle = p.nodeFill;
+    ctx.strokeStyle = hbState === 'short' ? p.bad : p.cyan;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(220, 138, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = p.amber; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('M', 220, 144);
+
+    ctx.font = 'bold 12px sans-serif';
+    if (hbState === 'fwd') {
+      ctx.fillStyle = p.ok; ctx.fillText('电流向右 → 正转 ↻', 220, 98);
+    } else if (hbState === 'rev') {
+      ctx.fillStyle = p.cyan; ctx.fillText('← 电流向左 反转 ↺', 220, 98);
+    } else if (hbState === 'brake') {
+      ctx.fillStyle = p.amber; ctx.fillText('下桥 Q3+Q4 耗能刹停', 220, 98);
+    } else if (hbState === 'short') {
+      ctx.fillStyle = p.bad; ctx.fillText('💥 左臂 Q1+Q3 直通短路！', 220, 52);
+    } else {
+      ctx.fillStyle = p.mut; ctx.fillText('四管全断：自由滑行', 220, 98);
+    }
+    ctx.textAlign = 'left';
+  }
+
+  function setHb(st) {
+    hbState = st;
+    ['hbFwd', 'hbRev', 'hbOff', 'hbBrake', 'hbShort'].forEach(id => document.getElementById(id).classList.remove('on'));
+    const exp = document.getElementById('hbExplain');
+    const tag = document.getElementById('hbTag');
+    if (st === 'fwd') {
+      document.getElementById('hbFwd').classList.add('on');
+      tag.className = 'tag ok mono'; tag.textContent = '状态：正转 (Q1+Q4)';
+      exp.className = 'callout ok';
+      exp.innerHTML = '<strong>对角导通（正转）：</strong>左上 <code>Q1</code> 与右下 <code>Q4</code> 同时导通，电流自左向右流经电枢 M。';
+    } else if (st === 'rev') {
+      document.getElementById('hbRev').classList.add('on');
+      tag.className = 'tag mono'; tag.textContent = '状态：反转 (Q2+Q3)';
+      exp.className = 'callout cyan';
+      exp.innerHTML = '<strong>对角导通（反转）：</strong>切换右上 <code>Q2</code> 与左下 <code>Q3</code> 导通，电流反向流过电枢实现无接触换向。';
+    } else if (st === 'brake') {
+      document.getElementById('hbBrake').classList.add('on');
+      tag.className = 'tag warn mono'; tag.textContent = '状态：能耗制动 (Q3+Q4)';
+      exp.className = 'callout';
+      exp.innerHTML = '<strong>下桥臂能耗制动：</strong>上管全断、下两管 <code>Q3 + Q4</code> 同时导通，利用惯性反电动势在闭合环内快速耗能刹停（不会电源短路！）。';
+    } else if (st === 'short') {
+      document.getElementById('hbShort').classList.add('on');
+      tag.className = 'tag bad mono'; tag.textContent = '危险：左臂 Q1+Q3 直通短路！';
+      exp.className = 'callout bad';
+      exp.innerHTML = '<strong>H 桥最大红线！</strong>同一桥臂上下两管（<code>Q1 + Q3</code> 或 <code>Q2 + Q4</code>）同时导通，+Vm 直接经两管短接 GND，瞬间产生巨大短路电流烧管！';
+    } else {
+      document.getElementById('hbOff').classList.add('on');
+      tag.className = 'tag mono'; tag.textContent = '状态：全断开（死区/滑行）';
+      exp.className = 'callout';
+      exp.innerHTML = '<strong>死区保护时间：</strong>正/反转切换前必须先四管全关几十微秒，确认一侧完全关断后再开启对角管，杜绝交叠直通。';
+    }
+    drawHBridge();
+  }
+  document.getElementById('hbFwd').onclick = () => setHb('fwd');
+  document.getElementById('hbRev').onclick = () => setHb('rev');
+  document.getElementById('hbOff').onclick = () => setHb('off');
+  document.getElementById('hbBrake').onclick = () => setHb('brake');
+  document.getElementById('hbShort').onclick = () => setHb('short');
+  setPwmPct(30);
+
+  // --------------------------------------------------------------------------
+  // Tab 3: Stepper Motor (True Staggered Teeth + Resultant Field + P1 LED Strip)
+  // --------------------------------------------------------------------------
+  const stCv = setupFixedCanvas('cvStepper', 560, 310);
+  const STEP_MODES = {
+    bipolar4: {
+      name: '双极四拍(实验八)',
+      stepDeg: 90,
+      threePhase: false,
+      poles: [
+        { name: 'A+', ang: -90 },
+        { name: 'B+', ang: 0 },
+        { name: 'A-', ang: 90 },
+        { name: 'B-', ang: 180 },
+      ],
+      items: [
+        { hex: '09H', val: 0x09, label: 'A+ B-', poles: [0, 3], fieldDeg: -135 },
+        { hex: '0AH', val: 0x0A, label: 'A- B-', poles: [2, 3], fieldDeg: 135 },
+        { hex: '06H', val: 0x06, label: 'A- B+', poles: [2, 1], fieldDeg: 45 },
+        { hex: '05H', val: 0x05, label: 'A+ B+', poles: [0, 1], fieldDeg: -45 },
+      ],
+    },
+    unipolar8: {
+      name: '四相八拍(报告表)',
+      stepDeg: 45,
+      threePhase: false,
+      poles: [
+        { name: 'A(P1.6)', ang: -90 },
+        { name: 'B(P1.5)', ang: 0 },
+        { name: 'C(P1.4)', ang: 90 },
+        { name: 'D(P1.3)', ang: 180 },
+      ],
+      items: [
+        { hex: '40H', val: 0x40, label: 'A', poles: [0], fieldDeg: -90 },
+        { hex: '60H', val: 0x60, label: 'AB', poles: [0, 1], fieldDeg: -45 },
+        { hex: '20H', val: 0x20, label: 'B', poles: [1], fieldDeg: 0 },
+        { hex: '30H', val: 0x30, label: 'BC', poles: [1, 2], fieldDeg: 45 },
+        { hex: '10H', val: 0x10, label: 'C', poles: [2], fieldDeg: 90 },
+        { hex: '18H', val: 0x18, label: 'CD', poles: [2, 3], fieldDeg: 135 },
+        { hex: '08H', val: 0x08, label: 'D', poles: [3], fieldDeg: 180 },
+        { hex: '48H', val: 0x48, label: 'DA', poles: [3, 0], fieldDeg: -135 },
+      ],
+    },
+    three6: {
+      name: '三相六拍(教材错齿)',
+      stepDeg: 15,
+      threePhase: true,
+      // 6 stator poles: A/A' (-90/90), B/B' (30/-150), C/C' (150/-30)
+      poles: [
+        { name: 'A', ang: -90 }, { name: "A'", ang: 90 },
+        { name: 'B', ang: 30 },  { name: "B'", ang: -150 },
+        { name: 'C', ang: 150 }, { name: "C'", ang: -30 },
+      ],
+      // Exact 4-tooth staggered teeth alignment: beats step +15 deg CW!
+      items: [
+        { hex: '01H', val: 0x01, label: 'A 励磁', poles: [0, 1], fieldDeg: -90 },
+        { hex: '03H', val: 0x03, label: 'AB 双励磁', poles: [0, 1, 2, 3], fieldDeg: -30 },
+        { hex: '02H', val: 0x02, label: 'B 励磁', poles: [2, 3], fieldDeg: 30 },
+        { hex: '06H', val: 0x06, label: 'BC 双励磁', poles: [2, 3, 4, 5], fieldDeg: 90 },
+        { hex: '04H', val: 0x04, label: 'C 励磁', poles: [4, 5], fieldDeg: 150 },
+        { hex: '05H', val: 0x05, label: 'CA 双励磁', poles: [4, 5, 0, 1], fieldDeg: -150 },
+      ],
+    },
+  };
+
+  let curStepMode = 'bipolar4';
+  let curStepIdx = 0;
+  let stepDir = 1; // 1 = CW, -1 = CCW
+  let targetRotorDeg = -135;
+  let dispRotorDeg = -135;
+  let stepAuto = true;
+  let stepIntervalMs = 330;
+  let stepAccumMs = 0;
+
+  function renderP1Strip(byteVal) {
+    const strip = document.getElementById('p1Strip');
+    let html = '';
+    for (let b = 7; b >= 0; b--) {
+      const bitOn = (byteVal & (1 << b)) !== 0;
+      html += `<div class="p1-bit"><span>P1.${b}</span><div class="p1-led ${bitOn ? 'on' : ''}"></div><span>${bitOn ? 1 : 0}</span></div>`;
+    }
+    strip.innerHTML = html;
+  }
+
+  function renderStepGrid() {
+    const m = STEP_MODES[curStepMode];
+    const grid = document.getElementById('stepSeqGrid');
+    grid.style.gridTemplateColumns = `repeat(${Math.min(4, m.items.length)}, 1fr)`;
+    grid.innerHTML = m.items.map((it, idx) =>
+      `<div class="step-cell ${idx === curStepIdx ? 'on' : ''}" data-sidx="${idx}"><div>${it.hex}</div><div style="font-size:11px;opacity:.85">${it.label}</div></div>`
+    ).join('');
+    grid.querySelectorAll('.step-cell').forEach(cell => {
+      cell.addEventListener('click', () => {
+        stepAuto = false;
+        document.getElementById('btnStepAuto').textContent = '▶ 继续连转';
+        document.getElementById('btnStepAuto').classList.remove('pri');
+        const idx = Number(cell.dataset.sidx);
+        jumpToStep(idx);
+      });
+    });
+    renderP1Strip(m.items[curStepIdx].val);
+  }
+
+  function drawStepper() {
+    const { ctx, w, h } = stCv;
+    const p = palette();
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = p.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const m = STEP_MODES[curStepMode];
+    const curItem = m.items[curStepIdx];
+    const cx = 192, cy = h / 2, R = 104;
+
+    // Outer stator yoke
+    ctx.beginPath(); ctx.arc(cx, cy, R + 18, 0, Math.PI * 2);
+    ctx.strokeStyle = p.wire; ctx.lineWidth = 5; ctx.stroke();
+
+    // Draw poles at true angular positions
+    for (let i = 0; i < m.poles.length; i++) {
+      const pole = m.poles[i];
+      const ang = (pole.ang * Math.PI) / 180;
+      const px = cx + Math.cos(ang) * (R + 2);
+      const py = cy + Math.sin(ang) * (R + 2);
+      const on = curItem.poles.includes(i);
+      ctx.beginPath(); ctx.arc(px, py, 20, 0, Math.PI * 2);
+      ctx.fillStyle = on ? p.accent : p.nodeFill;
+      ctx.strokeStyle = on ? p.amber : p.wire;
+      ctx.lineWidth = 3;
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = on ? '#ffffff' : p.text;
+      ctx.font = 'bold 11.5px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(pole.name.split('(')[0], px, py);
+    }
+
+    // Dashed resultant magnetic field vector arrow
+    const fRad = (curItem.fieldDeg * Math.PI) / 180;
+    ctx.save();
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = p.amber; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(fRad) * 86, cy + Math.sin(fRad) * 86);
+    ctx.stroke();
+    ctx.restore();
+
+    // Rotor disc + staggered salient teeth
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((dispRotorDeg * Math.PI) / 180);
+    if (m.threePhase) {
+      // 4 salient teeth at 0, 90, 180, 270 deg local so students see 30 deg错齿 clearly!
+      for (let t = 0; t < 4; t++) {
+        ctx.save();
+        ctx.rotate((t * Math.PI) / 2);
+        ctx.fillStyle = t === 0 ? p.accent : p.cyan;
+        ctx.strokeStyle = p.text; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(42, -9, 26, 18, 4); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.beginPath(); ctx.arc(0, 0, 48, 0, Math.PI * 2);
+      ctx.fillStyle = p.rotor; ctx.strokeStyle = p.cyan; ctx.lineWidth = 3; ctx.fill(); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(0, 0, 56, 0, Math.PI * 2);
+      ctx.fillStyle = p.rotor; ctx.strokeStyle = p.cyan; ctx.lineWidth = 3; ctx.fill(); ctx.stroke();
+      for (let t = 0; t < 12; t++) {
+        const ta = (t * Math.PI) / 6;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ta) * 44, Math.sin(ta) * 44);
+        ctx.lineTo(Math.cos(ta) * 56, Math.sin(ta) * 56);
+        ctx.strokeStyle = p.mut; ctx.lineWidth = 2.5; ctx.stroke();
+      }
+      // Safety orange pointer
+      ctx.beginPath();
+      ctx.moveTo(0, -10); ctx.lineTo(66, 0); ctx.lineTo(0, 10); ctx.closePath();
+      ctx.fillStyle = p.accent; ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fillStyle = p.amber; ctx.fill();
+    ctx.restore();
+
+    // Right status readout
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = p.text; ctx.font = 'bold 14px sans-serif';
+    ctx.fillText(`模式：${m.name}`, 338, 60);
+    ctx.fillStyle = p.amber; ctx.font = 'bold 21px monospace';
+    ctx.fillText(`当前拍码：${curItem.hex}`, 338, 96);
+    ctx.fillStyle = p.cyan; ctx.font = 'bold 14px sans-serif';
+    ctx.fillText(`励磁绕组：${curItem.label}`, 338, 128);
+    ctx.fillStyle = p.ok; ctx.font = '12.8px sans-serif';
+    ctx.fillText(m.threePhase ? '错齿看点：4 齿每 90° 分布，' : '矢量看点：黄虚线为合成磁场，', 338, 166);
+    ctx.fillText(m.threePhase ? '非对齐齿差 30° 等下一拍拉近' : '橙色转子指针始终追随磁场转', 338, 188);
+    ctx.fillStyle = p.text; ctx.font = 'bold 13px monospace';
+    ctx.fillText(`累积转角：${Math.round(targetRotorDeg)}° (${stepDir > 0 ? '正转↻' : '反转↺'})`, 338, 232);
+    ctx.fillStyle = p.mut; ctx.font = '11.5px sans-serif';
+    ctx.fillText('提示：点击下方任意拍码格可单步讲解', 338, 260);
+
+    document.getElementById('stepHeadTag').textContent = `转角 ${Math.round(targetRotorDeg)}° · 第 ${curStepIdx + 1}/${m.items.length} 拍`;
+  }
+
+  function stepOnce(dir) {
+    const m = STEP_MODES[curStepMode];
+    curStepIdx = (curStepIdx + dir + m.items.length) % m.items.length;
+    if (m.threePhase) {
+      targetRotorDeg += dir * 15;
+    } else {
+      const target = curItemAngle(curStepMode, curStepIdx);
+      // Choose shortest signed delta consistent with dir when stepping 1 beat
+      let delta = ((target - targetRotorDeg) % 360 + 540) % 360 - 180;
+      if (dir > 0 && delta < 0) delta += 360;
+      if (dir < 0 && delta > 0) delta -= 360;
+      targetRotorDeg += delta;
+    }
+    renderStepGrid();
+    drawStepper();
+  }
+  function curItemAngle(modeKey, idx) {
+    return STEP_MODES[modeKey].items[idx].fieldDeg;
+  }
+  function jumpToStep(idx) {
+    const m = STEP_MODES[curStepMode];
+    curStepIdx = idx;
+    targetRotorDeg = m.threePhase ? (-90 + idx * 15) : m.items[idx].fieldDeg;
+    dispRotorDeg = targetRotorDeg;
+    renderStepGrid();
+    drawStepper();
+  }
+
+  document.querySelectorAll('[data-smode]').forEach(b => b.addEventListener('click', () => {
+    curStepMode = b.dataset.smode;
+    curStepIdx = 0;
+    const m = STEP_MODES[curStepMode];
+    targetRotorDeg = m.threePhase ? -90 : m.items[0].fieldDeg;
+    dispRotorDeg = targetRotorDeg;
+    document.querySelectorAll('[data-smode]').forEach(x => x.classList.toggle('on', x === b));
+    renderStepGrid();
+    drawStepper();
+  }));
+  document.getElementById('btnStepAuto').onclick = () => {
+    stepAuto = !stepAuto;
+    document.getElementById('btnStepAuto').textContent = stepAuto ? '⏸ 暂停连转' : '▶ 继续连转';
+    document.getElementById('btnStepAuto').classList.toggle('pri', stepAuto);
+  };
+  document.getElementById('btnStepDir').onclick = () => {
+    stepDir = -stepDir;
+    document.getElementById('btnStepDir').textContent = stepDir > 0 ? '方向：↻ 正转' : '方向：↺ 反转';
+    drawStepper();
+  };
+  document.getElementById('btnStepNext').onclick = () => stepOnce(1);
+  document.getElementById('btnStepBack').onclick = () => stepOnce(-1);
+  document.getElementById('rngStepMs').addEventListener('input', e => {
+    stepIntervalMs = Number(e.target.value) || 330;
+    const hz = 1000 / stepIntervalMs;
+    document.getElementById('lblStepHz').textContent = hz.toFixed(1) + ' Hz';
+    document.getElementById('stepWarnBanner').style.display = hz > 8.0 ? 'block' : 'none';
+  });
+
+  function updateCalc() {
+    const z = Math.max(1, Number(document.getElementById('inZ').value) || 40);
+    const n = Math.max(1, Number(document.getElementById('inN').value) || 6);
+    const f = Math.max(1, Number(document.getElementById('inF').value) || 100);
+    const theta = 360 / (z * n);
+    const stepsPerRev = z * n;
+    const rpm = (60 * f) / (z * n);
+    document.getElementById('calcAngleOut').innerHTML =
+      `当 <code>Z=${z}</code>、<code>N=${n}</code>、<code>f=${f}Hz</code>：步距角 <strong>θ = ${theta.toFixed(3)}° / 步</strong>；每圈 <strong>${stepsPerRev} 步</strong>；转速 <strong>n = ${rpm.toFixed(1)} RPM</strong>。`;
+  }
+  document.getElementById('inZ').addEventListener('input', updateCalc);
+  document.getElementById('inN').addEventListener('change', updateCalc);
+  document.getElementById('inF').addEventListener('input', updateCalc);
+  document.querySelectorAll('[data-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [z, n, f] = btn.dataset.preset.split(',');
+      document.getElementById('inZ').value = z;
+      document.getElementById('inN').value = n;
+      document.getElementById('inF').value = f;
+      updateCalc();
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // Tab 4: Pre-Power Checklist & 5-Question Quiz
+  // --------------------------------------------------------------------------
+  const checkBoxes = document.querySelectorAll('#safetyChecks input[type="checkbox"]');
+  function refreshSafetySummary() {
+    let done = 0;
+    checkBoxes.forEach(cb => {
+      const lbl = cb.closest('.chk-item');
+      lbl.classList.toggle('done', cb.checked);
+      if (cb.checked) done++;
+    });
+    const sum = document.getElementById('safetySummary');
+    if (done === checkBoxes.length) {
+      sum.className = 'callout ok';
+      sum.innerHTML = '✅ 通电核对通过（6 / 6）！可放心上电运行并在 3D 实验台验证波形与电机动作。';
+    } else {
+      sum.className = 'callout';
+      sum.textContent = `请逐条勾选通电前 6 项核对清单（已勾选 ${done} / ${checkBoxes.length}）。`;
+    }
+  }
+  checkBoxes.forEach(cb => cb.addEventListener('change', refreshSafetySummary));
+  document.getElementById('btnResetChecks').onclick = () => {
+    checkBoxes.forEach(cb => { cb.checked = false; });
+    refreshSafetySummary();
+  };
+
+  const QUIZZES = [
+    {
+      q: '1. 在直流电机/继电器等感性负载旁反并联一只二极管（续流二极管），主要作用是？',
+      opts: ['A. 增大电机平均工作电压', 'B. 断电瞬间为电感储能提供泄放回路，防止反压击穿驱动管', 'C. 代替光电耦合器隔离强电', 'D. 把直流电转换成三相交流电'],
+      ans: 1,
+      exp: '电感断电瞬间电流不能突变，会产生高反压；反并续流二极管在正常通电时反偏截止，断电瞬间正偏导通把电压钳位在 VCC+0.7V，保护晶体管不被击穿。',
+    },
+    {
+      q: '2. 实验八直流 PWM 程序中，每周期固定 10 份单位延时：原 22H=#3、23H=#7，现对调为 22H=#7、23H=#3，平均电压与转速如何变化？',
+      opts: ['A. 占空比由 30% 升至 70%，平均电压升高，转速明显加快', 'B. 占空比由 70% 降至 30%，转速变慢', 'C. 周期缩短一半，转速不变', 'D. 电机会立刻反转'],
+      ans: 0,
+      exp: '高电平占比由 3/10=0.3 提升至 7/10=0.7，平均等效电压 Ud = Umax × D 从 1.5V 升至 3.5V（按 5V 计），直流电机明显加速。',
+    },
+    {
+      q: '3. 采用 H 桥电路控制直流电机正反转时，绝对禁止出现哪种开关状态？',
+      opts: ['A. 左上管 Q1 与右下管 Q4 同时导通', 'B. 右上管 Q2 与左下管 Q3 同时导通', 'C. 四只开关管同时全部截止', 'D. 同一桥臂上下两管（如 Q1 与 Q3）同时导通'],
+      ans: 3,
+      exp: '同一侧桥臂上下两管同时导通会把直流电源正负极直接短路接地（直通短路），瞬间产生极大短路电流烧毁功率开关管。',
+    },
+    {
+      q: '4. 一台四相步进电机转子齿数 Z = 40，分别按四相单四拍和四相八拍驱动时，步距角各为多少度？',
+      opts: ['A. 3° 和 1.5°', 'B. 2.25° 和 1.125°', 'C. 4.5° 和 2.25°', 'D. 9° 和 4.5°'],
+      ans: 1,
+      exp: '由步距角公式 θ = 360°/(Z·N)：四相单四拍 N=4 时 θ = 360/(40×4) = 2.25°；四相八拍 N=8 时 θ = 360/(40×8) = 1.125°。',
+    },
+    {
+      q: '5. 实验八步进电机控制上机代码（双极 H 桥四拍正转 09H→0AH→06H→05H）想改成反转，程序最简便的做法是？',
+      opts: ['A. 增大软件延时常数 R6', 'B. 把 09H→0AH→06H→05H 反过来逆序查表输出', 'C. 改成 SETB P1.0 持续输出高电平', 'D. 插上 JP8→J16 排线'],
+      ans: 1,
+      exp: '改变延时只能调快慢；要改变旋转方向必须反向旋转定子合成磁场，即把拍码表逆序输出（05H→06H→0AH→09H）。',
+    },
+  ];
+  const answered = new Map();
+  const qzMount = document.getElementById('qzMount');
+  function renderQuiz() {
+    answered.clear();
+    document.getElementById('qzScoreTag').textContent = `得分：0 / ${QUIZZES.length}`;
+    qzMount.innerHTML = QUIZZES.map((item, qi) => `
+      <div class="q-card" data-qi="${qi}">
+        <div class="q-stem">${item.q}</div>
+        ${item.opts.map((op, oi) => `<button class="q-opt" data-qi="${qi}" data-oi="${oi}">${op}</button>`).join('')}
+        <div class="q-exp" id="qexp_${qi}">解析：${item.exp}</div>
+      </div>
+    `).join('');
+    qzMount.querySelectorAll('.q-opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const qi = Number(btn.dataset.qi);
+        const oi = Number(btn.dataset.oi);
+        const item = QUIZZES[qi];
+        answered.set(qi, oi === item.ans);
+        const card = btn.closest('.q-card');
+        card.querySelectorAll('.q-opt').forEach((b, idx) => {
+          b.classList.remove('ok', 'bad');
+          if (idx === item.ans) b.classList.add('ok');
+          else if (idx === oi && oi !== item.ans) b.classList.add('bad');
+        });
+        document.getElementById('qexp_' + qi).classList.add('on');
+        const score = Array.from(answered.values()).filter(Boolean).length;
+        document.getElementById('qzScoreTag').textContent = `得分：${score} / ${QUIZZES.length}`;
+      });
+    });
+  }
+  document.getElementById('btnResetQuiz').onclick = renderQuiz;
+
+  // --------------------------------------------------------------------------
+  // Redraw & Keyboard Shortcuts (←/→ tabs, R reset active tab)
+  // --------------------------------------------------------------------------
+  function redrawAllStatic() {
+    drawFlyback();
+    drawOpto();
+    drawPwmWave();
+    drawDcFan();
+    drawHBridge();
+    drawStepper();
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+    const order = ['t1', 't2', 't3', 't4'];
+    const idx = order.indexOf(curTabId);
+    if (e.key === 'ArrowRight') activateTab(order[(idx + 1) % order.length]);
+    else if (e.key === 'ArrowLeft') activateTab(order[(idx - 1 + order.length) % order.length]);
+    else if (e.key === 'r' || e.key === 'R') {
+      if (curTabId === 't1') {
+        flyHasD1 = true; flyQ1On = true; flyPulse = 0;
+        optoIsolated = true; optoSurge = 0; optoSigHigh = true;
+        updateFlyUi(); updateOptoUi();
+      } else if (curTabId === 't2') {
+        setPwmPct(30); setHb('fwd');
+      } else if (curTabId === 't3') {
+        jumpToStep(0);
+      } else if (curTabId === 't4') {
+        document.getElementById('btnResetChecks').click();
+        renderQuiz();
+      }
+    }
+  });
+
+  renderStepGrid();
+  updateCalc();
+  renderQuiz();
+  updateFlyUi();
+  updateOptoUi();
+  setHb('fwd');
+  drawStepper();
+
+  // --------------------------------------------------------------------------
+  // Single RequestAnimationFrame Loop (Zero Canvas Resize Inside Loop!)
+  // --------------------------------------------------------------------------
+  let lastTs = performance.now();
+  let scopeTick = 0;
+  function tick(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    lastTs = now;
+
+    if (curTabId === 't1') {
+      flyDotPos = (flyDotPos + dt * 1.1) % 1;
+      scopeTick += dt;
+      if (scopeTick >= 0.045) {
+        scopeTick = 0;
+        let sampleV = flyQ1On ? 0.3 : 5.0;
+        if (flyPulse > 0.02) {
+          sampleV = flyHasD1 ? (5.0 + 0.7 * flyPulse) : (5.0 + 115 * flyPulse);
+          flyPulse = Math.max(0, flyPulse - dt * 2.2);
+        }
+        flyTrace.shift();
+        flyTrace.push(sampleV);
+      }
+      if (optoSurge > 0) optoSurge = Math.max(0, optoSurge - dt * 0.45);
+      drawFlyback();
+      drawOpto();
+    } else if (curTabId === 't2') {
+      const v = pwmPct / 100;
+      const targetOmega = v <= 0.01 ? 0 : (2.2 * v + 22 * v * v);
+      // Smooth mechanical inertia (eases acceleration & coast-down)
+      curOmega += (targetOmega - curOmega) * Math.min(1, dt * 4.2);
+      fanAngle = (fanAngle + curOmega * dt) % (Math.PI * 2);
+      drawDcFan();
+
+      // Sync E8_1 assembly high/low phase highlight
+      pwmPhase = (pwmPhase + dt * 1.15) % 1;
+      const cmdSet = document.getElementById('pwmCmdSet');
+      const cmdClr = document.getElementById('pwmCmdClr');
+      const waitHi = document.getElementById('pwmWaitHi');
+      const waitLo = document.getElementById('pwmWaitLo');
+      if (pwmPct === 0) {
+        cmdSet.classList.remove('live-phase'); waitHi.classList.remove('live-phase');
+        cmdClr.classList.add('live-phase'); waitLo.classList.add('live-phase');
+      } else if (pwmPct === 100) {
+        cmdSet.classList.add('live-phase'); waitHi.classList.add('live-phase');
+        cmdClr.classList.remove('live-phase'); waitLo.classList.remove('live-phase');
+      } else {
+        const inHigh = pwmPhase < v;
+        cmdSet.classList.toggle('live-phase', inHigh);
+        waitHi.classList.toggle('live-phase', inHigh);
+        cmdClr.classList.toggle('live-phase', !inHigh);
+        waitLo.classList.toggle('live-phase', !inHigh);
+      }
+
+      hbFlow = (hbFlow + dt * 0.9) % 1;
+      drawHBridge();
+    } else if (curTabId === 't3') {
+      if (stepAuto) {
+        stepAccumMs += dt * 1000;
+        if (stepAccumMs >= stepIntervalMs) {
+          stepAccumMs = 0;
+          stepOnce(stepDir);
+        }
+      }
+      // Smooth spring-like rotor needle alignment
+      const diff = targetRotorDeg - dispRotorDeg;
+      if (Math.abs(diff) > 0.25) {
+        dispRotorDeg += diff * Math.min(1, dt * 14);
+        drawStepper();
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

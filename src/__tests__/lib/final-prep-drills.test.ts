@@ -1,6 +1,8 @@
 import {
   planSquareWave,
+  planPulseCounter,
   planSerialBaud,
+  planSerialFrameTime,
   segmentCode,
   segmentSelfTest,
   SEGMENT_HEX,
@@ -13,6 +15,7 @@ import {
   cd4051Locate,
   DRAWING_CHECKLISTS,
   QUESTION_TYPE_STRATEGIES,
+  QUESTION_TYPE_STRATEGIES_0872,
 } from '@/lib/final-prep-drills';
 
 describe('planSquareWave', () => {
@@ -160,6 +163,42 @@ describe('planSerialBaud', () => {
     expect(r.program).toContain('MOV   TH1, #0FAH');
     expect(r.program).toContain('MOV   PCON, #80H');
   });
+
+  it('direction=receive 生成 SCON=50H 与 JNB RI / CLR RI 接收骨架', () => {
+    const r = planSerialBaud({ foscMHz: 11.0592, smod: 0, baud: 2400, direction: 'receive' });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.th1).toBe('F4H');
+    expect(r.program).toContain('MOV   SCON, #50H');
+    expect(r.program).toContain('JNB   RI, WAIT');
+    expect(r.program).toContain('MOV   A, SBUF');
+    expect(r.program).toContain('CLR   RI');
+  });
+});
+
+describe('planSerialFrameTime & planPulseCounter', () => {
+  it('8N1 连续传输耗时：20 字节 @ 2400 bps = 200 bit → 83.33ms ≤ 90ms', () => {
+    const r = planSerialFrameTime({ baud: 2400, byteCount: 20, limitMs: 90 });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.totalBits).toBe(200);
+    expect(r.durationMs).toBeCloseTo(83.3333, 3);
+    expect(r.withinLimit).toBe(true);
+  });
+
+  it('外部脉冲计数方式2：T0 每满 25 个脉冲翻转 P1.1 → TMOD=06H, TH0=TL0=E7H', () => {
+    const r = planPulseCounter({ counter: 'T0', batchCount: 25, portPin: 'P1.1' });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.tmod).toBe('06H');
+    expect(r.reload).toBe(231);
+    expect(r.thHex).toBe('E7');
+    expect(r.afterFirstBatch).toEqual({ pulses: 25, tlHex: 'E7', pinLevel: 1 });
+    expect(r.afterSecondBatch).toEqual({ pulses: 50, tlHex: 'E7', pinLevel: 0 });
+    expect(r.program).toContain('ORG   000BH');
+    expect(r.program).toContain('MOV   TH0, #0E7H');
+    expect(r.program).toContain('CPL   P1.1');
+  });
 });
 
 describe('segmentCode / segmentSelfTest', () => {
@@ -293,9 +332,9 @@ describe('cd4051Locate', () => {
 });
 
 describe('作图检查清单与题型攻略数据', () => {
-  it('四张检查清单齐全且每项有评分要点', () => {
+  it('五张检查清单齐全（含最小系统时钟复位）且每项有评分要点', () => {
     expect(DRAWING_CHECKLISTS.map((c) => c.id)).toEqual([
-      'cd4051-139', 'cd4051-138', 'adc0809-int', 'key-led',
+      'clock-reset-minsys', 'cd4051-139', 'cd4051-138', 'adc0809-int', 'key-led',
     ]);
     for (const c of DRAWING_CHECKLISTS) {
       expect(c.items.length).toBeGreaterThanOrEqual(4);
@@ -305,11 +344,12 @@ describe('作图检查清单与题型攻略数据', () => {
     }
   });
 
-  it('题型攻略覆盖骨架五类（2026-12-11 起判断题停出）', () => {
+  it('题型攻略覆盖骨架五类（含 0872 过程分攻略）', () => {
     expect(QUESTION_TYPE_STRATEGIES.map((s) => s.id)).toEqual([
       'single', 'short', 'asm', 'comprehensive', 'drawing',
     ]);
-    for (const s of QUESTION_TYPE_STRATEGIES) {
+    expect(QUESTION_TYPE_STRATEGIES_0872).toHaveLength(5);
+    for (const s of [...QUESTION_TYPE_STRATEGIES, ...QUESTION_TYPE_STRATEGIES_0872]) {
       expect(s.links.length).toBeGreaterThanOrEqual(2);
       for (const l of s.links) {
         expect(l.href.startsWith('/') || l.href.startsWith('#')).toBe(true);

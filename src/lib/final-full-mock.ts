@@ -15,6 +15,7 @@
 
 import type { Question } from '@/lib/quiz-data';
 import { subjectiveExamScope } from '@/lib/exam-scope';
+import type { CourseCode } from '@/lib/course-scope';
 import type { SubjectiveQuestion } from '@/lib/subjective-data';
 import {
   FINAL_OBJECTIVE_BLUEPRINT,
@@ -74,9 +75,12 @@ export function classifySubjectiveSection(question: Pick<SubjectiveQuestion, 'ty
   return 'write-instruction';
 }
 
-/** 在纲主观题池：考纲红线过滤（ch10/11 与电机/并行扩展等关键词出局）。 */
-export function inScopeSubjectivePool(questions: readonly SubjectiveQuestion[]): SubjectiveQuestion[] {
-  return questions.filter((q) => subjectiveExamScope(q.chapter, `${q.title}\n${q.questionText}`) === 'exam');
+/** 在纲主观题池：按课程考纲过滤（3084 放行第 10 章电机/开关量与第 9 章蜂鸣器；0872 保持无电机红线）。 */
+export function inScopeSubjectivePool(
+  questions: readonly SubjectiveQuestion[],
+  course?: CourseCode | null,
+): SubjectiveQuestion[] {
+  return questions.filter((q) => subjectiveExamScope(q.chapter, `${q.title}\n${q.questionText}`, course) === 'exam');
 }
 
 // ────────────────────────────────────────────────────────────
@@ -119,6 +123,22 @@ function seededShuffle<T>(items: readonly T[], seedText: string): T[] {
  *  - write-instruction/comprehensive：种子洗牌后贪心凑分，超过目标即停（最后一题
  *    纳入以保底题量），保障卷面覆盖而不死磕点值——折算在报告完成。
  */
+/** 判定是否属于高难/拔高/超长题（本科期末模拟卷每套最多放 1 道，避免劝退）。 */
+const HARD_OVERKILL_PATTERN = /压轴|KCL|双极性|中位值|非线性校正|滚珠丝杠|梯形加减速|方式\s*3|TB8|RB8|19200bps|24\s*位数字频率计|两级中断优先级全场景|74LS30/;
+
+export function isHardSubjectiveQuestion(q: Pick<SubjectiveQuestion, 'level' | 'title' | 'questionText'>): boolean {
+  if (q.level.includes('压轴')) return true;
+  if (q.questionText.length > 360) return true;
+  return HARD_OVERKILL_PATTERN.test(`${q.title} ${q.questionText}`);
+}
+
+/**
+ * 分区选题（本科期末难度校准）：
+ *  - drawing：取 1 题；
+ *  - short-answer：取 1~2 题，优先标准基础题；
+ *  - write-instruction / comprehensive：优先从标准期末难度池（基础/进阶/作业同型）抽题，
+ *    整分区最多纳入 1 道高难/压轴题，且 comprehensive 上限 3 题（贴近真卷 30 分体量，不再超载到 43 分）。
+ */
 function pickSection(
   pool: readonly SubjectiveQuestion[],
   section: FullMockSection,
@@ -127,30 +147,37 @@ function pickSection(
 ): SubjectiveQuestion[] {
   const scoped = pool.filter((q) => classifySubjectiveSection(q) === section);
   if (scoped.length === 0) return [];
-  const shuffled = seededShuffle(scoped, `${seed}::${section}`);
-  if (section === 'drawing') return shuffled.slice(0, 1);
+  if (section === 'drawing') {
+    return seededShuffle(scoped, `${seed}::${section}`).slice(0, 1);
+  }
+
+  const standard = seededShuffle(scoped.filter((q) => !isHardSubjectiveQuestion(q)), `${seed}::${section}::std`);
+  const hard = seededShuffle(scoped.filter((q) => isHardSubjectiveQuestion(q)), `${seed}::${section}::hard`);
+  // 优先标准本科期末难度，高难题最多在末尾作为 1 道压轴备选
+  const ordered = [...standard, ...hard.slice(0, 1)];
+
   const picked: SubjectiveQuestion[] = [];
   let sum = 0;
-  for (const q of shuffled) {
-    if (sum >= targetPoints) break;
+  const maxCount = section === 'short-answer' ? 2 : section === 'comprehensive' ? 3 : 3;
+  const minCount = section === 'short-answer' ? 1 : 2;
+
+  for (const q of ordered) {
+    if (picked.length >= minCount && sum >= targetPoints) break;
     picked.push(q);
     sum += q.points;
-    // 简答分档低,1~2 题即可;其余分区至少 2 题保覆盖,最多 4 题防冗长
-    const maxCount = section === 'short-answer' ? 2 : 4;
-    const minCount = section === 'short-answer' ? 1 : 2;
     if (picked.length >= maxCount) break;
-    if (picked.length >= minCount && sum >= targetPoints) break;
   }
   return picked;
 }
 
 export type ComposeFullMockOptions = {
   seed?: string | null;
+  course?: CourseCode | null;
 };
 
 /**
  * 组卷：客观部分复用 final-objective 引擎(26 席考点分布即真卷客观分布),
- * 主观部分按真卷大题分档抽题。同一 seed 产出完全一致(判分闭环前提)。
+ * 主观部分按真卷大题分档抽题。同一 seed+course 产出完全一致(判分闭环前提)。
  */
 export function composeFullMockPaper(
   quizQuestions: readonly Question[],
@@ -160,7 +187,7 @@ export function composeFullMockPaper(
   const seed = normalizeFinalObjectiveSeed(options.seed) ?? FULL_MOCK_DEFAULT_SEED;
   void FINAL_OBJECTIVE_BLUEPRINT;
   const objective = selectFinalObjectivePaper(quizQuestions, { seed });
-  const scopedPool = inScopeSubjectivePool(subjectivePool);
+  const scopedPool = inScopeSubjectivePool(subjectivePool, options.course);
   const subjective: FullMockSubjectiveItem[] = [];
   const order: Array<[FullMockSection, number]> = [
     ['short-answer', SECTION_EXAM_WEIGHT['short-answer']],

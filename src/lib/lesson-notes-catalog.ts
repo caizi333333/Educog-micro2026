@@ -105,6 +105,10 @@ export const U9_NOTES: readonly LessonNote[] = [
   { file: 'u9-quiz-paper2', title: '卷二 · 选考：AD/DA 模拟量接口', sub: '20题 · 卷二选考 ADDA（3084） · 判分+逐题解析', pointId: '8', pointName: 'A/D与D/A转换', kind: 'quiz', track: '3084' },
 ] as const;
 
+export const U10_NOTES: readonly LessonNote[] = [
+  { file: 'u10-motor-control', title: '第 10 章电机控制与外部电路交互台', sub: '续流二极管护管 · 直流PWM与H桥红线 · 步进错齿四拍/八拍动画 · 实验八接线与5题快测', pointId: '8', pointName: '电机控制与外部电路', kind: 'interactive', recommended: true, track: '3084' },
+] as const;
+
 export const LABS_NOTES: readonly LessonNote[] = [
   { file: 'labs-exp2-lsd1', title: '实验二 · 流水灯 LSD1 仿真器', sub: '在线演练 RL/RR 移位、低电平点亮极性与软件延时节拍', pointId: '2.3', pointName: '实验二流水灯', kind: 'lab', recommended: true },
   { file: 'labs-exp2-guide', title: '实验二 · 流水灯课堂实操指导', sub: 'EM3 / 普中-6 实物接线图、JP10/JP11 跳线核对与上机排错单', pointId: '2.3', pointName: '实验二接线指导', kind: 'lab', recommended: true },
@@ -126,13 +130,13 @@ export const GAMES_NOTES: readonly LessonNote[] = [
 /** 单元号 → 笔记数组（实验专区沿用 page.tsx 的 11 号惯例）。 */
 export const NOTE_ARRAYS_BY_UNIT: Readonly<Record<string, readonly LessonNote[]>> = {
   U1: U1_NOTES, U2: U2_NOTES, U3: U3_NOTES, U4: U4_NOTES, U5: U5_NOTES,
-  U6: U6_NOTES, U7: U7_NOTES, U8: U8_NOTES, U9: U9_NOTES,
+  U6: U6_NOTES, U7: U7_NOTES, U8: U8_NOTES, U9: U9_NOTES, U10: U10_NOTES,
   LABS: LABS_NOTES, GAMES: GAMES_NOTES,
 };
 
 export const ALL_LESSON_NOTES: readonly LessonNote[] = [
   ...U1_NOTES, ...U2_NOTES, ...U3_NOTES, ...U4_NOTES, ...U5_NOTES,
-  ...U6_NOTES, ...U7_NOTES, ...U8_NOTES, ...U9_NOTES,
+  ...U6_NOTES, ...U7_NOTES, ...U8_NOTES, ...U9_NOTES, ...U10_NOTES,
   ...LABS_NOTES, ...GAMES_NOTES,
 ];
 

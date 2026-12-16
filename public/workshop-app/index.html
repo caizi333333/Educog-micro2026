@@ -87,6 +87,82 @@ select{
 #schematicDrawer{
   display:none;position:absolute;inset:0;background:#0f172a;z-index:10;flex-direction:column;
 }
+#wireStepOverlay{
+  display:none;position:absolute;right:10px;top:10px;z-index:8;max-width:340px;
+  background:rgba(9,13,22,.93);border:1px solid rgba(56,189,248,.48);border-radius:6px;
+  padding:9px 11px;color:#e2e8f0;box-shadow:0 10px 26px rgba(0,0,0,.55);
+  backdrop-filter:blur(6px);font-size:11.6px;line-height:1.5;
+}
+#wireStepOverlay .ws-hdr{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  border-bottom:1px solid #263142;padding-bottom:5px;margin-bottom:6px;
+}
+#wireStepOverlay .ws-title{font-weight:900;color:#7dd3fc;font-size:12.2px}
+#wireStepOverlay .ws-close{
+  border:1px solid #475569;background:#1e293b;color:#cbd5e1;border-radius:3px;
+  padding:1px 7px;font-size:11px;cursor:pointer;font-weight:700;
+}
+#wireStepOverlay .ws-close:hover{border-color:#f87171;color:#fecaca}
+#wireStepOverlay .ws-list{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:3px}
+#wireStepOverlay .ws-pit{
+  margin-top:6px;padding:5px 7px;border-radius:4px;
+  background:rgba(127,29,29,.42);border:1px solid rgba(239,68,68,.55);
+  color:#fecaca;font-size:11.2px;font-weight:700;
+}
+#motorLabPanel{
+  display:none;position:absolute;right:10px;bottom:38px;width:356px;z-index:8;
+  background:rgba(9,13,22,.94);border:1px solid rgba(245,158,11,.55);border-radius:7px;
+  padding:9px 11px;color:#e2e8f0;box-shadow:0 12px 28px rgba(0,0,0,.62);
+  backdrop-filter:blur(7px);font-size:11.6px;line-height:1.45;
+}
+#motorLabPanel .ml-hdr{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  border-bottom:1px solid #263142;padding-bottom:5px;margin-bottom:7px;
+}
+#motorLabPanel .ml-title{font-weight:900;color:#fbbf24;font-size:12.2px}
+#motorLabPanel .ml-badge{
+  background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.45);
+  color:#7dd3fc;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:800;
+}
+#pwmWaveCanvas{
+  display:block;border-radius:4px;border:1px solid #263142;background:#060a12;margin-bottom:6px;
+}
+.ml-stats{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:11.3px;font-weight:700;color:#cbd5e1;margin-bottom:5px;
+}
+.ml-bar{
+  height:7px;border-radius:999px;background:#1e293b;overflow:hidden;margin-bottom:7px;
+  border:1px solid #334155;
+}
+.ml-bar-fill{
+  height:100%;width:30%;background:linear-gradient(90deg,#38bdf8,#f59e0b,#ef4444);
+  transition:width .16s ease;
+}
+.ml-btns{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.ml-btn{
+  flex:1;min-width:54px;border:1px solid #384454;background:#161d29;color:#cbd5e1;
+  border-radius:4px;padding:4px 5px;font-size:11px;font-weight:800;cursor:pointer;text-align:center;
+}
+.ml-btn:hover{border-color:#f59e0b}
+.ml-btn.on{background:#331e08;border-color:#ff8c1a;color:#fde047}
+.ml-slider{width:100%;accent-color:#ff8c1a;cursor:pointer;margin:2px 0 6px}
+.ml-asm{
+  background:#070b12;border:1px solid #222b38;border-radius:4px;padding:5px 7px;
+  font-size:11px;color:#93c5fd;white-space:pre-line;line-height:1.45;
+}
+.step-seq-row{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:6px}
+.step-pill{
+  border:1px solid #334155;background:#111827;color:#94a3b8;border-radius:4px;
+  padding:4px 3px;text-align:center;font-size:10.8px;font-weight:800;line-height:1.25;
+}
+.step-pill.on{background:rgba(245,158,11,.22);border-color:#fbbf24;color:#fef08a;box-shadow:0 0 8px rgba(245,158,11,.35)}
+.coil-row{display:flex;align-items:center;gap:4px;margin-bottom:7px;flex-wrap:wrap}
+.coil-chip{
+  border:1px solid #334155;background:#0f172a;color:#64748b;border-radius:3px;
+  padding:2px 6px;font-size:10.8px;font-weight:800;
+}
+.coil-chip.on{background:rgba(56,189,248,.22);border-color:#38bdf8;color:#7dd3fc}
 
 .dock{display:flex;flex-direction:column;min-height:0;background:#12151a;overflow:hidden}
 .dock-tabs{
@@ -222,11 +298,71 @@ select{
         <button class="tbtn" id="btnSchematic">原理图</button>
         <button class="tbtn" id="btnFull">⛶ 全屏</button>
         <button class="tbtn" id="btnGuidePlay" style="display:none;background:linear-gradient(180deg,#f59e0b,#d97706);border-color:#fbbf24;color:#0f172a;font-weight:800" title="观看 3084 课堂自动讲解（动态插线+同步字幕+主播配音）">🎬 自动讲解</button>
+        <button class="tbtn" id="btnWireDemo" style="border-color:#10b981;color:#6ee7b7;font-weight:800" title="3D 飞线分步动画演示当前实验接线并标注关键引脚/防错点">🔌 飞线演示</button>
         <a class="tbtn" id="btnLanShare" href="/lan" target="_blank" style="display:none;border-color:#38bdf8;color:#7dd3fc;text-decoration:none" title="打开局域网离线扫码投屏页（手机/平板/电脑免联网同屏接入）">📡 局域网扫码</a>
         <span id="audioBadge" class="mono hide-mob" style="margin-left:auto;font-size:10.5px;color:#94a3b8">JS-8051 纯前端引擎</span>
       </div>
       <div id="twinCanvasWrap">
         <div id="twinPinTip" class="mono"></div>
+        <div id="wireStepOverlay">
+          <div class="ws-hdr">
+            <span class="ws-title" id="wireStepTitle">🔌 接线图解</span>
+            <button class="ws-close" id="btnWireStepClose">✕ 收起</button>
+          </div>
+          <ol class="ws-list" id="wireStepList"></ol>
+          <div class="ws-pit" id="wireStepPit"></div>
+        </div>
+        <div id="motorLabPanel">
+          <div class="ml-hdr">
+            <span class="ml-title" id="motorLabTitle">⚡ 电机实测台</span>
+            <div style="display:flex;align-items:center;gap:5px">
+              <span class="ml-badge mono" id="motorLabBadge">0 RPM</span>
+              <button class="ws-close" id="btnMotorLabClose" style="border:1px solid #475569;background:#1e293b;color:#cbd5e1;border-radius:3px;padding:1px 7px;font-size:11px;cursor:pointer;font-weight:700">✕ 收起</button>
+            </div>
+          </div>
+          <div id="motorPwmView" style="display:none">
+            <canvas id="pwmWaveCanvas" width="332" height="76"></canvas>
+            <div class="ml-stats mono">
+              <span id="pwmDutyTxt">占空比 D = 30%</span>
+              <span id="pwmVoltTxt">平均电压 Ud = 1.50V</span>
+            </div>
+            <div class="ml-bar"><div class="ml-bar-fill" id="pwmSpeedFill"></div></div>
+            <div class="ml-btns">
+              <button class="ml-btn" data-duty="0">0% 停</button>
+              <button class="ml-btn on" data-duty="30">30% 默认</button>
+              <button class="ml-btn" data-duty="50">50% 中</button>
+              <button class="ml-btn" data-duty="70">70% 快</button>
+              <button class="ml-btn" data-duty="100">100% 满速</button>
+            </div>
+            <input type="range" class="ml-slider" id="pwmDutySlider" min="0" max="100" step="10" value="30"/>
+            <div class="ml-asm mono" id="pwmAsmHint">SETB P1.0 / MOV 22H, #3  (高电平 3 份)\nCLR  P1.0 / MOV 23H, #7  (低电平 7 份)</div>
+          </div>
+          <div id="motorStepView" style="display:none">
+            <div class="step-seq-row mono">
+              <div class="step-pill" id="stepSeq0">09H<br/>A+B-</div>
+              <div class="step-pill" id="stepSeq1">0AH<br/>A-B-</div>
+              <div class="step-pill" id="stepSeq2">06H<br/>A-B+</div>
+              <div class="step-pill" id="stepSeq3">05H<br/>A+B+</div>
+            </div>
+            <div class="coil-row mono">
+              <span class="coil-chip" id="coilChip0">A+ P1.0</span>
+              <span class="coil-chip" id="coilChip1">A- P1.1</span>
+              <span class="coil-chip" id="coilChip2">B+ P1.2</span>
+              <span class="coil-chip" id="coilChip3">B- P1.3</span>
+              <span style="margin-left:auto;color:#4ade80;font-size:10.5px;font-weight:800">✅ 同组无直通</span>
+            </div>
+            <div class="ml-btns">
+              <button class="ml-btn" id="btnStepRev" style="flex:1.4;border-color:#38bdf8;color:#7dd3fc">🔄 切换正/反转 (K1)</button>
+              <span class="mono" id="stepDirTxt" style="display:inline-flex;align-items:center;padding:0 6px;font-size:11px;font-weight:800;color:#fde047">正转 →</span>
+            </div>
+            <div class="ml-btns">
+              <button class="ml-btn" data-r4="56">🐢 极慢看拍</button>
+              <button class="ml-btn" data-r4="24">🚶 慢速</button>
+              <button class="ml-btn on" data-r4="10">🐇 默认</button>
+              <button class="ml-btn" data-r4="4">⚡ 快速</button>
+            </div>
+          </div>
+        </div>
         <div class="twin-hud mono" id="twinHud">正在加载 HC6800-EM3 V2.2 3D 教学实板...</div>
         <div id="schematicDrawer">
           <div style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:#1e293b;color:#f8fafc;font-size:12px">
@@ -424,7 +560,7 @@ select{
 </script>
 <script type="module">
 window.__mac51BootStarted = true;
-import { DigitalTwinBoard } from '/static/board_twin.js?v=200a050e';
+import { DigitalTwinBoard } from '/static/board_twin.js?v=79f2fef5';
 import { Sim8051JS } from '/static/sim8051_js.js?v=971ab59f';
 import { LabGuidePlayer } from '/static/lab_guide_player.js?v=b1b59e8c';
 import { BoardWikiManager } from '/static/board_wiki_panel.js?v=ee4771f5';
@@ -442,8 +578,9 @@ const WIRE_CARDS = [
   { id: 'int0_seg',       title: '实验四 · 项目二 INT0→数码', sub: 'JP10→JP3 · K1',    ledHi: false, lab: '31_lab4_p2_int0_seg_asm' },
   { id: 'dyn_direct',   title: '实验五 · E5_2视觉暂留', sub: 'JP10→J12 · JP8→J16', ledHi: true,  lab: '13_lab5_pov_accel_asm' },
   { id: 'buzzer_only',  title: '实验六 · E6_2救护车',   sub: 'P1.5→J8',            ledHi: true,  lab: '14_lab6_ambulance_asm' },
-  { id: 'clock_3084',   title: '实验七 · 7-2时钟+报警', sub: 'JP10→J12·JP8→J16·P2.0→J8', ledHi: true,  lab: '23_lab7_clock_3084_asm' },
-  { id: 'led_p1',       title: '实验八 · 项目一PWM直流', sub: 'JP8→J12 · P1.0→D11',   ledHi: true,  lab: '35_lab8_pwm_dc_asm' },
+  { id: 'clock_basic',  title: '实验七 · 7-1 基础时钟',   sub: 'J21(1-2)·JP10→J12·JP8→J16', ledHi: true, lab: '34_lab7_clock_basic_asm' },
+  { id: 'clock_3084',   title: '实验七 · 7-2时钟+报警', sub: 'J21·JP10→J12·JP8→J16·JP11底P2.0→J8', ledHi: true,  lab: '23_lab7_clock_3084_asm' },
+  { id: 'pwm_dc',       title: '实验八 · 项目一PWM直流', sub: 'JP8→J12 + P1.0→DCM_IN(直流电机)',   ledHi: true,  lab: '35_lab8_pwm_dc_asm' },
   { id: 'stepper_p1',   title: '实验八 · 项目二四拍步进', sub: 'P1.0~3→步进 · J12',  ledHi: true,  lab: '36_lab8_stepper_bipolar_asm' },
   { id: 'buzzer_relay', title: '拓展一/四 · 乐曲+继电器', sub: 'JP10→J12 · J8/J2', ledHi: true,  lab: '15_anthem_buzzer_asm' },
   { id: 'led_flow',     title: '拓展二 · P0流水灯',     sub: 'JP10→J12',           ledHi: true,  lab: '09_em3_marquee_asm' },
@@ -465,6 +602,263 @@ let lastWallTs = 0;
 let lastDbg = null;
 
 const CA_DIG_MAP = { 0xC0:'0', 0xF9:'1', 0xA4:'2', 0xB0:'3', 0x99:'4', 0x92:'5', 0x82:'6', 0xF8:'7', 0x80:'8', 0x90:'9' };
+
+const WIRE_GUIDE_CARDS = {
+  clock_basic: {
+    title: '🧪 实验七 7-1 · 4步断电接线（基础走时）',
+    steps: [
+      '<b>① 查跳帽 J21</b>：短接 1–2 脚（放行 74HC573 段选总线）。',
+      '<b>② 插段选排线</b>：<code>JP10 (P0)</code> ══8P══▶ <code>J12</code>（红边朝上对针1）。',
+      '<b>③ 插位选排线</b>：<code>JP8 (P1)</code> ══8P══▶ <code>J16</code>（占满 8 位数码管）。',
+    ],
+    pit: '⚠️ P1.0~P1.7 已被 J16 占满；若屏幕全暗或乱码先查 J21 跳帽与排线方向！',
+  },
+  clock_3084: {
+    title: '🔔 实验七 7-2 · 4步断电接线（时钟+报警）',
+    steps: [
+      '<b>① 查跳帽 J21</b>：短接 1–2 脚（74HC573 段选直通）。',
+      '<b>② 段选排线</b>：<code>JP10 (P0)</code> ══8P══▶ <code>J12</code>。',
+      '<b>③ 位选排线</b>：<code>JP8 (P1)</code> ══8P══▶ <code>J16</code>（占满 8 位数码管）。',
+      '<b>④ ★橙线改脚</b>：<code>JP11 最底第8脚 (P20=P2.0)</code> ──▶ <code>J8</code> 蜂鸣器！',
+    ],
+    pit: '❌ 严禁把 J8 插到 JP11 顶脚 1(P2.7) 或 P1.5！P2.7 不响，P1.5 会滋滋乱叫！',
+  },
+  pwm_dc: {
+    title: '⚡ 实验八 项目一 · 直流电机 PWM 接线',
+    steps: [
+      '<b>① 先清线</b>：断电拔掉实验七 <code>J12 / J16 / J8</code>！',
+      '<b>② 供电源+接信号</b>：板载红/黑线供 <code>+5V/GND</code> 进模块；<code>JP8 (P1.0)</code> 单线进 <code>DCM_IN</code>（并用 <code>JP8→J12</code> 在 D11 观占空比）。',
+      '<b>③ 调速对照</b>：用右下实测台或改 <code>22H=#3 / 23H=#7</code> 对比 30%→70%→100% 转速与波形。',
+    ],
+    pit: '⚠️ +5V/GND 给电机供电，P1.0 只送 PWM 开关信号；切换接线前务必先断电！',
+  },
+  stepper_p1: {
+    title: '⚙️ 实验八 项目二 · 双极步进电机接线',
+    steps: [
+      '<b>① 相序 4 线</b>：<code>P1.0~P1.3</code> ──4根杜邦线──▶ <code>STEP_A~D</code>。',
+      '<b>② 拍码与换向</b>：<code>JP10→J12</code> 在 D11~D14 观 09/0A/06/05H，<code>P3.2→KEY1</code> 控反转。',
+      '<b>③ 真板对照</b>：5线单极 ULN2003D 用 <code>01/03/02/06...</code>；双极 H 桥用 <code>09/0A/06/05H</code>。',
+    ],
+    pit: '❌ 严禁同绕组正负极同时通电！若只抖不转请增大延时 R6 并核对相序。',
+  },
+};
+
+function showWireStepOverlay(preset) {
+  const box = $('wireStepOverlay');
+  if (!box) return;
+  const info = WIRE_GUIDE_CARDS[preset];
+  if (!info) {
+    box.style.display = 'none';
+    return;
+  }
+  $('wireStepTitle').textContent = info.title;
+  $('wireStepList').innerHTML = info.steps.map(s => `<li>${s}</li>`).join('');
+  $('wireStepPit').textContent = info.pit;
+  box.style.display = 'block';
+}
+
+function hideWireStepOverlay(clearBeacons = false) {
+  const box = $('wireStepOverlay');
+  if (box) box.style.display = 'none';
+  if (clearBeacons && twin) twin.setGuideHighlightPins([]);
+}
+
+const PWM_CV_W = 332;
+const PWM_CV_H = 76;
+let pwmWaveCtx = null;
+let curPwmPct = 30;
+let curStepR4 = 10;
+
+function setupPwmWaveCanvas() {
+  const cv = $('pwmWaveCanvas');
+  if (!cv) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = PWM_CV_W * dpr;
+  cv.height = PWM_CV_H * dpr;
+  cv.style.width = PWM_CV_W + 'px';
+  cv.style.height = PWM_CV_H + 'px';
+  pwmWaveCtx = cv.getContext('2d');
+  if (pwmWaveCtx) pwmWaveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function drawPwmWave(dutyFrac, wired) {
+  const ctx = pwmWaveCtx;
+  if (!ctx) return;
+  const w = PWM_CV_W, h = PWM_CV_H;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#060a12';
+  ctx.fillRect(0, 0, w, h);
+
+  const yHi = 14, yLo = h - 14;
+  ctx.strokeStyle = 'rgba(51,65,85,0.6)';
+  ctx.lineWidth = 1;
+  [yHi, (yHi + yLo) / 2, yLo].forEach(yy => {
+    ctx.beginPath();
+    ctx.moveTo(8, yy);
+    ctx.lineTo(w - 8, yy);
+    ctx.stroke();
+  });
+
+  if (!wired) {
+    ctx.fillStyle = '#f87171';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('未接 DCM_IN (请接 P1.0→DCM_IN)', w / 2, h / 2);
+    return;
+  }
+
+  const d = Math.max(0, Math.min(1, dutyFrac || 0));
+  const periods = 2.5;
+  const x0 = 10, span = w - 20;
+  const pw = span / periods;
+
+  if (d > 0.01) {
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.24)';
+    for (let k = 0; k < 3; k++) {
+      const px = x0 + k * pw;
+      const hiW = Math.min(x0 + span - px, pw * d);
+      if (hiW > 0) ctx.fillRect(px, yHi, hiW, yLo - yHi);
+    }
+  }
+
+  ctx.beginPath();
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2.4;
+  if (d <= 0.01) {
+    ctx.moveTo(x0, yLo);
+    ctx.lineTo(x0 + span, yLo);
+  } else if (d >= 0.99) {
+    ctx.moveTo(x0, yHi);
+    ctx.lineTo(x0 + span, yHi);
+  } else {
+    for (let k = 0; k < 3; k++) {
+      const px = x0 + k * pw;
+      const splitX = px + pw * d;
+      const endX = Math.min(x0 + span, px + pw);
+      if (k === 0) ctx.moveTo(px, yLo);
+      ctx.lineTo(px, yHi);
+      if (splitX >= x0 + span) {
+        ctx.lineTo(x0 + span, yHi);
+        break;
+      }
+      ctx.lineTo(splitX, yHi);
+      ctx.lineTo(splitX, yLo);
+      ctx.lineTo(endX, yLo);
+    }
+  }
+  ctx.stroke();
+
+  const yAvg = yLo - d * (yLo - yHi);
+  ctx.save();
+  ctx.setLineDash([5, 4]);
+  ctx.strokeStyle = '#ef4444';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(x0, yAvg);
+  ctx.lineTo(x0 + span, yAvg);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.fillStyle = '#fca5a5';
+  ctx.font = 'bold 10.5px monospace';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(`Ud=${(5.0 * d).toFixed(2)}V`, w - 12, Math.max(24, yAvg - 2));
+}
+
+function applyPwmDutyPct(pct) {
+  const p = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+  curPwmPct = p;
+  if (!curLab || curLab.id !== '35_lab8_pwm_dc_asm' || !sim.loaded) return;
+  if (sim.rom[0x0051] === 0x90 && sim.rom[0x0052] === 0x75 && sim.rom[0x0053] === 0x22) {
+    if (p === 0) {
+      sim.rom[0x0050] = 0xC2; sim.rom[0x0054] = 1;
+      sim.rom[0x005B] = 0xC2; sim.rom[0x005F] = 9;
+      $('pwmAsmHint').textContent = 'CLR  P1.0 / MOV 22H, #1  (始终关闭 D=0%)\nCLR  P1.0 / MOV 23H, #9  (0.00V · 停转)';
+    } else if (p === 100) {
+      sim.rom[0x0050] = 0xD2; sim.rom[0x0054] = 9;
+      sim.rom[0x005B] = 0xD2; sim.rom[0x005F] = 1;
+      $('pwmAsmHint').textContent = '等效报告 1.(1): ORG 0000H / SETB P1.0 / SJMP $\n(始终导通 D=100% · 5.00V 全速)';
+    } else {
+      const hi = Math.max(1, Math.min(9, Math.round(p / 10)));
+      const lo = 10 - hi;
+      sim.rom[0x0050] = 0xD2; sim.rom[0x0054] = hi;
+      sim.rom[0x005B] = 0xC2; sim.rom[0x005F] = lo;
+      $('pwmAsmHint').textContent = `SETB P1.0 / MOV 22H, #${hi}  (高电平 ${hi} 份)\nCLR  P1.0 / MOV 23H, #${lo}  (低电平 ${lo} 份)`;
+    }
+  }
+  if ($('pwmDutySlider')) $('pwmDutySlider').value = String(p);
+  document.querySelectorAll('#motorPwmView .ml-btn[data-duty]').forEach(b => {
+    b.classList.toggle('on', Number(b.dataset.duty) === p);
+  });
+}
+
+function applyStepperSpeedR4(r4Val) {
+  const r4 = Math.max(1, Math.min(250, Math.round(Number(r4Val) || 10)));
+  curStepR4 = r4;
+  if (!curLab || curLab.id !== '36_lab8_stepper_bipolar_asm' || !sim.loaded) return;
+  if (sim.rom[0x0044] === 0x7C) {
+    sim.rom[0x0045] = r4;
+  }
+  document.querySelectorAll('#motorStepView .ml-btn[data-r4]').forEach(b => {
+    b.classList.toggle('on', Number(b.dataset.r4) === r4);
+  });
+}
+
+function syncMotorLabPanelVisibility() {
+  const panel = $('motorLabPanel');
+  if (!panel) return;
+  const lid = curLab ? curLab.id : '';
+  if (lid === '35_lab8_pwm_dc_asm') {
+    $('motorLabTitle').textContent = '⚡ 直流电机 PWM 调速实测台';
+    $('motorPwmView').style.display = 'block';
+    $('motorStepView').style.display = 'none';
+    panel.style.display = 'block';
+    applyPwmDutyPct(30);
+  } else if (lid === '36_lab8_stepper_bipolar_asm') {
+    $('motorLabTitle').textContent = '⚙️ 双极步进电机四拍实测台';
+    $('motorPwmView').style.display = 'none';
+    $('motorStepView').style.display = 'block';
+    panel.style.display = 'block';
+    applyStepperSpeedR4(10);
+  } else {
+    panel.style.display = 'none';
+  }
+}
+
+function updateMotorLabPanel(dbg) {
+  const panel = $('motorLabPanel');
+  if (!panel || panel.style.display === 'none' || !curLab) return;
+  if (curLab.id === '35_lab8_pwm_dc_asm') {
+    const dcmWired = twin ? twin._resolveMcuSourcesForTarget('DCM_IN').length > 0 : false;
+    const d = (twin && dcmWired && twin.powerOn) ? (twin.dcmDuty || 0) : 0;
+    const pct = Math.round(d * 100);
+    const ud = (5.0 * d).toFixed(2);
+    const rpm = Math.round(3000 * d);
+    $('motorLabBadge').textContent = dcmWired ? `${rpm} RPM` : '未接线';
+    $('pwmDutyTxt').textContent = `占空比 D = ${pct}%`;
+    $('pwmVoltTxt').textContent = `平均电压 Ud = ${ud}V`;
+    if ($('pwmSpeedFill')) $('pwmSpeedFill').style.width = `${pct}%`;
+    drawPwmWave(d, dcmWired);
+  } else if (curLab.id === '36_lab8_stepper_bipolar_asm') {
+    const deg = twin ? Math.round(twin.stepperAngleDeg || 0) : 0;
+    const steps = twin ? (twin.stepperSteps || 0) : 0;
+    $('motorLabBadge').textContent = `转角 ${deg}° · ${steps} 步`;
+    const nib = twin && twin.lastStepperNib !== undefined ? twin.lastStepperNib : ((dbg && dbg.pins ? dbg.pins.P1 : 0) & 0x0F);
+    const seqMap = { 0x09: 0, 0x0A: 1, 0x06: 2, 0x05: 3 };
+    const activeIdx = seqMap[nib] !== undefined ? seqMap[nib] : -1;
+    for (let i = 0; i < 4; i++) {
+      const sp = $('stepSeq' + i);
+      if (sp) sp.classList.toggle('on', i === activeIdx);
+      const cc = $('coilChip' + i);
+      if (cc) cc.classList.toggle('on', !!((nib >> i) & 1));
+    }
+    const rev = twin && twin.pressedKeys ? !!twin.pressedKeys[0] : false;
+    if ($('btnStepRev')) $('btnStepRev').classList.toggle('on', rev);
+    if ($('stepDirTxt')) $('stepDirTxt').textContent = rev ? '← 反转 (K1按下)' : '正转 (09→0A→06→05) →';
+  }
+}
 
 function setRunUi(on) {
   running = !!on;
@@ -501,6 +895,7 @@ function updateInfoPanels(dbg) {
   }
   const dig = CA_DIG_MAP[pins.P0] !== undefined ? ` · 数码管=${CA_DIG_MAP[pins.P0]}` : '';
   $('twinHud').textContent = `${running ? '● 运行中' : '⏸ 已暂停'} · ${curLab ? curLab.title : ''} · t=${((st.sim_sec || 0) * 1000).toFixed(0)}ms${dig} · P0=0x${hex2(pins.P0)} · P2=0x${hex2(pins.P2)}`;
+  updateMotorLabPanel(dbg);
 }
 
 function refreshDiagAndWires() {
@@ -580,7 +975,12 @@ function loadLab(lab, opts = {}) {
   }
 
   if (twin && (opts.fromGuide || ($('chkAutoWire').checked && !opts.keepWires))) {
-    if (!opts.skipWirePreset && !opts.fromGuide) twin.loadPreset(lab.twinPreset || 'default');
+    if (!opts.skipWirePreset && !opts.fromGuide) {
+      const targetPreset = lab.twinPreset || 'default';
+      twin.loadPreset(targetPreset, { showCallouts: !!WIRE_GUIDE_CARDS[targetPreset] });
+      if (WIRE_GUIDE_CARDS[targetPreset]) showWireStepOverlay(targetPreset);
+      else hideWireStepOverlay(false);
+    }
     twin.ledHighActive = !!lab.ledHighActive;
     $('chkLedHi').checked = twin.ledHighActive;
     document.querySelectorAll('#wireCardsMount .wcard').forEach(c => c.classList.toggle('on', c.dataset.preset === lab.twinPreset));
@@ -594,6 +994,7 @@ function loadLab(lab, opts = {}) {
     uartLink: hw.uartLink,
   });
   if (twin) twin.applyDebugSnapshot(lastDbg);
+  syncMotorLabPanelVisibility();
   updateInfoPanels(lastDbg);
   refreshDiagAndWires();
   if (opts.autoRun !== false) startRun();
@@ -627,7 +1028,7 @@ async function boot() {
   // Load 33 precompiled firmwares + 3084 guide manifest
   guidePlayer = new LabGuidePlayer({
     mountEl: $('twinCanvasWrap'),
-    guidesUrl: '/static/lab_guides_3084.json?v=b4ddf1ee',
+    guidesUrl: '/static/lab_guides_3084.json?v=56e67fd9',
     getTwin: () => twin,
     getSourceCode: (labId) => {
       const found = labs.find(x => x.id === labId);
@@ -734,8 +1135,23 @@ async function boot() {
   window.__xwApplyCourseFilter();
   if ($('btnGuidePlay')) {
     $('btnGuidePlay').onclick = () => {
+      hideWireStepOverlay(false);
       if (curLab && guidePlayer.hasGuide(curLab.id)) guidePlayer.start(curLab.id);
     };
+  }
+  if ($('btnWireDemo')) {
+    $('btnWireDemo').onclick = () => {
+      if (guidePlayer && guidePlayer.active) guidePlayer.stop({ keepWiring: false });
+      const preset = (curLab && curLab.twinPreset) || twin.currentPreset || 'clock_3084';
+      twin.playPresetWiringDemo(preset);
+      if (WIRE_GUIDE_CARDS[preset]) showWireStepOverlay(preset);
+      else hideWireStepOverlay(false);
+      $('twinHud').textContent = `🔌 正在 3D 飞线演示「${preset}」实板接线与关键引脚标注...`;
+      refreshDiagAndWires();
+    };
+  }
+  if ($('btnWireStepClose')) {
+    $('btnWireStepClose').onclick = () => hideWireStepOverlay(true);
   }
 
   // Boot 3D Twin
@@ -943,7 +1359,10 @@ async function boot() {
     });
   }
 
-  $('btnWireClear').onclick = () => twin.loadPreset('clear');
+  $('btnWireClear').onclick = () => {
+    hideWireStepOverlay(true);
+    twin.loadPreset('clear');
+  };
   $('btnRibToggle').onclick = () => twin.toggleRibbon($('selRibFrom').value, $('selRibTo').value);
   $('btnWireToggle').onclick = () => twin.addOrToggleWire($('selWireA').value, $('selWireB').value);
   $('chkLedHi').onchange = () => { twin.ledHighActive = $('chkLedHi').checked; twin._refreshVisualStates(); };
@@ -952,9 +1371,12 @@ async function boot() {
 
   $('wireCardsMount').querySelectorAll('.wcard').forEach(btn => {
     btn.onclick = () => {
-      twin.loadPreset(btn.dataset.preset);
+      const preset = btn.dataset.preset;
+      twin.loadPreset(preset, { animate: true, showCallouts: true });
       twin.ledHighActive = btn.dataset.hi === '1';
       $('chkLedHi').checked = twin.ledHighActive;
+      if (WIRE_GUIDE_CARDS[preset]) showWireStepOverlay(preset);
+      else hideWireStepOverlay(false);
       document.querySelectorAll('#wireCardsMount .wcard').forEach(c => c.classList.toggle('on', c === btn));
       if ($('chkAutoWire').checked) {
         const lab = labs.find(x => x.id === btn.dataset.lab);
@@ -969,6 +1391,23 @@ async function boot() {
   });
   $('matKeyMount').querySelectorAll('.key-pill').forEach(btn => {
     btn.onclick = () => twin.toggleMatrixKey(Number(btn.dataset.r), Number(btn.dataset.c));
+  });
+
+  setupPwmWaveCanvas();
+  if ($('btnMotorLabClose')) {
+    $('btnMotorLabClose').onclick = () => { $('motorLabPanel').style.display = 'none'; };
+  }
+  document.querySelectorAll('#motorPwmView .ml-btn[data-duty]').forEach(btn => {
+    btn.onclick = () => { applyPwmDutyPct(Number(btn.dataset.duty)); if (!running) startRun(); };
+  });
+  if ($('pwmDutySlider')) {
+    $('pwmDutySlider').oninput = e => { applyPwmDutyPct(Number(e.target.value)); if (!running) startRun(); };
+  }
+  if ($('btnStepRev')) {
+    $('btnStepRev').onclick = () => { twin.toggleKey(0); updateMotorLabPanel(lastDbg); };
+  }
+  document.querySelectorAll('#motorStepView .ml-btn[data-r4]').forEach(btn => {
+    btn.onclick = () => { applyStepperSpeedR4(Number(btn.dataset.r4)); if (!running) startRun(); };
   });
 
   // External custom .hex upload right in browser!

@@ -9,10 +9,11 @@ import { verifyToken } from '@/lib/auth';
 
 const submitSchema = z.object({
   seed: z.string().max(64).nullish(),
+  course: z.enum(['0872', '3084']).nullish(),
   answers: z.record(z.string(), z.string()).default({}),
 });
 
-// 判分闭环:服务端按同一种子重推同一卷面,客观题逐题比对;
+// 判分闭环:服务端按同一种子+课程重推同一卷面,客观题逐题比对;
 // 回执携带主观题 correctAnswer+rubric 供翻牌自评——自评不上传,AI 不作权威判分。
 export async function POST(request: Request): Promise<NextResponse> {
   const denied = await requireClassroomApiAccess(request);
@@ -27,7 +28,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!parsed.success) return NextResponse.json({ error: '请求参数无效' }, { status: 400 });
 
   const seed = normalizeFinalObjectiveSeed(parsed.data.seed) ?? undefined;
-  const paper = composeFullMockPaper(quizQuestions, subjectiveQuestions, { seed: seed ?? null });
+  const paper = composeFullMockPaper(quizQuestions, subjectiveQuestions, {
+    seed: seed ?? null,
+    course: parsed.data.course ?? null,
+  });
 
   const objectiveResults: Record<string, { correct: boolean; correctAnswer: string; explanation?: string }> = {};
   let objectiveEarned = 0;

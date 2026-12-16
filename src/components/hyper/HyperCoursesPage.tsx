@@ -1231,7 +1231,7 @@ function CourseTopicAlignmentPanel({ onSelectUnit }: { onSelectUnit: () => void 
         <div>
           <h2 className="text-sm font-semibold text-slate-100">课程主题对照</h2>
           <p className="mt-1 text-xs leading-5 text-slate-400">
-            按大纲主题查找平台单元；C51 编程与前沿应用另列为拓展内容。
+            按正式教学大纲主题查找平台单元（本课程全流程采用 80C51 汇编语言，不讲授 C51 编程）。
           </p>
         </div>
         <button
@@ -1395,11 +1395,13 @@ function CourseChaptersView({
 
       {!isSearching && <DualTrackScheduleCard />}
 
-      {filteredChapters.length > 0 ? (
+      {filteredChapters.filter((chapter) => chapter.chapter !== 4 && chapter.chapter !== 10).length > 0 ? (
         <div className="grid gap-4">
-          {filteredChapters.map((chapter) => (
-            <ChapterCard key={chapter.id} chapter={chapter} forceExpanded={isSearching} defaultExpanded={!isPublicShell && chapter.chapter === 7} />
-          ))}
+          {filteredChapters
+            .filter((chapter) => chapter.chapter !== 4 && chapter.chapter !== 10)
+            .map((chapter) => (
+              <ChapterCard key={chapter.id} chapter={chapter} forceExpanded={isSearching} defaultExpanded={!isPublicShell && chapter.chapter === 7} />
+            ))}
         </div>
       ) : (
         <div className="rounded-md border border-white/[0.08] bg-white/[0.035] p-8 text-center sm:p-10" role="status">

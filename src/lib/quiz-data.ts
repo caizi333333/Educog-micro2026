@@ -9131,6 +9131,327 @@ RET`,
     "chapter": 8,
     "explanation": "CD4051 的 INH 是禁止端：INH=1 时该片所有通道全部断开，COM 呈高阻态，相当于从总线上脱开。因此多片 COM 并联时，只要译码逻辑保证任一时刻至多一片 INH=0，各路信号就互不冲突。"
   },
+  // ── 3084 经典真题与王涵莹专项题库（IDs 650–673） ─────────────────────────
+  {
+    "id": 650,
+    "type": "multiple-choice",
+    "questionText": "十进制数 47 转换为 8421 压缩 BCD 码后应为（ ）。",
+    "options": ["11011001B", "00101111B", "01000111B", "10011110B"],
+    "correctAnswer": "01000111B",
+    "ka": "1.1",
+    "chapter": 1,
+    "explanation": "[来源：3084 经典真题与专项练 · 测试1]\n压缩 BCD 码用 4 位二进制数分别表示十进制的每一位数字：十位 4 对应 0100B，个位 7 对应 0111B，拼接得到 01000111B。00101111B 是 47 的纯二进制表示。"
+  },
+  {
+    "id": 651,
+    "type": "multiple-choice",
+    "questionText": "用 8 位二进制表示有符号十进制数 -16 时，其机器数补码为（ ）。",
+    "options": ["F0H", "F1H", "EFH", "FFH"],
+    "correctAnswer": "F0H",
+    "ka": "1.1",
+    "chapter": 1,
+    "explanation": "[来源：3084 经典真题与专项练 · 2025秋A卷]\n+16 的 8 位原码为 00010000B（10H），按位取反得反码 11101111B，加 1 得补码 11110000B = F0H；也可直接用 256 − 16 = 240 = F0H 口算。"
+  },
+  {
+    "id": 652,
+    "type": "multiple-choice",
+    "questionText": "将十进制整数 121 转换为 8 位无符号二进制数的结果是（ ）。",
+    "options": ["11111001B", "11101111B", "11111100B", "01111001B"],
+    "correctAnswer": "01111001B",
+    "ka": "1.1",
+    "chapter": 1,
+    "explanation": "[来源：3084 经典真题与专项练 · 测试1]\n121 = 64 + 32 + 16 + 8 + 1 = 01111001B（即 79H），最高位符号位为 0。"
+  },
+  {
+    "id": 653,
+    "type": "multiple-choice",
+    "questionText": "十进制数 73 对应的 8421 BCD 码表示应为（ ）。",
+    "options": ["1111 1001B", "0111 0111B", "0111 0011B", "0101 0011B"],
+    "correctAnswer": "0111 0011B",
+    "ka": "1.1",
+    "chapter": 1,
+    "explanation": "[来源：3084 经典真题与专项练 · 2025秋A卷]\n十进制十位 7 对应 0111B，个位 3 对应 0011B，合并得 0111 0011B。"
+  },
+  {
+    "id": 654,
+    "type": "multiple-choice",
+    "questionText": "有符号十进制数 -8 的 8 位二进制补码是（ ）。",
+    "options": ["FFH", "FAH", "F2H", "F8H"],
+    "correctAnswer": "F8H",
+    "ka": "1.1",
+    "chapter": 1,
+    "explanation": "[来源：3084 经典真题与专项练 · 测试1]\n8 的 8 位原码为 08H，按位取反为 F7H，加 1 得补码 F8H（即 256 − 8 = 248 = F8H）。"
+  },
+  {
+    "id": 655,
+    "type": "multiple-choice",
+    "questionText": "将十六进制数 33H 换算为等值的十进制整数应是（ ）。",
+    "options": ["48", "50", "51", "53"],
+    "correctAnswer": "51",
+    "ka": "1.1",
+    "chapter": 1,
+    "explanation": "[来源：3084 经典真题与专项练 · 测试1]\n33H = 3×16 + 3×1 = 48 + 3 = 51。"
+  },
+  {
+    "id": 656,
+    "type": "multiple-choice",
+    "questionText": "80C51 单片机上电或外部引脚复位完成后，程序计数器 PC 与堆栈指针 SP 的初值分别为（ ）。",
+    "options": ["0000H，00H", "0003H，00H", "FFFFH，07H", "0000H，07H"],
+    "correctAnswer": "0000H，07H",
+    "ka": "2.5",
+    "chapter": 2,
+    "explanation": "[来源：3084 经典真题与专项练 · 2025秋A卷]\n80C51 复位后 PC=0000H（从 0000H 开始取指），SP=07H（压栈 SP 先加 1 从 08H 起存，避开第 0 组工作寄存器 R0–R7），P0–P3=FFH。"
+  },
+  {
+    "id": 657,
+    "type": "multiple-choice",
+    "questionText": "若选用工作寄存器第 1 组（08H–0FH），则程序状态字寄存器 PSW 中 RS1 与 RS0 两位应设为（ ）。",
+    "options": ["0、1", "1、0", "0、0", "1、1"],
+    "correctAnswer": "0、1",
+    "ka": "2.1",
+    "chapter": 2,
+    "explanation": "[来源：3084 经典真题与专项练 · 作业2]\nPSW 中的 RS1·RS0（PSW.4·PSW.3）编码选择 4 组工作寄存器：00 选 0 组、01 选 1 组、10 选 2 组、11 选 3 组。"
+  },
+  {
+    "id": 658,
+    "type": "multiple-choice",
+    "questionText": "若设堆栈指针 SP = 26H，在调用子程序将 2 字节返回断点压入堆栈后，SP 寄存器内容变为（ ）。",
+    "options": ["24H", "26H", "27H", "28H"],
+    "correctAnswer": "28H",
+    "ka": "2.2",
+    "chapter": 2,
+    "explanation": "[来源：3084 经典真题与专项练 · 测试1]\n80C51 压栈动作“先 SP 加 1 再存数”。ACALL/LCALL 把 16 位断点（2 字节）依次压栈，SP 从 26H 变为 26H + 2 = 28H。"
+  },
+  {
+    "id": 659,
+    "type": "multiple-choice",
+    "questionText": "在 80C51 单片机内部 RAM 00H–7FH 中，供用户存放一般数据变量与堆栈的缓冲区地址范围是（ ）。",
+    "options": ["30H–7FH", "00H–7FH", "20H–2FH", "00H–1FH"],
+    "correctAnswer": "30H–7FH",
+    "ka": "2.2",
+    "chapter": 2,
+    "explanation": "[来源：3084 经典真题与专项练 · 2024秋A卷]\n片内 RAM 低 128B 划分为：00H–1FH 工作寄存器区（32B），20H–2FH 位寻址区（16B/128 位），30H–7FH 用户数据及堆栈缓冲区（80B）。"
+  },
+  {
+    "id": 660,
+    "type": "multiple-choice",
+    "questionText": "执行指令时，80C51 的 P3 口中作为定时器/计数器 T0 外部计数脉冲输入的第二功能引脚是（ ）。",
+    "options": ["P3.0", "P3.2", "P3.4", "P3.5"],
+    "correctAnswer": "P3.4",
+    "ka": "2.3",
+    "chapter": 2,
+    "explanation": "[来源：3084 经典真题与专项练 · 作业2]\nP3 口第二功能记忆口诀：P3.0=RXD、P3.1=TXD、P3.2=/INT0、P3.3=/INT1、P3.4=T0、P3.5=T1、P3.6=/WR、P3.7=/RD。"
+  },
+  {
+    "id": 661,
+    "type": "multiple-choice",
+    "questionText": "已知 R0 的内容为 28H，片内 RAM 28H 单元内容为 46H，45H 单元内容为 11H。顺序执行 MOV A,#32H / MOV A,45H / MOV A,@R0 后，累加器 A 的内容为（ ）。",
+    "options": ["46H", "32H", "28H", "45H"],
+    "correctAnswer": "46H",
+    "ka": "3.1",
+    "chapter": 3,
+    "explanation": "[来源：3084 经典真题与专项练 · 2025秋A卷]\n前两条指令先后被第三条间接寻址指令 MOV A,@R0 覆盖：R0=28H，故把以 28H 为地址的片内 RAM 单元内容 46H 送入 A。"
+  },
+  {
+    "id": 662,
+    "type": "multiple-choice",
+    "questionText": "80C51 汇编源程序中有如下数据定义片段：ORG 0500H / DB 40H / DW 1234H。汇编后程序存储器 0501H 单元存放的字节是（ ）。",
+    "options": ["00H", "40H", "12H", "34H"],
+    "correctAnswer": "12H",
+    "ka": "3.2",
+    "chapter": 3,
+    "explanation": "[来源：3084 经典真题与专项练 · 2025秋A卷]\nDB 40H 占 0500H；紧随其后的 DW 1234H 在 80C51 中按大端（高字节在前、低字节在后）存放：0501H 放高字节 12H，0502H 放低字节 34H。"
+  },
+  {
+    "id": 663,
+    "type": "multiple-choice",
+    "questionText": "下列 80C51 汇编指令书写合法且能通过汇编编译的是（ ）。",
+    "options": ["MOV R6, #1234H", "MOV A, 20H", "MOV 30H, @R6", "MOV R0, @R1"],
+    "correctAnswer": "MOV A, 20H",
+    "ka": "3.2",
+    "chapter": 3,
+    "explanation": "[来源：3084 经典真题与专项练 · 2025秋A卷]\nA 错在 8 位寄存器 R6 不能装 16 位立即数；C 错在间址只能用 @R0 或 @R1 不能用 @R6；D 错在 Rn 与 @Ri 之间不能直接传送；只有 MOV A, 20H 合法。"
+  },
+  {
+    "id": 664,
+    "type": "multiple-choice",
+    "questionText": "顺序执行 MOV R1,#30H / MOV 40H,#0EH / MOV @R1,40H 后，片内 RAM 30H 单元中的数值为（ ）。",
+    "options": ["0EH", "30H", "40H", "FFH"],
+    "correctAnswer": "0EH",
+    "ka": "3.1",
+    "chapter": 3,
+    "explanation": "[来源：3084 经典真题与专项练 · 2025秋A卷]\n第一条使 R1=30H，第二条将 40H 单元赋值 0EH，第三条 MOV @R1,40H 把直接地址 40H 里的 0EH 写入 R1 所指的 30H 单元。"
+  },
+  {
+    "id": 665,
+    "type": "multiple-choice",
+    "questionText": "某 80C51 系统采用 12 MHz 晶振，其一个机器周期的准确时间为（ ）。",
+    "options": ["1μs", "2μs", "0.1μs", "0.5μs"],
+    "correctAnswer": "1μs",
+    "ka": "2.4",
+    "chapter": 2,
+    "explanation": "[来源：3084 经典真题与专项练 · 作业2]\n标准 80C51 一个机器周期包含 12 个时钟振荡周期，即 Tcy = 12 / 12MHz = 1μs。"
+  },
+  {
+    "id": 666,
+    "type": "multiple-choice",
+    "questionText": "下列特殊功能寄存器中，能够支持位寻址指令直接操作其中某一位的是（ ）。",
+    "options": ["DPH", "PSW", "TMOD", "SBUF"],
+    "correctAnswer": "PSW",
+    "ka": "2.2",
+    "chapter": 2,
+    "explanation": "[来源：3084 经典真题与专项练 · 作业2]\nSFR 地址能被 8 整除（末位为 0H 或 8H）才能位寻址：PSW 地址为 D0H，可位寻址；DPH(83H)、TMOD(89H)、SBUF(99H) 均不可位寻址。"
+  },
+  {
+    "id": 667,
+    "type": "multiple-choice",
+    "questionText": "80C51 单片机中，外部中断 1（/INT1）与定时/计数器 T1 的中断矢量入口地址分别为（ ）。",
+    "options": ["0003H，0023H", "0013H，0023H", "0003H，001BH", "0013H，001BH"],
+    "correctAnswer": "0013H，001BH",
+    "ka": "5.2",
+    "chapter": 5,
+    "explanation": "[来源：3084 经典真题与专项练 · 作业2]\n80C51 5 个中断源固定每隔 8 字节排列：INT0=0003H、T0=000BH、INT1=0013H、T1=001BH、串口=0023H。"
+  },
+  {
+    "id": 668,
+    "type": "multiple-choice",
+    "questionText": "80C51 定时/计数器工作方式控制字中，方式 0 的计数位数长度是（ ）。",
+    "options": ["13 位定时/计数器", "16 位定时/计数器", "8 位自动重装定时/计数器", "两个独立的 8 位定时/计数器"],
+    "correctAnswer": "13 位定时/计数器",
+    "ka": "6.2",
+    "chapter": 6,
+    "explanation": "[来源：3084 经典真题与专项练 · 2024秋A卷]\n方式 0 为 13 位计数器（由 TLx 低 5 位和 THx 全部 8 位组成，最大计数值 2^13 = 8192）；方式 1 为 16 位；方式 2 为 8 位自动重装；方式 3 仅 T0 可拆成两个独立 8 位计数。"
+  },
+  {
+    "id": 669,
+    "type": "multiple-choice",
+    "questionText": "当 D/A 转换器的数据分辨率位数（如 10 位或 12 位）多于 8 位单片机数据总线宽度时，在接口设计上不应采取的做法是（ ）。",
+    "options": ["将高低字节分两次分批传送", "设置两级数据缓冲锁存结构", "保证所有数字位最终同时启动转换", "每送入高 8 位或低几位后就立即分开转换一次"],
+    "correctAnswer": "每送入高 8 位或低几位后就立即分开转换一次",
+    "ka": "8.3",
+    "chapter": 8,
+    "explanation": "[来源：3084 经典真题与专项练 · 2025秋A卷]\n高于 8 位的 D/A 必须先分批把各字节锁进输入寄存器，待全部分组送齐后再统一拉低控制信号锁进 DAC 寄存器同时转换，绝不能边送半截边转换导致模拟输出大幅毛刺跳变。"
+  },
+  {
+    "id": 670,
+    "type": "multiple-choice",
+    "questionText": "已知 DAC0832 参考基准电压 VREF = −5V，IOUT1 接后级运算放大器反相输入端，当写入数字量为 10000000B（128）时，系统理论输出电压为（ ）。",
+    "options": ["+5V", "−5V", "−2.5V", "+2.5V"],
+    "correctAnswer": "+2.5V",
+    "ka": "8.3",
+    "chapter": 8,
+    "explanation": "[来源：3084 经典真题与专项练 · 2024秋A卷]\n单极性反相运放接法下 Vout = −(VREF × D) / 256 = −((−5V) × 128) / 256 = +2.5V（数字量 80H 为满量程的一半）。"
+  },
+  {
+    "id": 671,
+    "type": "multiple-choice",
+    "questionText": "在 LED 数码管接口方案对比中，与动态扫描相比，静态显示方式最突出的工程特征是（ ）。",
+    "options": ["节省 I/O 口线但硬件刷新编程复杂", "编写程序最简单且无闪烁，但占用较多 I/O 口线适合位数较少场合", "每一位数码管之间必须分时复用同一条位选线", "必须依靠定时器中断每秒切换一次显示码"],
+    "correctAnswer": "编写程序最简单且无闪烁，但占用较多 I/O 口线适合位数较少场合",
+    "ka": "8.1",
+    "chapter": 8,
+    "explanation": "[来源：3084 经典真题与专项练 · 2025秋A卷]\n静态显示每位数码管独占一组字形锁存/I/O 口线，只要送一次段码就持续点亮，编程最简单、亮度稳，但每位都要占用 8 根口线（或扩展锁存芯片），仅适合位数较少的场景。"
+  },
+  {
+    "id": 672,
+    "type": "multiple-choice",
+    "questionText": "在单片机键盘接口设计中，一套完整的键盘监控处理程序依次应当包含的关键环节是（ ）。",
+    "options": ["只判断是否闭合即可，无需消抖", "直接把 P1 口电平当作最终功能结果执行", "判断有无键按下、软件/硬件去抖、确定键值及按键值转向对应处理程序", "只读取行线而不扫描列线"],
+    "correctAnswer": "判断有无键按下、软件/硬件去抖、确定键值及按键值转向对应处理程序",
+    "ka": "8.2",
+    "chapter": 8,
+    "explanation": "[来源：3084 经典真题与专项练 · 2025秋A卷]\n完整的按键处理闭环包含：先判是否有键闭合 → 延时 10–20ms 消抖并复检 → 计算行列编码获取唯一键值 → 散转或分支进入相应功能子程序（常加松手等待防重键）。"
+  },
+  {
+    "id": 673,
+    "type": "multiple-choice",
+    "questionText": "要让 80C51 的时钟/复位电路确保可靠复位，复位引脚 RST 上必须持续保持足够宽度的（ ）。",
+    "options": ["低电平且至少维持 2 个机器周期", "高电平且至少维持 2 个机器周期", "任意边沿单脉冲（小于 1 个时钟周期）", "持续接地 0V 信号"],
+    "correctAnswer": "高电平且至少维持 2 个机器周期",
+    "ka": "2.5",
+    "chapter": 2,
+    "explanation": "[来源：3084 经典真题与专项练 · 作业2/测试1]\n80C51 属于高电平复位（RST/VPD 引脚高电平有效），在振荡器稳定起振后保持 2 个以上机器周期（12MHz 下 ≥ 2μs，常见上电 RC 维持数 ms）高电平即可完成全机复位。"
+  },
+  {
+    "id": 674,
+    "type": "multiple-choice",
+    "questionText": "在 8 位有符号整数运算中，十进制负数 -25 的补码用十六进制表示为（ ）。",
+    "options": ["E7H", "E6H", "99H", "19H"],
+    "correctAnswer": "E7H",
+    "ka": "1.3",
+    "chapter": 1,
+    "explanation": "[来源：2026秋期末复习同构 · 数制与补码]\n8 位负数补码 = 256 − |x| = 256 − 25 = 231 = E7H（也可由 +25 = 0001 1001B 按位取反得 E6H 再加 1 得 E7H；99H 为原码，E6H 为反码）。"
+  },
+  {
+    "id": 675,
+    "type": "multiple-choice",
+    "questionText": "某数字温控仪用单字节压缩 8421 BCD 码存储两位十进制整数（十位占高 4 位、个位占低 4 位），当温度为 73℃ 时该字节二进制值为（ ）。",
+    "options": ["0100 1001B", "0111 0011B", "0011 0111B", "0111 0100B"],
+    "correctAnswer": "0111 0011B",
+    "ka": "1.3",
+    "chapter": 1,
+    "explanation": "[来源：2026秋期末复习同构 · 压缩BCD编码]\n压缩 8421 BCD 码每 4 位二进制表示 1 位十进制数：十位 7 = 0111B 放高 4 位，个位 3 = 0011B 放低 4 位，拼成 0111 0011B（0100 1001B 是纯二进制 73，并非 BCD 码）。"
+  },
+  {
+    "id": 676,
+    "type": "multiple-choice",
+    "questionText": "在 Keil 开发环境中汇编工程编译链接显示零错误，但工程输出文件夹里找不到供烧录器下载的 .hex 文件，应优先核查的配置项是（ ）。",
+    "options": ["Target 页的晶振参考频率", "Output 页的生成 HEX 文件（Create HEX File）勾选状态", "Listing 页的汇编列表输出开关", "Debug 页的软件仿真单步选项"],
+    "correctAnswer": "Output 页的生成 HEX 文件（Create HEX File）勾选状态",
+    "ka": "2.1",
+    "chapter": 2,
+    "explanation": "[来源：2026秋期末复习同构 · 开发工具链]\nKeil 新建工程默认不自动生成烧录用 Intel HEX 文件，必须在 Options for Target → Output 选项卡中勾选 Create HEX File 后重新编译才会输出 .hex 文件。"
+  },
+  {
+    "id": 677,
+    "type": "multiple-choice",
+    "questionText": "汇编伪指令段“ORG 0200H / DB 56H / DW 789AH”汇编后，程序存储器 0201H 与 0202H 单元存放的内容依次是（ ）。",
+    "options": ["56H、78H", "9AH、78H", "78H、9AH", "00H、9AH"],
+    "correctAnswer": "78H、9AH",
+    "ka": "3.1",
+    "chapter": 3,
+    "explanation": "[来源：2026秋期末复习同构 · 伪指令DB与DW字节序]\n0200H 存放单字节 DB 56H；随后 DW 789AH 定义 16 位双字节字，80C51 汇编器按高字节在低地址、低字节在高地址存放，故 0201H 存 78H、0202H 存 9AH。"
+  },
+  {
+    "id": 678,
+    "type": "multiple-choice",
+    "questionText": "某 6 位 8 段（含小数点）LED 数码管动态显示电路将各数码管段选线并联共用，每位各用 1 根独立位选线且不外接译码器，共需占用单片机 I/O 口线（ ）。",
+    "options": ["8 根", "14 根", "16 根", "48 根"],
+    "correctAnswer": "14 根",
+    "ka": "8.1",
+    "chapter": 8,
+    "explanation": "[来源：2026秋期末复习同构 · 数码管动态接口口线核算]\n动态扫描共用 8 根段选线（a~g + dp），6 位数码管无外接译码器时需 6 根独立位选线，故合计占用 8 + 6 = 14 根 I/O 口线。"
+  },
+  {
+    "id": 679,
+    "type": "multiple-choice",
+    "questionText": "程序初始化写入 TMOD = 06H 且仅靠软件置位 TR0 启停时，定时/计数器 T0 的工作模式是（ ）。",
+    "options": ["内部定时方式 1（16 位）", "内部定时方式 2（8 位自动重装）", "外部脉冲计数方式 2（8 位自动重装）", "外部脉冲计数方式 1（16 位）"],
+    "correctAnswer": "外部脉冲计数方式 2（8 位自动重装）",
+    "ka": "6.2",
+    "chapter": 6,
+    "explanation": "[来源：2026秋期末复习同构 · TMOD控制字译码]\n06H = 0000 0110B：高 4 位 0000B 表示 T1 未启用；低 4 位管 T0（GATE=0, C/T=1, M1=1, M0=0），C/T=1 为对 P3.4(T0) 外部负跳变计数，M1M0=10 为方式 2（8 位自动重装）。"
+  },
+  {
+    "id": 680,
+    "type": "multiple-choice",
+    "questionText": "若在 80C51 中断服务程序末尾误把 RETI 写成普通返回指令 RET，除弹出断点回 PC 外，最直接的硬件异常是（ ）。",
+    "options": ["全局中断开关 EA 被硬件锁死清零", "片内对应的中断优先级状态触发器未被清零，阻塞后续同级或低级中断响应", "堆栈指针 SP 被强制复位回 07H", "定时器控制位 TR0/TR1 自动停止"],
+    "correctAnswer": "片内对应的中断优先级状态触发器未被清零，阻塞后续同级或低级中断响应",
+    "ka": "5.3",
+    "chapter": 5,
+    "explanation": "[来源：2026秋期末复习同构 · RETI与RET本质差异]\nRET 仅把栈顶 2 字节断点地址弹回 PC；RETI 还会额外通知片内中断优先级管理电路清除“正在服务该级中断”的优先级触发器，若误用 RET 则同级及低优先级中断将永远无法再次被响应。"
+  },
+  {
+    "id": 681,
+    "type": "multiple-choice",
+    "questionText": "80C51 串口在方式 1（1 起始位 + 8 数据位 + 1 停止位）下以 2400 bit/s 波特率连续无间隙传输 24 字节数据，从首帧起始位到末帧停止位的理论传输时间为（ ）。",
+    "options": ["80 ms", "96 ms", "100 ms", "240 ms"],
+    "correctAnswer": "100 ms",
+    "ka": "7.3",
+    "chapter": 7,
+    "explanation": "[来源：2026秋期末复习同构 · 串口8N1连续帧耗时]\n串口方式 1 每字节包含 10 位（1 起始 + 8 数据 + 1 停止），连续发 24 字节共 24 × 10 = 240 bit；在 2400 bit/s 下耗时 t = 240 / 2400 s = 0.1 s = 100 ms（80ms 是漏算了起止位）。"
+  },
 ];
 
 export {

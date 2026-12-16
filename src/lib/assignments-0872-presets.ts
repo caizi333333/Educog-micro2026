@@ -2,7 +2,7 @@ import type { AssignmentItem } from '@/lib/assignment-items';
 import type { LabGate } from '@/lib/lab-gate';
 
 export type AssignmentPreset0872 = {
-  key: '0872-hw1' | '0872-hw2' | '0872-hw3' | '0872-hw4' | '0872-lab56';
+  key: '0872-hw1' | '0872-hw2' | '0872-hw3' | '0872-hw4' | '0872-lab56' | '0872-final-diag';
   chapterRange: string;
   title: string;
   description: string;
@@ -1402,6 +1402,283 @@ T0ISR:  MOV  TH0,  #{{b}}      ; 重载初值
             reference: '参考要点：前者多查硬件（接线/跳帽/极性），后者多查时序（初值/消影/扫描周期）；分辨方法：固定一位静态显示是否正常。',
           },
         ],
+      },
+    ],
+  },
+  {
+    key: '0872-final-diag',
+    chapterRange: '全书期末总复习',
+    title: '0872 期末考前必做诊断自测：核心易错原理与过程分冲刺',
+    description:
+      '针对本学期平台实测 6 大高频易错点（高电平复位与初值、补码/BCD、DB/DW与三空间传送、SUBB借位追踪、方式2脉冲计数自动重装、串口TI/RI清零与8N1帧耗时）设计的考前自测。同难度异卷，提交即出分与解析。',
+    items: [
+      {
+        id: 'fd_m1',
+        type: 'mcq',
+        question: '十进制负数 -{n} 采用 8 位二进制补码表示时，对应的十六进制结果是（ ）。',
+        options: ['{TC(-n)}H', '{TC(-n-1)}H', '{HEX(128+n)}H', '{HEX(n)}H'],
+        answer: 0,
+        score: 6,
+        params: [{ name: 'n', min: 18, max: 58, step: 4 }],
+        explanation: '8 位负数 -n 的补码等于 256 - n（即正数原码按位取反再加 1），转换后以两位十六进制表示。',
+        variants: [
+          {
+            question: '将十进制无符号数 {m} 编码为 1 字节压缩 8421 BCD 码，其二进制表示为（ ）。',
+            options: ['{BCD(m)}B', '{BCD(m+1)}B', '{BCD(m+10)}B', '{BCD(m-9)}B'],
+            answer: 0,
+            params: [{ name: 'm', min: 23, max: 86, step: 3 }],
+            explanation: '压缩 8421 BCD 码高 4 位对应十位数字、低 4 位对应个位数字，每 4 位取值仅在 0000~1001 之间。',
+          },
+        ],
+      },
+      {
+        id: 'fd_m2',
+        type: 'mcq',
+        question: '在 80C51 最小系统上电高电平复位电路中，为保证上电瞬间在 RST 引脚产生持续 2 个机器周期以上的高电平脉冲，阻容元件的连接关系及复位后 SP、P0 的初值分别是（ ）。',
+        options: [
+          '复位电容接 VCC 与 RST 之间、下拉电阻接 RST 与 GND 之间；SP=07H，P0=FFH',
+          '复位电阻接 VCC 与 RST 之间、滤波电容接 RST 与 GND 之间；SP=00H，P0=00H',
+          '复位电容接 VCC 与 RST 之间、下拉电阻接 RST 与 GND 之间；SP=00H，P0=FFH',
+          '复位电阻接 VCC 与 RST 之间、滤波电容接 RST 与 GND 之间；SP=07H，P0=FFH',
+        ],
+        answer: 0,
+        score: 6,
+        explanation: '80C51 为高电平有效复位：上电瞬间电容两端电压不能突变，RST 先被拉至接近 VCC 高电平，随后电容充电使 RST 经下拉电阻回落至低电平；复位后 SP=07H，P0~P3=FFH，PSW=00H（默认 0 组工作寄存器）。',
+        variants: [
+          {
+            question: '80C51 完成可靠高电平复位后，堆栈指针 SP、程序状态字 PSW 和并行口 P1 锁存器的初始值组合正确的是（ ）。',
+            options: [
+              'SP=07H、PSW=00H（默认 0 组 R0~R7）、P1=FFH',
+              'SP=00H、PSW=00H（默认 0 组 R0~R7）、P1=00H',
+              'SP=07H、PSW=18H（默认 3 组 R0~R7）、P1=FFH',
+              'SP=08H、PSW=00H（默认 0 组 R0~R7）、P1=00H',
+            ],
+            answer: 0,
+            explanation: '除 SP 复位为 07H、P0~P3 锁存器复位为 FFH 外，PC、PSW、IE、IP、TMOD、SCON 等主要寄存器复位初值均为 00H。',
+          },
+        ],
+      },
+      {
+        id: 'fd_m3',
+        type: 'mcq',
+        question: '汇编源程序中有伪指令片段：ORG 0200H 后紧跟 DB 3AH, 5CH 与 DW 1289H。汇编后程序存储器地址 0202H 和 0203H 单元存放的字节依次是（ ）。',
+        options: [
+          '12H、89H（DW 按高字节在低地址、低字节在高地址存放）',
+          '89H、12H（DW 按低字节在低地址、高字节在高地址存放）',
+          '5CH、12H',
+          '3AH、5CH',
+        ],
+        answer: 0,
+        score: 6,
+        explanation: '0200H 存 3AH，0201H 存 5CH；8051 汇编器处理 DW 定义 16 位字常量时遵循大端序，高字节 12H 存入 0202H，低字节 89H 存入 0203H。',
+        variants: [
+          {
+            question: '在 80C51 汇编指令系统中，分别用于读取程序存储器常数表（ROM 查表）和访问 16 位地址片外数据存储器（外 RAM）的助记符组合是（ ）。',
+            options: [
+              'MOVC A, @A+DPTR 与 MOVX A, @DPTR（或 MOVX @DPTR, A）',
+              'MOVX A, @A+DPTR 与 MOVC A, @DPTR',
+              'MOV A, @R0 与 MOVC @DPTR, A',
+              'MOVC A, @R0 与 MOV A, @DPTR',
+            ],
+            answer: 0,
+            explanation: '片内 RAM 用 MOV，程序存储器只读查表用 MOVC，片外 RAM 读写用 MOVX（16 位地址由 DPTR 间接寻址）。',
+          },
+        ],
+      },
+      {
+        id: 'fd_m4',
+        type: 'mcq',
+        question: '在配置外部中断 INT0 为下降沿触发，且保证中断服务子程序结束时正确清除硬件“优先级生效”触发器以便后续同级中断能再次响应，必须采用的配置与返回指令是（ ）。',
+        options: [
+          '置 IT0 = 1（SETB IT0），中断子程序末尾必须写 RETI',
+          '置 IT0 = 0（CLR IT0），中断子程序末尾写 RET 即可',
+          '置 IE0 = 1（SETB IE0），中断子程序末尾写 RET 即可',
+          '置 EX0 = 0（CLR EX0），中断子程序末尾写 RETI',
+        ],
+        answer: 0,
+        score: 6,
+        explanation: 'TCON 中的 IT0=1 选择下降沿触发（IT0=0 为低电平触发）；子程序若误用 RET 虽然能弹栈返回，但不会复位中断优先级触发器，会导致同级或低级中断被一直封锁，因此必须用 RETI。',
+        variants: [
+          {
+            question: '若某外部中断服务子程序末尾将 RETI 误写成了普通子程序返回指令 RET，程序运行后产生的直接后果是（ ）。',
+            options: [
+              'PC 虽能从堆栈弹出返回主程序，但硬件中断优先级状态未清除，同级与低级中断无法再次响应',
+              '汇编器直接报语法错误无法生成目标文件',
+              'CPU 立即触发硬件复位回到 0000H',
+              '堆栈指针 SP 无法加 2，导致主程序死机在当前地址',
+            ],
+            answer: 0,
+            explanation: 'RET 与 RETI 弹栈恢复 PC 的动作相同，唯一本质区别是 RETI 额外通知中断控制器清除“当前优先级中断正在服务”触发器。',
+          },
+        ],
+      },
+      {
+        id: 'fd_m5',
+        type: 'mcq',
+        question: '欲将 T0 配置为对 P3.4 引脚外部脉冲计数的 8 位自动重装模式（方式 2，GATE=0），T1 暂不使用，则 TMOD 应写入的控制字及溢出时的重装方向是（ ）。',
+        options: [
+          'TMOD = 06H；TL0 计数溢出置位 TF0 时，硬件自动把 TH0 预置值装入 TL0',
+          'TMOD = 02H；TL0 计数溢出置位 TF0 时，硬件自动把 TH0 预置值装入 TL0',
+          'TMOD = 60H；TH0 计数溢出置位 TF0 时，硬件自动把 TL0 预置值装入 TH0',
+          'TMOD = 05H；需在中断服务程序里用软件重新给 TH0 和 TL0 赋值',
+        ],
+        answer: 0,
+        score: 6,
+        explanation: 'T0 占 TMOD 低 4 位：GATE=0、C/T=1（外部脉冲计数）、M1M0=10B（方式 2）→ 0110B = 06H；方式 2 下 TL0 为计数寄存器，TH0 保存常数初值，溢出时硬件自动执行 TH0→TL0。',
+        variants: [
+          {
+            question: '某系统采用动态扫描驱动 {d} 位共阴 8 段数码管（含小数点 dp），若段选线并联共用 1 个 8 位口、位选线各自独立控制，共需占用的单片机 I/O 引脚数是（ ）。',
+            options: ['{8+d} 根', '{8*d} 根', '{7+d} 根', '{2*d} 根'],
+            answer: 0,
+            params: [{ name: 'd', min: 3, max: 6, step: 1 }],
+            explanation: '动态扫描时所有数码管的 8 根段选线（a~g+dp）并联占用 8 根口线，d 位数码管各占 1 根独立位选线，合计 8 + d 根 I/O 口线。',
+          },
+        ],
+      },
+      {
+        id: 'fd_m6',
+        type: 'mcq',
+        question: '80C51 串行口工作于方式 1（10 位异步通信）采用查询法连续发送多字节数据时，每写一次 SBUF 并等待一帧发完后，软件必须显式执行的操作是（ ）。',
+        options: [
+          '检测到 TI=1 后必须用软件执行 CLR TI 清零，硬件不会自动清零 TI',
+          '无需软件清零，下一次执行 MOV SBUF, A 时硬件会自动将 TI 清零',
+          '检测到 RI=1 后执行 CLR RI 即可代替清零 TI',
+          '每发完 1 个字节都必须重新给 TH1 装载一次波特率初值',
+        ],
+        answer: 0,
+        score: 6,
+        explanation: 'SCON 中的发送中断标志 TI 和接收中断标志 RI 在置 1 后均不会由硬件自动清零，无论查询法还是中断法都必须由软件执行 CLR TI / CLR RI。',
+        variants: [
+          {
+            question: '在 Keil 开发流程中，若汇编源文件编译链接显示 0 Error(s) 但工程目录未生成供烧录或仿真加载的 .hex 文件，应检查的配置项是（ ）。',
+            options: [
+              'Options for Target → Output 选项卡中是否勾选了 Create HEX File',
+              '源程序末尾是否把 END 写成了 RET',
+              '是否忘记在主程序开头关闭看门狗',
+              '是否未将串口波特率设置为 9600 bps',
+            ],
+            answer: 0,
+            explanation: 'Keil 默认新建工程不自动产出 Intel HEX 机器码文件，必须在 Target 配置的 Output 页勾选 Create HEX File 后重新构建。',
+          },
+        ],
+      },
+      {
+        id: 'fd_n1',
+        type: 'numeric',
+        question:
+          '【读程过程分训练】依次执行指令：CLR C ； MOV A, #{a}H ； SUBB A, #{b}H 。由于被减数小于减数，执行完毕后累加器 A 的十六进制值为 {{res}}（带 H 后缀，如 E8H），借位/进位标志 CY = {{cy}}（填 0 或 1）。',
+        score: 10,
+        params: [
+          { name: 'a', min: 20, max: 48, step: 4 },
+          { name: 'b', min: 70, max: 110, step: 5 },
+        ],
+        blanks: [
+          { key: 'res', answer: '{HEX(TC(a - b))}' },
+          { key: 'cy', answer: '1' },
+        ],
+        explanation: 'CLR C 先使初始借位 CY=0；无符号字节 a < b 时，SUBB 产生向上借位使 CY=1，累加器结果为 (256 + a - b) 的两位十六进制数。',
+      },
+      {
+        id: 'fd_n2',
+        type: 'numeric',
+        question:
+          '【方式 2 脉冲计数过程分训练】T0 工作于方式 2 外部脉冲计数模式（TMOD=06H），要求 P3.4 引脚每输入 {k} 个下降沿脉冲触发 1 次溢出中断。则初始化应装入 TH0 = {{th}}（十六进制带 H）；当第 1 次计满溢出并完成硬件自动重装后，TL0 中的值为 {{tl}}（十六进制带 H）。',
+        score: 10,
+        params: [{ name: 'k', min: 15, max: 60, step: 5 }],
+        blanks: [
+          { key: 'th', answer: '{HEX(256 - k)}' },
+          { key: 'tl', answer: '{HEX(256 - k)}' },
+        ],
+        explanation: '8 位方式 2 模值为 256，计满 k 个脉冲溢出的初值 X = 256 - k；溢出瞬间硬件自动将 TH0 中的预置值重装入 TL0，因此重装后 TL0 仍等于 256 - k。',
+      },
+      {
+        id: 'fd_n3',
+        type: 'numeric',
+        question:
+          '【串口 8N1 传输耗时过程分训练】串行口工作于方式 1（每帧含 1 位起始位、8 位数据位、1 位停止位，无校验位），波特率设为 2400 bps。连续无间隔发送 {m} 个字节，线上共需传输 {{bits}} bit，理论最短传输耗时为 {{ms}} ms（只填数字，可保留整数或 1 位小数）。',
+        score: 10,
+        params: [{ name: 'm', min: 12, max: 48, step: 6 }],
+        blanks: [
+          { key: 'bits', answer: '{m * 10}' },
+          { key: 'ms', answer: '{m * 10 * 1000 / 2400}', tolerance: 0.2 },
+        ],
+        explanation: '方式 1（8N1）每字节固定封装为 10 bit 帧；总比特数 = 10 × m，最短耗时 = (10 × m) / 2400 秒 = (10000 × m) / 2400 ms。',
+      },
+      {
+        id: 'fd_n4',
+        type: 'numeric',
+        question:
+          '【16 位定时初值拆分过程分训练】系统晶振 12 MHz（机器周期 1 μs），用 T0 方式 1（16 位定时）产生 {p} ms 中断基准。则装入高 8 位的初值 TH0 = {{th}}，低 8 位初值 TL0 = {{tl}}（均填十六进制并带 H 后缀）。',
+        score: 10,
+        params: [{ name: 'p', min: 10, max: 50, step: 5 }],
+        blanks: [
+          { key: 'th', answer: '{HEX(INT((65536 - p*1000)/256))}' },
+          { key: 'tl', answer: '{HEX(MOD(65536 - p*1000, 256))}' },
+        ],
+        explanation: '12 MHz 下 1 机器周期 = 1 μs，计数值 N = p × 1000，16 位初值 X = 65536 - N；TH0 取 INT(X / 256)，TL0 取 X mod 256。',
+      },
+      {
+        id: 'fd_c1',
+        type: 'cloze',
+        question:
+          '【综合编程过程分补全 1】用 T0 方式 2 对 P3.4（T0）引脚输入的外部检测脉冲计数，每计满 {k} 个脉冲在中断服务程序中将指示灯引脚 P1.0 电平翻转一次。请按你抽到的 {k} 补全空位。',
+        code: `        ORG  0000H
+        LJMP MAIN
+        ORG  000BH
+        LJMP T0_ISR
+MAIN:   MOV  TMOD, #{{a}}      ; T0 外部计数、方式2（8位自动重装）
+        MOV  TH0,  #{{b}}      ; 预置重装初值
+        MOV  TL0,  #{{b}}      ; 计数初值与 TH0 一致
+        SETB {{c}}             ; 允许 T0 中断
+        SETB EA                ; 开总中断
+        SETB TR0               ; 启动计数
+        SJMP $
+T0_ISR: CPL  {{d}}             ; 每满 {k} 个脉冲翻转一次 P1.0
+        {{e}}                  ; 中断返回并清优先级触发器`,
+        blanks: [
+          { key: 'a', answer: '06H', accept: ['6H', '06', '#06H'] },
+          { key: 'b', answer: '{HEX(256 - k)}' },
+          { key: 'c', answer: 'ET0', accept: ['IE.1'] },
+          { key: 'd', answer: 'P1.0', accept: ['P1^0', '90H'] },
+          { key: 'e', answer: 'RETI' },
+        ],
+        pick: 4,
+        score: 12,
+        params: [{ name: 'k', min: 16, max: 48, step: 4 }],
+        explanation:
+          'T0 外部计数方式 2 控制字 TMOD=06H（C/T=1, M1M0=10B）；方式 2 溢出时硬件自动将 TH0 重装入 TL0，故 ISR 内无需软件重装初值，翻转 P1.0 后执行 RETI 返回。',
+      },
+      {
+        id: 'fd_c2',
+        type: 'cloze',
+        question:
+          '【综合编程过程分补全 2】晶振 11.0592 MHz，配置串行口工作于方式 1，用 T1 方式 2 产生 4800 bps 波特率（SMOD=0），将片内 RAM 40H 起始的 {cnt} 个字节采用查询方式连续发送出去。请补全标出的空位。',
+        code: `        MOV  TMOD, #{{a}}      ; T1 定时方式2（8位自动重装）
+        MOV  TH1,  #{{b}}      ; 11.0592MHz, SMOD=0, 4800bps 初值
+        MOV  TL1,  #{{b}}
+        ANL  PCON, #7FH        ; SMOD=0
+        SETB TR1               ; 启动 T1
+        MOV  SCON, #{{c}}      ; 串口方式1
+        MOV  R0,   #40H
+        MOV  R7,   #{cnt}
+LOOP:   MOV  A,    @R0
+        MOV  SBUF, A
+WAIT:   JNB  {{d}}, WAIT       ; 查询等待一帧发送完毕
+        CLR  {{d}}             ; 软件清零发送完成标志
+        INC  R0
+        DJNZ R7,   {{e}}`,
+        blanks: [
+          { key: 'a', answer: '20H', accept: ['#20H', '20'] },
+          { key: 'b', answer: '0FAH', accept: ['FAH', '#0FAH', '#FAH'] },
+          { key: 'c', answer: '40H', accept: ['50H', '#40H', '#50H'] },
+          { key: 'd', answer: 'TI', accept: ['SCON.1', '99H'] },
+          { key: 'e', answer: 'LOOP' },
+        ],
+        pick: 4,
+        score: 12,
+        params: [{ name: 'cnt', min: 8, max: 24, step: 4 }],
+        explanation:
+          'T1 方式 2 作波特率发生器 TMOD=20H；11.0592MHz、SMOD=0 下 4800bps 初值 = 256 - 28800/4800 = 250 = FAH；方式 1 发送 SCON=40H（若含允许接收 50H 亦等效）；每帧发完必须 JNB TI 等待并 CLR TI 软件清零。',
       },
     ],
   },

@@ -67,6 +67,7 @@ import {
   U7_NOTES,
   U8_NOTES,
   U9_NOTES,
+  U10_NOTES,
   type LessonNote,
   type NoteKind,
 } from '@/lib/lesson-notes-catalog';
@@ -241,6 +242,19 @@ const LESSON_UNITS: readonly LessonUnit[] = [
     ),
     intro: '第 9 章聚焦人机交互接口（0872 按删减口径主讲键盘与 LED，3084 覆盖数码管动态扫描与完整接口），通过交互示意拆解行列翻转/逐行扫描去抖与动态显示余晖原理。',
     figures: '独立按键消抖 · 4×4 矩阵键盘扫描 · 共阴/共阳数码管段码与动态消影',
+  },
+  {
+    id: 10,
+    name: '电机控制与外部电路',
+    base: '/resources/course/courseware/u10',
+    notes: U10_NOTES,
+    bannerMid: (
+      <>
+        强弱电隔离与电机控制：<b className="font-semibold text-amber-100">光耦与续流保护 · PWM调速与H桥红线 · 步进错齿四拍/八拍</b>
+      </>
+    ),
+    intro: '第 10 章面向 3084 机电与实验八实操：交互演练感性负载续流二极管防击穿、直流电机 PWM 占空比与 H 桥直通禁区、以及步进电机错齿旋转原理与步距角公式（含实验八双极四拍代码 09/0A/06/05H 与实验报告四相八拍填表对照）。',
+    figures: '续流二极管 D1 · PWM 波形 Ud=Umax·D · H 桥 4 开关 · 步距角 θ=360°/(Z·N)',
   },
   {
     id: 11,

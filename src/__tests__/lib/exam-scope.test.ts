@@ -164,11 +164,15 @@ describe('exam-scope 期末考查口径', () => {
   });
 
   describe('权重表与骨架', () => {
-    it('0872 / 3084 权重表覆盖第1~9章且星级符合口径', () => {
-      for (const course of ['0872', '3084'] as const) {
-        const keys = EXAM_WEIGHTS[course].map((row) => row.key);
-        expect(keys).toEqual(['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch56', 'ch6', 'ch7', 'ch8', 'ch9']);
-      }
+    it('0872 覆盖第1~9章、3084 覆盖第1~10章且星级符合口径', () => {
+      expect(EXAM_WEIGHTS['0872'].map((row) => row.key)).toEqual([
+        'ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch56', 'ch6', 'ch7', 'ch8', 'ch9',
+      ]);
+      expect(EXAM_WEIGHTS['3084'].map((row) => row.key)).toEqual([
+        'ch1', 'ch2', 'ch3', 'ch4', 'ch56', 'ch6', 'ch8', 'ch9', 'ch10',
+      ]);
+      expect(subjectiveExamScope(10, '步进电机驱动电路设计', '3084')).toBe('exam');
+      expect(subjectiveExamScope(10, '步进电机驱动电路设计', '0872')).toBe('extension');
       const byKey = (course: '0872' | '3084', key: string) =>
         EXAM_WEIGHTS[course].find((row) => row.key === key)!;
       expect(byKey('0872', 'ch3').stars).toBe(3);

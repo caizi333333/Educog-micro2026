@@ -13,8 +13,8 @@ import {
 import { buildZipBytes, sanitizeArchiveFilename, utf8Bytes } from '@/lib/zip-store';
 
 describe('0872 新大纲全自动批改作业预设与归档导出', () => {
-  it('全部 5 套预设通过 validateItems 边界校验、满分 100、100% 题目支持异卷变化且不含超纲词', () => {
-    expect(ASSIGNMENT_PRESETS_0872).toHaveLength(5);
+  it('全部 6 套预设通过 validateItems 边界校验、满分 100、100% 题目支持异卷变化且不含超纲词', () => {
+    expect(ASSIGNMENT_PRESETS_0872).toHaveLength(6);
     const forbidden = /\bC51\b|C语言|\bsbit\b|\bvoid\b|I2C|IIC|\bSPI\b|DS18B20|AT24C|PCB|Gerber|ADC080[49]|DAC0832|CD4051|步进电机|直流电机|蜂鸣器|LCD|1602|RISC-V|ESP8266|MQTT/i;
 
     for (const preset of ASSIGNMENT_PRESETS_0872) {

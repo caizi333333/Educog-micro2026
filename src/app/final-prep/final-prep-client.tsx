@@ -28,7 +28,7 @@ import type { CourseCode } from '@/lib/course-scope';
 import {
   CLASS_EMPHASIS,
   EXAM_PRIORITY_ORDER,
-  EXAM_SKELETON,
+  EXAM_SKELETON_BY_COURSE,
   EXAM_WEIGHTS,
   SHOW_CLASS_EMPHASIS,
 } from '@/lib/exam-scope';
@@ -39,6 +39,7 @@ import {
   DAC_TRIANGLE_PROGRAM,
   DRAWING_CHECKLISTS,
   QUESTION_TYPE_STRATEGIES,
+  QUESTION_TYPE_STRATEGIES_0872,
   SEGMENT_HEX,
   SEG_KEY_COUNT_PROGRAM,
   adcCode,
@@ -47,7 +48,9 @@ import {
   dacCode,
   dacFullScale,
   dacVoltage,
+  planPulseCounter,
   planSerialBaud,
+  planSerialFrameTime,
   planSquareWave,
   segmentCode,
   segmentSelfTest,
@@ -72,6 +75,8 @@ type ChapterRecap = {
   stars: 1 | 2 | 3;
   objective: string;
   examTypes: string;
+  /** 仅特定课程班展示（如第10章电机控制仅 3084 班展示） */
+  onlyCourse?: CourseCode;
   points: readonly string[];
   links: readonly RecapLink[];
 };
@@ -90,9 +95,9 @@ const CHAPTER_RECAPS: readonly ChapterRecap[] = [
     objective: 'CO1',
     examTypes: '单选为主，穿插在综合题里',
     points: [
-      '第1章：单片机 = CPU+存储器+I/O 集成在一片的定义（区别于 MPU）；二进制↔十进制↔十六进制互转；补码 = 256−|x|（负数）；压缩 BCD 每位十进制占 4 位；ASCII \'0\'=30H、\'A\'=41H、\'a\'=61H。',
-      '第2章：内部五大部件（CPU/ROM/RAM/定时计数/中断串口）；40 引脚 VCC、20 引脚 GND；哈佛结构程序与数据空间分立；复位后 PC=0000H、SP=07H、P0~P3=FFH、其余 SFR 多为 00H。',
-      '存储器组织必背：工作寄存器区 00H–1FH 分 4 组由 RS1RS0 选组（复位默认第 0 组）；位寻址区 20H–2FH 共 128 位；SFR 在 80H–FFH、地址能被 8 整除的才可位寻址；P0 作 I/O 需外接上拉、兼作低 8 位地址/数据复用；P2 输出高 8 位地址；P3 各引脚第二功能（P3.0 RXD、P3.1 TXD、P3.2 /INT0、P3.3 /INT1、P3.4 T0、P3.5 T1、P3.6 /WR、P3.7 /RD）；准双向口读引脚前先写 1；/EA=1 先用片内 ROM；机器周期 = 12 个振荡周期（12MHz→1μs）。',
+      '第1章：单片机 = CPU+存储器+I/O 集成在一片的定义（区别于 MPU）；二进制↔十进制↔十六进制互转；8 位负数补码 = 256−|x|；两位十进制压缩 8421 BCD 码（十位在高 4 位、个位在低 4 位）；ASCII \'0\'=30H、\'A\'=41H、\'a\'=61H；Keil 编译成功后生成烧录用 .hex 须在输出选项勾选「生成 HEX 文件（Create HEX File）」。',
+      '第2章：哈佛结构（程序存储器与数据存储器分开独立编址）；复位后 PC=0000H、SP=07H、P0~P3=FFH、PSW 等多为 00H；时钟电路中 XTAL1 为片内振荡放大器输入、XTAL2 为输出，外接晶振并各经 20~30pF 微调电容接地；RST/RESET 高电平有效（振荡稳定后维持 ≥2 个机器周期可靠复位），上电瞬间电容电压不突变使 RST 先高后低，按键复位串联小阻值电阻用于限制电容瞬间放电电流、保护按键触点。',
+      '存储器组织必背：片内 RAM 中 00H–1FH 为工作寄存器区（4 组由 RS1RS0 选组）、20H–2FH 为位寻址区（128 位）、30H–7FH 为用户数据缓冲区（仅字节寻址）、80H–FFH 为 SFR（地址能被 8 整除才可位寻址）；P0 口漏极开路，作通用 I/O 输出高电平时必须外接上拉电阻；P3 第二功能（P3.0 RXD、P3.1 TXD、P3.2 /INT0、P3.3 /INT1、P3.4 T0、P3.5 T1、P3.6 /WR、P3.7 /RD）；机器周期 = 12 个振荡周期（12MHz→1μs，6MHz→2μs）。',
     ],
     links: [
       { label: '第1章刷题', href: '/quiz?chapter=1' },
@@ -127,8 +132,8 @@ const CHAPTER_RECAPS: readonly ChapterRecap[] = [
     objective: 'CO2',
     examTypes: '读程 / 简答偶考',
     points: [
-      '伪指令 ORG/END/DB/DW/EQU 各自作用（DB/DW 在程序存储器造表）；顺序、分支、循环、子程序四种基本结构的识读。',
-      '延时计算：DJNZ 一条 2 个机器周期，单层循环 ≈ 2×初值 个机器周期，嵌套循环按内外层相乘再换算微秒（12MHz 时 1 机器周期 = 1μs）。',
+      '伪指令 ORG/END/DB/DW/EQU 各自作用：DB 定义字节，DW 定义 16 位双字节字（务必牢记大端字节序：高 8 位存低地址、低 8 位存高地址！例如 ORG 0200H / DB 56H / DW 789AH，则 0200H=56H、0201H=78H、0202H=9AH）；查表题注意“表首为第 1 个”时，第 k 个字节偏移量 = k−1。',
+      '延时与读程过程分：DJNZ 一条 2 个机器周期；读程序大题务必在空白处写出关键中间步骤（压栈/出栈物理地址与去向、间址修改与 RRC/RLC 9 位移位前后 CY/A 值、DJNZ 每轮端口输出值与计数器剩余值），只填终值空会丢过程分。',
     ],
     links: [
       { label: '第3章读程题', href: '/quiz?chapter=3' },
@@ -160,9 +165,9 @@ const CHAPTER_RECAPS: readonly ChapterRecap[] = [
     objective: 'CO4',
     examTypes: '单选 / 综合应用',
     points: [
-      '通信概念先分清：异步 vs 同步、单工/半双工/全双工、波特率 = 每秒位数（含起止位）、起始位低电平；方式0 同步移位可扩展并行 I/O。',
-      '四种方式：方式1 = 10 位帧、波特率可变由 T1 方式2 产生；方式2/3 = 11 位帧带第 9 位（TB8 发、RB8 收，多机通信 SM2 配合）；SCON 各位 SM0 SM1 SM2 REN TB8 RB8 TI RI 的作用；REN=1 才允许接收；TI/RI 必须软件清零；SBUF 物理上是收发两个独立缓冲器共用一个地址。',
-      '波特率计算必考：TH1 = 256 − fosc·2^SMOD/(384·波特率)，SMOD=1 波特率加倍；11.0592MHz 能整除标准波特率（9600→FDH、4800→FAH、2400→F4H），12MHz 有误差。',
+      '通信概念与帧长：异步方式 1（8N1）每帧固定 10 位（1 位起始低电平 + 8 位数据 + 1 位停止高电平）；连续无间隙传输 N 字节总位数 = 10×N，传输耗时 t = (10×N) / 波特率（秒），乘 1000 即毫秒。',
+      '四种方式与 SCON：方式 1 波特率可变由 T1 方式 2 产生；SCON（SM0 SM1 SM2 REN TB8 RB8 TI RI）中方式 1 对应 SM0=0、SM1=1，若允许接收（REN=1）且其余位为 0 则 SCON=50H（仅发送 REN=0 为 40H）；TI/RI 置 1 后必须软件 CLR 清零；SBUF 收发物理分立、共用地址 99H。',
+      '波特率计算必考：TH1 = 256 − fosc·2^SMOD/(384·波特率)，SMOD（PCON.7）=1 波特率加倍；11.0592MHz 在 SMOD=0 下 9600→FDH、4800→FAH、2400→F4H 均为零误差。',
     ],
     links: [
       { label: '串口刷题', href: '/quiz?chapter=7' },
@@ -204,17 +209,39 @@ const CHAPTER_RECAPS: readonly ChapterRecap[] = [
       { label: '按键+数码管清单', href: '#drawings' },
     ],
   },
+  {
+    id: 'recap-10',
+    chapterLabel: '第10章 · 常用外部电路控制程序的设计（3084 专属 · 6学时）',
+    weightKeys: ['ch10'],
+    stars: 2,
+    objective: '目标3 / 目标4',
+    examTypes: '单选 / 简答 / 综合应用 / 实验八',
+    onlyCourse: '3084',
+    points: [
+      '10.1 开关量隔离与保护：光耦（4N25/TIL113）两端必须独立供电、不可共地；感性负载（继电器/电机线圈）断电产生高压反电动势，必须反并续流二极管（阴极接 VCC、阳极接集电极）泄流；电磁继电器/SSR 自带隔离，MOSFET（IRF640）与可控硅无隔离须前置光耦；严格区分「过零导通」（MOC3041 只能数周波开关，不可移相）与「过零同步移相」（随机相位型切半周连续调功）。',
+      '10.2 直流电机 PWM 与 H 桥：占空比 D = t1 / T，电枢平均转速 Vd = Vmax·D（例：5000 r/min、T=0.1s、目标 200 r/min → D=0.04, t1=4ms, t2=96ms）；改变电枢电压极性实现换向；牢记表 10-1 四态控制字——02H 正转（SW1+SW4）、01H 反转（SW2+SW3）、03H 刹车能耗制动（SW2+SW4 短接绕组急停）、00H 自由滑行；铁律：同侧上下管（SW1+SW2 或 SW3+SW4）严禁同时导通直通烧管。',
+      '10.3 步进电机原理与控制：必背步距角公式 θb = 360°/(Z·N)，N 为工作拍数而非相数（Z=40 时，单三拍 01H/02H/04H 为 3°、双三拍 03H/06H/05H 仍是 3° 不减半、三相六拍 01H/03H/02H/06H/04H/05H 为 1.5°）；写拍码前必核接口极性（图 10-29 无光耦低电平有效，图 10-30 有光耦高电平有效）；查表法 BJDJ2 每表含 6 拍 + 表尾 00H（反转偏移 +7）；防失步采用五阶段曲线（启动→加速→恒速→减速→停机），启停速度低于响应频率 fs，精准变速优先采用定时器中断发脉冲。',
+    ],
+    links: [
+      { label: '第10章交互演示台', href: '/resources/course/courseware/u10/u10-motor-control.html' },
+      { label: '实验八 · 直流 PWM 仿真', href: '/workshop?exp=35_lab8_pwm_dc_asm' },
+      { label: '实验八 · 步进电机仿真', href: '/workshop?exp=36_lab8_stepper_bipolar_asm' },
+      { label: '第10章大题精练', href: '/subjective?chapter=10' },
+    ],
+  },
 ];
 
-const DRILL_ORDER = ['square-wave', 'serial-send', 'seg-key-count', 'dac-triangle', 'adc-scan'] as const;
+const DRILL_ORDER = ['square-wave', 'pulse-counter', 'serial-send', 'trace-rubric', 'seg-key-count', 'dac-triangle', 'adc-scan'] as const;
 type DrillId = (typeof DRILL_ORDER)[number];
 
 const DRILL_TITLES: Record<DrillId, { title: string; subtitle: string; icon: typeof Timer }> = {
-  'square-wave': { title: '定时器方波发生器', subtitle: '综合应用 · 方式1/方式2 初值与中断次数', icon: Timer },
-  'serial-send': { title: '串口发送波特率', subtitle: '综合应用 · TH1 计算与收发程序', icon: Zap },
-  'seg-key-count': { title: '数码管段码 + 按键计数', subtitle: '综合应用 · 共阴/共阳段码与 /INT0 计数', icon: Keyboard },
-  'dac-triangle': { title: 'DAC0832 三角波', subtitle: '综合应用 · 电压↔数字量换算', icon: Cpu },
-  'adc-scan': { title: 'ADC0809 八通道扫描', subtitle: '综合应用 · 电压↔8位码换算', icon: CircuitBoard },
+  'square-wave': { title: '定时器方波发生器', subtitle: '综合编程 · 方式1/方式2 TMOD依据、初值与翻转时刻', icon: Timer },
+  'pulse-counter': { title: '外部脉冲计数中断分频器', subtitle: '综合编程 · T0/T1 方式2（C/T=1）计满 M 件翻转与 TLx 验算', icon: RefreshCw },
+  'serial-send': { title: '串口方式1收发与8N1帧传输耗时', subtitle: '综合编程 · SCON/TH1 计算、查询发送/接收双模板与毫秒时限判定', icon: Zap },
+  'trace-rubric': { title: '写指令机理句 + 读程序过程分三模板', subtitle: '主观抢分 · 1分关键说明与2分中间追踪表标准写法', icon: PenLine },
+  'seg-key-count': { title: '数码管段码 + 按键计数', subtitle: '人机接口 · 共阴/共阳段码、口线核算与 /INT0 消抖计数', icon: Keyboard },
+  'dac-triangle': { title: 'DAC0832 三角波', subtitle: '模拟输出 · 电压↔数字量换算', icon: Cpu },
+  'adc-scan': { title: 'ADC0809 八通道扫描', subtitle: '模拟输入 · 电压↔8位码换算', icon: CircuitBoard },
 };
 
 // ────────────────────────────────────────────────────────────
@@ -401,22 +428,134 @@ function SquareWaveDrill() {
 }
 
 // ────────────────────────────────────────────────────────────
-// C2 串口发送
+// C1b 外部脉冲计数中断分频器 + 读程过程分三模板
+// ────────────────────────────────────────────────────────────
+
+function PulseCounterDrill() {
+  const [counter, setCounter] = useState<'T0' | 'T1'>('T0');
+  const [batchText, setBatchText] = useState('25');
+  const [portPin, setPortPin] = useState('P1.1');
+  const batchCount = Number(batchText);
+  const result = useMemo(
+    () => planPulseCounter({ counter, batchCount: Number.isFinite(batchCount) ? batchCount : 0, portPin }),
+    [counter, batchCount, portPin],
+  );
+
+  return (
+    <Card>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="外部脉冲输入引脚">
+          <select className={selectCls} value={counter} onChange={(e) => setCounter(e.target.value as 'T0' | 'T1')}>
+            <option value="T0">T0 · P3.4 引脚负跳变</option>
+            <option value="T1">T1 · P3.5 引脚负跳变</option>
+          </select>
+        </Field>
+        <Field label="每满 M 件脉冲翻转一次（1~255）">
+          <input className={inputCls} inputMode="numeric" value={batchText} onChange={(e) => setBatchText(e.target.value)} />
+        </Field>
+        <Field label="受控输出引脚">
+          <select className={selectCls} value={portPin} onChange={(e) => setPortPin(e.target.value)}>
+            <option value="P1.1">P1.1</option>
+            <option value="P1.0">P1.0</option>
+            <option value="P1.7">P1.7</option>
+          </select>
+        </Field>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {[20, 25, 40, 50].map((m) => (
+          <button key={m} type="button" className={chipCls} onClick={() => setBatchText(String(m))}>
+            每满 {m} 个脉冲翻转
+          </button>
+        ))}
+      </div>
+      <div className="mt-4">
+        {result.ok ? (
+          <>
+            <div className="rounded-lg border border-white/[0.08] bg-black/20 px-3 py-1.5">
+              {result.steps.map((s) => (
+                <p key={s} className="py-0.5 font-mono text-[12px] text-slate-300">{s}</p>
+              ))}
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+              <ResultLine label="TMOD 控制字" value={result.tmod} accent />
+              <ResultLine label={`第 ${result.afterFirstBatch.pulses} 脉冲后`} value={`TL=${result.afterFirstBatch.tlHex}H · ${result.portPin}=${result.afterFirstBatch.pinLevel}`} accent />
+              <ResultLine label={`第 ${result.afterSecondBatch.pulses} 脉冲后`} value={`TL=${result.afterSecondBatch.tlHex}H · ${result.portPin}=${result.afterSecondBatch.pinLevel}`} />
+            </div>
+            <div className="mt-3">
+              <CodeBlock code={result.program} title={`${result.pinInput} · 方式2自动重装 · 向量 ${result.vector}`} />
+            </div>
+          </>
+        ) : (
+          <div className="flex items-start gap-2 rounded-lg border border-rose-300/25 bg-rose-300/10 px-3 py-2.5 text-sm text-rose-200">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{result.error}</span>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function TraceRubricDrill() {
+  return (
+    <Card className="space-y-3">
+      <p className="text-xs leading-relaxed text-slate-300">
+        写汇编指令与读程序题均设有<strong>步骤/过程采分点</strong>。光写最后结果会白丢过程分，推荐在答题卡按以下标准格式书写：
+      </p>
+      <div className="grid gap-3 md:grid-cols-2">
+        <CodeBlock
+          title="写指令题「指令 4 分 + 关键说明 1 分」示范"
+          code={`【例】取 CODE_TAB 表第 6 个字节（表首为第 1 个）高 4 位清零后送片外 5000H：
+        MOV   DPTR, #CODE_TAB
+        MOV   A, #05H          ; 第 6 个字节偏移量为 6-1=5
+        MOVC  A, @A+DPTR
+        ANL   A, #0FH          ; 掩码 0FH 清零高 4 位、保留低 4 位
+        MOV   DPTR, #5000H
+        MOVX  @DPTR, A
+说明：表首对应偏移量 0，故第 6 个字节偏移量为 5；ANL #0FH 起掩码清零高 4 位作用；片外 RAM 写入须经 DPTR 与累加器 A 用 MOVX。（无借位减法同理需先写 CLR C 再 SUBB）`}
+        />
+        <CodeBlock
+          title="读程序题「关键过程 2 分 + 终值 3 分」三类记录法"
+          code={`① 堆栈 PUSH/POP 类：
+   初值 SP=48H → 第1次 PUSH ACC: SP=49H,(49H)=31H；第2次 PUSH 30H: SP=4AH,(4AH)=32H；
+   第1次 POP ACC: (4AH)=32H→A, SP=49H；第2次 POP 30H: (49H)=31H→30H, SP=48H。
+② 间址 @Ri + 带进位移位 RRC/RLC 类：
+   写明 R0=40H 时 @R0 修改的是 40H 单元；移位前 A=8BH(1000 1011B), CY=0 → RRC A 后 CY=1, A=0100 0101B=45H。
+③ DJNZ 循环移位端口输出类（逐轮列表）：
+   第1轮：端口写 08H，RR A 后 A=04H，DJNZ 后 R3=2；
+   第2轮：端口写 04H，RR A 后 A=02H，DJNZ 后 R3=1；
+   第3轮：端口写 02H，RR A 后 A=01H，DJNZ 后 R3=0 结束循环。`}
+        />
+      </div>
+    </Card>
+  );
+}
+
+// ────────────────────────────────────────────────────────────
+// C2 串口发送/接收 + 8N1 连续传输帧耗时
 // ────────────────────────────────────────────────────────────
 
 function SerialDrill() {
   const [foscMHz, setFoscMHz] = useState<SerialBaudInput['foscMHz']>(11.0592);
   const [smod, setSmod] = useState<0 | 1>(0);
   const [baudText, setBaudText] = useState('9600');
+  const [direction, setDirection] = useState<'send' | 'receive'>('send');
+  const [byteCountText, setByteCountText] = useState('20');
+  const [limitMsText, setLimitMsText] = useState('25');
   const baud = Number(baudText);
+  const safeBaud = Number.isFinite(baud) && baud > 0 ? baud : 1;
   const result = useMemo(
-    () => planSerialBaud({ foscMHz, smod, baud: Number.isFinite(baud) && baud > 0 ? baud : 1 }),
-    [foscMHz, smod, baud],
+    () => planSerialBaud({ foscMHz, smod, baud: safeBaud, direction }),
+    [foscMHz, smod, safeBaud, direction],
+  );
+  const frameResult = useMemo(
+    () => planSerialFrameTime({ baud: safeBaud, byteCount: Number(byteCountText), limitMs: Number(limitMsText) }),
+    [safeBaud, byteCountText, limitMsText],
   );
 
   return (
     <Card>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-4">
         <Field label="晶振 fosc">
           <select className={selectCls} value={foscMHz} onChange={(e) => setFoscMHz(Number(e.target.value) as SerialBaudInput['foscMHz'])}>
             <option value={11.0592}>11.0592 MHz</option>
@@ -432,6 +571,12 @@ function SerialDrill() {
         </Field>
         <Field label="目标波特率（bps）">
           <input className={inputCls} inputMode="numeric" value={baudText} onChange={(e) => setBaudText(e.target.value)} />
+        </Field>
+        <Field label="查询程序方向">
+          <select className={selectCls} value={direction} onChange={(e) => setDirection(e.target.value as 'send' | 'receive')}>
+            <option value="send">查询发送（查 TI · SCON=40H/50H）</option>
+            <option value="receive">查询接收（查 RI · SCON=50H）</option>
+          </select>
         </Field>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -459,7 +604,10 @@ function SerialDrill() {
               />
             </div>
             <div className="mt-3">
-              <CodeBlock code={result.program} title="方式1 · 发送 30H 起 8 字节 · 查询 TI" />
+              <CodeBlock
+                code={result.program}
+                title={direction === 'receive' ? '方式1 · 允许接收 SCON=50H · 查询 RI 连续收数' : '方式1 · 查询 TI 连续发数（若允许接收则 SCON 写 #50H）'}
+              />
             </div>
           </>
         ) : (
@@ -467,6 +615,28 @@ function SerialDrill() {
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{result.error}</span>
           </div>
+        )}
+      </div>
+
+      {/* 8N1 连续传输耗时与时限判断 */}
+      <div className="mt-4 rounded-lg border border-cyan-300/20 bg-cyan-300/[0.04] p-3">
+        <p className="mb-2 text-xs font-semibold text-cyan-100">8N1（1 起始 + 8 数据 + 1 停止 = 10 位/帧）连续无间隙传输耗时核算</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="连续传输字节数 N">
+            <input className={inputCls} inputMode="numeric" value={byteCountText} onChange={(e) => setByteCountText(e.target.value)} />
+          </Field>
+          <Field label="题目要求时限（ms）">
+            <input className={inputCls} inputMode="decimal" value={limitMsText} onChange={(e) => setLimitMsText(e.target.value)} />
+          </Field>
+        </div>
+        {frameResult.ok ? (
+          <div className="mt-2.5 space-y-1 font-mono text-[12px] text-slate-200">
+            {frameResult.steps.map((s) => (
+              <p key={s}>{s}</p>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-2 text-xs text-rose-300">{frameResult.error}</p>
         )}
       </div>
     </Card>
@@ -685,7 +855,9 @@ function ComprehensiveDrills({ activeCourse }: { activeCourse: CourseCode }) {
   const emphasis = SHOW_CLASS_EMPHASIS ? CLASS_EMPHASIS[activeCourse] : null;
   const drillBody: Record<DrillId, ReactNode> = {
     'square-wave': <SquareWaveDrill />,
+    'pulse-counter': <PulseCounterDrill />,
     'serial-send': <SerialDrill />,
+    'trace-rubric': <TraceRubricDrill />,
     'seg-key-count': <SegKeyDrill />,
     'dac-triangle': <DacDrill />,
     'adc-scan': <AdcDrill />,
@@ -779,16 +951,18 @@ function Cd4051Drill({ activeCourse }: { activeCourse: CourseCode }) {
       </div>
 
       <Card>
-        <p className="mb-2 text-xs font-medium text-slate-300">连线闯关入口（先在仿真里拖一遍再画图）</p>
+        <p className="mb-2 text-xs font-medium text-slate-300">连线闯关入口（先在交互画布里连通电气净表，再动手画纸面原理图）</p>
         <div className="flex flex-wrap gap-2">
+          <Link href="/wiring-exam" className={chipCls}>
+            80C51 最小系统时钟与复位连线判分 <ChevronRight className="h-3.5 w-3.5" />
+          </Link>
           <Link href="/resources/course/courseware/u8/u8-cd4051-wiring-game.html" className={chipCls}>
             CD4051 模拟通道闯关 <ChevronRight className="h-3.5 w-3.5" />
           </Link>
           <Link href="/resources/course/courseware/u8/u8-adc0809-wiring-game.html" className={chipCls}>
             ADC0809 接口闯关 <ChevronRight className="h-3.5 w-3.5" />
           </Link>
-          <Link href="/lesson-notes?note=u8-cd4051-wiring-game" className={chipCls}>CD4051 讲解笔记</Link>
-          <Link href="/lesson-notes?note=u8-adc0809-wiring-game" className={chipCls}>ADC0809 讲解笔记</Link>
+          <Link href="/lesson-notes?unit=2" className={chipCls}>第 2 章时钟与复位笔记</Link>
         </div>
       </Card>
     </div>
@@ -874,6 +1048,7 @@ export function FinalPrepClient() {
           const code = payload.data?.courseCode;
           if (active && (code === '0872' || code === '3084')) {
             setEnrolledCourse(code);
+            setPreviewCourse(code);
             setClassName(payload.data?.className ?? null);
           }
         }
@@ -883,9 +1058,12 @@ export function FinalPrepClient() {
     return (): void => { active = false; };
   }, []);
 
-  const activeCourse: CourseCode = enrolledCourse ?? previewCourse;
+  const isTeacher = user?.role === 'TEACHER' || user?.role === 'ADMIN';
+  const activeCourse: CourseCode = isTeacher ? previewCourse : (enrolledCourse ?? previewCourse);
   const weightRows = EXAM_WEIGHTS[activeCourse];
-  const skeletonTotal = EXAM_SKELETON.reduce((sum, row) => sum + row.total, 0);
+  const skeletonRows = EXAM_SKELETON_BY_COURSE[activeCourse];
+  const skeletonTotal = skeletonRows.reduce((sum, row) => sum + row.total, 0);
+  const activeStrategies = activeCourse === '0872' ? QUESTION_TYPE_STRATEGIES_0872 : QUESTION_TYPE_STRATEGIES;
 
   if (authLoading || !scopeLoaded) {
     return (
@@ -910,25 +1088,25 @@ export function FinalPrepClient() {
             </p>
           </div>
           <div className="ml-auto flex items-center gap-2">
-            {enrolledCourse ? (
+            {enrolledCourse && !isTeacher ? (
               <span className="rounded-full border border-emerald-300/30 bg-emerald-300/10 px-3 py-1 text-xs text-emerald-200">
                 {className ?? ''} · {enrolledCourse} 班
               </span>
             ) : (
               <div className="flex items-center gap-1.5">
-                <span className="text-xs text-slate-500">预览班级：</span>
-                <div className="inline-flex items-center rounded-full border border-white/[0.1] bg-white/[0.03] p-0.5 text-xs">
+                <span className="text-xs text-slate-400">{isTeacher ? '教师视角：' : '预览班级：'}</span>
+                <div className="inline-flex items-center rounded-full border border-cyan-300/30 bg-white/[0.04] p-0.5 text-xs">
                   {(['0872', '3084'] as const).map((c) => (
                     <button
                       key={c}
                       type="button"
                       onClick={() => setPreviewCourse(c)}
                       className={cn(
-                        'min-h-7 rounded-full px-2.5 font-medium',
-                        previewCourse === c ? 'bg-cyan-300/20 text-cyan-100' : 'text-slate-400 hover:text-slate-200',
+                        'min-h-7 rounded-full px-3 font-semibold transition',
+                        activeCourse === c ? 'bg-cyan-300 text-[#001014]' : 'text-slate-300 hover:text-white',
                       )}
                     >
-                      {c}
+                      {c === '0872' ? '0872 智工' : '3084 机电'}
                     </button>
                   ))}
                 </div>
@@ -944,9 +1122,10 @@ export function FinalPrepClient() {
         {/* 快速导航 */}
         <nav className="mt-4 flex flex-wrap gap-2" aria-label="期末直通目录">
           {[
+            ['#review-plan', '自测闭环与易错点'],
             ['#structure', '考试结构'],
-            ['#types', '六题型攻略'],
-            ['#drills', '综合30分特训'],
+            ['#types', '五大题型与过程分'],
+            ['#drills', '综合与读程特训'],
             ['#drawings', '作图10分特训'],
             ['#recap', '考核点串讲'],
           ].map(([href, label]) => (
@@ -956,13 +1135,170 @@ export function FinalPrepClient() {
       </header>
 
       <div className="space-y-10">
+        {/* 一键组卷与考前冲刺实战入口 */}
+        <section
+          aria-label="一键组卷与考前冲刺实战入口"
+          className="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50 via-white to-sky-50/70 p-5 shadow-sm sm:p-6"
+        >
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight text-slate-900">
+                <Zap className="h-5 w-5 text-amber-600" />
+                <span>一键组卷与考前冲刺实战入口</span>
+              </h2>
+              <p className="mt-0.5 text-sm text-slate-600">
+                已融合 3084 往年作业测试与 2024/2025 经典真题变式，支持随机抽题组卷、自动判分与作图特训
+              </p>
+            </div>
+            <span className="rounded-full border border-amber-200 bg-amber-100/80 px-3 py-1 text-xs font-semibold text-amber-900">
+              考前自测直通车
+            </span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Link
+              href="/full-mock"
+              className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-md"
+            >
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                    <GraduationCap className="h-3.5 w-3.5" />
+                    全真模拟
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-amber-600" />
+                </div>
+                <h3 className="mt-2.5 text-sm font-bold text-slate-900">一键整卷全真模拟（100 分）</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  按教学大纲五大题型随机组卷，覆盖 120 分钟计时自测与分步评分细则核对
+                </p>
+              </div>
+              <span className="mt-3 text-xs font-semibold text-amber-700">立即组卷 →</span>
+            </Link>
+
+            <Link
+              href="/quiz?topic=final-objective"
+              className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-sky-400 hover:shadow-md"
+            >
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">
+                    <Calculator className="h-3.5 w-3.5" />
+                    客观快刷
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-sky-600" />
+                </div>
+                <h3 className="mt-2.5 text-sm font-bold text-slate-900">一键客观组卷（26 题单选）</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  全四选一单选无判断，覆盖数制、复位、指令、DB/DW、中断定时与串口核心考点
+                </p>
+              </div>
+              <span className="mt-3 text-xs font-semibold text-sky-700">开始刷题 →</span>
+            </Link>
+
+            <Link
+              href="/wiring-exam"
+              className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-emerald-400 hover:shadow-md"
+            >
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+                    <CircuitBoard className="h-3.5 w-3.5" />
+                    硬件作图
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-600" />
+                </div>
+                <h3 className="mt-2.5 text-sm font-bold text-slate-900">交互连线作图（10 分）</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  80C51 最小系统时钟与复位、CD4051、DAC0832、ADC0809、按键数码管净表判分
+                </p>
+              </div>
+              <span className="mt-3 text-xs font-semibold text-emerald-700">进入作图 →</span>
+            </Link>
+
+            <Link
+              href="/subjective"
+              className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-violet-400 hover:shadow-md"
+            >
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">
+                    <PenLine className="h-3.5 w-3.5" />
+                    大题精练
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-violet-600" />
+                </div>
+                <h3 className="mt-2.5 text-sm font-bold text-slate-900">主观大题题库（99 题）</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  覆盖指令+机理说明、读程+过程追踪、定时/计数中断与串口帧耗时综合题
+                </p>
+              </div>
+              <span className="mt-3 text-xs font-semibold text-violet-700">专练大题 →</span>
+            </Link>
+          </div>
+        </section>
+
+        {/* 面向学生复习状态的自测闭环与近期实测高频易错点 */}
+        <SectionShell
+          id="review-plan"
+          icon={GraduationCap}
+          title="考前自测冲刺闭环与近期实测高频易错点"
+          subtitle="不要只看网页不交卷——先花 15 分钟交一套客观卷摸出盲区，再针对全班高频丢分原理逐项清零"
+        >
+          <div className="grid gap-3 md:grid-cols-3">
+            <Card className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-200">第 1 步 · 先测摸底</span>
+                <span className="font-mono text-[11px] text-slate-400">约 15 分钟</span>
+              </div>
+              <h3 className="text-sm font-semibold text-slate-100">闭卷交完第 1 套客观自测，暴露真实盲区</h3>
+              <p className="text-xs leading-relaxed text-slate-400">
+                光看串讲容易误以为“都懂了”。先直接完成一套 26 题客观组卷并提交，让系统自动记录你的薄弱章节（实测显示完整重刷 2 遍以上的同学正确率可从 50% 左右提升至 90%+）。
+              </p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                <Link href="/quiz?topic=final-objective" className={chipCls}>立即测一套客观卷</Link>
+                <Link href="/tasks" className={chipCls}>查看我的学习任务</Link>
+              </div>
+            </Card>
+
+            <Card className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">第 2 步 · 专攻易错区</span>
+                <span className="font-mono text-[11px] text-slate-400">近期实测高错 TOP 6</span>
+              </div>
+              <h3 className="text-sm font-semibold text-slate-100">重点清零平台近期自测错误率最高的 6 类原理</h3>
+              <p className="text-xs leading-relaxed text-slate-400">
+                ① 复位引脚 RST 高电平有效及复位初值（SP=07H、P0~P3=FFH、Bank 0）；② MOV / MOVX / MOVC 三空间区别与 SUBB 带借位减法（先 CLR C）；③ TMOD 控制字拼写与方式 2 硬件自动重装（THx→TLx）；④ 串口 TI/RI 必须软件清零与波特率/帧时计算；⑤ 外中断 ITx=1 下降沿与 RETI 复位优先级触发器；⑥ 数码管共阴/共阳段码与引脚开销。
+              </p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                <a href="#drills" className={chipCls}>去交互特训算一遍</a>
+                <a href="#drawings" className={chipCls}>核对最小系统作图</a>
+              </div>
+            </Card>
+
+            <Card className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="rounded-full border border-emerald-300/30 bg-emerald-300/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">第 3 步 · 整卷练过程分</span>
+                <span className="font-mono text-[11px] text-slate-400">按步拿分</span>
+              </div>
+              <h3 className="text-sm font-semibold text-slate-100">主观大题分步书写 + 100 分全真限时自评</h3>
+              <p className="text-xs leading-relaxed text-slate-400">
+                大题按步骤给分：写指令题附上寻址/标志位说明句，读程序题先列关键寄存器或内存初值追踪，综合题先把 TMOD/SCON 控制字和初值算式写清，确保每一步过程分稳拿到手。
+              </p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                <Link href="/subjective" className={chipCls}>大题分步自评</Link>
+                <Link href="/full-mock" className={chipCls}>100分整卷模拟</Link>
+              </div>
+            </Card>
+          </div>
+        </SectionShell>
+
         {/* A. 考试结构 */}
         <SectionShell id="structure" icon={ListChecks} title="A · 考试结构（100 分）" subtitle="题型骨架 + 各章复习重点层级，星级越高越优先">
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <p className="mb-3 text-xs font-medium text-slate-300">题型骨架（合计 {skeletonTotal} 分）</p>
               <div className="space-y-2">
-                {EXAM_SKELETON.map((row) => (
+                {skeletonRows.map((row) => (
                   <div key={row.label}>
                     <div className="flex items-baseline justify-between text-xs">
                       <span className="text-slate-300">{row.label}<span className="ml-2 text-slate-500">{row.detail}</span></span>
@@ -992,7 +1328,7 @@ export function FinalPrepClient() {
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 <span className="text-[11px] text-slate-500">复习优先级：</span>
-                {EXAM_PRIORITY_ORDER.map((p, i) => (
+                {(activeCourse === '3084' ? [...EXAM_PRIORITY_ORDER, '第10章'] : EXAM_PRIORITY_ORDER).map((p, i) => (
                   <span key={p} className="rounded-full border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-[11px] text-slate-300">
                     {i + 1}. {p}
                   </span>
@@ -1001,14 +1337,16 @@ export function FinalPrepClient() {
             </Card>
           </div>
           <p className="mt-3 text-xs text-slate-500">
-            本学期考核范围：第1~6章核心 + 串口通信 + CD4051/DAC0832/ADC0809 + LED/按键；并行存储器扩展、步进/直流电机本期不作考核要求（平台内标注为「拓展」，学有余力可自学）。
+            {activeCourse === '3084'
+              ? '本学期（3084 机电）考核范围：第1~6章核心 + 串口通信 + CD4051/DAC0832/ADC0809 + LED/按键 + 第10章电机控制与常用外部电路（开关量隔离续流 / 直流PWM与H桥 / 步进电机）；并行存储器扩展本期不作考核要求。'
+              : '本学期（0872）考核范围：第1~6章核心 + 串口通信 + CD4051/DAC0832/ADC0809 + LED/按键；并行存储器扩展、步进/直流电机本期不作考核要求（平台内标注为「拓展」，学有余力可自学）。'}
           </p>
         </SectionShell>
 
-        {/* B. 六题型攻略 */}
-        <SectionShell id="types" icon={PenLine} title="B · 六题型攻略" subtitle="每种题型考什么、怎么拿分、去哪练">
+        {/* B. 题型与过程分攻略 */}
+        <SectionShell id="types" icon={PenLine} title="B · 五大题型与过程分攻略" subtitle="每种题型考什么、步骤过程分怎么拿满、去哪练">
           <div className="grid gap-3 md:grid-cols-2">
-            {QUESTION_TYPE_STRATEGIES.map((s) => (
+            {activeStrategies.map((s) => (
               <Card key={s.id}>
                 <div className="mb-1 flex items-baseline justify-between gap-2">
                   <h3 className="text-sm font-semibold text-slate-100">{s.title}</h3>
@@ -1041,7 +1379,7 @@ export function FinalPrepClient() {
         {/* E. 期末串讲 */}
         <SectionShell id="recap" icon={BookOpen} title="E · 各章考核点串讲" subtitle="按课程目标（CO1~CO4）与教学大纲整理：每章考核什么 / 什么题型 / 去哪练">
           <div className="space-y-3">
-            {CHAPTER_RECAPS.map((recap, idx) => (
+            {CHAPTER_RECAPS.filter((recap) => !recap.onlyCourse || recap.onlyCourse === activeCourse).map((recap, idx) => (
               <Card key={recap.id}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="flex h-6 w-6 items-center justify-center rounded-full border border-cyan-300/30 bg-cyan-300/10 text-[11px] font-semibold text-cyan-200">

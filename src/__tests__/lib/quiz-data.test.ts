@@ -476,7 +476,7 @@ describe('Quiz Data Tests', () => {
 });
 
 describe('往年作业册与作业5/6/7数值切片', () => {
-  const additions = quizQuestions.filter((question) => question.id >= 510);
+  const additions = quizQuestions.filter((question) => question.id >= 510 && question.id <= 649);
 
   it('从510连续编号', () => {
     expect(additions.map((question) => question.id)).toEqual(
@@ -573,3 +573,34 @@ function levenshteinDistance(str1: string, str2: string): number {
   
   return matrix[str2.length]![str1.length]!;
 }
+
+describe('3084 经典真题与王涵莹专项题库 (650–673)', () => {
+  const batch = quizQuestions.filter((question) => question.id >= 650 && question.id <= 673);
+
+  test('应包含完整 650–673 共 24 道新增客观题且字段完整有效', () => {
+    expect(batch.length).toBe(24);
+    expect(batch.map((q) => q.id)).toEqual(Array.from({ length: 24 }, (_, idx) => 650 + idx));
+    for (const q of batch) {
+      expect(q.type).toBe('multiple-choice');
+      if (q.type !== 'multiple-choice') throw new Error(`Unexpected type: ${q.id}`);
+      expect(q.questionText.trim().length).toBeGreaterThan(4);
+      expect(new Set(q.options).size).toBe(4);
+      expect(q.options.filter((opt) => opt === q.correctAnswer)).toHaveLength(1);
+      expect((q.explanation ?? '').trim().length).toBeGreaterThan(4);
+      expect(q.chapter).toBeGreaterThanOrEqual(1);
+      expect(q.chapter).toBeLessThanOrEqual(9);
+    }
+  });
+
+  test('2026秋期末复习同构客观题 (674–681) 数值与解析核对无误', () => {
+    const isoBatch = quizQuestions.filter((q) => q.id >= 674 && q.id <= 681);
+    expect(isoBatch.map((q) => q.id)).toEqual([674, 675, 676, 677, 678, 679, 680, 681]);
+    for (const q of isoBatch) {
+      expect(q.type).toBe('multiple-choice');
+      if (q.type !== 'multiple-choice') throw new Error(`Unexpected type: ${q.id}`);
+      expect(new Set(q.options).size).toBe(4);
+      expect(q.options).toContain(q.correctAnswer);
+      expect((q.explanation ?? '').includes('2026秋期末复习同构')).toBe(true);
+    }
+  });
+});

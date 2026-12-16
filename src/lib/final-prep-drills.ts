@@ -237,7 +237,135 @@ export type SerialBaudInput = {
   /** SMOD：PCON 第 7 位，0 或 1 */
   smod: 0 | 1;
   baud: number;
+  /** 收发模式：默认 send（查询 TI 发送），可选 receive（查询 RI 接收） */
+  direction?: 'send' | 'receive';
 };
+
+export type SerialFrameTimePlan = {
+  ok: true;
+  baud: number;
+  byteCount: number;
+  bitsPerFrame: 10;
+  totalBits: number;
+  durationMs: number;
+  limitMs: number;
+  withinLimit: boolean;
+  steps: string[];
+};
+
+export type SerialFrameTimeResult = SerialFrameTimePlan | { ok: false; error: string };
+
+/**
+ * 串口方式 1（8N1：1 起始位 + 8 数据位 + 1 停止位 = 10 位/帧）连续无帧间隙传输耗时计算。
+ */
+export function planSerialFrameTime(input: { baud: number; byteCount: number; limitMs: number }): SerialFrameTimeResult {
+  const { baud, byteCount, limitMs } = input;
+  if (!Number.isFinite(baud) || baud <= 0) return { ok: false, error: '波特率必须为正数' };
+  if (!Number.isInteger(byteCount) || byteCount <= 0 || byteCount > 4096) {
+    return { ok: false, error: '字节数须为 1~4096 的正整数' };
+  }
+  if (!Number.isFinite(limitMs) || limitMs <= 0) return { ok: false, error: '给定时限（ms）必须为正数' };
+  const bitsPerFrame = 10 as const;
+  const totalBits = bitsPerFrame * byteCount;
+  const durationMs = (totalBits / baud) * 1000;
+  const withinLimit = durationMs <= limitMs + 1e-9;
+  const steps = [
+    `方式 1（8N1）每字节帧长 = 1 位起始位 + 8 位数据位 + 1 位停止位 = 10 位`,
+    `连续传输 ${byteCount} 字节总位数 = 10 × ${byteCount} = ${totalBits} bit`,
+    `传输时间 t = ${totalBits} ÷ ${baud} s ≈ ${(totalBits / baud).toFixed(5)} s = ${durationMs.toFixed(2)} ms`,
+    `判定：${durationMs.toFixed(2)} ms ${withinLimit ? '≤' : '>'} ${limitMs} ms → ${withinLimit ? '能在时限内传完' : '不能在时限内传完'}`,
+  ];
+  return { ok: true, baud, byteCount, bitsPerFrame, totalBits, durationMs, limitMs, withinLimit, steps };
+}
+
+export type PulseCounterInput = {
+  counter: SquareWaveTimer;
+  /** 每满多少个外部脉冲翻转一次输出引脚（方式 2：1~255） */
+  batchCount: number;
+  portPin?: string;
+};
+
+export type PulseCounterPlan = {
+  ok: true;
+  counter: SquareWaveTimer;
+  pinInput: 'P3.4（T0）' | 'P3.5（T1）';
+  batchCount: number;
+  reload: number;
+  thHex: string;
+  tmod: string;
+  vector: string;
+  et: 'ET0' | 'ET1';
+  tr: 'TR0' | 'TR1';
+  portPin: string;
+  afterFirstBatch: { pulses: number; tlHex: string; pinLevel: 1 };
+  afterSecondBatch: { pulses: number; tlHex: string; pinLevel: 0 };
+  steps: string[];
+  program: string;
+};
+
+export type PulseCounterResult = PulseCounterPlan | { ok: false; error: string };
+
+/**
+ * 定时/计数器方式 2（8 位自动重装）外部脉冲计数（C/T=1）中断分频：
+ * 启动前输出引脚置 0，每计满 batchCount 个有效负跳变溢出中断一次并翻转输出引脚。
+ */
+export function planPulseCounter(input: PulseCounterInput): PulseCounterResult {
+  const { counter, batchCount, portPin = 'P1.1' } = input;
+  if (!Number.isInteger(batchCount) || batchCount < 1 || batchCount > 255) {
+    return { ok: false, error: '方式 2 为 8 位自动重装计数，单批脉冲数须在 1~255 之间' };
+  }
+  const reload = 256 - batchCount;
+  const thHex = formatPlainHex(reload, 2);
+  const thAsm = asmByteHex(reload);
+  const digit = counter === 'T0' ? '0' : '1';
+  const tmod = counter === 'T0' ? '06H' : '60H';
+  const vector = TIMER_VECTOR[counter];
+  const et = TIMER_ET[counter];
+  const tr = TIMER_TR[counter];
+  const pinInput = counter === 'T0' ? 'P3.4（T0）' : 'P3.5（T1）';
+  const steps = [
+    `控制位依据（${counter}）：仅软件启停 GATE=0；计外部引脚脉冲 C/T=1；方式 2（8 位自动重装）M1=1、M0=0（未用另一路全置 0）→ TMOD = ${tmod}`,
+    `计数初值列式：X = 2^8 − ${batchCount} = 256 − ${batchCount} = ${reload} = ${thHex}H → TH${digit} = ${thHex}H，TL${digit} = ${thHex}H`,
+    `中断向量入口：${counter} 溢出中断入口地址为 ${vector}，开中断 ${et}=1、EA=1，启动前 CLR ${portPin}`,
+    `状态验算：方式 2 溢出时硬件自动将 TH${digit} 重装入 TL${digit}；故第 ${batchCount} 个脉冲中断结束后 TL${digit}=${thHex}H、${portPin}=1；第 ${batchCount * 2} 个脉冲中断结束后 TL${digit}=${thHex}H、${portPin}=0`,
+  ];
+  const program = [
+    '        ORG   0000H',
+    '        LJMP  MAIN',
+    `        ORG   ${vector}`,
+    `        LJMP  ${counter}_ISR`,
+    '        ORG   0100H',
+    `MAIN:   CLR   ${portPin}          ; 启动前输出初态置 0`,
+    `        MOV   TMOD, #${tmod}      ; ${counter} 外部计数方式 2（自动重装）`,
+    `        MOV   TH${digit}, #${thAsm}      ; 自动重装值 256-${batchCount}=${reload}`,
+    `        MOV   TL${digit}, #${thAsm}      ; 首次计数初值`,
+    `        SETB  ${et}`,
+    '        SETB  EA',
+    `        SETB  ${tr}          ; 启动 ${counter} 外部脉冲计数`,
+    '        SJMP  $',
+    `${counter}_ISR: CPL   ${portPin}          ; 每满 ${batchCount} 个脉冲自动重装并翻转一次`,
+    '        RETI',
+    '        END',
+  ].join('\n');
+
+  return {
+    ok: true,
+    counter,
+    pinInput,
+    batchCount,
+    reload,
+    thHex,
+    tmod,
+    vector,
+    et,
+    tr,
+    portPin,
+    afterFirstBatch: { pulses: batchCount, tlHex: thHex, pinLevel: 1 },
+    afterSecondBatch: { pulses: batchCount * 2, tlHex: thHex, pinLevel: 0 },
+    steps,
+    program,
+  };
+}
 
 export type SerialBaudPlan = {
   ok: true;
@@ -259,7 +387,7 @@ export type SerialBaudError = { ok: false; error: string };
 export type SerialBaudResult = SerialBaudPlan | SerialBaudError;
 
 export function planSerialBaud(input: SerialBaudInput): SerialBaudResult {
-  const { foscMHz, smod, baud } = input;
+  const { foscMHz, smod, baud, direction = 'send' } = input;
   if (!Number.isFinite(baud) || baud <= 0) return { ok: false, error: '波特率必须为正数' };
   const smodFactor = 2 ** smod;
   // 计数值先取整再反推 TH1：与教材「先算 256−TH1 再定 TH1」的口径一致。
@@ -273,31 +401,54 @@ export function planSerialBaud(input: SerialBaudInput): SerialBaudResult {
   const actualBaud = (foscMHz * 1_000_000 * smodFactor) / (384 * reloadCounts);
   const errorPercent = ((actualBaud - baud) / baud) * 100;
   const th1Asm = asmByteHex(th1Value);
-  const program = [
-    '        MOV   TMOD, #20H',
-    `        MOV   TH1, #${th1Asm}`,
-    `        MOV   TL1, #${th1Asm}`,
-    smod === 1
-      ? '        MOV   PCON, #80H      ; SMOD=1（波特率加倍）'
-      : '        MOV   PCON, #00H      ; SMOD=0',
-    '        SETB  TR1',
-    '        MOV   SCON, #40H      ; 方式1，REN=0（只发送）',
-    '        MOV   R0, #30H',
-    '        MOV   R2, #08H',
-    'LOOP:   MOV   A, @R0',
-    '        MOV   SBUF, A',
-    'WAIT:   JNB   TI, WAIT      ; TI 必须软件清零',
-    '        CLR   TI',
-    '        INC   R0',
-    '        DJNZ  R2, LOOP',
-    '        SJMP  $',
-  ].join('\n');
+  const program = direction === 'receive'
+    ? [
+        '        MOV   SCON, #50H      ; 方式1（SM0SM1=01），REN=1 允许接收',
+        smod === 1
+          ? '        ORL   PCON, #80H      ; SMOD=1（波特率加倍）'
+          : '        ANL   PCON, #7FH      ; SMOD=0（不加倍）',
+        '        MOV   TMOD, #20H      ; T1 定时方式2（8位自动重装）',
+        `        MOV   TH1, #${th1Asm}`,
+        `        MOV   TL1, #${th1Asm}`,
+        '        CLR   ET1             ; 波特率发生器禁止 T1 中断',
+        '        SETB  TR1             ; 启动 T1',
+        '        MOV   R0, #50H        ; 接收缓冲区首地址',
+        '        MOV   R7, #08H        ; 连续接收字节数',
+        'WAIT:   JNB   RI, WAIT        ; 查询等待一帧接收完成（RI=1）',
+        '        MOV   A, SBUF         ; 读取接收缓冲器数据',
+        '        CLR   RI              ; RI 必须软件清零',
+        '        MOV   @R0, A          ; 存入片内 RAM 缓冲区',
+        '        INC   R0',
+        '        DJNZ  R7, WAIT',
+        '        SJMP  $',
+      ].join('\n')
+    : [
+        '        MOV   TMOD, #20H',
+        `        MOV   TH1, #${th1Asm}`,
+        `        MOV   TL1, #${th1Asm}`,
+        smod === 1
+          ? '        MOV   PCON, #80H      ; SMOD=1（波特率加倍）'
+          : '        MOV   PCON, #00H      ; SMOD=0',
+        '        SETB  TR1',
+        '        MOV   SCON, #40H      ; 方式1，REN=0（若允许接收则写 #50H）',
+        '        MOV   R0, #30H',
+        '        MOV   R2, #08H',
+        'LOOP:   MOV   A, @R0',
+        '        MOV   SBUF, A',
+        'WAIT:   JNB   TI, WAIT      ; TI 必须软件清零',
+        '        CLR   TI',
+        '        INC   R0',
+        '        DJNZ  R2, LOOP',
+        '        SJMP  $',
+      ].join('\n');
   const steps = [
     `TH1 = 256 − fosc·2^SMOD/(384·baud) = 256 − ${foscMHz}MHz×${smodFactor}/(${384}×${baud})`,
     `计数值 = ${(foscMHz * 1_000_000 * smodFactor / (384 * baud)).toFixed(4)} → 取整 ${reloadCounts}，TH1 = ${th1Value} = ${th1}`,
     `实际波特率 ≈ ${actualBaud.toFixed(2)}bps，误差 ${errorPercent >= 0 ? '+' : ''}${errorPercent.toFixed(2)}%`,
-    'SCON=40H 为方式1（SM0SM1=10）；TI/RI 发送接收完成后必须软件清零',
-    '方式2/3 多出的第 9 位由 TB8/RB8 处理',
+    direction === 'receive'
+      ? 'SCON=50H 为方式1且允许接收（SM0=0, SM1=1, REN=1）；查 RI=1 读 SBUF 后必须 CLR RI'
+      : 'SCON=40H（只发）/ 50H（允许接收）均为方式1（SM0=0, SM1=1）；TI/RI 完成后必须软件清零',
+    '方式 1 每帧 10 位（1 起始 + 8 数据 + 1 停止）；方式2/3 为 11 位帧由 TB8/RB8 处理第 9 位',
   ];
   return { ok: true, foscMHz, smod, baud, reloadCounts, th1, exactTh1, actualBaud, errorPercent, steps, program };
 }
@@ -484,7 +635,7 @@ export function cd4051Locate(totalChannels: Cd4051Channels, k: number): Cd4051Lo
 export type DrawingChecklistItem = { id: string; text: string };
 
 export type DrawingChecklist = {
-  id: 'cd4051-139' | 'cd4051-138' | 'adc0809-int' | 'key-led';
+  id: 'clock-reset-minsys' | 'cd4051-139' | 'cd4051-138' | 'adc0809-int' | 'key-led';
   title: string;
   subtitle: string;
   items: readonly DrawingChecklistItem[];
@@ -492,6 +643,23 @@ export type DrawingChecklist = {
 };
 
 export const DRAWING_CHECKLISTS: readonly DrawingChecklist[] = [
+  {
+    id: 'clock-reset-minsys',
+    title: '80C51 最小系统：时钟电路 + 上电/按键复位电路',
+    subtitle: '作图10分 · 最小系统硬件与复位机理',
+    items: [
+      { id: 'xtal', text: '片内振荡放大器输入端 XTAL1、输出端 XTAL2 之间跨接石英晶振' },
+      { id: 'caps', text: 'XTAL1、XTAL2 分别经微调瓷片电容 C1、C2（约 20~30pF）可靠接地' },
+      { id: 'rc-rst', text: '上电复位：电解电容正极接 +5V、负极接下拉电阻（如 10kΩ）到地，两者公共节点接 RST/RESET' },
+      { id: 'key-r1', text: '手动按键复位：按键与小阻值限流电阻（如 100~200Ω）串联后，并联跨接在复位电解电容两端' },
+      { id: 'rst-cond', text: '复位有效条件：振荡器起振稳定后，RST/RESET 引脚维持高电平至少 2 个机器周期（24 个时钟周期）' },
+    ],
+    scoring: [
+      '上电机理：电源快速上升瞬间电容两端电压不能突变，RST 呈高电平复位；随电容经下拉电阻充电电流减小，RST 降回低电平进入正常工作',
+      '按键与限流电阻作用：正常运行时按下按键使电容放电并将 +5V 分压拉高 RST 触发复位；串联小电阻用于限制电容瞬间放电冲击电流，保护按键触点并防电源毛刺',
+      '漏画微调电容接地符号、电解电容极性画反、把高电平复位误写成低电平有效均会失分',
+    ],
+  },
   {
     id: 'cd4051-139',
     title: 'CD4051 × 4 扩展 32 路（74LS139 译码）',
@@ -575,6 +743,66 @@ export type QuestionTypeStrategy = {
   how: string;
   links: { label: string; href: string }[];
 };
+
+export const QUESTION_TYPE_STRATEGIES_0872: readonly QuestionTypeStrategy[] = [
+  {
+    id: 'single-0872',
+    title: '一、单项选择题（目标 1）',
+    score: '15 题 × 2 分 = 30 分',
+    what: '数制补码与压缩 BCD、复位初值（PC/SP/P0~P3）与哈佛结构、片内 RAM 四分区、晶振机器周期、P0 外接上拉、数码管极性/限流/口线数、矩阵键盘与消抖、Keil 生成 HEX、寻址方式与指令合法性、DB/DW 存储字节序、SP 压栈出栈、中断入口与 RETI、TMOD 控制字反推、串口方式 1 帧位数。',
+    how: '遇到计算与字节序务必动笔验算：负数补码 = 256 − |x|；DW 定义 16 位字时“高字节存低地址、低字节存高地址”；@Ri 间接寻址只能用 R0/R1；PUSH 先 SP+1、POP 后 SP−1。',
+    links: [
+      { label: '期末客观模拟（26 题 · 无限换卷）', href: '/quiz?topic=final-objective' },
+      { label: '按章专项刷题', href: '/quiz?chapter=3' },
+      { label: '全真模拟整卷', href: '/full-mock' },
+    ],
+  },
+  {
+    id: 'asm-step-0872',
+    title: '二、写出汇编指令并说明关键步骤（目标 2）',
+    score: '4 题 × 5 分 = 20 分（指令 4 分 + 说明 1 分）',
+    what: '寄存器/RAM 增减与 XCH 互换、SWAP 半字节交换、ANL/ORL 掩码位清零/置位、MOVC 查表第 k 项取数、ADD/SUBB 无进位加减、MOVX 片外 RAM 读/写搬移。',
+    how: '拿满 5 分的关键是「写完指令必须补一句机理说明（1 分过程分）」：① XCH 必须借累加器 A 中转；② 表首为第 1 个时，第 k 项偏移量为 k−1；③ 80C51 无不带借位减指令，做无借位减法前必先写 CLR C 排除原 CY 影响；④ 片外 RAM 访存必须经 DPTR 与 A 用 MOVX。',
+    links: [
+      { label: '指令编写大题特训', href: '/subjective?chapter=3' },
+      { label: '寻址与指令刷题', href: '/quiz?chapter=3' },
+    ],
+  },
+  {
+    id: 'trace-0872',
+    title: '三、读程序，写出关键过程和终值（目标 2）',
+    score: '3 题 × 5 分 = 15 分（关键过程 2 分 + 终值 3 分）',
+    what: '三类经典汇编程序追踪：① 堆栈 SP 设置与多次 PUSH/POP 数据去向；② @R0/@R1 间址读写叠加算术与 RRC/RLC 带进位循环移位；③ DJNZ 循环移位（RL/RR）控制端口输出。',
+    how: '严禁只填最后 5 个终值空（只填空最多 3 分）！必须在空白处写出中间过程拿稳 2 分：① 写明每次压栈写入的物理地址与数值、每次出栈送往的目标单元；② 把移位前的 A 写成 8 位二进制连同 CY 一起画箭头移位；③ 循环题按“第 1 轮、第 2 轮…”逐行记录端口值、A 值与计数器剩余值。',
+    links: [
+      { label: '下方读程过程分模板', href: '#drills' },
+      { label: '读程大题精练', href: '/subjective?chapter=4' },
+    ],
+  },
+  {
+    id: 'coding-0872',
+    title: '四、综合编程题（目标 2）',
+    score: '2 题 = 25 分（定时/计数中断 15 分 + 串口通信 10 分）',
+    what: '第 1 题：定时器方式 1 方波中断 或 外部脉冲计数方式 2 中断分频翻转（含 TMOD 各位依据、列式算初值、主程序+ISR、翻转时刻或中断后 TLx/引脚值）；第 2 题：串口方式 1 波特率与 SCON 计算、6 空查询发送(TI)/接收(RI)程序补全、8N1 多字节连续传输时间核算与时限判断。',
+    how: '全部按小问拆给过程分！即使汇编个别指令记不准，只要把 (1) GATE/C/T/M1/M0 或 SCON 各位依据写清、(2) 65536−N 或 256−M 初值公式列对并拆出十六进制、(3) 按 10×字节数÷波特率 算出毫秒耗时并比大小，就能稳拿一半分以上！',
+    links: [
+      { label: '定时方波 / 外部计数计算器', href: '#drills' },
+      { label: '串口收发 + 8N1 帧耗时计算器', href: '#drills' },
+      { label: '综合编程题库', href: '/subjective?chapter=5' },
+    ],
+  },
+  {
+    id: 'drawing-0872',
+    title: '五、作图题（目标 2）',
+    score: '1 题 = 10 分（引脚定位 2 分 + 补全电路 4 分 + 工作机理 4 分）',
+    what: '80C51 最小系统时钟电路（XTAL1/XTAL2 + 晶振 + 微调电容接地）与复位电路（上电 RC 复位 / 上电兼按键限流复位）补全作图及复位条件、充放电电平机理说明，兼顾基础外设接口连线。',
+    how: '分三步作答：① 标清振荡器输入 XTAL1、输出 XTAL2 及复位公共节点/按键跨接元件；② 在答题卡底图上用直尺补齐晶振、接地电容、复位电容/电阻/按键连线；③ 写明“高电平有效、振荡稳定后至少维持 2 个机器周期”，并解释电容充电电压变化与串联限流电阻保护触点的作用。',
+    links: [
+      { label: '最小系统交互连线判分', href: '/wiring-exam' },
+      { label: '下方时钟复位自查清单', href: '#drawings' },
+    ],
+  },
+];
 
 export const QUESTION_TYPE_STRATEGIES: readonly QuestionTypeStrategy[] = [
   {
